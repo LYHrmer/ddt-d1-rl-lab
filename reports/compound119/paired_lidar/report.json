@@ -1,0 +1,776 @@
+{
+  "stage": "paired_lidar",
+  "attempt": 1,
+  "unit": "d1-compound119-paired-lidar-01",
+  "registration_sha256": "07d9bd6203b6787e2bf25f385a81e6fbfbef03b877508ed692b69a9c6b5aeb92",
+  "sources_sha256": {
+    "tools119/run.py": "99f4a9b6dbcc1a1b8e417c99ce79dd59c6d104b5b6480904a18a326d07d2d300",
+    "tools119/paired_lidar.py": "5fffae900115996025d3c89ea3ccec2e0324d20cf9b1feb68baef029aabbc9b6"
+  },
+  "reserved_at_unix_ns": 1796134467366664631,
+  "status": "COMPLETE",
+  "result": {
+    "source_index_sha256": "9dc5c37bf7966ceeb24c5453bb9a44eaa9a6431136dcb436548526a743ea7f51",
+    "sensor_sha256": "d7a65f1184c5f205d1e87c50b9f91d51f272548d9aa41ba7b498f2d0589cf5ca",
+    "arms": [
+      "with_platform",
+      "without_platform"
+    ],
+    "capture_ticks": [
+      250,
+      259,
+      267,
+      275
+    ],
+    "sign": "with platform minus removed platform; positive is additional slowdown or lift",
+    "comparison": "identical recorded IMU, wheel/joint encoders, per-tick R118 speed trim and raw actor outputs",
+    "decision_hz": 50,
+    "reused_original_packets_per_arm_per_seed": 68,
+    "ray_counter_axes": [
+      "seed",
+      "arm",
+      "capture",
+      "scene_or_self",
+      "started_or_returned"
+    ],
+    "raw_return_axes": [
+      "seed",
+      "arm",
+      "capture",
+      "scene_or_self",
+      "beam"
+    ],
+    "fifo_ticks": 1,
+    "delivery_delay_ticks": 2,
+    "speed_floor_m_s": 2e-07,
+    "lift_floor_m": 1e-08,
+    "cases": [
+      {
+        "seed": 2087901246,
+        "source_trace_sha256": "1517b10b087b9108fdcba3e05f6743f5ea5f9ff65f1a8a9678a9f96f693703a3",
+        "source_report_sha256": "9c0246b02f0a78b69a9d20616f4e54e98401715126635164aedb614941f52bb0",
+        "file": "paired_lidar/seed_2087901246.npz",
+        "sha256": "9244e27b32ff8bea49cffc44564e530240c927361d207a01184e8ea9de1d7ef6",
+        "full_replay_ticks": 600,
+        "original_max_abs_errors": {
+          "preview_vx_m_s": 0.0,
+          "actor_vx_m_s": 0.0,
+          "slowdown_m_s": 0.0,
+          "target_lift_m": 0.0,
+          "issued_lift_fk_m": 3.885780586188048e-16,
+          "servo_lift_fk_m": 3.885780586188048e-16
+        },
+        "first_front_extent_tick": 282,
+        "first_loaded_platform_touch_tick": 283,
+        "window_start_tick": 261,
+        "end_tick_exclusive": 282,
+        "packets": [
+          {
+            "capture_tick": 250,
+            "delivery_tick": 252,
+            "first_return_changed": 0,
+            "different_validity": 0,
+            "both_valid_changed": 0,
+            "visible_changes": 0,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 259,
+            "delivery_tick": 261,
+            "first_return_changed": 71,
+            "different_validity": 0,
+            "both_valid_changed": 71,
+            "visible_changes": 71,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 267,
+            "delivery_tick": 269,
+            "first_return_changed": 221,
+            "different_validity": 0,
+            "both_valid_changed": 221,
+            "visible_changes": 221,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 275,
+            "delivery_tick": 277,
+            "first_return_changed": 429,
+            "different_validity": 0,
+            "both_valid_changed": 429,
+            "visible_changes": 429,
+            "original_range_error_m": 0.0
+          }
+        ],
+        "first_changed_capture_tick": 259,
+        "first_changed_delivery_tick": 261,
+        "pre_first_changed_delivery_max_abs_speed_m_s": 0.0,
+        "pre_first_possible_servo_max_abs_lift_m": 0.0,
+        "first_distinguishable_speed_tick": 261,
+        "first_distinguishable_servo_lift_tick": 264,
+        "signals": {
+          "target_lift_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011999999821186115,
+              "maximum_tick": 273,
+              "last_pre_edge_value": 0.011999999821186115,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 18,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 360,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011999999821186142,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.011999999821186142,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "issued_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012003762749313196,
+              "maximum_tick": 278,
+              "last_pre_edge_value": 0.012002066227948915,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 18,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 360,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012001531358350304,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.012001251243431321,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "servo_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012003762749313196,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.012002639374644575,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 17,
+              "negative_ticks": 0,
+              "within_floor_ticks": 4,
+              "positive_duration_ms": 340,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  265,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012001531358350304,
+              "maximum_tick": 280,
+              "last_pre_edge_value": 0.012001370655847943,
+              "last_pre_edge_tick": 281,
+              "floor": 1e-08,
+              "positive_ticks": 18,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 360,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  282
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "slowdown_m_s": {
+            "minimum": 0.010386109352111816,
+            "minimum_tick": 261,
+            "maximum": 0.010386228561401367,
+            "maximum_tick": 275,
+            "last_pre_edge_value": 0.010386228561401367,
+            "last_pre_edge_tick": 281,
+            "floor": 2e-07,
+            "positive_ticks": 21,
+            "negative_ticks": 0,
+            "within_floor_ticks": 0,
+            "positive_duration_ms": 420,
+            "negative_duration_ms": 0,
+            "positive_runs": [
+              [
+                261,
+                282
+              ]
+            ],
+            "negative_runs": [],
+            "interpretation": "additional"
+          }
+        }
+      },
+      {
+        "seed": 1309793742,
+        "source_trace_sha256": "015178b965255369818d9b8e24017e4701c37b4a24d9e6f2f4ea3a974b1255e7",
+        "source_report_sha256": "9aa644cb15a134e761a318bc31baf1c21956a0deb37743afb71181f45d97499a",
+        "file": "paired_lidar/seed_1309793742.npz",
+        "sha256": "8248091ae6b2fa86410da04c46bd9c5953193a73ea08507b2cf497d97e03e598",
+        "full_replay_ticks": 600,
+        "original_max_abs_errors": {
+          "preview_vx_m_s": 0.0,
+          "actor_vx_m_s": 0.0,
+          "slowdown_m_s": 0.0,
+          "target_lift_m": 0.0,
+          "issued_lift_fk_m": 4.440892098500626e-16,
+          "servo_lift_fk_m": 4.440892098500626e-16
+        },
+        "first_front_extent_tick": 283,
+        "first_loaded_platform_touch_tick": 284,
+        "window_start_tick": 261,
+        "end_tick_exclusive": 283,
+        "packets": [
+          {
+            "capture_tick": 250,
+            "delivery_tick": 252,
+            "first_return_changed": 0,
+            "different_validity": 0,
+            "both_valid_changed": 0,
+            "visible_changes": 0,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 259,
+            "delivery_tick": 261,
+            "first_return_changed": 66,
+            "different_validity": 0,
+            "both_valid_changed": 66,
+            "visible_changes": 66,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 267,
+            "delivery_tick": 269,
+            "first_return_changed": 208,
+            "different_validity": 0,
+            "both_valid_changed": 208,
+            "visible_changes": 208,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 275,
+            "delivery_tick": 277,
+            "first_return_changed": 415,
+            "different_validity": 0,
+            "both_valid_changed": 415,
+            "visible_changes": 415,
+            "original_range_error_m": 0.0
+          }
+        ],
+        "first_changed_capture_tick": 259,
+        "first_changed_delivery_tick": 261,
+        "pre_first_changed_delivery_max_abs_speed_m_s": 0.0,
+        "pre_first_possible_servo_max_abs_lift_m": 0.0,
+        "first_distinguishable_speed_tick": 261,
+        "first_distinguishable_servo_lift_tick": 265,
+        "signals": {
+          "target_lift_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011999999821186115,
+              "maximum_tick": 273,
+              "last_pre_edge_value": 0.011999999821186115,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011078344678679962,
+              "maximum_tick": 282,
+              "last_pre_edge_value": 0.011078344678679962,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 14,
+              "negative_ticks": 0,
+              "within_floor_ticks": 8,
+              "positive_duration_ms": 280,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  269,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "issued_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012002559180815497,
+              "maximum_tick": 280,
+              "last_pre_edge_value": 0.012002319683644291,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011079040989592892,
+              "maximum_tick": 282,
+              "last_pre_edge_value": 0.011079040989592892,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 14,
+              "negative_ticks": 0,
+              "within_floor_ticks": 8,
+              "positive_duration_ms": 280,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  269,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "servo_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012002559180815497,
+              "maximum_tick": 281,
+              "last_pre_edge_value": 0.012002308265073813,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 18,
+              "negative_ticks": 0,
+              "within_floor_ticks": 4,
+              "positive_duration_ms": 360,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  265,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.010437652072233461,
+              "maximum_tick": 282,
+              "last_pre_edge_value": 0.010437652072233461,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 13,
+              "negative_ticks": 0,
+              "within_floor_ticks": 9,
+              "positive_duration_ms": 260,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  270,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "slowdown_m_s": {
+            "minimum": 0.010012388229370117,
+            "minimum_tick": 263,
+            "maximum": 0.010012507438659668,
+            "maximum_tick": 261,
+            "last_pre_edge_value": 0.010012507438659668,
+            "last_pre_edge_tick": 282,
+            "floor": 2e-07,
+            "positive_ticks": 22,
+            "negative_ticks": 0,
+            "within_floor_ticks": 0,
+            "positive_duration_ms": 440,
+            "negative_duration_ms": 0,
+            "positive_runs": [
+              [
+                261,
+                283
+              ]
+            ],
+            "negative_runs": [],
+            "interpretation": "additional"
+          }
+        }
+      },
+      {
+        "seed": 1423741533,
+        "source_trace_sha256": "d2edb28d96ac23cfcf54c336a15a62785e46d343e513d4eb19316b4bd36105e7",
+        "source_report_sha256": "b1d3f5dea31c6bd0e9a7e7c01f42d42ebd78980de3eaa1ca62e26c0e9fd0d4b3",
+        "file": "paired_lidar/seed_1423741533.npz",
+        "sha256": "d4be565465874e3b0304bf6eb4bf5d953a19667e992519284a0d205b6f22cb81",
+        "full_replay_ticks": 600,
+        "original_max_abs_errors": {
+          "preview_vx_m_s": 0.0,
+          "actor_vx_m_s": 0.0,
+          "slowdown_m_s": 0.0,
+          "target_lift_m": 0.0,
+          "issued_lift_fk_m": 3.885780586188048e-16,
+          "servo_lift_fk_m": 3.885780586188048e-16
+        },
+        "first_front_extent_tick": 283,
+        "first_loaded_platform_touch_tick": 283,
+        "window_start_tick": 261,
+        "end_tick_exclusive": 283,
+        "packets": [
+          {
+            "capture_tick": 250,
+            "delivery_tick": 252,
+            "first_return_changed": 0,
+            "different_validity": 0,
+            "both_valid_changed": 0,
+            "visible_changes": 0,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 259,
+            "delivery_tick": 261,
+            "first_return_changed": 71,
+            "different_validity": 0,
+            "both_valid_changed": 71,
+            "visible_changes": 71,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 267,
+            "delivery_tick": 269,
+            "first_return_changed": 223,
+            "different_validity": 0,
+            "both_valid_changed": 223,
+            "visible_changes": 223,
+            "original_range_error_m": 0.0
+          },
+          {
+            "capture_tick": 275,
+            "delivery_tick": 277,
+            "first_return_changed": 429,
+            "different_validity": 0,
+            "both_valid_changed": 429,
+            "visible_changes": 429,
+            "original_range_error_m": 0.0
+          }
+        ],
+        "first_changed_capture_tick": 259,
+        "first_changed_delivery_tick": 261,
+        "pre_first_changed_delivery_max_abs_speed_m_s": 0.0,
+        "pre_first_possible_servo_max_abs_lift_m": 0.0,
+        "first_distinguishable_speed_tick": 261,
+        "first_distinguishable_servo_lift_tick": 264,
+        "signals": {
+          "target_lift_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011999999821186063,
+              "maximum_tick": 272,
+              "last_pre_edge_value": 0.011999999821186063,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 20,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 400,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.011999999821186089,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.011999999821186089,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 20,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 400,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "issued_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012002979055974694,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.012001908481634127,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 20,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 400,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012001428891122767,
+              "maximum_tick": 279,
+              "last_pre_edge_value": 0.012001338656680571,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 20,
+              "negative_ticks": 0,
+              "within_floor_ticks": 2,
+              "positive_duration_ms": 400,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  263,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "servo_lift_fk_m": {
+            "FL": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012002979055974694,
+              "maximum_tick": 280,
+              "last_pre_edge_value": 0.012002049061842657,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            },
+            "FR": {
+              "minimum": 0.0,
+              "minimum_tick": 261,
+              "maximum": 0.012001428891122767,
+              "maximum_tick": 280,
+              "last_pre_edge_value": 0.012001219574041433,
+              "last_pre_edge_tick": 282,
+              "floor": 1e-08,
+              "positive_ticks": 19,
+              "negative_ticks": 0,
+              "within_floor_ticks": 3,
+              "positive_duration_ms": 380,
+              "negative_duration_ms": 0,
+              "positive_runs": [
+                [
+                  264,
+                  283
+                ]
+              ],
+              "negative_runs": [],
+              "interpretation": "additional"
+            }
+          },
+          "slowdown_m_s": {
+            "minimum": 0.010278582572937012,
+            "minimum_tick": 261,
+            "maximum": 0.010278582572937012,
+            "maximum_tick": 261,
+            "last_pre_edge_value": 0.010278582572937012,
+            "last_pre_edge_tick": 282,
+            "floor": 2e-07,
+            "positive_ticks": 22,
+            "negative_ticks": 0,
+            "within_floor_ticks": 0,
+            "positive_duration_ms": 440,
+            "negative_duration_ms": 0,
+            "positive_runs": [
+              [
+                261,
+                283
+              ]
+            ],
+            "negative_runs": [],
+            "interpretation": "additional"
+          }
+        }
+      }
+    ],
+    "speed_additional_seeds": [
+      2087901246,
+      1309793742,
+      1423741533
+    ],
+    "servo_front_lift_additional_seeds": [
+      2087901246,
+      1309793742,
+      1423741533
+    ],
+    "speed_additional_all_three": true,
+    "servo_front_lift_additional_all_three": true,
+    "counts": {
+      "packets": 24,
+      "beams_per_packet": 520,
+      "scene_rays": 12480,
+      "self_rays": 12480,
+      "ray_queries": 24960,
+      "native_decisions": 0,
+      "actor_forwards": 0,
+      "servo_updates": 0,
+      "physics_substeps": 0,
+      "world_updates": 0,
+      "policy_updates": 0
+    },
+    "scene": {
+      "mujoco_version": "3.3.0",
+      "removed": "platform111",
+      "ngeom": [
+        44,
+        43
+      ],
+      "heightfield_sha256": [
+        "8e1ae06ceec67c7fcdbe580084d38fe454892a4c5285789b45c784b8893f61fb",
+        "8e1ae06ceec67c7fcdbe580084d38fe454892a4c5285789b45c784b8893f61fb"
+      ]
+    }
+  },
+  "files": {
+    "paired_lidar/ray_counts.npy": "a0a487de41dd7d5a83e5cfab7b9417d5182f884e1729a01d5f1b1f207d934660",
+    "paired_lidar/ray_returns.npy": "871eaf6ed4e531d811afa6008d4d6b28603e9046955733df081eed58dc62bfd0",
+    "paired_lidar/scene.json": "5d72fcff1e6a4fbb6e87ae3989b18fa36d3df52d166ca1c9158975ce5ee9895c",
+    "paired_lidar/seed_1309793742.npz": "8248091ae6b2fa86410da04c46bd9c5953193a73ea08507b2cf497d97e03e598",
+    "paired_lidar/seed_1423741533.npz": "d4be565465874e3b0304bf6eb4bf5d953a19667e992519284a0d205b6f22cb81",
+    "paired_lidar/seed_2087901246.npz": "9244e27b32ff8bea49cffc44564e530240c927361d207a01184e8ea9de1d7ef6",
+    "paired_lidar/with_platform.xml": "b63e7d96124c02dae285f0fada6f32160882b5578b926a86844efbecb55c10c5",
+    "paired_lidar/without_platform.xml": "60d5406386685c42ac085acb5325d41d74e34f9e77dda5a05340bf6577376b05"
+  },
+  "completed_at_unix_ns": 1796134472078791122
+}

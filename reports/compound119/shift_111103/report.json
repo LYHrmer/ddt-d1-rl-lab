@@ -1,0 +1,129 @@
+{
+  "stage": "shift_111103",
+  "attempt": 1,
+  "unit": "d1-compound119-shift-111103-01",
+  "registration_sha256": "07d9bd6203b6787e2bf25f385a81e6fbfbef03b877508ed692b69a9c6b5aeb92",
+  "sources_sha256": {
+    "tools119/run.py": "99f4a9b6dbcc1a1b8e417c99ce79dd59c6d104b5b6480904a18a326d07d2d300",
+    "tools119/course.py": "19ad21be07db09a976bf353433fb50039a4e5845a97f4258cfc324bcee4cbf7f",
+    "tools119/native.py": "bb6f066f5e515c0d8fd3b62964319c1e34cbc0ba3dd7f2faa05d03334c61c564"
+  },
+  "reserved_at_unix_ns": 1796134533442109360,
+  "status": "COMPLETE",
+  "result": {
+    "status": "COMPLETE",
+    "seed": 111103,
+    "layout": "development",
+    "arm": "both",
+    "gain": 0.97792348,
+    "step_start_m": 5.04,
+    "step_end_m": 5.8,
+    "geometry": {
+      "platform_bounds_m": [
+        5.04,
+        5.8
+      ],
+      "platform_height_m": 0.03,
+      "platform_center_m": [
+        5.42,
+        0.0,
+        0.015
+      ],
+      "platform_half_size_m": [
+        0.3799999999999999,
+        1.4,
+        0.015
+      ],
+      "heightfield_sha256": "8e1ae06ceec67c7fcdbe580084d38fe454892a4c5285789b45c784b8893f61fb"
+    },
+    "parking": true,
+    "nominal_base_height_m": 0.437849968809778,
+    "actor_sha256": "698ca9339eb1eda8812d552bbace2977959a7f3f4f41c58c9dd84f3fce5d9850",
+    "actuator_config_sha256": "cedf96cedd405b61c7933d0128cdb6954668501115fbce48c2ae2d65f448c6fe",
+    "mujoco_version": "3.3.0",
+    "reference_sha256": "6d2f943115c1ebc6f6942ffc6731ee00cf366575e7839dbb56ee054f0b20067a",
+    "trace_sha256": "0cc6ff22caca999c9242b1000667681b9c5cb0a5d213cbde218c36f97208a919",
+    "counts": {
+      "decisions": 600,
+      "servo": 3000,
+      "physics": 6000,
+      "packets": 72,
+      "ray_queries": 74880
+    },
+    "motion": {
+      "passed": false,
+      "failed": [
+        "forward_speed"
+      ],
+      "ticks": 600,
+      "gate_times_s": [
+        4.404974980994707,
+        5.065922191830697,
+        5.741845850770455,
+        6.40562079906887
+      ],
+      "speed_m_s": 1.499515792799259,
+      "sections_m_s": [
+        1.5129801345786211,
+        1.4794570167414802,
+        1.5065347111449399
+      ],
+      "max_lane_y_m": 0.5645735299253756,
+      "exit_contact": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "step_top_contact": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "stop_tail_max_m_s": 0.012116077702050696
+    },
+    "lidar": {
+      "first_front_extent_tick": 280,
+      "first_loaded_platform_touch_tick": 281,
+      "window_start_tick": 255,
+      "end_tick_exclusive": 280,
+      "speed_valid_ticks": 25,
+      "lift_valid_ticks": 25,
+      "speed_tick": 269,
+      "speed_capture_tick": 267,
+      "speed_reduction_m_s": 0.04441666603088379,
+      "speed_active": true,
+      "lift_servo_tick": 279,
+      "lift_issue_tick": 278,
+      "lift_capture_tick": 275,
+      "front_wheel": "FL",
+      "front_lift_m": 0.011847327477680358,
+      "lift_active": true,
+      "measured_front_relative_z_change_m": [
+        0.01499932276983218,
+        0.01049784588792968
+      ],
+      "passed": true
+    },
+    "stop": {
+      "peak_m_s": 0.012116077702050696,
+      "peak_tick": 584,
+      "peak_world_vxy_m_s": [
+        -0.01189593507930572,
+        -0.002299144943467836
+      ],
+      "peak_forward_m_s": -0.012062548460987789,
+      "mean_forward_m_s": -0.0109010450024041,
+      "forward_displacement_mm": -5.446598981556563,
+      "endpoints_above_limit": 0
+    },
+    "first_failed_section": null,
+    "driving_pass": false,
+    "gate_pass": false
+  },
+  "files": {
+    "trace.npz": "0cc6ff22caca999c9242b1000667681b9c5cb0a5d213cbde218c36f97208a919"
+  },
+  "completed_at_unix_ns": 1796134538326277931
+}

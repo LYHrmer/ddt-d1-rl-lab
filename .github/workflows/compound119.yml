@@ -1,0 +1,37 @@
+name: D1 shifted step and lidar attribution
+on:
+  push:
+    paths: &study_paths
+      - 'tools119/**'
+      - 'tools118/**'
+      - 'tools117/**'
+      - 'tools116/**'
+      - 'tools111/**'
+      - 'reports/compound119/**'
+      - 'reports/compound118/**'
+      - 'reports/compound117/**'
+      - 'docs/experiments119/**'
+      - 'docs/compound119*.md'
+      - 'docs/assets/compound119.mp4'
+      - 'tests/test_step_geometry119.py'
+      - '.github/workflows/compound119.yml'
+  pull_request:
+    paths: *study_paths
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m pip install --quiet numpy==2.2.6
+      - run: python -B -m unittest discover -s tests -p 'test_step_geometry119.py'
+      - name: Recompute both point-cloud responses and all paired course and parking scores
+        run: python -B -m tools119.archive
