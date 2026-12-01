@@ -1,0 +1,115 @@
+{
+  "parent_commit": "9a9683f8232beb0c93a2370b62ab7ca64a963a26",
+  "controller_commit": "621ba6dcc7cd633ffb11485708efb6b1202d9c28",
+  "supervisor_sha256": "236ef8f29a315435d4960cb95bc121851901e31e2a12475ee78035681628267d",
+  "sources_sha256": {
+    "docs/compound119_proposal.md": "1e2f1fd948a42c0c6d933638e79c74922ee5c6ef6eacd6e51ab817778b896dd4",
+    "docs/experiments118/registration.json": "c24c3ed1e6b9eb57e0f8707b491252c800037766f5a113abb69e87807a964207",
+    "reports/compound117/results.json": "c81d66268f81c0e0decb8db1fe567be228f70d189b97c242edab2b51c94b3703",
+    "reports/compound118/results.json": "9dc5c37bf7966ceeb24c5453bb9a44eaa9a6431136dcb436548526a743ea7f51",
+    "tools111/control.py": "b59d47d451ad0d26a26222db0dba6cd4a3882d5775bfb18d674faf4f2b45cddd",
+    "tools111/sensing.py": "8dc0b4393d06b841a0f41699c4341ee301024067ac111b48258ad4b397c1fb82",
+    "tools111/course.py": "0674eb89ee8fba9f254aadb7eaf48255801405eef5461a9bddc350b849e60991",
+    "tools111/native.py": "8766311dfccb50e4587015dbec4a40c0d98057cd9b96dc796eaf79e39443f1b2",
+    "tools114/control.py": "dfe4d1365fec94f3809479418861d2cdfe80dc1e2629db5cad6b25b08f1890ef",
+    "tools116/score.py": "8d03f4c0deae4001b89fcf8ed51751dfde0433dc4d58468b98e8f214be374756",
+    "tools117/native.py": "42b4f54fdb384e5ef3a23e2139b226124c0f38fff470b0e66220f23f11e95c44",
+    "tools118/score.py": "8a712f4a2fe88953b9b516cd4cb77aaa4ef7bb7bc3115cba3fc967fcf7e52ab5",
+    "docs/experiments100/pointcloud_density.json": "d7a65f1184c5f205d1e87c50b9f91d51f272548d9aa41ba7b498f2d0589cf5ca"
+  },
+  "reference_sha256": {
+    "reports/compound117/parking_111101/report.json": "8fb1cdec5ae573dbc7bb1b1ac7582fd97580b4ec314807fe92dab326f9fdddbd",
+    "reports/compound117/parking_111101/trace.npz": "4104d5c1d163c050a93f5d5c98dd801cb35b42cc44ed7aa1707d6871cab48b7b",
+    "reports/compound117/parking_111101/guard.json": "eff7f08d787101925f4b3bbef912073556d1a580ec7d501e4a48fda619628568",
+    "reports/compound117/parking_111103/report.json": "f1d1ece3ea1e32839fb73c2cf063a278bb700280ac25b02e1e1026c52a213b10",
+    "reports/compound117/parking_111103/trace.npz": "6d2f943115c1ebc6f6942ffc6731ee00cf366575e7839dbb56ee054f0b20067a",
+    "reports/compound117/parking_111103/guard.json": "eaed7be77f6901257477caa8aac1d6acb170533056f5fb362984404a6f21ed69",
+    "reports/compound117/parking_111107/report.json": "0fb787770465c8f57aa5eab3f9791c4126188f0cc14f6d4d1d39ea8f8df12f4d",
+    "reports/compound117/parking_111107/trace.npz": "fd8e6f1432ee8ac187949738ee5bf35420ae21e2033dc1bb78678ce972cdc96b",
+    "reports/compound117/parking_111107/guard.json": "f0a09fbcf1e7e365e42ebf280e629f16505d4c5b0689173c8e49ed97e4e7b390",
+    "reports/compound118/blind_2087901246/report.json": "9c0246b02f0a78b69a9d20616f4e54e98401715126635164aedb614941f52bb0",
+    "reports/compound118/blind_2087901246/trace.npz": "1517b10b087b9108fdcba3e05f6743f5ea5f9ff65f1a8a9678a9f96f693703a3",
+    "reports/compound118/blind_2087901246/guard.json": "f1e6a93b81e865fbbac09482f69ab382ae80ef6d85f4546e80a59a877d351dab",
+    "reports/compound118/blind_1309793742/report.json": "9aa644cb15a134e761a318bc31baf1c21956a0deb37743afb71181f45d97499a",
+    "reports/compound118/blind_1309793742/trace.npz": "015178b965255369818d9b8e24017e4701c37b4a24d9e6f2f4ea3a974b1255e7",
+    "reports/compound118/blind_1309793742/guard.json": "75f9307226bcf4695072c79dcb5ff8a027ba9bfbf7d72f4ca490d7ac76bba231",
+    "reports/compound118/blind_1423741533/report.json": "b1d3f5dea31c6bd0e9a7e7c01f42d42ebd78980de3eaa1ca62e26c0e9fd0d4b3",
+    "reports/compound118/blind_1423741533/trace.npz": "d2edb28d96ac23cfcf54c336a15a62785e46d343e513d4eb19316b4bd36105e7",
+    "reports/compound118/blind_1423741533/guard.json": "621b6e172ab39c1393a7b70709ff16a691ac3f290b420df7c75961610fef0609"
+  },
+  "thresholds": {
+    "three_metre_m_s": [
+      1.5,
+      1.575
+    ],
+    "each_metre_m_s": [
+      1.425,
+      1.575
+    ],
+    "stop_tail_peak_m_s": 0.05,
+    "stop_endpoints_inclusive": [
+      575,
+      600
+    ],
+    "all_course_gates_required": true,
+    "pre_edge_delivered_lidar_speed_drop_m_s": 0.02,
+    "pre_edge_applied_front_lift_m": 0.005,
+    "edge_window_decision_intervals": 25,
+    "all_development": 3
+  },
+  "bounds": {
+    "nice": 10,
+    "single_cpu": true,
+    "environment_count": 1,
+    "memory_high_gib": 2,
+    "memory_max_gib": 3,
+    "swap_gib": 0,
+    "startup_gib": 4,
+    "reserve_gib": 2
+  },
+  "paired_lidar": {
+    "seeds": [
+      2087901246,
+      1309793742,
+      1423741533
+    ],
+    "capture_ticks": [
+      250,
+      259,
+      267,
+      275
+    ],
+    "effect_start_tick": 261,
+    "speed_floor_m_s": 2e-07,
+    "lift_floor_m": 1e-08,
+    "packets": 24,
+    "ray_queries": 24960
+  },
+  "moving_step": {
+    "seeds": [
+      111101,
+      111103,
+      111107
+    ],
+    "comparison": "paired development",
+    "old_start_m": 5.12,
+    "new_start_m": 5.04,
+    "width_m": 0.76,
+    "height_m": 0.03,
+    "old_layout": "development",
+    "budget": {
+      "episodes": 3,
+      "episode_ticks": 600,
+      "episode_seconds": 12,
+      "decisions": 1800,
+      "servo": 9000,
+      "physics": 18000,
+      "packets": 216,
+      "ray_queries": 224640,
+      "world_updates": 0,
+      "policy_updates": 0
+    }
+  },
+  "video_seed": 111101,
+  "video_max_bytes": 5000000
+}
