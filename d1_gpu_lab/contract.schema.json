@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One D1 v2 deployable sensor and command sample",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["gyro_body_rad_s", "imu_quat_wxyz", "command_vx_vy_wz", "joint_q_rad", "joint_dq_rad_s", "last_clipped_action"],
+  "properties": {
+    "gyro_body_rad_s": {"$ref": "#/$defs/vec3"},
+    "imu_quat_wxyz": {"$ref": "#/$defs/vec4"},
+    "command_vx_vy_wz": {"type": "array", "minItems": 3, "maxItems": 3, "prefixItems": [
+      {"type": "number", "minimum": -1.0, "maximum": 2.0},
+      {"type": "number", "minimum": -0.5, "maximum": 0.5},
+      {"type": "number", "minimum": -1.5, "maximum": 1.5}]},
+    "joint_q_rad": {"$ref": "#/$defs/vec16"},
+    "joint_dq_rad_s": {"$ref": "#/$defs/vec16"},
+    "last_clipped_action": {"type":"array", "minItems":16, "maxItems":16, "items":{"type":"number", "minimum":-1, "maximum":1}},
+    "wheelpath_ray_ranges_m": {"$ref": "#/$defs/vec4", "description": "Left near, left far, right near, right far. Negative ranges or ranges at/above 1.5 m are invalid."}
+  },
+  "$defs": {
+    "vec3": {"type":"array", "minItems":3, "maxItems":3, "items":{"type":"number"}},
+    "vec4": {"type":"array", "minItems":4, "maxItems":4, "items":{"type":"number"}},
+    "vec16": {"type":"array", "minItems":16, "maxItems":16, "items":{"type":"number"}}
+  },
+  "x-d1-contract": {
+    "version": "d1_gpu_v2",
+    "joint_order": ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_foot_joint", "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint", "FR_foot_joint", "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint", "RL_foot_joint", "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint", "RR_foot_joint"],
+    "wheel_indices": [3, 7, 11, 15],
+    "default_joint_q_per_leg": [0, 0.8, -1.5, 0],
+    "kp_per_leg": [60, 60, 60, 0],
+    "kd_per_leg": [1.5, 1.5, 1.5, 0.5],
+    "torque_limit_nm_per_leg": [80, 80, 80, 12],
+    "action_scale_per_leg": [0.25, 0.25, 0.25, 20],
+    "action_scaling": "Clip each policy output to [-1,1]. The 12 leg actions offset the default joint positions in radians. Four wheel actions set forward wheel angular velocities in rad/s.",
+    "clock_hz": {"policy":50, "servo":250, "physics":500},
+    "default_action_delay_ticks": 1,
+    "action_delay_range_ticks": [0, 2],
+    "command_min": [-1.0, -0.5, -1.5],
+    "command_max": [2.0, 0.5, 1.5],
+    "command_scale": [2.0, 2.0, 0.25],
+    "actor_frame": [
+      {"slice":[0,3], "name":"filtered_gyro_body", "units":"rad/s", "scale":0.25, "source":"IMU; filter = 0.97 current + 0.03 previous filtered, initialized at zero"},
+      {"slice":[3,6], "name":"projected_gravity", "units":"unit vector", "scale":1, "source":"IMU orientation wxyz; transpose body-to-world rotation times world [0,0,-1]"},
+      {"slice":[6,9], "name":"command_vx_vy_wz", "units":"m/s, m/s, rad/s", "scale":[2,2,0.25], "source":"remote command, clip to per-axis min/max before scaling"},
+      {"slice":[9,25], "name":"joint_position_offset", "units":"rad", "scale":1, "source":"encoders minus default; overwrite four wheel position offsets with zero"},
+      {"slice":[25,41], "name":"joint_velocity", "units":"rad/s", "scale":0.05, "source":"16 joint encoders"},
+      {"slice":[41,57], "name":"last_clipped_action", "units":"normalized", "scale":1, "source":"previous issued clipped action before actuation FIFO, zeros at reset"}
+    ],
+    "actor_layout": {
+      "current_frame":[0,57], "previous_ten_frames_oldest_to_newest":[57,627],
+      "history_reset":"Fill all ten historical frames with the first current frame.",
+      "blind_dim":627, "perceptive_dim":635,
+      "perceptive_append":[
+        {"slice":[627,631], "name":"delayed_ray_height_proxy", "units":"m", "scale":1, "source":"fixed sensor calibration minus measured range projected on body-down axis"},
+        {"slice":[631,635], "name":"delayed_ray_valid", "units":"binary", "scale":1, "source":"same delayed ray packet; missing returns zero-fill the corresponding height"}]
+    },
+    "rays": {
+      "order":["left_near","left_far","right_near","right_far"],
+      "down_angles_from_forward_deg":[55,37,55,37], "max_range_m":1.5,
+      "nominal_sensor_to_flat_ground_m":0.489374, "default_delay_ticks":2,
+      "source_clock_hz":50, "height_proxy":"0.489374 - range_m * sin(down_angle); local body-down displacement",
+      "reset":"Zero payload and validity until a complete delayed packet arrives."
+    },
+    "critic_suffix_relative_to_actor_end": [
+      {"slice":[0,3], "name":"true_linear_velocity_body", "units":"m/s", "scale":1},
+      {"slice":[3,7], "name":"wheel_ground_contacts", "units":"binary", "scale":1},
+      {"slice":[7,11], "name":"wheel_ground_clearance", "units":"m", "scale":1},
+      {"slice":[11,12], "name":"ground_friction_coefficient", "units":"dimensionless", "scale":1},
+      {"slice":[12,13], "name":"base_mass", "units":"kg", "scale":"1 / nominal base mass (22.6528 kg)"},
+      {"slice":[13,16], "name":"base_center_of_mass_offset", "units":"m", "scale":1},
+      {"slice":[16,18], "name":"kp_and_kd_gain_factors", "units":"dimensionless", "scale":1},
+      {"slice":[18,19], "name":"action_latency", "units":"policy ticks", "scale":0.5},
+      {"slice":[19,23], "name":"absolute_local_ground_elevations", "units":"m", "scale":1}
+    ],
+    "critic_width": {"blind":650, "perceptive":658}
+  }
+}
