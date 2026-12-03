@@ -131,15 +131,24 @@ def test_ppo_rollout_and_network_configuration():
     assert cfg["actor"]["distribution_cfg"]["init_std"] == .8
     assert ppo["num_learning_epochs"] == 5 and ppo["learning_rate"] == .0005
     assert ppo["entropy_coef"] == .005
-    assert ppo["schedule"] == "adaptive" and ppo["desired_kl"] == .01
+    assert ppo["schedule"] == "adaptive" and ppo["desired_kl"] == .015
+    assert cfg["actor"]["obs_normalization"] is False
+    assert cfg["critic"]["obs_normalization"] is True
 
 
-@pytest.mark.parametrize("hidden_dims, init_std", [([128, 64], .4), ([256, 128, 64], .4), ([256, 128, 64], .8)])
-def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden_dims, init_std):
+@pytest.mark.parametrize("hidden_dims, init_std, normalize", [
+    ([128, 64], .4, True),
+    ([256, 128, 64], .4, True),
+    ([256, 128, 64], .8, True),
+    ([256, 128, 64], .8, False),
+])
+def test_export_accepts_archived_and_current_checkpoints(tmp_path, hidden_dims, init_std, normalize):
     from rsl_rl.models import MLPModel
     from tensordict import TensorDict
 
-    options = {**actor_options(), "hidden_dims": hidden_dims}
+    from d1_gpu_lab.export_onnx import export
+
+    options = {**actor_options(), "hidden_dims": hidden_dims, "obs_normalization": normalize}
     options["distribution_cfg"]["init_std"] = init_std
     obs = TensorDict({"actor": torch.zeros(1, 635)}, batch_size=[1])
     model = MLPModel(obs, {"actor": ["actor"]}, "actor", 16, **deepcopy(options)).eval()
@@ -149,7 +158,10 @@ def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden
                 "actor_state_dict": model.state_dict()}, ckpt)
     restored, meta = checkpoint_actor(ckpt)
     assert meta["actor_options"] == options
+    assert any(name.startswith("obs_normalizer.") for name in restored.state_dict()) is normalize
     torch.testing.assert_close(restored(obs, stochastic_output=False), model(obs, stochastic_output=False))
+    report = export(ckpt, tmp_path/"actor.onnx")
+    assert report["samples"] == 64 and report["max_abs_error"] < 1e-5
 
 
 def test_checkpoint_round_trip_refuses_to_overwrite(tmp_path):

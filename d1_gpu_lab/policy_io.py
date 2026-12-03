@@ -36,7 +36,7 @@ def actor_options():
     return {
         "hidden_dims": [256, 128, 64],
         "activation": "elu",
-        "obs_normalization": True,
+        "obs_normalization": False,
         "distribution_cfg": {
             "class_name": "rsl_rl.modules:GaussianDistribution",
             "init_std": 0.80,
@@ -46,7 +46,7 @@ def actor_options():
 
 
 def checkpoint_actor(checkpoint: Path):
-    """Restore just the actor from the official PPO state dict, including its mean and variance."""
+    """Restore the actor with the observation preprocessing declared by its checkpoint."""
     import torch
     from rsl_rl.models import MLPModel
     from tensordict import TensorDict
@@ -60,9 +60,10 @@ def checkpoint_actor(checkpoint: Path):
     width = actor_width(meta["enable_perception"])
     options = meta["actor_options"]
     current = actor_options()
-    old_std = {**current, "distribution_cfg": {**current["distribution_cfg"], "init_std": 0.40}}
+    normalized = {**current, "obs_normalization": True}
+    old_std = {**normalized, "distribution_cfg": {**normalized["distribution_cfg"], "init_std": 0.40}}
     old_widths = {**old_std, "hidden_dims": [128, 64]}
-    if width != meta["actor_width"] or options not in (current, old_std, old_widths):
+    if width != meta["actor_width"] or options not in (current, normalized, old_std, old_widths):
         raise ValueError("checkpoint actor architecture differs from its declared deployment contract")
     inputs = TensorDict({"actor": torch.zeros(1, width)}, batch_size=[1])
     # RSL-RL consumes distribution_cfg["class_name"] during construction.

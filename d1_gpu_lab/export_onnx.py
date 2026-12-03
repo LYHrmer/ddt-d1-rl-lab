@@ -76,11 +76,13 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     act, = session.get_outputs()
     if (obs.name, obs.shape, act.name, act.shape) != ("actor_obs", [1, width], "nn_output", [1, 16]):
         raise ValueError("unexpected names or shapes in deployed graph")
-    # Draw independent observation probes from the checkpoint's sensor scale.
-    # The unit-variance floor exercises constant/rare channels as well as typical observations.
+    # Current actors consume the fixed-scale contract directly. For legacy actors,
+    # sample around the saved statistics and still vary constant or rare channels.
     g = torch.Generator().manual_seed(31415926)
-    s = reference.obs_normalizer
-    tests = s.mean + torch.randn((64, width), generator=g)*s.std.clamp_min(.1)
+    tests = torch.randn((64, width), generator=g)
+    if reference.obs_normalization:
+        normalizer = reference.obs_normalizer
+        tests = normalizer.mean + tests*normalizer.std.clamp_min(.1)
     prediction, expected = [], []
     with torch.inference_mode():
         for value in tests.split(1):

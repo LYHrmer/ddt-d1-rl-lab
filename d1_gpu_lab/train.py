@@ -63,7 +63,7 @@ def qualify(args):
 def build_ppo():
     return {
         "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 5, "num_mini_batches": 4,
-                      "learning_rate": .0005, "schedule": "adaptive", "desired_kl": .01, "gamma": .99, "lam": .95,
+                      "learning_rate": .0005, "schedule": "adaptive", "desired_kl": .015, "gamma": .99, "lam": .95,
                       "entropy_coef": .005, "clip_param": .2, "value_loss_coef": 1.},
         "actor": {"class_name": "rsl_rl.models:MLPModel", **actor_options()},
         "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [512, 256, 128],
