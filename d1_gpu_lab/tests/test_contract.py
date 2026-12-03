@@ -218,7 +218,7 @@ class D1ContractTests(unittest.TestCase):
         self.assertTrue(torch.isfinite(obs["actor"]).all() and torch.isfinite(obs["critic"]).all())
         self.assertTrue(all(torch.isfinite(v).all() for v in extras["reward_terms"].values()))
         self.assertLess(extras["reward_terms"]["nonwheel_contact"][3].item(), 0.)
-        self.assertEqual(extras["reward_terms"]["failure_termination"].tolist(), [0., 0., 0., -5., 0.])
+        self.assertEqual(extras["reward_terms"]["failure_termination"].tolist(), [0., 0., 0., -2., 0.])
         _, _, _, next_extras = env.step(torch.zeros(5,16))
         self.assertFalse(next_extras["reward_terms"]["failure_termination"].any())
         self.assertGreaterEqual(len(env.physics.parameter_updates), 2)

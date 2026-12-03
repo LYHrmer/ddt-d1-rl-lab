@@ -2,6 +2,7 @@
 import argparse
 import fcntl
 import json
+import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -81,6 +82,13 @@ def complete(smoke):
     export, native = load(smoke/"actor.verification.json"), load(smoke/"native_eval.json")
     cfg, bench = load(smoke/"config.json"), load(READY/"bench.json")
     records = [json.loads(line) for line in (smoke/"iterations.jsonl").read_text().splitlines()]
+    for row in records:
+        rate = row["learning_rate"]
+        if not math.isfinite(rate) or rate <= 1e-5 + 1e-12:
+            raise ValueError(f"PPO iteration {row['iteration']} reached the adaptive learning-rate floor")
+        for metric in ("mean_curriculum_level", "mean_episode_length"):
+            if not math.isfinite(row[metric]) or row[metric] < 0.:
+                raise ValueError(f"Invalid {metric} in PPO iteration {row['iteration']}")
     physics = [json.loads(line) for line in (smoke/"physics.jsonl").read_text().splitlines()]
     attempt = smoke.name.removeprefix("smoke-")
     guards = [smoke.parent/"guards"/f"{stage}-{attempt}"/"report.json" for stage in ("smoke", "export", "native")]

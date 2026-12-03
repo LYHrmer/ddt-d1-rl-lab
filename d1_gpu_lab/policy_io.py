@@ -4,8 +4,6 @@ from __future__ import annotations
 from copy import deepcopy
 import hashlib
 import json
-from mmap import PAGESIZE
-import os
 from pathlib import Path
 
 
@@ -27,39 +25,11 @@ def write_json(path: Path, data: dict):
         stream.write("\n")
 
 
-class _CheckpointWriter:
-    """Write an ordinary PyTorch checkpoint with bounded dirty page cache."""
-
-    BLOCK_BYTES = 1 << 20
-
-    def __init__(self, stream):
-        self.stream = stream
-        self.released_bytes = 0
-
-    def write(self, data):
-        view = memoryview(data).cast("B")
-        for offset in range(0, len(view), self.BLOCK_BYTES):
-            self.stream.write(view[offset:offset+self.BLOCK_BYTES])
-            if self.stream.tell()-self.released_bytes >= self.BLOCK_BYTES:
-                self.flush()
-        return len(view)
-
-    def flush(self):
-        self.stream.flush()
-        fd = self.stream.fileno()
-        os.fdatasync(fd)
-        end = self.stream.tell()
-        pages = end - end % PAGESIZE
-        if pages > self.released_bytes:
-            os.posix_fadvise(fd, self.released_bytes, pages-self.released_bytes, os.POSIX_FADV_DONTNEED)
-            self.released_bytes = pages
-
-
 def write_checkpoint(path: Path, state: dict):
     import torch
 
     with path.open("xb") as stream:
-        torch.save(state, _CheckpointWriter(stream))
+        torch.save(state, stream)
 
 
 def actor_options():
@@ -69,7 +39,7 @@ def actor_options():
         "obs_normalization": True,
         "distribution_cfg": {
             "class_name": "rsl_rl.modules:GaussianDistribution",
-            "init_std": 0.40,
+            "init_std": 0.80,
             "std_type": "log",
         },
     }
@@ -90,8 +60,9 @@ def checkpoint_actor(checkpoint: Path):
     width = actor_width(meta["enable_perception"])
     options = meta["actor_options"]
     current = actor_options()
-    archived = {**current, "hidden_dims": [128, 64]}
-    if width != meta["actor_width"] or options not in (current, archived):
+    old_std = {**current, "distribution_cfg": {**current["distribution_cfg"], "init_std": 0.40}}
+    old_widths = {**old_std, "hidden_dims": [128, 64]}
+    if width != meta["actor_width"] or options not in (current, old_std, old_widths):
         raise ValueError("checkpoint actor architecture differs from its declared deployment contract")
     inputs = TensorDict({"actor": torch.zeros(1, width)}, batch_size=[1])
     # RSL-RL consumes distribution_cfg["class_name"] during construction.

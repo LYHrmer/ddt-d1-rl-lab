@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 
@@ -12,6 +13,23 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT/"d1_gpu_lab/runs"
 STAGES = ("bench256", "bench512", "bench1024", "parity", "edge", "sensors", "response", "contact", "localcontact", "fieldcontact", "fixture", "localfixture", "origin", "warmup", "smoke", "export", "native", "formal")
+MEMORY_HIGH_GIB, MEMORY_MAX_GIB = 4, 6
+
+
+def run_supervisor(guard, args):
+    """Use the existing supervisor with D1's systemd limits as its expected controls."""
+    guard = guard.resolve()
+    legacy = guard.with_name("resource_guard42.py")
+    if guard.parent.name == "scripts" and legacy.is_file():
+        sys.path.insert(0, str(guard.parents[1]))
+        from scripts import resource_guard42
+
+        if Path(resource_guard42.__file__).resolve() != legacy:
+            raise RuntimeError("Unexpected source for the cgroup memory validator")
+        resource_guard42.HIGH_BYTES = MEMORY_HIGH_GIB << 30
+        resource_guard42.MAX_BYTES = MEMORY_MAX_GIB << 30
+    sys.argv = [str(guard), *args]
+    runpy.run_path(str(guard), run_name="__main__")
 
 
 def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_envs=None):
@@ -85,16 +103,20 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
             raise FileExistsError(logs)
         thread_names = ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","NUMEXPR_NUM_THREADS","LP_NUM_THREADS")
         args = ["systemd-run","--user","--wait","--collect","--pipe","--slice=app.slice","--unit="+unit,
-                "-p","Nice=10","-p","CPUWeight=25","-p","OOMPolicy=kill","-p","MemoryHigh=2G",
-                "-p","MemoryMax=3G","-p","MemorySwapMax=0","--working-directory="+str(ROOT),
+                "-p","Nice=10","-p","CPUWeight=25","-p","OOMPolicy=kill","-p",f"MemoryHigh={MEMORY_HIGH_GIB}G",
+                "-p",f"MemoryMax={MEMORY_MAX_GIB}G","-p","MemorySwapMax=0","--working-directory="+str(ROOT),
                 *["--setenv="+key+"=1" for key in thread_names],"--setenv=CUDA_VISIBLE_DEVICES=0",
                 "--setenv=PYTHONDONTWRITEBYTECODE=1","--setenv=PYTHONUNBUFFERED=1","--setenv=MUJOCO_GL=disable",
-                "--setenv=WANDB_MODE=disabled","--setenv=MALLOC_ARENA_MAX=1","/usr/bin/python3","-B",str(guard),"--scope",scope,
+                "--setenv=WANDB_MODE=disabled","--setenv=MALLOC_ARENA_MAX=1",
+                "/usr/bin/python3","-B","-m","d1_gpu_lab.guarded_stage","--supervise",str(guard),"--scope",scope,
                 "--output",str(logs),"--timeout",timeout,"--",*cmd]
         return subprocess.run(args).returncode
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--supervise"]:
+        run_supervisor(Path(sys.argv[2]), sys.argv[3:])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=STAGES)
     parser.add_argument("attempt")

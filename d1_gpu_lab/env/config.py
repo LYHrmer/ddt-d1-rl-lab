@@ -33,7 +33,7 @@ class RewardCfg:
     torque: float = -.06
     action_rate: float = -.08
     nonwheel_contact: float = -10.
-    failure_termination: float = -5.
+    failure_termination: float = -2.
     terminate_on_nonwheel: bool = True
     nominal_base_height_m: float = .452374
     minimum_base_height_m: float = .25

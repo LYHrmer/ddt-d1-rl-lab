@@ -128,16 +128,19 @@ def test_ppo_rollout_and_network_configuration():
     assert cfg["actor"]["hidden_dims"] == [256, 128, 64]
     assert cfg["critic"]["hidden_dims"] == [512, 256, 128]
     ppo = cfg["algorithm"]
-    assert ppo["num_learning_epochs"] == 5 and ppo["learning_rate"] == .001
+    assert cfg["actor"]["distribution_cfg"]["init_std"] == .8
+    assert ppo["num_learning_epochs"] == 5 and ppo["learning_rate"] == .0005
+    assert ppo["entropy_coef"] == .005
     assert ppo["schedule"] == "adaptive" and ppo["desired_kl"] == .01
 
 
-@pytest.mark.parametrize("hidden_dims", [[128, 64], [256, 128, 64]])
-def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden_dims):
+@pytest.mark.parametrize("hidden_dims, init_std", [([128, 64], .4), ([256, 128, 64], .4), ([256, 128, 64], .8)])
+def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden_dims, init_std):
     from rsl_rl.models import MLPModel
     from tensordict import TensorDict
 
     options = {**actor_options(), "hidden_dims": hidden_dims}
+    options["distribution_cfg"]["init_std"] = init_std
     obs = TensorDict({"actor": torch.zeros(1, 635)}, batch_size=[1])
     model = MLPModel(obs, {"actor": ["actor"]}, "actor", 16, **deepcopy(options)).eval()
     ckpt = tmp_path/"checkpoint.pt"
@@ -149,7 +152,7 @@ def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden
     torch.testing.assert_close(restored(obs, stochastic_output=False), model(obs, stochastic_output=False))
 
 
-def test_checkpoint_cache_bounding_preserves_torch_format(tmp_path):
+def test_checkpoint_round_trip_refuses_to_overwrite(tmp_path):
     path = tmp_path/"checkpoint.pt"
     src = {"iter": 5, "optimizer_state_dict": {"state": {0: {"exp_avg": torch.arange(540_000).float()}}}}
     write_checkpoint(path, src)

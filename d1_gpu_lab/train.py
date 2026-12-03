@@ -5,7 +5,6 @@ import argparse
 from dataclasses import asdict
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -64,8 +63,8 @@ def qualify(args):
 def build_ppo():
     return {
         "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 5, "num_mini_batches": 4,
-                      "learning_rate": .001, "schedule": "adaptive", "desired_kl": .01, "gamma": .99, "lam": .95,
-                      "entropy_coef": .01, "clip_param": .2, "value_loss_coef": 1.},
+                      "learning_rate": .0005, "schedule": "adaptive", "desired_kl": .01, "gamma": .99, "lam": .95,
+                      "entropy_coef": .005, "clip_param": .2, "value_loss_coef": 1.},
         "actor": {"class_name": "rsl_rl.models:MLPModel", **actor_options()},
         "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [512, 256, 128],
                    "activation": "elu", "obs_normalization": True},
@@ -108,16 +107,6 @@ def record_physics(output, physics, iteration, rollout_ticks, *, problem=None):
     return record
 
 
-def release_host_allocations():
-    import ctypes
-    import gc
-
-    gc.collect()
-    trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
-    if trim is not None:
-        trim(0)
-
-
 def _train_worker(args, output):
     import random
     import numpy as np
@@ -150,8 +139,6 @@ def _train_worker(args, output):
             tuple(obs[key].shape) != (args.num_envs, order[f"{key}_width"]) for key in ("actor", "critic")):
         raise ValueError("invalid asymmetric observation groups at reset")
 
-    # Release the temporary model and graph setup allocations before loading PPO.
-    release_host_allocations()
     from rsl_rl.algorithms import PPO
 
     alg = PPO.construct_algorithm(obs, env, train_cfg, device)
@@ -208,6 +195,8 @@ def _train_worker(args, output):
                        zero_command_fraction=int(zero_steps)/(args.num_envs*ROLLOUT_STEPS),
                        drive_to_zero_transitions=int(drive_to_zero),
                        environment_steps=args.num_envs*ROLLOUT_STEPS*iteration,
+                       mean_curriculum_level=env.course.level.float().mean().item(),
+                       mean_episode_length=env.episode_length_buf.float().mean().item(),
                        elapsed_learning_s=time.monotonic()-started)
             stream.write(json.dumps(row, allow_nan=False)+"\n")
             print(f"PPO {iteration}/{args.iterations} {losses}", flush=True)
@@ -217,7 +206,6 @@ def _train_worker(args, output):
     # Rollout storage and the Warp simulator are finished before checkpoint I/O.
     checkpoint = {**alg.save(), "iter": args.iterations, "infos": info}
     del alg, env, obs, next_obs
-    release_host_allocations()
     final = output/"checkpoint.pt"
     write_checkpoint(final, checkpoint)
     del checkpoint
@@ -306,10 +294,5 @@ if __name__ == "__main__":
         if inputs["implementation"] != implementation_hashes():
             raise ValueError("Training implementation changed after the run was reserved")
         worker(argparse.Namespace(**inputs, formal=inputs["mode"] == "formal"), folder)
-        # The dedicated worker has closed all artifacts. Let process exit release
-        # its CUDA context instead of allocating during interpreter finalization.
-        sys.stdout.flush()
-        sys.stderr.flush()
-        os._exit(0)
     else:
         run(configure())
