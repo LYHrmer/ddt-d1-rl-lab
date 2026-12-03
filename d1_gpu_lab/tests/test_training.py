@@ -11,7 +11,7 @@ import torch
 from d1_gpu_lab import qualification
 from d1_gpu_lab.env import EnvCfg
 from d1_gpu_lab.env.curriculum import Course
-from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, checkpoint_actor, digest
+from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, checkpoint_actor, digest, write_checkpoint
 from d1_gpu_lab.train import build_ppo, record_physics
 
 
@@ -147,6 +147,20 @@ def test_export_loader_accepts_archived_and_current_checkpoints(tmp_path, hidden
     restored, meta = checkpoint_actor(ckpt)
     assert meta["actor_options"] == options
     torch.testing.assert_close(restored(obs, stochastic_output=False), model(obs, stochastic_output=False))
+
+
+def test_checkpoint_cache_bounding_preserves_torch_format(tmp_path):
+    path = tmp_path/"checkpoint.pt"
+    src = {"iter": 5, "optimizer_state_dict": {"state": {0: {"exp_avg": torch.arange(540_000).float()}}}}
+    write_checkpoint(path, src)
+    out = torch.load(path, weights_only=True, mmap=True)
+    assert out["iter"] == 5
+    torch.testing.assert_close(out["optimizer_state_dict"]["state"][0]["exp_avg"],
+                               src["optimizer_state_dict"]["state"][0]["exp_avg"])
+    receipt = digest(path)
+    with pytest.raises(FileExistsError):
+        write_checkpoint(path, {"iter": 6})
+    assert digest(path) == receipt
 
 
 def test_qualification_refresh_preserves_previous_receipt(tmp_path, monkeypatch):

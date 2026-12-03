@@ -4,6 +4,8 @@ from __future__ import annotations
 from copy import deepcopy
 import hashlib
 import json
+from mmap import PAGESIZE
+import os
 from pathlib import Path
 
 
@@ -23,6 +25,41 @@ def write_json(path: Path, data: dict):
     with path.open("x") as stream:
         json.dump(data, stream, indent=2, allow_nan=False, ensure_ascii=False)
         stream.write("\n")
+
+
+class _CheckpointWriter:
+    """Write an ordinary PyTorch checkpoint with bounded dirty page cache."""
+
+    BLOCK_BYTES = 1 << 20
+
+    def __init__(self, stream):
+        self.stream = stream
+        self.released_bytes = 0
+
+    def write(self, data):
+        view = memoryview(data).cast("B")
+        for offset in range(0, len(view), self.BLOCK_BYTES):
+            self.stream.write(view[offset:offset+self.BLOCK_BYTES])
+            if self.stream.tell()-self.released_bytes >= self.BLOCK_BYTES:
+                self.flush()
+        return len(view)
+
+    def flush(self):
+        self.stream.flush()
+        fd = self.stream.fileno()
+        os.fdatasync(fd)
+        end = self.stream.tell()
+        pages = end - end % PAGESIZE
+        if pages > self.released_bytes:
+            os.posix_fadvise(fd, self.released_bytes, pages-self.released_bytes, os.POSIX_FADV_DONTNEED)
+            self.released_bytes = pages
+
+
+def write_checkpoint(path: Path, state: dict):
+    import torch
+
+    with path.open("xb") as stream:
+        torch.save(state, _CheckpointWriter(stream))
 
 
 def actor_options():

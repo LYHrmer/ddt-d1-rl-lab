@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, digest, write_json
+from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, digest, write_checkpoint, write_json
 from d1_gpu_lab.qualification import implementation_hashes
 
 
@@ -212,15 +212,14 @@ def _train_worker(args, output):
             stream.write(json.dumps(row, allow_nan=False)+"\n")
             print(f"PPO {iteration}/{args.iterations} {losses}", flush=True)
             if args.formal and iteration % 100 == 0 and iteration < args.iterations:
-                with (output/f"checkpoint_{iteration:06d}.pt").open("xb") as f:
-                    torch.save({**alg.save(), "iter": iteration, "infos": info}, f)
+                write_checkpoint(output/f"checkpoint_{iteration:06d}.pt",
+                                 {**alg.save(), "iter": iteration, "infos": info})
     # Rollout storage and the Warp simulator are finished before checkpoint I/O.
     checkpoint = {**alg.save(), "iter": args.iterations, "infos": info}
     del alg, env, obs, next_obs
     release_host_allocations()
     final = output/"checkpoint.pt"
-    with final.open("xb") as f:
-        torch.save(checkpoint, f)
+    write_checkpoint(final, checkpoint)
     del checkpoint
     saved = torch.load(final, map_location="cpu", weights_only=True, mmap=True)
     if saved["iter"] != args.iterations or saved["infos"] != info or not saved["optimizer_state_dict"]["state"]:
