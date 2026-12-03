@@ -23,13 +23,17 @@ class RewardCfg:
     lin_tracking: float = 2.
     yaw_tracking: float = .65
     parking_speed: float = -3.
-    parking_displacement: float = -8.
+    parking_wheel_vel: float = -.02
+    parking_yaw: float = -1.
     base_height: float = -15.
     attitude: float = -1.5
+    leg_posture: float = -1.
+    hip_posture_weight: float = 3.
     high_speed_leg_support: float = -1.5
     torque: float = -.06
     action_rate: float = -.08
     nonwheel_contact: float = -10.
+    failure_termination: float = -5.
     terminate_on_nonwheel: bool = True
     nominal_base_height_m: float = .452374
     minimum_base_height_m: float = .25
@@ -41,9 +45,9 @@ class CommandCfg:
     cycle_ticks: int = 500
     zero_ticks: int = 90
     drive_segments: int = 5
-    braking_ticks: int = 6
+    braking_ticks: int = 30
     acceleration_ticks: int = 6
-    initial_level: int = 1
+    initial_level: int = 0
     curriculum: bool = True
     promotion_mae_m_s: float = .40
 

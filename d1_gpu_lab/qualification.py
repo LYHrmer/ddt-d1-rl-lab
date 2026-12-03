@@ -1,27 +1,28 @@
 """Build local readiness receipts from completed measurements, without running training."""
 import argparse
-import hashlib
+import fcntl
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .policy_io import digest as sha, write_json
 
 
 ROOT = Path(__file__).resolve().parent
 READY = ROOT/"runs/ready"
+SMOKE_BOARD_LIMIT_BYTES = 2_000_000_000
 
 
 def load(path):
     return json.loads(path.read_text())
 
 
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def implementation_hashes():
     paths = ["contract.py", "contract.schema.json", "physics.py", "road_contact.py", "assets/__init__.py",
              "assets/terrain_surface.py", "assets/ramp_edge_regression.json", "assets/ramp_local_edge_regression.json",
              "env/config.py", "env/curriculum.py", "env/rewards.py", "env/vector.py", "train.py", "policy_io.py",
-             "export_onnx.py", "eval_native_cpu.py"]
+             "export_onnx.py", "eval_native_cpu.py", "guarded_stage.py", "resources.py", "requirements.txt",
+             "qualification.py", "policy_input.hpp", "tests/policy_ort_fixture.cpp"]
     return {name: sha(ROOT/name) for name in paths}
 
 
@@ -30,9 +31,27 @@ def write(name, data):
     file = READY/name
     if file.exists() and load(file) == data:
         return
-    with file.open("x") as stream:
-        json.dump(data, stream, indent=2, allow_nan=False)
-        stream.write("\n")
+    write_json(file, data)
+
+
+def refresh_qualification(data):
+    READY.mkdir(parents=True, exist_ok=True)
+    file = READY/"qualification.json"
+    with (READY/".qualification.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if file.exists():
+            if load(file) == data:
+                return
+            previous = sha(file)
+            archive = file.with_name(f"qualification-{previous[:16]}.json")
+            if not archive.exists():
+                archive.hardlink_to(file)
+            elif sha(archive) != previous:
+                raise ValueError("Previous qualification archive does not match its digest")
+        with TemporaryDirectory(prefix=".qualification-", dir=READY) as tmp:
+            pending = Path(tmp)/file.name
+            write_json(pending, data)
+            pending.replace(file)
 
 
 def measure(bench_files, parity_file, edge_file, sensors_file, fixtures):
@@ -53,31 +72,51 @@ def measure(bench_files, parity_file, edge_file, sensors_file, fixtures):
 
 
 def complete(smoke):
+    reservation = load(smoke/"reservation.json")
+    implementation = implementation_hashes()
+    gates = {name: sha(READY/f"{name}.json") for name in ("bench", "parity")}
+    if (reservation.get("implementation") != implementation or reservation.get("pretraining_gates") != gates):
+        raise ValueError("Smoke reservation does not match the current implementation and physics evidence")
     run, worker = load(smoke/"run.json"), load(smoke/"worker.json")
     export, native = load(smoke/"actor.verification.json"), load(smoke/"native_eval.json")
     cfg, bench = load(smoke/"config.json"), load(READY/"bench.json")
     records = [json.loads(line) for line in (smoke/"iterations.jsonl").read_text().splitlines()]
+    physics = [json.loads(line) for line in (smoke/"physics.jsonl").read_text().splitlines()]
     attempt = smoke.name.removeprefix("smoke-")
     guards = [smoke.parent/"guards"/f"{stage}-{attempt}"/"report.json" for stage in ("smoke", "export", "native")]
-    if any(load(path).get("status") != "COMPLETE" for path in guards):
+    smoke_guard, *other_guards = [load(path) for path in guards]
+    if any(guard.get("status") != "COMPLETE" for guard in (smoke_guard, *other_guards)):
         raise ValueError("One of the supervised smoke, export or native processes is incomplete")
+    if any(smoke_guard["final_memory_events"][name] != 0 for name in ("high", "max", "oom", "oom_kill")):
+        raise ValueError("The smoke run encountered a host memory limit event")
+    cpp = export.get("cpp_ort") or {}
+    rollout_steps = cfg["rsl_rl"]["num_steps_per_env"]
     if not (run["mode"] == "smoke" and run["passed"] and worker["passed"] and run["elapsed_wall_s"] < 120.
             and len(records) == worker["iterations"] == run["iterations_requested"] <= 10
-            and worker["iterations"] >= 5 and run["memory"]["board_peak_bytes"] <= 6_500_000_000
+            and worker["iterations"] >= 5 and run["memory"]["board_peak_bytes"] < SMOKE_BOARD_LIMIT_BYTES
+            and [row["iteration"] for row in physics] == list(range(len(records)+1))
+            and all(row["passed"] and row["rollout_ticks"] == rollout_steps for row in physics[1:])
+            and physics[0]["passed"]
             and export["status"] == native["status"] == "PASS" and export["samples"] == 64
+            and cpp.get("samples") == 64 and 0 <= cpp["max_abs_error"] < 1e-5
+            and 0 <= export["max_abs_error"] < 1e-5
+            and export["actor_hidden_dims"] == cfg["actor_options"]["hidden_dims"]
             and export["onnx_sha256"] == native["onnx_sha256"] == sha(smoke/"actor.onnx")
             and worker["checkpoint_sha256"] == export["checkpoint_sha256"] == sha(smoke/"checkpoint.pt")
             and [c["terrain"] for c in native["cases"]] == ["flat","compound"]
             and all(c["completed"] and c["physics_steps"] == 3000 for c in native["cases"])):
         raise ValueError("Incomplete smoke, mismatched checkpoint/actor, or incomplete native evaluation")
-    write("qualification.json", dict(passed=True, max_num_envs=min(run["num_envs"],bench["recommended_num_envs"]),
-          deployment_contract_sha256=sha(ROOT/"contract.schema.json"), implementation=implementation_hashes(),
+    refresh_qualification(dict(passed=True, max_num_envs=min(run["num_envs"],bench["recommended_num_envs"]),
+          deployment_contract_sha256=sha(ROOT/"contract.schema.json"), implementation=implementation,
           mode=worker["perception"],
           actor_width=cfg["actor_width"], critic_width=cfg["critic_width"], iterations=worker["iterations"],
+          rollout_steps=rollout_steps, actor_hidden_dims=export["actor_hidden_dims"],
           smoke_vram_bytes=run["memory"]["board_peak_bytes"], duration_s=run["elapsed_wall_s"],
+          smoke_host_peak_bytes=smoke_guard["peak_group_bytes"],
           local_smoke=str(smoke.resolve()), resource_guards={p.parent.name:sha(p) for p in guards},
           evidence={p.name:sha(p) for p in
-          (smoke/"run.json",smoke/"actor.verification.json",smoke/"native_eval.json",READY/"bench.json",READY/"parity.json")}))
+          (smoke/"reservation.json", smoke/"run.json", smoke/"physics.jsonl", smoke/"iterations.jsonl",
+           smoke/"actor.verification.json", smoke/"native_eval.json", READY/"bench.json", READY/"parity.json")}))
 
 
 if __name__ == "__main__":

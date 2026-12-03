@@ -63,7 +63,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     onnx.helper.set_model_props(graph, {
         "d1.contract_sha256": digest(SCHEMA), "d1.checkpoint_sha256": digest(checkpoint),
         "d1.enable_perception": json.dumps(metadata["enable_perception"]),
-        "d1.actor_width": str(width), "d1.action_order": "FL FR RL RR / hip thigh calf foot",
+        "d1.actor_width": str(width), "d1.actor_hidden_dims": json.dumps(metadata["actor_options"]["hidden_dims"]),
+        "d1.action_order": "FL FR RL RR / hip thigh calf foot",
         "d1.output": "clipped normalized action [-1,1]",
     })
     onnx.checker.check_model(graph, full_check=True)
@@ -95,6 +96,7 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     result = {"status": "PASS" if passed else "FAIL", "checkpoint_sha256": digest(checkpoint),
               "onnx_sha256": digest(output), "contract_sha256": digest(SCHEMA), "seed": 31415926,
               "samples": len(tests), "batch_size": 1, "input_width": width, "output_width": 16,
+              "actor_hidden_dims": metadata["actor_options"]["hidden_dims"],
               "graph_inputs": [obs.name], "graph_outputs": [act.name], "max_abs_error": error,
               "rms_error": float(np.sqrt(((pred-truth)**2).mean())), "strict_threshold": 1e-5,
               "onnx_opset": graph.opset_import[0].version, "onnx_ir": graph.ir_version, "cpp_ort": cpp}

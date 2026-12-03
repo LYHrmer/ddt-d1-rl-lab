@@ -17,6 +17,9 @@ from .assets import (GROUND_OFFSETS, HALF_WIDTH, LANE_SPACING, RAY_DIRECTIONS, R
 from .contract import servo_torque
 
 
+PENETRATION_WARNING_M = .012
+
+
 @wp.kernel
 def _sample_world(nacon: wp.array[int], nefc: wp.array[int], overflow: wp.array[int],
                   qpos: wp.array2d[float], qvel: wp.array2d[float], stats: wp.array[int],
@@ -43,16 +46,24 @@ def _sample_world(nacon: wp.array[int], nefc: wp.array[int], overflow: wp.array[
 @wp.kernel
 def _sample_contacts(nacon: wp.array[int], worlds: wp.array[int], geoms: wp.array[wp.vec2i],
                      efc: wp.array2d[int], dist: wp.array[float], labels: wp.array[int],
-                     flags: wp.array2d[int], distance: wp.array[float], worst: wp.array[float]):
+                     flags: wp.array2d[int], distance: wp.array[float],
+                     worst: wp.array2d[float], stats: wp.array[int]):
     i = wp.tid()
     if i < nacon[0] and efc[i, 0] >= 0:
+        signed = dist[i]
+        finite = wp.isfinite(signed)
+        if not finite:
+            wp.atomic_or(stats, 3, 1)
         a, b = labels[geoms[i][0]], labels[geoms[i][1]]
         # -1 marks static terrain, 0..3 wheel cylinders, 4 other robot geoms.
         if (a == -1) != (b == -1):
             world = worlds[i]
-            wp.atomic_max(flags, world, wp.max(a, b), 1)
-            wp.atomic_min(distance, world, dist[i])
-            wp.atomic_min(worst, 0, dist[i])
+            robot_geom = wp.max(a, b)
+            wp.atomic_max(flags, world, robot_geom, 1)
+            if finite:
+                wp.atomic_min(distance, world, signed)
+                # Column 0 covers wheels. Column 1 covers all other robot parts.
+                wp.atomic_min(worst, world, int(robot_geom == 4), signed)
 
 
 class GPUPhysics:
@@ -109,7 +120,7 @@ class GPUPhysics:
             self._flags = wp.zeros((num_envs, 5), dtype=int, device=self.wp_device)
             self._distance = wp.zeros(num_envs, dtype=float, device=self.wp_device)
             self._stats = wp.zeros(4, dtype=int, device=self.wp_device)
-            self._worst = wp.zeros(1, dtype=float, device=self.wp_device)
+            self._worst = wp.zeros((num_envs, 2), dtype=float, device=self.wp_device)
             labels = np.full(self.cpu_model.ngeom, 4, dtype=np.int32)
             labels[list(self.ids.terrain_geoms)] = -1
             labels[list(self.ids.wheel_geoms)] = np.arange(4)
@@ -152,7 +163,7 @@ class GPUPhysics:
         wp.launch(_sample_world, self.num_envs, inputs=[d.nacon, d.nefc, d.overflow, d.qpos, d.qvel,
                   self._stats, self._flags, self._distance, clear_illegal], device=self.wp_device)
         wp.launch(_sample_contacts, d.naconmax, inputs=[d.nacon, c.worldid, c.geom, c.efc_address, c.dist,
-                  self._labels, self._flags, self._distance, self._worst], device=self.wp_device)
+                  self._labels, self._flags, self._distance, self._worst, self._stats], device=self.wp_device)
 
     def reset(self, ids, qpos=None, qvel=None, lanes=None):
         ids = self._tensor(ids, dtype=torch.long).reshape(-1)
@@ -203,15 +214,31 @@ class GPUPhysics:
         flags = wp.to_torch(self._flags).bool()
         return flags[:, :4], flags[:, 4], wp.to_torch(self._distance)
 
+    def reset_diagnostics(self):
+        """Start a rollout's measurements without changing any world state."""
+        with self._work_stream():
+            self._worst.zero_()
+            self._stats.zero_()
+            if self._contact_corrections is not None:
+                self._contact_corrections.zero_()
+
     def diagnostics(self):
         with self._work_stream():
             contacts, constraints, bits, invalid = (int(v) for v in self._stats.numpy())
-            worst = float(self._worst.numpy()[0])
+            wheel, nonwheel = self._worst.numpy().T
+        wheel_warning = wheel < -PENETRATION_WARNING_M
+        nonwheel_warning = nonwheel < -PENETRATION_WARNING_M
+        min_wheel, min_nonwheel = float(wheel.min()), float(nonwheel.min())
         return dict(ncon_peak=contacts, ncon_capacity=self.data.naconmax,
                     nj_peak=constraints, nj_capacity=self.data.njmax, overflow_bits=bits,
                     overflow=bool(bits or contacts > self.data.naconmax or constraints > self.data.njmax),
                     road_geometry_repairs=int(self._contact_corrections.numpy()[0]) if self._contact_corrections is not None else 0,
-                    min_contact_dist_m=worst, nonfinite=bool(invalid))
+                    min_contact_dist_m=min(min_wheel, min_nonwheel), min_wheel_contact_dist_m=min_wheel,
+                    min_nonwheel_contact_dist_m=min_nonwheel, penetration_warning_m=PENETRATION_WARNING_M,
+                    penetration_warning_envs=int(np.count_nonzero(wheel_warning | nonwheel_warning)),
+                    wheel_penetration_warning_envs=int(np.count_nonzero(wheel_warning)),
+                    nonwheel_penetration_warning_envs=int(np.count_nonzero(nonwheel_warning)),
+                    nonfinite=bool(invalid))
 
     def _refresh_pose(self):
         if not self._kinematics_current:

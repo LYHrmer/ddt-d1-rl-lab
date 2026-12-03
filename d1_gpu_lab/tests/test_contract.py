@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 import torch
 
-from d1_gpu_lab.contract import (ACTION_SCALE, DEFAULT_Q, JOINT_NAMES, KD, KP, SCHEMA, TORQUE_LIMIT, WHEEL_INDICES,
-                                 ActionFIFO, DeployIO, actor_width, build_frame, critic_width, range_features,
+from d1_gpu_lab.contract import (ACTION_SCALE, DEFAULT_Q, JOINT_NAMES, KD, KP, POLICY_DT, SCHEMA, TORQUE_LIMIT,
+                                 WHEEL_INDICES, ActionFIFO, DeployIO, actor_width, build_frame, critic_width, range_features,
                                  servo_torque)
 from d1_gpu_lab.env import D1Env, EnvCfg
 from d1_gpu_lab.env.curriculum import Course
@@ -209,15 +209,18 @@ class D1ContractTests(unittest.TestCase):
         self.assertEqual(env.fifo.last_clipped[1].abs().sum(), 0.)
         torch.testing.assert_close(env.fifo.last_clipped[0], torch.ones(16))
         env.physics.nonwheel[3] = True
-        env.episode_length_buf[4] = 6
+        env.episode_length_buf[3:5] = 6
         obs, reward, done, extras = env.step(torch.zeros(5,16))
         self.assertEqual(done.tolist(), [False,False,False,True,True])
         self.assertEqual(extras["time_outs"].tolist(), [False,False,False,False,True])
-        self.assertEqual(len(extras["reward_terms"]), 10)
+        self.assertEqual(len(extras["reward_terms"]), 13)
         torch.testing.assert_close(torch.stack(list(extras["reward_terms"].values())).sum(0), reward)
         self.assertTrue(torch.isfinite(obs["actor"]).all() and torch.isfinite(obs["critic"]).all())
         self.assertTrue(all(torch.isfinite(v).all() for v in extras["reward_terms"].values()))
         self.assertLess(extras["reward_terms"]["nonwheel_contact"][3].item(), 0.)
+        self.assertEqual(extras["reward_terms"]["failure_termination"].tolist(), [0., 0., 0., -5., 0.])
+        _, _, _, next_extras = env.step(torch.zeros(5,16))
+        self.assertFalse(next_extras["reward_terms"]["failure_termination"].any())
         self.assertGreaterEqual(len(env.physics.parameter_updates), 2)
 
     def test_exact_zero_duration_transitions_and_independent_sampling(self):
@@ -236,19 +239,46 @@ class D1ContractTests(unittest.TestCase):
         c.reset(c.ids[:1])
         torch.testing.assert_close(c.command(step)[1:], original[1:])
 
-    def test_parking_cost_is_anchored_at_transition(self):
+    def test_parking_cost_uses_speed_wheels_and_yaw_only_at_zero_command(self):
         cfg = EnvCfg(num_envs=2, device="cpu", enable_perception=False, domain_randomization=False)
         env = D1Env(cfg, physics=SensorFixture(2))
-        env.physics.qpos[:, :2] = torch.tensor([3., .25])
-        env.physics.qvel[:, 0] = -.10
-        env.command[:] = 0.
-        _, _, _, a = env.step(torch.zeros(2,16))
-        self.assertTrue((a["reward_terms"]["parking_displacement"] == 0.).all())
-        self.assertTrue((a["reward_terms"]["parking_speed"] < 0.).all())
-        env.physics.qpos[:, 0] -= .01
-        env.command[:] = 0.
-        _, _, _, b = env.step(torch.zeros(2,16))
-        self.assertTrue((b["reward_terms"]["parking_displacement"] < 0.).all())
+        env.physics.qvel[:, :2] = torch.tensor([-.10, .20])
+        env.physics.qvel[:, 5] = .5
+        env.physics.qvel[:, 6:] = 5.  # Only the four wheel velocities belong in their parking term.
+        env.physics.qvel[:, 9::4] = torch.tensor([2., -2., 0., 0.])
+        command = torch.tensor([[0., 0., 0.], [0., 0., 1.]])
+        expected = {"parking_speed": .05, "parking_wheel_vel": 2., "parking_yaw": .25}
+        for location in ([0., 0.], [3., .25]):
+            env.physics.qpos[:, :2] = torch.tensor(location)
+            env.command[:] = command
+            _, _, _, extras = env.step(torch.zeros(2,16))
+            terms = extras["reward_terms"]
+            self.assertNotIn("parking_displacement", terms)
+            for key, square in expected.items():
+                torch.testing.assert_close(terms[key], torch.tensor([square*getattr(cfg.rewards, key)*POLICY_DT, 0.]))
+
+    def test_leg_posture_and_high_speed_support(self):
+        cfg = EnvCfg(num_envs=7, device="cpu", domain_randomization=False)
+        env = D1Env(cfg, physics=SensorFixture(7))
+        q = env.physics.qpos
+        q[0, 7] += .2       # Hip abduction.
+        q[1, 8] += .2       # Thigh.
+        q[2, 9] += .2       # Knee extension.
+        q[3, 9] -= .2       # Knee flexion.
+        q[4, 2] -= .05      # Lower body.
+        q[5, 2] += .05      # Raised body.
+        q[6, 10] += 7.      # Wheel angle.
+        env.command[:] = torch.tensor([1.5, 0., 0.])
+        _, _, _, extras = env.step(torch.zeros(7,16))
+        posture, support = (extras["reward_terms"][key] for key in ("leg_posture", "high_speed_leg_support"))
+        torch.testing.assert_close(posture[0], 3.*posture[1])
+        torch.testing.assert_close(posture[1], posture[2])
+        torch.testing.assert_close(posture[2], posture[3])
+        torch.testing.assert_close(posture[4:], torch.zeros(3))
+        self.assertLess(support[2].item(), 0.)
+        torch.testing.assert_close(support[2], support[3])
+        self.assertLess(support[4].item(), 0.)
+        torch.testing.assert_close(support[5:], torch.zeros(2))
 
 
 if __name__ == "__main__":

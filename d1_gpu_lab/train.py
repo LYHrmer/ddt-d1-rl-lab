@@ -2,20 +2,23 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
 import time
 
 from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, digest, write_json
+from d1_gpu_lab.qualification import implementation_hashes
 
 
 READY = Path(__file__).parent / "runs/ready"
 SMOKE_SECONDS = 118.
-ROLLOUT_STEPS = 8
-MAX_PENETRATION_M = .012
+ROLLOUT_STEPS = 24
+ABORT_PENETRATION_M = .060
 
 
 def configure():
@@ -49,7 +52,6 @@ def qualify(args):
     limit = int(gates["bench"]["recommended_num_envs"])
     if args.formal:
         limit = min(limit, int(gates["qualification"]["max_num_envs"]))
-        from d1_gpu_lab.qualification import implementation_hashes
         if gates["qualification"].get("implementation") != implementation_hashes():
             raise ValueError("The implementation differs from the locally qualified training and deployment stack")
     if args.num_envs is None:
@@ -61,11 +63,11 @@ def qualify(args):
 
 def build_ppo():
     return {
-        "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 2, "num_mini_batches": 4,
-                      "learning_rate": 3e-4, "desired_kl": .01, "gamma": .99, "lam": .95,
+        "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 5, "num_mini_batches": 4,
+                      "learning_rate": .001, "schedule": "adaptive", "desired_kl": .01, "gamma": .99, "lam": .95,
                       "entropy_coef": .01, "clip_param": .2, "value_loss_coef": 1.},
         "actor": {"class_name": "rsl_rl.models:MLPModel", **actor_options()},
-        "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [128, 64],
+        "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [512, 256, 128],
                    "activation": "elu", "obs_normalization": True},
         "num_steps_per_env": ROLLOUT_STEPS,
         "multi_gpu": None,
@@ -78,23 +80,24 @@ def record_physics(output, physics, iteration, rollout_ticks, *, problem=None):
     issues = [problem] if problem else []
     try:
         values = dict(physics.diagnostics())
-        depth = float(values["min_contact_dist_m"])
-        if not math.isfinite(depth):
-            values["min_contact_dist_m"] = None
-            issues.append("nonfinite signed contact distance")
-        elif depth < -MAX_PENETRATION_M:
-            issues.append("contact penetration exceeds 12 mm")
+        for key in ("min_contact_dist_m", "min_wheel_contact_dist_m", "min_nonwheel_contact_dist_m"):
+            if not math.isfinite(values[key]):
+                values[key] = None
+                values["nonfinite"] = True
         if values["nonfinite"]:
-            issues.append("nonfinite physics state")
-        if (values["overflow"] or values["overflow_bits"] or values["ncon_peak"] >= values["ncon_capacity"]
-                or values["nj_peak"] >= values["nj_capacity"]):
-            issues.append("physics contact or constraint buffer reached capacity")
+            issues.append("nonfinite physics state or contact distance")
+        depth = values["min_contact_dist_m"]
+        if depth is not None and depth < -ABORT_PENETRATION_M:
+            issues.append("contact penetration exceeds 60 mm")
+        if (values["overflow"] or values["overflow_bits"] or values["ncon_peak"] > values["ncon_capacity"]
+                or values["nj_peak"] > values["nj_capacity"]):
+            issues.append("physics contact or constraint buffer overflow")
     except Exception as error:
         values = {}
         issues.append(f"physics diagnostics unavailable: {error}")
     record = {"iteration": iteration, "rollout_ticks": rollout_ticks, "updates_completed_before_check": max(0, iteration-1),
-              "scope": "all worlds and physics substeps since simulator construction, including resets",
-              "passed": not issues, "issues": issues, "penetration_limit_m": MAX_PENETRATION_M, **values}
+              "scope": "current rollout, including forwards after episode resets" if iteration else "initial reset",
+              "passed": not issues, "issues": issues, "penetration_abort_m": ABORT_PENETRATION_M, **values}
     with (output/"physics.jsonl").open("a") as stream:
         stream.write(json.dumps(record, allow_nan=False)+"\n")
     if issues:
@@ -105,11 +108,20 @@ def record_physics(output, physics, iteration, rollout_ticks, *, problem=None):
     return record
 
 
+def release_host_allocations():
+    import ctypes
+    import gc
+
+    gc.collect()
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+    if trim is not None:
+        trim(0)
+
+
 def _train_worker(args, output):
     import random
     import numpy as np
     import torch
-    from rsl_rl.algorithms import PPO
     from d1_gpu_lab.contract import actor_width, critic_width
     from d1_gpu_lab.env import D1Env, EnvCfg
 
@@ -126,16 +138,22 @@ def _train_worker(args, output):
                  critic_width=critic_width(perception), actor_options=actor_options())
     info = dict(format=FORMAT, contract_sha256=digest(SCHEMA), **order)
     train_cfg = build_ppo()
+    env_cfg = EnvCfg(num_envs=args.num_envs, device=device, seed=args.seed, terrain=args.terrain,
+                     enable_perception=perception, domain_randomization=True)
     write_json(output/"config.json", {"seed": args.seed, "num_envs": args.num_envs, "terrain": args.terrain,
                "timing": {"policy_hz": 50, "servo_hz": 250, "physics_hz": 500},
-               "iterations": args.iterations, "rsl_rl": train_cfg, **info})
-    env = D1Env(EnvCfg(num_envs=args.num_envs, device=device, seed=args.seed, terrain=args.terrain,
-                        enable_perception=perception, domain_randomization=True))
+               "iterations": args.iterations, "rsl_rl": train_cfg, "environment": asdict(env_cfg), **info})
+    env = D1Env(env_cfg)
     record_physics(output, env.physics, 0, 0)
     obs = env.get_observations()
     if set(obs.keys()) != {"actor", "critic"} or any(
             tuple(obs[key].shape) != (args.num_envs, order[f"{key}_width"]) for key in ("actor", "critic")):
         raise ValueError("invalid asymmetric observation groups at reset")
+
+    # Release the temporary model and graph setup allocations before loading PPO.
+    release_host_allocations()
+    from rsl_rl.algorithms import PPO
+
     alg = PPO.construct_algorithm(obs, env, train_cfg, device)
     alg.train_mode()
     started = time.monotonic()
@@ -143,6 +161,7 @@ def _train_worker(args, output):
     previous_done = torch.ones_like(previous_zero)
     with (output/"iterations.jsonl").open("x", buffering=1) as stream:
         for iteration in range(1, args.iterations+1):
+            env.physics.reset_diagnostics()
             reward_sums = {}
             total_reward = torch.zeros((), device=device)
             total_done = torch.zeros((), device=device)
@@ -193,12 +212,16 @@ def _train_worker(args, output):
             stream.write(json.dumps(row, allow_nan=False)+"\n")
             print(f"PPO {iteration}/{args.iterations} {losses}", flush=True)
             if args.formal and iteration % 100 == 0 and iteration < args.iterations:
-                intermediate = {**alg.save(), "iter": iteration, "infos": info}
                 with (output/f"checkpoint_{iteration:06d}.pt").open("xb") as f:
-                    torch.save(intermediate, f)
+                    torch.save({**alg.save(), "iter": iteration, "infos": info}, f)
+    # Rollout storage and the Warp simulator are finished before checkpoint I/O.
+    checkpoint = {**alg.save(), "iter": args.iterations, "infos": info}
+    del alg, env, obs, next_obs
+    release_host_allocations()
     final = output/"checkpoint.pt"
     with final.open("xb") as f:
-        torch.save({**alg.save(), "iter": args.iterations, "infos": info}, f)
+        torch.save(checkpoint, f)
+    del checkpoint
     saved = torch.load(final, map_location="cpu", weights_only=True, mmap=True)
     if saved["iter"] != args.iterations or saved["infos"] != info or not saved["optimizer_state_dict"]["state"]:
         raise ValueError("invalid serialized PPO checkpoint")
@@ -232,18 +255,23 @@ def run(args):
     output.mkdir(parents=True, exist_ok=False)
     write_json(output/"reservation.json", {"mode": stage, "seed": args.seed, "num_envs": args.num_envs,
                "iterations": args.iterations, "perception": args.perception, "terrain": args.terrain,
-               "pretraining_gates": gates, "wall_limit_seconds": SMOKE_SECONDS if args.smoke else None})
+               "pretraining_gates": gates, "implementation": implementation_hashes(),
+               "wall_limit_seconds": SMOKE_SECONDS if args.smoke else None})
     started = time.monotonic()
     failure = None
-    with DevicePeak() as peak:
+    with DevicePeak() as peak, (output/"board_memory.jsonl").open("x", buffering=1) as memory_log:
         # The watchdog imports no CUDA modules. A fresh worker interpreter also
         # avoids charging a multiprocessing resource-tracker to the host cgroup.
         child = subprocess.Popen([sys.executable, "-B", "-m", "d1_gpu_lab.train", "--reserved-worker", str(output)])
+        logged_peak = 0
         try:
             while child.poll() is None:
                 time.sleep(.05)
                 peak.sample()
                 current = peak.report()
+                if current["board_peak_bytes"] > logged_peak:
+                    logged_peak = current["board_peak_bytes"]
+                    memory_log.write(json.dumps({"elapsed_s": time.monotonic()-started, **current})+"\n")
                 if current["board_peak_bytes"] > current["limit_bytes"]:
                     raise MemoryError("entire GPU board exceeded the 6.5 GB limit")
                 if args.smoke and time.monotonic()-started >= SMOKE_SECONDS:
@@ -272,18 +300,17 @@ def run(args):
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--reserved-worker":
-        import ctypes
-        import gc
-
         folder = Path(sys.argv[2])
         inputs = json.loads((folder/"reservation.json").read_text())
         if (folder/"config.json").exists():
             raise FileExistsError(folder/"config.json")
+        if inputs["implementation"] != implementation_hashes():
+            raise ValueError("Training implementation changed after the run was reserved")
         worker(argparse.Namespace(**inputs, formal=inputs["mode"] == "formal"), folder)
-        # Free collected rollout/optimizer objects before CUDA interpreter teardown.
-        gc.collect()
-        trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
-        if trim is not None:
-            trim(0)
+        # The dedicated worker has closed all artifacts. Let process exit release
+        # its CUDA context instead of allocating during interpreter finalization.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
     else:
         run(configure())

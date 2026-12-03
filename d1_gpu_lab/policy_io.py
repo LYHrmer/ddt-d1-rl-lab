@@ -1,6 +1,7 @@
 """Small shared I/O contracts for the D1 PPO checkpoint and deployment actor."""
 from __future__ import annotations
 
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +12,11 @@ FORMAT = "d1_v2_rsl_ppo"
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            result.update(block)
+    return result.hexdigest()
 
 
 def write_json(path: Path, data: dict):
@@ -22,7 +27,7 @@ def write_json(path: Path, data: dict):
 
 def actor_options():
     return {
-        "hidden_dims": [128, 64],
+        "hidden_dims": [256, 128, 64],
         "activation": "elu",
         "obs_normalization": True,
         "distribution_cfg": {
@@ -41,15 +46,19 @@ def checkpoint_actor(checkpoint: Path):
 
     from d1_gpu_lab.contract import actor_width
 
-    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
     meta = saved["infos"]
     if meta["format"] != FORMAT or meta["contract_sha256"] != digest(SCHEMA):
         raise ValueError("checkpoint contract differs from the local v2 schema")
     width = actor_width(meta["enable_perception"])
-    if width != meta["actor_width"] or meta["actor_options"] != actor_options():
+    options = meta["actor_options"]
+    current = actor_options()
+    archived = {**current, "hidden_dims": [128, 64]}
+    if width != meta["actor_width"] or options not in (current, archived):
         raise ValueError("checkpoint actor architecture differs from its declared deployment contract")
     inputs = TensorDict({"actor": torch.zeros(1, width)}, batch_size=[1])
-    model = MLPModel(inputs, {"actor": ["actor"]}, "actor", 16, **actor_options())
+    # RSL-RL consumes distribution_cfg["class_name"] during construction.
+    model = MLPModel(inputs, {"actor": ["actor"]}, "actor", 16, **deepcopy(options))
     model.load_state_dict(saved["actor_state_dict"], strict=True)
     model.eval()
     return model, meta

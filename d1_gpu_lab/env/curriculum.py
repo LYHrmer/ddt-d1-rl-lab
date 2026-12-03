@@ -46,11 +46,13 @@ class Course:
 
     def _drive_target(self, counter):
         draw = sample(self.ids, self.episode, self.cfg.seed, 23, 4, counter)
+        mode = draw[:, 2]
         vmax = torch.where(draw[:, 0] < .80, self.vmax[self.level], -self.reverse[self.level])
-        vx = (.25+.75*draw[:, 1])*vmax
-        vy = (2.*draw[:, 2]-1.)*.5
-        wz = (2.*draw[:, 3]-1.)*1.5
-        return torch.stack((vx, vy, wz), dim=-1)
+        vx = torch.where(mode < .85, (.25+.75*draw[:, 1])*vmax, 0.)
+        yaw = 2.*draw[:, 3]-1.
+        turn = torch.where(yaw < 0., -1., 1.)*(.15 + 1.35*yaw.abs())
+        wz = torch.where(mode < .40, 0., turn)
+        return torch.stack((vx, torch.zeros_like(vx), wz), dim=-1)
 
     def segment(self, age):
         """Return the sampled command segment (the last segment is always parked)."""
@@ -69,13 +71,13 @@ class Course:
         alpha = ((phase-start+1)/c.acceleration_ticks).clamp(0., 1.)[:, None]
         old = torch.where(slot[:, None] > 0, self._drive_target(counter-1), 0.)
         command = torch.lerp(old, self._drive_target(counter), alpha)
-        # At exact zero the stop anchor is latched; slowing remains a driving command until then.
+        # Finish the ramp-down at the start of the exact zero command segment.
         amplitude = ((drive_ticks-phase)/c.braking_ticks).clamp(0., 1.)
         return command*amplitude[:, None]
 
     def record(self, command, body_velocity):
-        moving = command[:, :2].norm(dim=-1) >= .15
-        self.track_sum += moving * (command[:, :2]-body_velocity[:, :2]).norm(dim=-1)
+        moving = command[:, 0].abs() >= .15
+        self.track_sum += moving * (command[:, 0]-body_velocity[:, 0]).abs()
         self.track_count += moving
 
     def finish(self, ids, timeout):

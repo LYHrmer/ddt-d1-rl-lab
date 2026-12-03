@@ -39,8 +39,6 @@ class D1Env(VecEnv):
         self.io = DeployIO(cfg.num_envs, self.device, cfg.enable_perception, cfg.perception_delay)
         self.fifo = ActionFIFO(cfg.num_envs, self.device, cfg.fixed_action_delay)
         self.episode_length_buf = torch.zeros_like(self.ids)
-        self.parked = torch.zeros(cfg.num_envs, dtype=torch.bool, device=self.device)
-        self.parking_anchor = torch.zeros(cfg.num_envs, 2, device=self.device)
         self.friction = torch.ones(cfg.num_envs, device=self.device)
         self.mass_factor = torch.ones_like(self.friction)
         self.kp_factor = torch.ones_like(self.friction)
@@ -80,8 +78,6 @@ class D1Env(VecEnv):
         self.io.reset(ids)
         self.episode_length_buf[ids] = 0
         self.physics.reset(ids, lanes=lanes if self.cfg.terrain in ("mixed", "course") else None)
-        self.parked[ids] = False
-        self.parking_anchor[ids] = self.physics.qpos[ids, :2]
 
     def _training_state(self):
         p, v = self.physics.qpos, self.physics.qvel
@@ -124,9 +120,6 @@ class D1Env(VecEnv):
     def step(self, actions):
         p, v = self.physics.qpos, self.physics.qvel
         parked = (self.command == 0.).all(dim=-1)
-        entered = parked & ~self.parked
-        self.parking_anchor = torch.where(entered[:, None], p[:, :2], self.parking_anchor)
-        self.parked.copy_(parked)
         previous_issued = self.fifo.last_clipped.clone()
         applied = self.fifo.push(actions)
         domain = self.cfg.domain
@@ -136,13 +129,13 @@ class D1Env(VecEnv):
             self.physics.push(self.ids, self.push_force*active[:, None])
         self.physics.advance(applied, self.kp_factor, self.kd_factor)
         state = self._training_state()
-        terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], p[:, :2],
-                             self.parking_anchor, state.base_height_agl, state.gravity, p[:, 7:],
-                             self.physics.ctrl, self.fifo.last_clipped, previous_issued, state.nonwheel)
+        failed = terminated(self.cfg.rewards, state.base_height_agl, state.gravity, state.nonwheel)
+        terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.base_height_agl,
+                             state.gravity, p[:, 7:], v[:, 6:], self.physics.ctrl, self.fifo.last_clipped,
+                             previous_issued, state.nonwheel, failed)
         reward = torch.stack(list(terms.values())).sum(dim=0)
         self.course.record(self.command, state.body_vel)
         self.episode_length_buf += 1
-        failed = terminated(self.cfg.rewards, state.base_height_agl, state.gravity, state.nonwheel)
         timeout = (self.episode_length_buf >= self.max_episode_length) & ~failed
         done = failed | timeout
         finished = done.nonzero(as_tuple=True)[0]
