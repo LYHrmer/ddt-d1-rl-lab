@@ -128,24 +128,54 @@ class D1Env(VecEnv):
             # xfrc_applied persists in MuJoCo. Zero it again on the next policy tick.
             self.physics.push(self.ids, self.push_force*active[:, None])
         self.physics.advance(applied, self.kp_factor, self.kd_factor)
+        bad_phys = ~(torch.isfinite(p).all(dim=-1) & torch.isfinite(v).all(dim=-1))
         state = self._training_state()
-        failed = terminated(self.cfg.rewards, state.base_height_agl, state.gravity, state.nonwheel)
-        terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.base_height_agl,
-                             state.gravity, p[:, 7:], v[:, 6:], self.physics.ctrl, self.fifo.last_clipped,
-                             previous_issued, state.nonwheel, failed)
+        bad_state = ~(torch.isfinite(state.body_vel).all(dim=-1) & torch.isfinite(state.gravity).all(dim=-1)
+                      & torch.isfinite(state.base_height_agl) & torch.isfinite(state.ground).all(dim=-1))
+        bad_env = bad_phys | bad_state
+        nan_resets = int(bad_env.sum().item())
+        if nan_resets and nan_resets <= 4:
+            # Sanitize isolated float32 solver divergence before computing per-env rewards, then reset immediately.
+            safe_vel = torch.where(bad_env[:, None], 0., state.body_vel)
+            safe_gyro = torch.where(bad_env[:, None], 0., v[:, 3:6])
+            safe_h = torch.where(bad_env, self.cfg.rewards.nominal_base_height_m, state.base_height_agl)
+            safe_g = torch.where(bad_env[:, None], self.down, state.gravity)
+            safe_q = torch.where(bad_env[:, None], 0., p[:, 7:])
+            safe_dq = torch.where(bad_env[:, None], 0., v[:, 6:])
+            safe_ctrl = torch.where(bad_env[:, None], 0., self.physics.ctrl)
+            failed = terminated(self.cfg.rewards, safe_h, safe_g, state.nonwheel) | bad_env
+            terms = reward_terms(self.cfg.rewards, self.command, safe_vel, safe_gyro, safe_h,
+                                 safe_g, safe_q, safe_dq, safe_ctrl, self.fifo.last_clipped,
+                                 previous_issued, state.nonwheel & ~bad_env, failed)
+            for key, values in terms.items():
+                if key != "failure_termination":
+                    terms[key] = torch.where(bad_env, 0., values)
+            record_cmd = torch.where(bad_env[:, None], 0., self.command)
+            self.course.record(record_cmd, safe_vel)
+        else:
+            failed = terminated(self.cfg.rewards, state.base_height_agl, state.gravity, state.nonwheel)
+            terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.base_height_agl,
+                                 state.gravity, p[:, 7:], v[:, 6:], self.physics.ctrl, self.fifo.last_clipped,
+                                 previous_issued, state.nonwheel, failed)
+            self.course.record(self.command, state.body_vel)
         reward = torch.stack(list(terms.values())).sum(dim=0)
-        self.course.record(self.command, state.body_vel)
         self.episode_length_buf += 1
         timeout = (self.episode_length_buf >= self.max_episode_length) & ~failed
-        done = failed | timeout
+        # Keep wheels strictly inside the 1.65 m lane half-width protected by road_contact.py.
+        if getattr(self.physics, "local_course", False):
+            out_of_lane = (p[:, 1].abs() > 1.15) & ~failed & ~timeout
+        else:
+            out_of_lane = torch.zeros_like(failed)
+        truncated = timeout | out_of_lane
+        done = failed | truncated
         finished = done.nonzero(as_tuple=True)[0]
         if len(finished):
-            self.course.finish(finished, timeout[finished])
+            self.course.finish(finished, timeout[finished], failed[finished])
             self._reset_dynamics(finished)
             state = self._training_state()
         self.command = self.course.command(self.episode_length_buf)
         self._obs = self._observation(state)
-        extras = {"reward_terms": terms, "time_outs": timeout,
+        extras = {"reward_terms": terms, "time_outs": truncated,
                   "log": {"/rewards/"+name: values.mean() for name, values in terms.items()},
-                  "zero_command": parked}
+                  "zero_command": parked, "nonfinite_resets": nan_resets}
         return self._obs, reward, done, extras

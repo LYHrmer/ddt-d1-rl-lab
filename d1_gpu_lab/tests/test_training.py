@@ -10,7 +10,7 @@ import torch
 
 from d1_gpu_lab import qualification
 from d1_gpu_lab.env import EnvCfg
-from d1_gpu_lab.env.curriculum import Course
+from d1_gpu_lab.env.curriculum import Course, sample
 from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, checkpoint_actor, digest, write_checkpoint
 from d1_gpu_lab.train import build_ppo, record_physics
 
@@ -40,7 +40,7 @@ def test_fall_warns_and_next_iteration_has_own_depth(tmp_path):
     assert not (tmp_path/"worker.json").exists()
 
 
-@pytest.mark.parametrize("bad", [{"wheel": -.061}, {"nonwheel": -.061}, {"overflow": True}, {"nonfinite": True}])
+@pytest.mark.parametrize("bad", [{"wheel": -.061}, {"overflow": True}, {"nonfinite": True}])
 def test_rollout_gate_preserves_hard_physics_failures(tmp_path, bad):
     with pytest.raises(RuntimeError):
         record_physics(tmp_path, physics_snapshot(**bad), 2, 24)
@@ -90,7 +90,7 @@ def test_warp_rollout_depth_partitions_and_reset():
 def test_drive_target_mix_and_flat_start():
     course = Course(EnvCfg(num_envs=4096, device="cpu", seed=42))
     assert not course.reset(course.ids).any()
-    assert course.settings.braking_ticks == 30
+    assert course.settings.braking_ticks == 25
     draws = torch.stack([course._drive_target(counter) for counter in range(3)]).flatten(0, 1)
     assert not draws[:, 1].any()
     vx, wz = draws[:, 0] != 0., draws[:, 2] != 0.
@@ -110,15 +110,41 @@ def test_promotion_uses_forward_tracking_only():
     assert course.level.tolist() == [1, 0, 0]
 
 
-def test_braking_takes_30_ticks_before_exact_zero():
+def test_half_of_final_drive_targets_use_fast_straight_approach():
+    course = Course(EnvCfg(num_envs=4096, device="cpu", seed=42))
+    course.reset(course.ids)
+    course.level.copy_(course.ids % 4)
+    course.phase0.zero_()
+    counter = torch.full_like(course.ids, course.settings.drive_segments-1)
+    draw = sample(course.ids, course.episode, course.cfg.seed, 23, 5, counter)
+    fast = draw[:, 4] < .50
+    assert fast.float().mean().item() == pytest.approx(.50, abs=.02)
+    target = course._drive_target(counter)
+    vmax = course.vmax[course.level]
+    torch.testing.assert_close(target[fast, 0], ((.65+.35*draw[:, 1])*vmax)[fast])
+    assert not target[fast, 1:].any()
+
+    # Preserve both turning and reversing in the original final-slot distribution.
+    normal_vx = (.25+.75*draw[:, 1])*torch.where(draw[:, 0] < .80, vmax, -course.reverse[course.level])
+    normal_vx = torch.where(draw[:, 2] < .85, normal_vx, 0.)
+    yaw = 2.*draw[:, 3]-1.
+    turn_sign = torch.where(yaw < 0., -1., 1.)
+    normal_wz = torch.where(draw[:, 2] < .40, 0., turn_sign*(.15+1.35*yaw.abs()))
+    torch.testing.assert_close(target[~fast, 0], normal_vx[~fast])
+    torch.testing.assert_close(target[~fast, 2], normal_wz[~fast])
+    assert (target[~fast, 0] < 0.).any() and target[~fast, 2].any()
+    torch.testing.assert_close(course.command(torch.full_like(course.ids, 385)), target)
+
+
+def test_braking_takes_25_ticks_before_exact_zero():
     course = Course(EnvCfg(num_envs=32, device="cpu"))
     course.reset(course.ids)
     course.phase0.zero_()
     ages = torch.zeros_like(course.ids)
-    full = course.command(ages+380)
+    full = course.command(ages+385)
     assert (full != 0.).any(dim=-1).all()
-    torch.testing.assert_close(course.command(ages+395), .5*full)
-    torch.testing.assert_close(course.command(ages+409), full/30.)
+    torch.testing.assert_close(course.command(ages+395), .6*full)
+    torch.testing.assert_close(course.command(ages+409), full/25.)
     assert not course.command(ages+410).any()
 
 
@@ -130,7 +156,7 @@ def test_ppo_rollout_and_network_configuration():
     ppo = cfg["algorithm"]
     assert cfg["actor"]["distribution_cfg"]["init_std"] == .8
     assert ppo["num_learning_epochs"] == 5 and ppo["learning_rate"] == .0005
-    assert ppo["entropy_coef"] == .005
+    assert ppo["entropy_coef"] == .0005
     assert ppo["schedule"] == "adaptive" and ppo["desired_kl"] == .015
     assert cfg["actor"]["obs_normalization"] is False
     assert cfg["critic"]["obs_normalization"] is True

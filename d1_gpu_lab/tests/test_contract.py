@@ -11,6 +11,7 @@ from d1_gpu_lab.contract import (ACTION_SCALE, DEFAULT_Q, JOINT_NAMES, KD, KP, P
                                  servo_torque)
 from d1_gpu_lab.env import D1Env, EnvCfg
 from d1_gpu_lab.env.curriculum import Course
+from d1_gpu_lab.env.rewards import reward_terms
 
 
 def frozen_interface():
@@ -213,7 +214,7 @@ class D1ContractTests(unittest.TestCase):
         obs, reward, done, extras = env.step(torch.zeros(5,16))
         self.assertEqual(done.tolist(), [False,False,False,True,True])
         self.assertEqual(extras["time_outs"].tolist(), [False,False,False,False,True])
-        self.assertEqual(len(extras["reward_terms"]), 13)
+        self.assertEqual(len(extras["reward_terms"]), 14)
         torch.testing.assert_close(torch.stack(list(extras["reward_terms"].values())).sum(0), reward)
         self.assertTrue(torch.isfinite(obs["actor"]).all() and torch.isfinite(obs["critic"]).all())
         self.assertTrue(all(torch.isfinite(v).all() for v in extras["reward_terms"].values()))
@@ -239,7 +240,7 @@ class D1ContractTests(unittest.TestCase):
         c.reset(c.ids[:1])
         torch.testing.assert_close(c.command(step)[1:], original[1:])
 
-    def test_parking_cost_uses_speed_wheels_and_yaw_only_at_zero_command(self):
+    def test_parking_terms_use_speed_wheels_and_yaw_only_at_zero_command(self):
         cfg = EnvCfg(num_envs=2, device="cpu", enable_perception=False, domain_randomization=False)
         env = D1Env(cfg, physics=SensorFixture(2))
         env.physics.qvel[:, :2] = torch.tensor([-.10, .20])
@@ -247,15 +248,44 @@ class D1ContractTests(unittest.TestCase):
         env.physics.qvel[:, 6:] = 5.  # Only the four wheel velocities belong in their parking term.
         env.physics.qvel[:, 9::4] = torch.tensor([2., -2., 0., 0.])
         command = torch.tensor([[0., 0., 0.], [0., 0., 1.]])
-        expected = {"parking_speed": .05, "parking_wheel_vel": 2., "parking_yaw": .25}
+        self.assertEqual(cfg.rewards.parking_wheel_vel, -.08)
+        expected = {"parking_speed": .05, "parking_stillness": np.exp(-.05/.0025),
+                    "parking_wheel_vel": 2., "parking_yaw": .25}
         for location in ([0., 0.], [3., .25]):
             env.physics.qpos[:, :2] = torch.tensor(location)
             env.command[:] = command
             _, _, _, extras = env.step(torch.zeros(2,16))
             terms = extras["reward_terms"]
             self.assertNotIn("parking_displacement", terms)
-            for key, square in expected.items():
-                torch.testing.assert_close(terms[key], torch.tensor([square*getattr(cfg.rewards, key)*POLICY_DT, 0.]))
+            for key, value in expected.items():
+                torch.testing.assert_close(terms[key], torch.tensor([value*getattr(cfg.rewards, key)*POLICY_DT, 0.],
+                                                                   dtype=terms[key].dtype))
+
+    def test_parking_stillness_strengthens_low_speed_gradient(self):
+        cfg = EnvCfg().rewards
+        self.assertEqual(cfg.parking_stillness, 1.5)
+        speed = torch.tensor([0., .03, .05, .08, .10, .08], dtype=torch.float64, requires_grad=True)
+        zeros = torch.zeros_like(speed)
+        velocity = torch.stack((zeros, speed, zeros), dim=-1)
+        command = torch.zeros_like(velocity)
+        command[-1, 2] = 1e-4
+        gravity = torch.zeros_like(velocity)
+        gravity[:, 2] = -1.
+        q = speed.new_tensor(DEFAULT_Q).repeat(speed.numel(), 1)
+        zero_q = torch.zeros_like(q)
+        excluded = torch.zeros_like(speed, dtype=torch.bool)
+        terms = reward_terms(cfg, command, velocity, torch.zeros_like(velocity),
+                             torch.full_like(speed, cfg.nominal_base_height_m), gravity, q, zero_q,
+                             zero_q, zero_q, zero_q, excluded, excluded)
+        stillness = terms["parking_stillness"]
+        expected = cfg.parking_stillness*POLICY_DT*torch.exp(-speed[:-1].square()/.0025)
+        torch.testing.assert_close(stillness[:-1], expected)
+        self.assertEqual(stillness[-1].item(), 0.)
+        gradient, = torch.autograd.grad(stillness.sum(), speed, retain_graph=True)
+        quadratic, = torch.autograd.grad(terms["parking_speed"].sum(), speed)
+        torch.testing.assert_close(gradient[:-1], -2.*speed[:-1]*expected/.0025)
+        self.assertTrue((gradient[1:-1] < quadratic[1:-1]).all())
+        self.assertEqual(gradient[-1].item(), 0.)
 
     def test_leg_posture_and_high_speed_support(self):
         cfg = EnvCfg(num_envs=7, device="cpu", domain_randomization=False)

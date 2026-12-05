@@ -45,13 +45,17 @@ class Course:
         return self.lane_map[level, lane_slot]
 
     def _drive_target(self, counter):
-        draw = sample(self.ids, self.episode, self.cfg.seed, 23, 4, counter)
+        draw = sample(self.ids, self.episode, self.cfg.seed, 23, 5, counter)
         mode = draw[:, 2]
         vmax = torch.where(draw[:, 0] < .80, self.vmax[self.level], -self.reverse[self.level])
         vx = torch.where(mode < .85, (.25+.75*draw[:, 1])*vmax, 0.)
         yaw = 2.*draw[:, 3]-1.
         turn = torch.where(yaw < 0., -1., 1.)*(.15 + 1.35*yaw.abs())
         wz = torch.where(mode < .40, 0., turn)
+        last_slot = counter % self.settings.drive_segments == self.settings.drive_segments-1
+        fast_stop = last_slot & (draw[:, 4] < .50)
+        vx = torch.where(fast_stop, (.65+.35*draw[:, 1])*self.vmax[self.level], vx)
+        wz = torch.where(fast_stop, 0., wz)
         return torch.stack((vx, torch.zeros_like(vx), wz), dim=-1)
 
     def segment(self, age):
@@ -80,8 +84,9 @@ class Course:
         self.track_sum += moving * (command[:, 0]-body_velocity[:, 0]).abs()
         self.track_count += moving
 
-    def finish(self, ids, timeout):
+    def finish(self, ids, timeout, failed=None):
         if self.settings.curriculum:
             mae = self.track_sum[ids] / self.track_count[ids].clamp_min(1.)
             promote = timeout & (self.track_count[ids] >= 1.) & (mae <= self.settings.promotion_mae_m_s)
-            self.level[ids] = (self.level[ids] + promote.long() - (~timeout).long()).clamp(0, 3)
+            demote = (~timeout) if failed is None else failed
+            self.level[ids] = (self.level[ids] + promote.long() - demote.long()).clamp(0, 3)

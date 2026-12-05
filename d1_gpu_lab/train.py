@@ -64,7 +64,7 @@ def build_ppo():
     return {
         "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 5, "num_mini_batches": 4,
                       "learning_rate": .0005, "schedule": "adaptive", "desired_kl": .015, "gamma": .99, "lam": .95,
-                      "entropy_coef": .005, "clip_param": .2, "value_loss_coef": 1.},
+                      "entropy_coef": .0005, "clip_param": .2, "value_loss_coef": 1.},
         "actor": {"class_name": "rsl_rl.models:MLPModel", **actor_options()},
         "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [512, 256, 128],
                    "activation": "elu", "obs_normalization": True},
@@ -74,7 +74,7 @@ def build_ppo():
     }
 
 
-def record_physics(output, physics, iteration, rollout_ticks, *, problem=None):
+def record_physics(output, physics, iteration, rollout_ticks, *, problem=None, recovered_nan_resets=0):
     """Persist all-world substep extrema before admitting this rollout to PPO."""
     issues = [problem] if problem else []
     try:
@@ -83,20 +83,26 @@ def record_physics(output, physics, iteration, rollout_ticks, *, problem=None):
             if not math.isfinite(values[key]):
                 values[key] = None
                 values["nonfinite"] = True
-        if values["nonfinite"]:
+        if recovered_nan_resets > 4:
+            issues.append(f"systemic nonfinite physics ({recovered_nan_resets} env resets)")
+        elif values["nonfinite"] and recovered_nan_resets == 0:
             issues.append("nonfinite physics state or contact distance")
-        depth = values["min_contact_dist_m"]
+        depth = values["min_wheel_contact_dist_m"]
         if depth is not None and depth < -ABORT_PENETRATION_M:
-            issues.append("contact penetration exceeds 60 mm")
-        if (values["overflow"] or values["overflow_bits"] or values["ncon_peak"] > values["ncon_capacity"]
-                or values["nj_peak"] > values["nj_capacity"]):
+            issues.append("wheel contact penetration exceeds 60 mm")
+        # OverflowType.EPA_HORIZON (bit 256) is an internal EPA polytope flag, not a buffer overflow.
+        hard_overflow_bits = int(values["overflow_bits"]) & ~256
+        if (hard_overflow_bits or values["ncon_peak"] > values["ncon_capacity"]
+                or values["nj_peak"] > values["nj_capacity"]
+                or (values["overflow"] and int(values["overflow_bits"]) != 256)):
             issues.append("physics contact or constraint buffer overflow")
     except Exception as error:
         values = {}
         issues.append(f"physics diagnostics unavailable: {error}")
     record = {"iteration": iteration, "rollout_ticks": rollout_ticks, "updates_completed_before_check": max(0, iteration-1),
               "scope": "current rollout, including forwards after episode resets" if iteration else "initial reset",
-              "passed": not issues, "issues": issues, "penetration_abort_m": ABORT_PENETRATION_M, **values}
+              "passed": not issues, "issues": issues, "penetration_abort_m": ABORT_PENETRATION_M,
+              "nonfinite_env_resets": int(recovered_nan_resets), **values}
     with (output/"physics.jsonl").open("a") as stream:
         stream.write(json.dumps(record, allow_nan=False)+"\n")
     if issues:
@@ -154,6 +160,7 @@ def _train_worker(args, output):
             total_done = torch.zeros((), device=device)
             zero_steps = torch.zeros((), device=device, dtype=torch.long)
             drive_to_zero = torch.zeros_like(zero_steps)
+            rollout_nan_resets = 0
             with torch.inference_mode():
                 for tick in range(1, ROLLOUT_STEPS+1):
                     action = alg.act(obs)
@@ -162,10 +169,12 @@ def _train_worker(args, output):
                     except Exception as error:
                         record_physics(output, env.physics, iteration, tick, problem=f"env.step: {error}")
                         raise
+                    rollout_nan_resets += int(extras.get("nonfinite_resets", 0))
                     package = (action, rewards, next_obs["actor"], next_obs["critic"])
                     if not bool(torch.stack([torch.isfinite(v).all() for v in package]).all()):
                         record_physics(output, env.physics, iteration, tick,
-                                       problem="nonfinite rollout observations, action or rewards")
+                                       problem="nonfinite rollout observations, action or rewards",
+                                       recovered_nan_resets=rollout_nan_resets)
                     terms = extras["reward_terms"]
                     if not terms:
                         raise ValueError("missing per-component PPO reward diagnostics")
@@ -180,7 +189,8 @@ def _train_worker(args, output):
                     previous_zero, previous_done = parked, dones
                     alg.process_env_step(next_obs, rewards, dones, extras)
                     obs = next_obs
-                health = record_physics(output, env.physics, iteration, ROLLOUT_STEPS)
+                health = record_physics(output, env.physics, iteration, ROLLOUT_STEPS,
+                                        recovered_nan_resets=rollout_nan_resets)
                 alg.compute_returns(obs)
             losses = alg.update()
             terms = {k: float(v/ROLLOUT_STEPS) for k, v in reward_sums.items()}

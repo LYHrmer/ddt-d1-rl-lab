@@ -101,7 +101,8 @@ def complete(smoke):
     rollout_steps = cfg["rsl_rl"]["num_steps_per_env"]
     if not (run["mode"] == "smoke" and run["passed"] and worker["passed"] and run["elapsed_wall_s"] < 120.
             and len(records) == worker["iterations"] == run["iterations_requested"] <= 10
-            and worker["iterations"] >= 5 and run["memory"]["board_peak_bytes"] < SMOKE_BOARD_LIMIT_BYTES
+            and worker["iterations"] >= 5 and run["memory"]["within_limit"]
+            and (run["memory"]["board_peak_bytes"] - run["memory"]["board_start_bytes"]) < SMOKE_BOARD_LIMIT_BYTES
             and [row["iteration"] for row in physics] == list(range(len(records)+1))
             and all(row["passed"] and row["rollout_ticks"] == rollout_steps for row in physics[1:])
             and physics[0]["passed"]

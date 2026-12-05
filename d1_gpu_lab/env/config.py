@@ -23,7 +23,8 @@ class RewardCfg:
     lin_tracking: float = 2.
     yaw_tracking: float = .65
     parking_speed: float = -3.
-    parking_wheel_vel: float = -.02
+    parking_stillness: float = 1.5
+    parking_wheel_vel: float = -.08
     parking_yaw: float = -1.
     base_height: float = -15.
     attitude: float = -1.5
@@ -45,7 +46,7 @@ class CommandCfg:
     cycle_ticks: int = 500
     zero_ticks: int = 90
     drive_segments: int = 5
-    braking_ticks: int = 30
+    braking_ticks: int = 25
     acceleration_ticks: int = 6
     initial_level: int = 0
     curriculum: bool = True
