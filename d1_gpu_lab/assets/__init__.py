@@ -12,6 +12,9 @@ import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
 
+from ..perception_map import (DEPTH_DIRECTIONS, DEPTH_ORIGIN, GRID_XY, NOMINAL_HEIGHT, NX, NY,
+                              RAY_MAX as DEPTH_MAX, RAY_MIN as DEPTH_MIN)
+
 
 VENDOR = Path("src/ddt_ros2_control/urdfs/d1_description/mujoco")
 ROBOT_SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757"
@@ -21,13 +24,17 @@ JOINTS = tuple(f"{leg}_{axis}_joint" for leg in LEGS for axis in ("hip", "thigh"
 WHEEL_RADIUS, HALF_WIDTH = .087, .020
 STEP_START, STEP_END = 2.5, 3.3
 LANE_SPACING = 4.
+HARD_LANES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (9, 10))
+HARD_START_RANGE = (-.6, .4)
+HARD_EDGE = 2.5
+HARD_GAP_WIDTH = .16
 RAY_MAX = 1.5
 # Four fixed fan beams from two forward mounts. A nearer hit on D1 masks the range.
 RAY_ORIGINS = np.array([[.36, y, .035] for y in (.165, .165, -.165, -.165)])
 RAY_DIRECTIONS = np.array([[math.cos(a), 0., -math.sin(a)]
                            for a in np.deg2rad([55., 37., 55., 37.])])
 GROUND_OFFSETS = np.array([[x, y, 0.] for x in (.28, -.10) for y in (.20, -.20)])
-SURFACES = ("flat", "ramp", "step", "ripple", "compound", "course")
+SURFACES = ("flat", "ramp", "step", "ripple", "compound", "course", "hard_course")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -45,6 +52,8 @@ class TerrainConfig:
             raise ValueError(f"Unknown terrain {self.kind!r}. Expected one of {SURFACES}.")
         if self.surface_model not in ("heightfield", "panels"):
             raise ValueError("Expected a heightfield or the diagnostic panel geometry")
+        if self.kind == "hard_course" and self.surface_model != "panels":
+            raise ValueError("Hard-course ramps, risers and the gap require boxes")
         if not 4 <= abs(self.slope_degrees) <= 8 or not .020 <= self.step_height_m <= .060:
             raise ValueError("Slope magnitude must lie in [4,8] degrees and step height in [.020,.060] m")
 
@@ -80,6 +89,48 @@ def _panel(world, name, y, x0, x1, z0, z1):
                   pos=_numbers((mid_x, y, mid_z)),
                   size=_numbers((math.hypot(x1-x0, z1-z0)/2, 1.65, depth)),
                   quat=_numbers((math.cos(theta/2), 0., math.sin(theta/2), 0.)))
+
+
+def _hard_road(world, seed):
+    """Eleven finite lanes, including a real lower floor between gap lips."""
+    edge, start, end, bottom = HARD_EDGE, -4., 21., -.50
+
+    def platform(lane, section, x0, x1, top):
+        ET.SubElement(world, "geom", name=f"platform_hard_{lane}_{section}", type="box", group="0",
+                      pos=_numbers(((x0+x1)/2, LANE_SPACING*lane, (top+bottom)/2)),
+                      size=_numbers(((x1-x0)/2, 1.65, (top-bottom)/2)))
+
+    def stairs(lane, count, rise, tread):
+        platform(lane, 0, start, edge, 0.)
+        for j in range(count):
+            x0 = edge+j*tread
+            platform(lane, j+1, x0, end if j == count-1 else x0+tread, (j+1)*rise)
+
+    platform(0, 0, start, end, 0.)
+    peak = .8*math.tan(math.radians(6.))
+    platform(1, 0, start, .95, 0.)
+    _panel(world, "ramp_hard_1_up", LANE_SPACING, .95, 1.75, 0., peak)
+    _panel(world, "ramp_hard_1_down", LANE_SPACING, 1.75, 2.55, peak, 0.)
+    platform(1, 1, 2.55, end, 0.)
+    stairs(2, 1, .04, 0.)
+    stairs(3, 1, .08, 0.)
+    platform(4, 0, start, edge, .08)
+    platform(4, 1, edge, end, 0.)
+    platform(5, 0, start, .95, 0.)
+    x = np.linspace(.95, 1.95, 6)
+    h = np.r_[0., np.random.default_rng(seed).uniform(.004, .024, 4), 0.]
+    for j in range(len(x)-1):
+        _panel(world, f"ripple_hard_5_{j}", 5*LANE_SPACING, x[j], x[j+1], h[j], h[j+1])
+    _panel(world, "ramp_hard_5_up", 5*LANE_SPACING, 1.95, 2.75, 0., peak)
+    platform(5, 1, 2.75, 3.25, peak)
+    platform(5, 2, 3.25, end, peak+.06)
+    stairs(6, 1, .11, 0.)
+    stairs(7, 2, .08, .55)
+    platform(8, 0, start, edge, 0.)
+    platform(8, 1, edge, edge+HARD_GAP_WIDTH, -.30)
+    platform(8, 2, edge+HARD_GAP_WIDTH, end, 0.)
+    stairs(9, 1, .14, 0.)
+    stairs(10, 3, .10, .50)
 
 
 def _road(asset, world, cfg):
@@ -130,17 +181,28 @@ def scene_xml(terrain="flat", *, seed=0, for_warp=False):
             if wheel is None or not np.array_equal(np.fromstring(wheel.get("size"), sep=" "), [WHEEL_RADIUS, HALF_WIDTH]):
                 raise ValueError("Vendor wheel cylinder changed")
             wheel.set("name", body.get("name")+"_collision")
+    # The 66-ray origin is inside the simplified forward cover. Separate that
+    # single boresight enclosure for optical filtering. Contact masks, masses,
+    # and the legacy four-ray visibility remain identical.
+    cover = bodies.find("./body[@name='base_link']/geom[@pos='0.35 0 0']")
+    if cover is None or cover.get("type") != "box" or cover.get("class") != "collision":
+        raise ValueError("Expected the vendor forward cover around the depth mount")
+    cover.set("group", "4")
     asset = root.find("asset")
     asset.clear()  # Drop visual meshes; the terrain profiles populate this element.
     del root.find("compiler").attrib["meshdir"]
     # The physics/observation bridge reads floating-base IMU and encoders explicitly.
     # Avoid vendor torque/accelerometer/privileged channels and their work at 500 Hz.
     root.remove(root.find("sensor"))
-    floor = original_scene.find("./worldbody/geom[@name='floor']")
-    floor.attrib.pop("material")
-    floor.set("group", "0")
-    bodies.insert(0, floor)
-    _road(asset, bodies, cfg)
+    floor = None
+    if cfg.kind == "hard_course":
+        _hard_road(bodies, cfg.seed)
+    else:
+        floor = original_scene.find("./worldbody/geom[@name='floor']")
+        floor.attrib.pop("material")
+        floor.set("group", "0")
+        bodies.insert(0, floor)
+        _road(asset, bodies, cfg)
     if cfg.origin_y_m:
         # A frame-origin experiment must move static geometry before compilation
         # so CPU collision trees and Warp's cached world-geom poses both move.
@@ -149,14 +211,14 @@ def scene_xml(terrain="flat", *, seed=0, for_warp=False):
             pos[1] += cfg.origin_y_m
             geom.set("pos", _numbers(pos))
     if cfg.course_anchor:
-        if cfg.kind != "course":
+        if cfg.kind not in ("course", "hard_course"):
             raise ValueError("A course frame is only applicable to a multilane course")
         # Keep all existing geom IDs: floor, course panels, then the original
         # robot tree. The prescribed zero-mass body carries no degrees of freedom.
         panels = [g for g in bodies.findall("geom") if g is not floor]
         anchor = ET.Element("body", name="course_frame", mocap="true")
         ET.SubElement(anchor, "inertial", mass="0", diaginertia="0 0 0", pos="0 0 0")
-        bodies.insert(1, anchor)
+        bodies.insert(int(floor is not None), anchor)
         for g in panels:
             bodies.remove(g)
             anchor.append(g)
@@ -201,9 +263,11 @@ def model_ids(model):
             raise ValueError("Unexpected motor index/sign for "+name)
     wheels = tuple(model.geom(f"{leg}_foot_collision").id for leg in LEGS)
     # The world floor and prescribed course panels belong to collision group 0.
-    # All robot collision geometry is in the vendor's group 3.
+    # Robot collision geometry uses groups 3 and 4.
     terrain = tuple(int(i) for i in np.flatnonzero(model.geom_group == 0))
-    if any(model.body_weldid[model.geom_bodyid[i]] != 0 for i in terrain):
+    # Native 3.12 gives the prescribed course frame its own weld group.
+    weld = model.body_weldid[model.geom_bodyid[list(terrain)]]
+    if np.any((weld != 0) & (model.body_mocapid[weld] < 0)):
         raise ValueError("A terrain geometry is attached to a dynamic body")
     platforms = tuple(i for i in terrain if model.geom(i).name.startswith("platform_"))
     value = ModelIds(model.body("base_link").id, wheels, terrain, platforms)
@@ -211,10 +275,10 @@ def model_ids(model):
     return value
 
 
-def initial_qpos(model, lane=0):
+def initial_qpos(model, lane=0, *, x_start=0.):
     q = model.qpos0.copy()
     q[7:] = np.tile([0., .8, -1.5, 0.], 4)
-    q[0], q[1] = 0., LANE_SPACING*lane
+    q[0], q[1] = x_start, LANE_SPACING*lane
     d = mj.MjData(model)
     d.qpos[:] = q
     mj.mj_forward(model, d)
@@ -244,8 +308,8 @@ def cpu_contacts(model, data):
     return flags, illegal, minimum
 
 
-def _cpu_cast(model, data, origins, directions, *, include_robot):
-    group = np.array([1, 0, 0, int(include_robot), 0, 0], dtype=np.uint8)
+def _cpu_cast(model, data, origins, directions, *, include_robot, include_mount=True):
+    group = np.array([1, 0, 0, int(include_robot), int(include_robot and include_mount), 0], dtype=np.uint8)
     dist, hit = np.empty(len(origins)), np.empty(len(origins), dtype=np.int32)
     for i in range(len(origins)):
         dist[i] = mj.mj_ray(model, data, origins[i], directions[i], group, True, -1, hit[i:i+1])
@@ -260,14 +324,37 @@ def cpu_rays(model, data):
     return np.where((dist >= 0) & (dist < RAY_MAX) & np.isin(hit, ids.terrain_geoms), dist, RAY_MAX)
 
 
-def _cpu_ground(model, data, xy):
+def cpu_depth_rays(model, data):
+    """The front depth fan. A self-hit or out-of-range return is DEPTH_MAX."""
+    ids = model_ids(model)
+    rotation = data.xmat[ids.base_body].reshape(3, 3)
+    origin = data.xpos[ids.base_body] + np.asarray(DEPTH_ORIGIN) @ rotation.T
+    directions = np.asarray(DEPTH_DIRECTIONS) @ rotation.T
+    ranges, hits = _cpu_cast(model, data, np.broadcast_to(origin, directions.shape), directions,
+                             include_robot=True, include_mount=False)
+    valid = (ranges >= DEPTH_MIN) & (ranges < DEPTH_MAX) & np.isin(hits, ids.terrain_geoms)
+    return np.where(valid, ranges, DEPTH_MAX)
+
+
+def cpu_critic_elevation(model, data):
+    """Privileged 15-by-7 terrain heights in the base-heading frame for training diagnostics."""
+    base = model_ids(model).base_body
+    forward = data.xmat[base].reshape(3, 3)[:2, 0].copy()
+    forward /= max(np.linalg.norm(forward), 1e-6)
+    left = np.array([-forward[1], forward[0]])
+    position = data.xpos[base]
+    xy = position[:2] + np.asarray(GRID_XY) @ np.stack((forward, left))
+    return (_cpu_ground(model, data, xy, allow_misses=True) - position[2] + NOMINAL_HEIGHT).reshape(NX, NY)
+
+
+def _cpu_ground(model, data, xy, *, allow_misses=False):
     starts = np.column_stack((xy, np.full(len(xy), 3.)))
     directions = np.zeros_like(starts)
     directions[:, 2] = -1
     dist, _ = _cpu_cast(model, data, starts, directions, include_robot=False)
-    if np.any(dist < 0):
+    if not allow_misses and np.any(dist < 0):
         raise ValueError("Height probe missed terrain")
-    return starts[:, 2]-dist
+    return np.where(dist >= 0., starts[:, 2]-dist, np.nan)
 
 
 def cpu_wheel_clearance(model, data):

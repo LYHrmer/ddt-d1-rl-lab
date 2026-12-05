@@ -12,9 +12,13 @@ from mjlab.managers.event_manager import RecomputeLevel
 from mjlab.sim import MujocoCfg, Simulation, SimulationCfg
 from mujoco_warp._src.types import vec6
 
-from .assets import (GROUND_OFFSETS, HALF_WIDTH, LANE_SPACING, RAY_DIRECTIONS, RAY_MAX, RAY_ORIGINS,
-                     TerrainConfig, WHEEL_RADIUS, initial_qpos, make_model, model_ids)
+from .assets import (GROUND_OFFSETS, HALF_WIDTH, HARD_LANES, HARD_START_RANGE, LANE_SPACING,
+                     RAY_DIRECTIONS, RAY_MAX, RAY_ORIGINS, TerrainConfig, WHEEL_RADIUS,
+                     initial_qpos, make_model, model_ids)
 from .contract import servo_torque
+from .env.curriculum import sample
+from .perception_map import (DEPTH_DIRECTIONS, DEPTH_ORIGIN, GRID_XY, NOMINAL_HEIGHT, NX, NY,
+                             RAY_MAX as DEPTH_MAX, RAY_MIN as DEPTH_MIN)
 
 
 PENETRATION_WARNING_M = .012
@@ -73,7 +77,7 @@ class GPUPhysics:
     interval. Non-wheel flags aggregate all substeps in the last step/advance.
     Ray origins and clearance probes use forward kinematics refreshed
     from the completed endpoint. The domain parameters and absolute terrain probes
-    are training diagnostics; the actor-facing sensor returns only four ranges.
+    are training diagnostics; the ranging entry points expose only measured ranges.
     """
     def __init__(self, num_envs, terrain="flat", device="cuda:0", *, seed=0, nconmax=48, njmax=160,
                  local_course=True, repair_road_contact=None):
@@ -86,11 +90,14 @@ class GPUPhysics:
         self.stream = wp.Stream(self.wp_device)
         self.torch_stream = wp.stream_to_torch(self.stream)
         kind = getattr(terrain, "kind", terrain)
-        self._nlanes = 11 if kind in ("mixed", "course") else 1
+        self._hard_course = kind == "hard_course"
+        self._nlanes = sum(map(len, HARD_LANES)) if self._hard_course else (11 if kind in ("mixed", "course") else 1)
+        self._seed = getattr(terrain, "seed", seed)
         self.local_course = self._nlanes > 1 and local_course
         upload_terrain = terrain
         if self.local_course:
-            config = terrain if isinstance(terrain, TerrainConfig) else TerrainConfig("course", seed=seed)
+            config = terrain if isinstance(terrain, TerrainConfig) else TerrainConfig(
+                "course" if kind == "mixed" else kind, seed=seed)
             upload_terrain = replace(config, course_anchor=True)
         # This native object is the upload model, including MJWarp's extra CCD flag.
         self.cpu_model = make_model(upload_terrain, seed=seed, for_warp=True)
@@ -126,15 +133,16 @@ class GPUPhysics:
             labels[list(self.ids.wheel_geoms)] = np.arange(4)
             self._labels = wp.array(labels, dtype=int, device=self.wp_device)
             self._label_tensor = wp.to_torch(self._labels)
-            self._ray_exclude = wp.full(4, value=-1, dtype=int, device=self.wp_device)
-            self._ranges = wp.empty((num_envs, 4), dtype=float, device=self.wp_device)
-            self._hits = wp.empty((num_envs, 4), dtype=int, device=self.wp_device)
-            self._normals = wp.empty((num_envs, 4), dtype=wp.vec3, device=self.wp_device)
+        self._ray_buffers = {}
         self._wx = self._tensor(self.ids.wheel_geoms, dtype=torch.long)
         self._terrain_ids = self._tensor(self.ids.terrain_geoms, dtype=torch.long)
         self._range_mount = self._tensor(RAY_ORIGINS)
         self._range_dir = self._tensor(RAY_DIRECTIONS)
         self._ground_offsets = self._tensor(GROUND_OFFSETS)
+        self._depth_mount = self._tensor(DEPTH_ORIGIN).view(1, 3)
+        self._depth_dir = self._tensor(DEPTH_DIRECTIONS)
+        self._elevation_grid = self._tensor(GRID_XY)
+        self._spawn_count = torch.zeros(num_envs, dtype=torch.long, device=self.device)
         self._initial = self._tensor(np.stack([initial_qpos(self.cpu_model, lane)
                                                for lane in range(self._nlanes)]))
         self._fields_expanded = False
@@ -165,7 +173,7 @@ class GPUPhysics:
         wp.launch(_sample_contacts, d.naconmax, inputs=[d.nacon, c.worldid, c.geom, c.efc_address, c.dist,
                   self._labels, self._flags, self._distance, self._worst, self._stats], device=self.wp_device)
 
-    def reset(self, ids, qpos=None, qvel=None, lanes=None):
+    def reset(self, ids, qpos=None, qvel=None, lanes=None, *, x_start=None):
         ids = self._tensor(ids, dtype=torch.long).reshape(-1)
         if not len(ids):
             return
@@ -173,9 +181,23 @@ class GPUPhysics:
             lane_ids = torch.zeros_like(ids)
         else:
             lane_ids = self._tensor(lanes, dtype=torch.long).expand(len(ids))
+        if x_start is not None and (not self._hard_course or qpos is not None):
+            raise ValueError("x_start applies only to a default hard-course reset")
         with self._work_stream():
+            start = None
+            if self._hard_course and qpos is None:
+                lo, hi = HARD_START_RANGE
+                if x_start is None:
+                    start = lo + (hi-lo)*sample(ids, self._spawn_count[ids], self._seed, 71, 1).flatten()
+                    self._spawn_count[ids] += 1
+                else:
+                    start = self._tensor(x_start).expand(len(ids))
+                    if not bool(((start >= lo) & (start <= hi)).all()):
+                        raise ValueError("Hard-course start is outside [-0.6, 0.4] m")
             self.sim.reset(ids)
             self.qpos[ids] = self._initial[lane_ids] if qpos is None else self._tensor(qpos)
+            if start is not None:
+                self.qpos[ids, 0] = start
             if self.local_course:
                 # Same physical route in each independent simulator; centre its
                 # active lane at Y=0 before handing FP32 poses to GJK/EPA.
@@ -253,19 +275,36 @@ class GPUPhysics:
         base_pos = wp.to_torch(self.data.xpos)[:, base, None]
         return base_pos + offsets @ rotation, rotation
 
-    def _cast(self, origins, directions, include_robot):
+    def _cast(self, origins, directions, include_robot, *, include_mount=True):
         origins, directions = origins.contiguous(), directions.contiguous()
         with self._work_stream():
+            count = origins.shape[1]
+            if count not in self._ray_buffers:
+                shape = (self.num_envs, count)
+                self._ray_buffers[count] = (wp.full(count, value=-1, dtype=int, device=self.wp_device),
+                                            wp.empty(shape, dtype=float, device=self.wp_device),
+                                            wp.empty(shape, dtype=int, device=self.wp_device),
+                                            wp.empty(shape, dtype=wp.vec3, device=self.wp_device))
+            exclude, ranges, hits, normals = self._ray_buffers[count]
+            groups = vec6(1, 0, 0, int(include_robot), int(include_robot and include_mount), 0)
             mjw.rays(self.model, self.data, wp.from_torch(origins, dtype=wp.vec3),
-                     wp.from_torch(directions, dtype=wp.vec3), vec6(1,0,0,int(include_robot),0,0),
-                     True, self._ray_exclude, self._ranges, self._hits, self._normals)
-        return wp.to_torch(self._ranges), wp.to_torch(self._hits)
+                     wp.from_torch(directions, dtype=wp.vec3), groups,
+                     True, exclude, ranges, hits, normals)
+        return wp.to_torch(ranges), wp.to_torch(hits)
 
     def rays(self):
         origins, rotation = self._points(self._range_mount)
         dist, hits = self._cast(origins, self._range_dir @ rotation, include_robot=True)
         correct = (hits >= 0) & (self._label_tensor[hits.long().clamp_min(0)] == -1)
         return torch.where(correct & (dist >= 0) & (dist < RAY_MAX), dist, RAY_MAX)
+
+    def depth_rays(self):
+        """The self-occluded 66-range depth fan, with DEPTH_MAX marking invalid beams."""
+        origin, rotation = self._points(self._depth_mount)
+        directions = self._depth_dir @ rotation
+        dist, hits = self._cast(origin.expand_as(directions), directions, include_robot=True, include_mount=False)
+        terrain = (hits >= 0) & (self._label_tensor[hits.long().clamp_min(0)] == -1)
+        return torch.where(terrain & (dist >= DEPTH_MIN) & (dist < DEPTH_MAX), dist, DEPTH_MAX)
 
     def _ground(self, xy):
         origins = torch.cat((xy, torch.full_like(xy[..., :1], 3.)), dim=2)
@@ -284,6 +323,21 @@ class GPUPhysics:
     def ground_samples(self):
         points, _ = self._points(self._ground_offsets)
         return self._ground(points[..., :2])
+
+    def wheel_center_heights(self):
+        self._refresh_pose()
+        return wp.to_torch(self.data.geom_xpos)[:, self._wx, 2]
+
+    def critic_elevation(self):
+        """Privileged 15-by-7 terrain heights in the base-heading frame for training diagnostics."""
+        self._refresh_pose()
+        base = self.ids.base_body
+        position = wp.to_torch(self.data.xpos)[:, base]
+        forward = wp.to_torch(self.data.xmat)[:, base, :2, 0]
+        forward = forward / forward.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+        left = torch.stack((-forward[:, 1], forward[:, 0]), dim=-1)
+        xy = position[:, None, :2] + self._elevation_grid @ torch.stack((forward, left), dim=1)
+        return (self._ground(xy) - position[:, 2:3] + NOMINAL_HEIGHT).reshape(self.num_envs, NX, NY)
 
     def randomize(self, ids, friction, mass_scale, com_offset):
         """Set terrain friction, base mass/inertia scale and body-local COM shift in physical units."""

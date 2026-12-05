@@ -21,11 +21,11 @@ class DomainCfg:
 @dataclass(frozen=True)
 class RewardCfg:
     lin_tracking: float = 2.
-    yaw_tracking: float = .65
+    yaw_tracking: float = 1.2
     parking_speed: float = -3.
     parking_stillness: float = 1.5
     parking_wheel_vel: float = -.08
-    parking_yaw: float = -1.
+    parking_yaw: float = -2.5
     base_height: float = -15.
     attitude: float = -1.5
     leg_posture: float = -1.
@@ -38,6 +38,7 @@ class RewardCfg:
     terminate_on_nonwheel: bool = True
     nominal_base_height_m: float = .452374
     minimum_base_height_m: float = .25
+    edge_minimum_base_height_m: float = .18
     maximum_tilt_rad: float = .90
 
 
@@ -78,7 +79,7 @@ class EnvCfg:
             raise ValueError("15–20% of command segments must request a complete stop")
         if min(c.acceleration_ticks, c.braking_ticks) < 1 or c.acceleration_ticks+c.braking_ticks >= (c.cycle_ticks-c.zero_ticks)//c.drive_segments:
             raise ValueError("drive phase must contain acceleration, cruise and slowing")
-        if self.terrain not in ("flat", "mixed", "course", "compound") or self.perception_delay < 1:
+        if self.terrain not in ("flat", "mixed", "course", "compound", "hard_course") or self.perception_delay < 1:
             raise ValueError("unknown terrain or invalid ray latency")
         if d.push_interval_ticks < 1 or d.peak_push_n < 0:
             raise ValueError("invalid impulse schedule")

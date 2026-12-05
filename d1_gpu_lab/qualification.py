@@ -19,11 +19,12 @@ def load(path):
 
 
 def implementation_hashes():
-    paths = ["contract.py", "contract.schema.json", "physics.py", "road_contact.py", "assets/__init__.py",
+    paths = ["contract.py", "contract.schema.json", "physics.py", "road_contact.py", "perception_map.py", "assets/__init__.py",
              "assets/terrain_surface.py", "assets/ramp_edge_regression.json", "assets/ramp_local_edge_regression.json",
              "env/config.py", "env/curriculum.py", "env/rewards.py", "env/vector.py", "train.py", "policy_io.py",
              "export_onnx.py", "eval_native_cpu.py", "guarded_stage.py", "resources.py", "requirements.txt",
-             "qualification.py", "policy_input.hpp", "tests/policy_ort_fixture.cpp"]
+             "qualification.py", "phase_a_checks.py", "policy_input.hpp", "tests/policy_ort_fixture.cpp",
+             "tests/test_contract.py", "tests/test_perception_map.py"]
     return {name: sha(ROOT/name) for name in paths}
 
 

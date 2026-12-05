@@ -31,8 +31,14 @@ class Course:
         self.track_count = torch.zeros(n, device=device)
         self.vmax = torch.tensor(FORWARD_LIMIT, device=device)
         self.reverse = torch.tensor(REVERSE_LIMIT, device=device)
-        self.lane_count = torch.tensor([len(row) for row in LANES], device=device)
-        self.lane_map = torch.tensor([list(row) + [0]*(len(LANES[-1])-len(row)) for row in LANES], device=device)
+        lanes = LANES
+        if cfg.terrain == "hard_course":
+            from d1_gpu_lab.assets import HARD_LANES
+
+            lanes = HARD_LANES
+        width = max(map(len, lanes))
+        self.lane_count = torch.tensor([len(row) for row in lanes], device=device)
+        self.lane_map = torch.tensor([list(row) + [0]*(width-len(row)) for row in lanes], device=device)
 
     def reset(self, ids):
         self.episode[ids] += 1

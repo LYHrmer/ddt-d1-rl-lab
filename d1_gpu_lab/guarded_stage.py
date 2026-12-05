@@ -12,7 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT/"d1_gpu_lab/runs"
-STAGES = ("bench256", "bench512", "bench1024", "parity", "edge", "sensors", "response", "contact", "localcontact", "fieldcontact", "fixture", "localfixture", "origin", "warmup", "smoke", "export", "native", "formal")
+PHASE_A_STAGES = ("phase-a1", "phase-a2", "phase-a3", "phase-a4")
+STAGES = ("bench256", "bench512", "bench1024", "parity", "edge", "sensors", "response", "contact", "localcontact", "fieldcontact", "fixture", "localfixture", "origin", "warmup", "smoke", "export", "native", "formal", *PHASE_A_STAGES)
 MEMORY_HIGH_GIB, MEMORY_MAX_GIB = 4, 6
 
 
@@ -35,7 +36,10 @@ def run_supervisor(guard, args):
 def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_envs=None):
     if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,22}", attempt) is None:
         raise ValueError("Expected a unique short alphanumeric attempt identifier")
-    unit = f"d1-gpu-v2-{stage}-{attempt}"
+    phase_a = stage in PHASE_A_STAGES
+    gate = stage.removeprefix("phase-")
+    run_name = f"phase-a-v3-{attempt}-{gate}" if phase_a else f"{stage}-{attempt}"
+    unit = f"d1-{run_name}" if phase_a else f"d1-gpu-v2-{run_name}"
     scope = f"/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/{unit}.service"
     guard = Path(os.environ.get("D1_PRESSURE_SUPERVISOR", str(Path.home()/"wheel-legged-control-lab/scripts/run_pressure83.py")))
     if not guard.is_file():
@@ -47,7 +51,15 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
     if num_envs is not None and (stage not in ("warmup", "smoke") or num_envs < 1):
         raise ValueError("--num-envs is a positive count for warmup or bounded smoke")
     timeout = "1200"
-    if stage == "formal":
+    if phase_a:
+        if any(value is not None for value in (seed, perception, iterations)):
+            raise ValueError("Phase A runs fixed diagnostics")
+        if "D1_MJCF_DIR" not in os.environ:
+            raise ValueError("Phase A requires an explicit D1_MJCF_DIR for verified vendor assets")
+        timeout = "300"
+        cmd = [exe, "-B", "-m", "d1_gpu_lab.phase_a_checks", gate,
+               "--output", str(RUNS/"checks"/f"phase_a_v3_{attempt}_{gate}.json")]
+    elif stage == "formal":
         if seed is None or perception is None or iterations is None or iterations < 1:
             raise ValueError("Specify --seed, --perception and --iterations for formal training")
         timeout = "3600"  # Maximum admitted by this workstation's pressure supervisor.
@@ -95,19 +107,20 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
             # The deployment bridge also checks the workstation's native MuJoCo 3.12 installation.
             cmd = ["/usr/bin/python3","-B","-m","d1_gpu_lab.eval_native_cpu","--actor",str(folder/"actor.onnx"),
                    "--output",str(folder/"native_eval.json")]
-    logs = RUNS/"guards"/f"{stage}-{attempt}"
+    logs = RUNS/"guards"/run_name
     logs.parent.mkdir(parents=True, exist_ok=True)
     with (logs.parent/".serial").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if logs.exists():
             raise FileExistsError(logs)
         thread_names = ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","NUMEXPR_NUM_THREADS","LP_NUM_THREADS")
+        vendor_env = ["--setenv=D1_MJCF_DIR="+os.environ["D1_MJCF_DIR"]] if phase_a else []
         args = ["systemd-run","--user","--wait","--collect","--pipe","--slice=app.slice","--unit="+unit,
                 "-p","Nice=10","-p","CPUWeight=25","-p","OOMPolicy=kill","-p",f"MemoryHigh={MEMORY_HIGH_GIB}G",
                 "-p",f"MemoryMax={MEMORY_MAX_GIB}G","-p","MemorySwapMax=0","--working-directory="+str(ROOT),
                 *["--setenv="+key+"=1" for key in thread_names],"--setenv=CUDA_VISIBLE_DEVICES=0",
                 "--setenv=PYTHONDONTWRITEBYTECODE=1","--setenv=PYTHONUNBUFFERED=1","--setenv=MUJOCO_GL=disable",
-                "--setenv=WANDB_MODE=disabled","--setenv=MALLOC_ARENA_MAX=1",
+                "--setenv=WANDB_MODE=disabled","--setenv=MALLOC_ARENA_MAX=1", *vendor_env,
                 "/usr/bin/python3","-B","-m","d1_gpu_lab.guarded_stage","--supervise",str(guard),"--scope",scope,
                 "--output",str(logs),"--timeout",timeout,"--",*cmd]
         return subprocess.run(args).returncode

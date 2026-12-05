@@ -3,15 +3,18 @@ import importlib.util
 from pathlib import Path
 import unittest
 
+import mujoco as mj
 import numpy as np
 import torch
 
+from d1_gpu_lab.assets import (HARD_EDGE, WHEEL_RADIUS, cpu_critic_elevation, cpu_ground_samples,
+                               initial_qpos, make_model, model_ids)
 from d1_gpu_lab.contract import (ACTION_SCALE, DEFAULT_Q, JOINT_NAMES, KD, KP, POLICY_DT, SCHEMA, TORQUE_LIMIT,
                                  WHEEL_INDICES, ActionFIFO, DeployIO, actor_width, build_frame, critic_width, range_features,
                                  servo_torque)
 from d1_gpu_lab.env import D1Env, EnvCfg
 from d1_gpu_lab.env.curriculum import Course
-from d1_gpu_lab.env.rewards import reward_terms
+from d1_gpu_lab.env.rewards import edge_relaxation, reward_terms, terminated
 
 
 def frozen_interface():
@@ -33,6 +36,8 @@ class SensorFixture:
         self.nonwheel = torch.zeros(n, dtype=torch.bool)
         self.clearance = torch.zeros(n, 4)
         self.ground = torch.zeros(n, 4)
+        self.wheel_z = torch.full((n, 4), WHEEL_RADIUS)
+        self.terrain_grid = torch.zeros(n, 15, 7)
         self.packet = torch.full((n, 4), .6)
         self.applied = torch.zeros(n, 16)
         self.external_force = torch.zeros(n, 3)
@@ -46,6 +51,7 @@ class SensorFixture:
         self.qvel[ids] = 0.
         self.ctrl[ids] = 0.
         self.nonwheel[ids] = False
+        self.wheel_z[ids] = WHEEL_RADIUS
         self.external_force[ids] = 0.
         if lanes is not None:
             self.last_lanes[ids] = lanes
@@ -65,6 +71,12 @@ class SensorFixture:
 
     def ground_samples(self):
         return self.ground
+
+    def wheel_center_heights(self):
+        return self.wheel_z
+
+    def critic_elevation(self):
+        return self.terrain_grid
 
     def randomize(self, ids, friction, mass_scale, com_offset):
         self.parameter_updates.append((ids.clone(), friction.clone(), mass_scale.clone(), com_offset.clone()))
@@ -249,7 +261,7 @@ class D1ContractTests(unittest.TestCase):
         env.physics.qvel[:, 9::4] = torch.tensor([2., -2., 0., 0.])
         command = torch.tensor([[0., 0., 0.], [0., 0., 1.]])
         self.assertEqual(cfg.rewards.parking_wheel_vel, -.08)
-        expected = {"parking_speed": .05, "parking_stillness": np.exp(-.05/.0025),
+        expected = {"parking_speed": .05, "parking_stillness": .5*(np.exp(-.05/.0025)+np.exp(-.25/.0025)),
                     "parking_wheel_vel": 2., "parking_yaw": .25}
         for location in ([0., 0.], [3., .25]):
             env.physics.qpos[:, :2] = torch.tensor(location)
@@ -278,14 +290,112 @@ class D1ContractTests(unittest.TestCase):
                              torch.full_like(speed, cfg.nominal_base_height_m), gravity, q, zero_q,
                              zero_q, zero_q, zero_q, excluded, excluded)
         stillness = terms["parking_stillness"]
-        expected = cfg.parking_stillness*POLICY_DT*torch.exp(-speed[:-1].square()/.0025)
-        torch.testing.assert_close(stillness[:-1], expected)
+        linear_kernel = torch.exp(-speed[:-1].square()/.0025)
+        weight = .5*cfg.parking_stillness*POLICY_DT
+        torch.testing.assert_close(stillness[:-1], weight*(linear_kernel+1.))
         self.assertEqual(stillness[-1].item(), 0.)
         gradient, = torch.autograd.grad(stillness.sum(), speed, retain_graph=True)
         quadratic, = torch.autograd.grad(terms["parking_speed"].sum(), speed)
-        torch.testing.assert_close(gradient[:-1], -2.*speed[:-1]*expected/.0025)
+        torch.testing.assert_close(gradient[:-1], -2.*speed[:-1]*weight*linear_kernel/.0025)
         self.assertTrue((gradient[1:-1] < quadratic[1:-1]).all())
         self.assertEqual(gradient[-1].item(), 0.)
+
+    def test_wheel_support_height_survives_step_and_gap_discontinuities(self):
+        cfg = EnvCfg(num_envs=4, device="cpu", terrain="hard_course", domain_randomization=False)
+        physics = SensorFixture(4)
+        env = D1Env(cfg, physics=physics)
+        model = make_model("hard_course")
+        data = mj.MjData(model)
+        wheel_ids = list(model_ids(model).wheel_geoms)
+        for row, (lane, offset) in enumerate(((9, -.002), (9, .002), (8, -.002), (8, .002))):
+            pose = initial_qpos(model, lane)
+            pose[0] = HARD_EDGE+offset
+            pose[2] = .30 if lane == 9 else .23
+            pose[9::4] = -2.5
+            data.qpos[:] = pose
+            mj.mj_forward(model, data)
+            physics.qpos[row] = torch.as_tensor(data.qpos)
+            physics.wheel_z[row] = torch.as_tensor(data.geom_xpos[wheel_ids, 2])
+            physics.ground[row] = torch.as_tensor(cpu_ground_samples(model, data))
+            physics.terrain_grid[row] = torch.as_tensor(cpu_critic_elevation(model, data))
+
+        centre_ground = physics.terrain_grid[:, 4, 3]
+        self.assertAlmostEqual(float(centre_ground[1]-centre_ground[0]), .14, places=6)
+        self.assertAlmostEqual(float(centre_ground[2]-centre_ground[3]), .30, places=6)
+        old_height = physics.qpos[:, 2]-physics.ground.mean(dim=-1)
+        self.assertTrue((old_height < .25).all())
+        torch.testing.assert_close(physics.ground[2:], torch.zeros(2, 4))
+        state = env._training_state()
+        torch.testing.assert_close(state.support_height, torch.full((4,), state.support_height[0].item()))
+        torch.testing.assert_close(state.edge_relax, torch.ones(4))
+        self.assertTrue(((state.support_height > .18) & (state.support_height < .25)).all())
+        env.command.zero_()
+        _, _, done, extras = env.step(torch.zeros(4, 16))
+        self.assertFalse(done.any())
+        self.assertFalse(extras["reward_terms"]["failure_termination"].any())
+
+    def test_edge_relax_smoothly_scales_height_and_keeps_contact_and_tilt_termination(self):
+        n = 7
+        cfg = EnvCfg().rewards
+        span = torch.tensor([0., .02, .03, .04, .05, .06, .12], dtype=torch.float64, requires_grad=True)
+        relax = edge_relaxation(span)
+        expected = span.new_tensor([1., 1., .8671875, .575, .2828125, .15, .15])
+        v, q = span.new_zeros(n, 3), span.new_tensor(DEFAULT_Q).repeat(n, 1)
+        gravity = v.clone()
+        gravity[:, 2] = -1.
+        u = torch.zeros_like(q)
+        no = torch.zeros(n, dtype=torch.bool)
+        reward = reward_terms(cfg, v, v, v, span.new_full((n,), .34), gravity, q, u, u, u, u,
+                              no, no, edge_relax=relax)["base_height"]
+        torch.testing.assert_close(reward/reward[0], expected)
+        grad, = torch.autograd.grad(relax.sum(), span)
+        torch.testing.assert_close(grad[[0, 1, 5, 6]], span.new_zeros(4), rtol=0, atol=1e-12)
+        h = torch.tensor([.24, .24, .18, .179, .23, .23, .25])
+        gravity[4, 2] = -.5  # Tilt still terminates at the edge.
+        contact = no.clone()
+        contact[5] = True
+        at_edge = torch.tensor([0., 1., 1., 1., 1., 1., 0.])
+        self.assertEqual(terminated(cfg, h, gravity, contact, edge_relax=at_edge).tolist(),
+                         [True, False, False, True, True, True, False])
+
+    def test_continuous_penalties_cap_independently_before_policy_dt(self):
+        cfg = EnvCfg().rewards
+        cmd = torch.tensor([[0., 0., 0.], [1.5, 0., 0.]])
+        v = torch.full((2, 3), 1e30)
+        q = torch.full((2, 16), 1e30)
+        h = torch.full((2,), -1e30)
+        hit = torch.ones(2, dtype=torch.bool)
+        terms = reward_terms(cfg, cmd, v, v, h, torch.ones_like(v), q, q, q, q, -q, hit, hit)
+        names = ("parking_speed", "parking_wheel_vel", "parking_yaw", "base_height", "attitude", "leg_posture",
+                 "high_speed_leg_support", "torque", "action_rate", "nonwheel_contact")
+        for name in names:
+            with self.subTest(name=name):
+                self.assertTrue(torch.isfinite(terms[name]).all())
+                self.assertTrue((terms[name] >= -POLICY_DT).all())
+                torch.testing.assert_close(terms[name].min(), torch.tensor(-POLICY_DT))
+        torch.testing.assert_close(terms["failure_termination"], torch.full((2,), cfg.failure_termination))
+
+    def test_stillness_penalizes_each_motion_axis_and_yaw_uses_relative_tolerance(self):
+        cfg = EnvCfg().rewards
+        cmd = torch.zeros(7, 3)
+        cmd[4:, 2] = torch.tensor([1e-4, 1.5, -1.5])
+        velocity = torch.zeros_like(cmd)
+        gyro = torch.zeros_like(cmd)
+        velocity[:5, 1] = torch.tensor([0., .05, 0., .05, .05])
+        gyro[:, 2] = torch.tensor([0., 0., .05, .05, .05, 1., -1.])
+        gravity = torch.zeros_like(cmd)
+        gravity[:, 2] = -1.
+        q = torch.tensor(DEFAULT_Q).repeat(7, 1)
+        u = torch.zeros_like(q)
+        no = torch.zeros(7, dtype=torch.bool)
+        terms = reward_terms(cfg, cmd, velocity, gyro, torch.full((7,), cfg.nominal_base_height_m), gravity,
+                             q, u, u, u, u, no, no)
+        motion = np.exp(-1.)
+        expected = torch.tensor([1., .5*(1.+motion), .5*(1.+motion), motion, 0., 0., 0.])
+        torch.testing.assert_close(terms["parking_stillness"], expected.float()*cfg.parking_stillness*POLICY_DT)
+        self.assertEqual(cfg.yaw_tracking, 1.2)
+        tracking = cfg.yaw_tracking*POLICY_DT*np.exp(-.25/(.25*(1.+.25*1.5)))
+        torch.testing.assert_close(terms["yaw_tracking"][-2:], torch.full((2,), tracking))
 
     def test_leg_posture_and_high_speed_support(self):
         cfg = EnvCfg(num_envs=7, device="cpu", domain_randomization=False)

@@ -5,11 +5,12 @@ from rsl_rl.env import VecEnv
 from tensordict import TensorDict
 import torch
 
+from d1_gpu_lab.assets import WHEEL_RADIUS
 from d1_gpu_lab.contract import (ACTION_DIM, NOMINAL_BASE_MASS_KG, ActionFIFO, DeployIO, critic_observation,
                                  inverse_rotate, range_features)
 from .config import EnvCfg
 from .curriculum import Course, sample
-from .rewards import reward_terms, terminated
+from .rewards import edge_relaxation, reward_terms, terminated
 
 
 @dataclass
@@ -17,7 +18,8 @@ class TrainingState:
     body_vel: torch.Tensor
     gravity: torch.Tensor
     ground: torch.Tensor
-    base_height_agl: torch.Tensor
+    support_height: torch.Tensor
+    edge_relax: torch.Tensor
     contacts: torch.Tensor
     nonwheel: torch.Tensor
 
@@ -77,14 +79,21 @@ class D1Env(VecEnv):
         self.fifo.reset(ids, delay)
         self.io.reset(ids)
         self.episode_length_buf[ids] = 0
-        self.physics.reset(ids, lanes=lanes if self.cfg.terrain in ("mixed", "course") else None)
+        self.physics.reset(ids, lanes=lanes if self.cfg.terrain in ("mixed", "course", "hard_course") else None)
 
     def _training_state(self):
         p, v = self.physics.qpos, self.physics.qvel
         contacts, nonwheel, _ = self.physics.contacts()
         ground = self.physics.ground_samples()
+        footprint = ground
+        if self.cfg.terrain == "hard_course":
+            # X = [-0.30, 0.40] m. The 100 mm pitch detects the 160 mm gap
+            # even when the original four probes straddle it on equal-height lips.
+            footprint = self.physics.critic_elevation()[:, 1:9].flatten(1)
+        low, high = torch.aminmax(footprint, dim=1)
+        support_height = p[:, 2] - self.physics.wheel_center_heights().mean(dim=-1) + WHEEL_RADIUS
         return TrainingState(inverse_rotate(p[:, 3:7], v[:, :3]), inverse_rotate(p[:, 3:7], self.down),
-                             ground, p[:, 2] - ground.mean(dim=-1), contacts, nonwheel)
+                             ground, support_height, edge_relaxation(high-low), contacts, nonwheel)
 
     def _observation(self, training, ids=None):
         # Only these hardware-observable channels reach DeployIO. Absolute ground/contact/linear velocity
@@ -131,39 +140,42 @@ class D1Env(VecEnv):
         bad_phys = ~(torch.isfinite(p).all(dim=-1) & torch.isfinite(v).all(dim=-1))
         state = self._training_state()
         bad_state = ~(torch.isfinite(state.body_vel).all(dim=-1) & torch.isfinite(state.gravity).all(dim=-1)
-                      & torch.isfinite(state.base_height_agl) & torch.isfinite(state.ground).all(dim=-1))
+                      & torch.isfinite(state.support_height) & torch.isfinite(state.edge_relax)
+                      & torch.isfinite(state.ground).all(dim=-1))
         bad_env = bad_phys | bad_state
         nan_resets = int(bad_env.sum().item())
         if nan_resets and nan_resets <= 4:
             # Sanitize isolated float32 solver divergence before computing per-env rewards, then reset immediately.
             safe_vel = torch.where(bad_env[:, None], 0., state.body_vel)
             safe_gyro = torch.where(bad_env[:, None], 0., v[:, 3:6])
-            safe_h = torch.where(bad_env, self.cfg.rewards.nominal_base_height_m, state.base_height_agl)
+            safe_h = torch.where(bad_env, self.cfg.rewards.nominal_base_height_m, state.support_height)
+            safe_relax = torch.where(bad_env, 0., state.edge_relax)
             safe_g = torch.where(bad_env[:, None], self.down, state.gravity)
             safe_q = torch.where(bad_env[:, None], 0., p[:, 7:])
             safe_dq = torch.where(bad_env[:, None], 0., v[:, 6:])
             safe_ctrl = torch.where(bad_env[:, None], 0., self.physics.ctrl)
-            failed = terminated(self.cfg.rewards, safe_h, safe_g, state.nonwheel) | bad_env
+            failed = terminated(self.cfg.rewards, safe_h, safe_g, state.nonwheel, edge_relax=safe_relax) | bad_env
             terms = reward_terms(self.cfg.rewards, self.command, safe_vel, safe_gyro, safe_h,
                                  safe_g, safe_q, safe_dq, safe_ctrl, self.fifo.last_clipped,
-                                 previous_issued, state.nonwheel & ~bad_env, failed)
+                                 previous_issued, state.nonwheel & ~bad_env, failed, edge_relax=safe_relax)
             for key, values in terms.items():
                 if key != "failure_termination":
                     terms[key] = torch.where(bad_env, 0., values)
             record_cmd = torch.where(bad_env[:, None], 0., self.command)
             self.course.record(record_cmd, safe_vel)
         else:
-            failed = terminated(self.cfg.rewards, state.base_height_agl, state.gravity, state.nonwheel)
-            terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.base_height_agl,
+            failed = terminated(self.cfg.rewards, state.support_height, state.gravity, state.nonwheel,
+                                edge_relax=state.edge_relax)
+            terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.support_height,
                                  state.gravity, p[:, 7:], v[:, 6:], self.physics.ctrl, self.fifo.last_clipped,
-                                 previous_issued, state.nonwheel, failed)
+                                 previous_issued, state.nonwheel, failed, edge_relax=state.edge_relax)
             self.course.record(self.command, state.body_vel)
         reward = torch.stack(list(terms.values())).sum(dim=0)
         self.episode_length_buf += 1
         timeout = (self.episode_length_buf >= self.max_episode_length) & ~failed
         # Keep wheels strictly inside the 1.65 m lane half-width protected by road_contact.py.
         if getattr(self.physics, "local_course", False):
-            out_of_lane = (p[:, 1].abs() > 1.15) & ~failed & ~timeout
+            out_of_lane = (p[:, 1].abs() > .95) & ~failed & ~timeout
         else:
             out_of_lane = torch.zeros_like(failed)
         truncated = timeout | out_of_lane

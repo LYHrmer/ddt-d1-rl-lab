@@ -5,6 +5,7 @@ import argparse
 from dataclasses import asdict
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,22 @@ READY = Path(__file__).parent / "runs/ready"
 SMOKE_SECONDS = 118.
 ROLLOUT_STEPS = 24
 ABORT_PENETRATION_M = .060
+
+
+def print_progress(message, enabled=True):
+    if enabled:
+        try:
+            print(message, flush=True)
+        except BrokenPipeError:
+            # Discard the buffered write too, so interpreter shutdown cannot
+            # turn a completed checkpoint into a failed child exit status.
+            try:
+                with open(os.devnull, "w") as sink:
+                    os.dup2(sink.fileno(), sys.stdout.fileno())
+            except (AttributeError, OSError, ValueError):
+                pass
+            return False
+    return enabled
 
 
 def configure():
@@ -152,6 +169,7 @@ def _train_worker(args, output):
     started = time.monotonic()
     previous_zero = torch.zeros(args.num_envs, dtype=torch.bool, device=device)
     previous_done = torch.ones_like(previous_zero)
+    stdout_enabled = True
     with (output/"iterations.jsonl").open("x", buffering=1) as stream:
         for iteration in range(1, args.iterations+1):
             env.physics.reset_diagnostics()
@@ -209,7 +227,7 @@ def _train_worker(args, output):
                        mean_episode_length=env.episode_length_buf.float().mean().item(),
                        elapsed_learning_s=time.monotonic()-started)
             stream.write(json.dumps(row, allow_nan=False)+"\n")
-            print(f"PPO {iteration}/{args.iterations} {losses}", flush=True)
+            stdout_enabled = print_progress(f"PPO {iteration}/{args.iterations} {losses}", stdout_enabled)
             if args.formal and iteration % 100 == 0 and iteration < args.iterations:
                 write_checkpoint(output/f"checkpoint_{iteration:06d}.pt",
                                  {**alg.save(), "iter": iteration, "infos": info})
@@ -292,7 +310,7 @@ def run(args):
     write_json(output/"run.json", report)
     if failure:
         raise RuntimeError(f"{failure}. Preserved attempt: {output}")
-    print(json.dumps(report, indent=2))
+    print_progress(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
