@@ -99,11 +99,12 @@ class D1Env(VecEnv):
             # X = [-0.30, 0.40] m. The 100 mm pitch detects the 160 mm gap
             # even when the original four probes straddle it on equal-height lips.
             grid = self.physics.critic_elevation()
-            footprint = grid[:, 1:9].flatten(1)
             # Cells past the finite road describe a void. Reserve the same depth
             # as the hard-course pit, expressed in the grid's height datum.
             void_height = NOMINAL_HEIGHT + HARD_VOID_FLOOR_M - p[:, 2, None, None]
-            ground = torch.where(torch.isnan(grid), void_height, grid).flatten(1)
+            filled = torch.where(torch.isnan(grid), void_height, grid)
+            footprint = filled[:, 1:9].flatten(1)
+            ground = filled.flatten(1)
         low, high = torch.aminmax(footprint, dim=1)
         support_height = p[:, 2] - self.physics.wheel_center_heights().mean(dim=-1) + WHEEL_RADIUS
         return TrainingState(inverse_rotate(p[:, 3:7], v[:, :3]), inverse_rotate(p[:, 3:7], self.down),

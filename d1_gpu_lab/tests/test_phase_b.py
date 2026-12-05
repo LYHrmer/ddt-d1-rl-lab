@@ -175,6 +175,20 @@ def test_wheel_overhang_uses_finite_critic_void_clearance():
     assert clearance[0, 1] > -HARD_VOID_FLOOR_M
 
 
+def test_hard_course_footprint_uses_finite_void_elevation():
+    physics = SensorFixture(2)
+    cfg = EnvCfg(num_envs=2, device="cpu", terrain="hard_course", domain_randomization=False)
+    env = D1Env(cfg, physics=physics)
+    physics.terrain_grid[0, 4, 3] = torch.nan
+
+    state = env._training_state()
+    torch.testing.assert_close(state.edge_relax, torch.tensor([1., 0.]))
+    assert torch.isfinite(state.ground).all()
+    obs, reward, _, extras = env.step(torch.zeros(2, 16))
+    assert torch.isfinite(obs["critic"]).all() and torch.isfinite(reward).all()
+    assert extras["nonfinite_resets"] == 0
+
+
 def test_cpu_map_and_observation_match_the_torch_contract():
     numpy_map, torch_map = NativeElevationMap(), LocalElevationMap(1)
     numpy_io, torch_io = NativeDeployIO(), DeployIO(1, "cpu")
