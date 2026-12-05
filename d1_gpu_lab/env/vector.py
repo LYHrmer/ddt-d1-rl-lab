@@ -5,9 +5,11 @@ from rsl_rl.env import VecEnv
 from tensordict import TensorDict
 import torch
 
-from d1_gpu_lab.assets import WHEEL_RADIUS
+from d1_gpu_lab.assets import HARD_VOID_FLOOR_M, WHEEL_RADIUS
 from d1_gpu_lab.contract import (ACTION_DIM, NOMINAL_BASE_MASS_KG, ActionFIFO, DeployIO, critic_observation,
                                  inverse_rotate, range_features)
+from d1_gpu_lab.map_geometry import NOMINAL_HEIGHT, SAMPLE_TICKS
+from d1_gpu_lab.perception_map import LocalElevationMap
 from .config import EnvCfg
 from .curriculum import Course, sample
 from .rewards import edge_relaxation, reward_terms, terminated
@@ -39,6 +41,10 @@ class D1Env(VecEnv):
         self.course = Course(cfg)
         self.ids = self.course.ids
         self.io = DeployIO(cfg.num_envs, self.device, cfg.enable_perception, cfg.perception_delay)
+        self.elevation_map = (LocalElevationMap(cfg.num_envs, device=self.device, seed=cfg.seed,
+                                                sensor_degradation=cfg.sensor_degradation)
+                              if cfg.perception == "ame2_map" else None)
+        self._sensor_tick = 0
         self.fifo = ActionFIFO(cfg.num_envs, self.device, cfg.fixed_action_delay)
         self.episode_length_buf = torch.zeros_like(self.ids)
         self.friction = torch.ones(cfg.num_envs, device=self.device)
@@ -78,6 +84,9 @@ class D1Env(VecEnv):
         delay = self._domain(ids) if self.cfg.domain_randomization else self.cfg.fixed_action_delay
         self.fifo.reset(ids, delay)
         self.io.reset(ids)
+        if self.elevation_map is not None:
+            # Keep the sensor on a common 10 Hz clock across asynchronous resets.
+            self.elevation_map.reset(ids, sample_phase=self._sensor_tick % SAMPLE_TICKS)
         self.episode_length_buf[ids] = 0
         self.physics.reset(ids, lanes=lanes if self.cfg.terrain in ("mixed", "course", "hard_course") else None)
 
@@ -89,7 +98,12 @@ class D1Env(VecEnv):
         if self.cfg.terrain == "hard_course":
             # X = [-0.30, 0.40] m. The 100 mm pitch detects the 160 mm gap
             # even when the original four probes straddle it on equal-height lips.
-            footprint = self.physics.critic_elevation()[:, 1:9].flatten(1)
+            grid = self.physics.critic_elevation()
+            footprint = grid[:, 1:9].flatten(1)
+            # Cells past the finite road describe a void. Reserve the same depth
+            # as the hard-course pit, expressed in the grid's height datum.
+            void_height = NOMINAL_HEIGHT + HARD_VOID_FLOOR_M - p[:, 2, None, None]
+            ground = torch.where(torch.isnan(grid), void_height, grid).flatten(1)
         low, high = torch.aminmax(footprint, dim=1)
         support_height = p[:, 2] - self.physics.wheel_center_heights().mean(dim=-1) + WHEEL_RADIUS
         return TrainingState(inverse_rotate(p[:, 3:7], v[:, :3]), inverse_rotate(p[:, 3:7], self.down),
@@ -103,15 +117,26 @@ class D1Env(VecEnv):
         ray_args = range_features(self.physics.rays()[rows]) if self.cfg.enable_perception else ()
         actor = self.io.observe(qvel[rows, 3:6], qpos[rows, 3:7], self.command[rows], qpos[rows, 7:],
                                 qvel[rows, 6:], self.fifo.last_clipped[rows], *ray_args, ids=ids)
+        result = {"actor": actor}
+        if self.elevation_map is not None:
+            if ids is None:
+                depth = self.physics.depth_rays() if self._sensor_tick % SAMPLE_TICKS == 0 else None
+                result["actor_map"] = self.elevation_map.update(qvel[:, 9::4], qvel[:, 3:6], training.gravity, depth)
+                self._sensor_tick += 1
+            else:
+                result["actor_map"] = self.elevation_map.tensor()[rows]
         critic = critic_observation(actor, training.body_vel[rows], training.contacts[rows],
                                    self.physics.wheel_clearance()[rows], self.friction[rows],
                                    self.mass_factor[rows]*NOMINAL_BASE_MASS_KG, self.com_offset[rows],
                                    self.kp_factor[rows], self.kd_factor[rows], self.fifo.latency[rows],
                                    training.ground[rows])
-        return TensorDict({"actor": actor, "critic": critic}, batch_size=[len(actor)], device=self.device)
+        result["critic"] = critic
+        return TensorDict(result, batch_size=[len(actor)], device=self.device)
 
     def reset(self, ids=None):
         selected = self.ids if ids is None else torch.as_tensor(ids, dtype=torch.long, device=self.device)
+        if ids is None:
+            self._sensor_tick = 0
         if len(selected):
             self._reset_dynamics(selected)
             self.command = self.course.command(self.episode_length_buf)

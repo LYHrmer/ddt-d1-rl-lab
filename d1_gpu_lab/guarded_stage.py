@@ -33,7 +33,7 @@ def run_supervisor(guard, args):
     runpy.run_path(str(guard), run_name="__main__")
 
 
-def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_envs=None):
+def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_envs=None, terrain=None):
     if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,22}", attempt) is None:
         raise ValueError("Expected a unique short alphanumeric attempt identifier")
     phase_a = stage in PHASE_A_STAGES
@@ -64,10 +64,11 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
             raise ValueError("Specify --seed, --perception and --iterations for formal training")
         timeout = "3600"  # Maximum admitted by this workstation's pressure supervisor.
         cmd = [exe, "-B", "-m", "d1_gpu_lab.train", "--formal", "--iterations", str(iterations),
-               "--seed", str(seed), "--perception", perception, "--terrain", "mixed",
+               "--seed", str(seed), "--perception", perception, "--terrain", terrain or "mixed",
                "--output", str(RUNS/f"formal-{attempt}")]
-    elif any(value is not None for value in (seed, perception, iterations)):
-        raise ValueError("Training parameters apply only to the formal stage")
+    elif (seed is not None or iterations is not None or
+          (stage != "smoke" and (perception is not None or terrain is not None))):
+        raise ValueError("Only perception and terrain can be selected for a bounded smoke")
     elif stage.startswith("bench"):
         n = stage.removeprefix("bench")
         cmd = [exe, "-B", "-m", "d1_gpu_lab.bench_gpu", "--num-envs", n,
@@ -91,22 +92,33 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
         if num_envs is not None:
             cmd.extend(["--num-envs", str(num_envs)])
     elif stage == "smoke":
-        cmd = [exe, "-B","-m","d1_gpu_lab.train","--smoke","--iterations","5","--terrain","mixed","--perception",
-               "perceptive","--seed","42","--output",str(RUNS/f"smoke-{attempt}")]
+        cmd = [exe, "-B","-m","d1_gpu_lab.train","--smoke","--iterations","5","--terrain",terrain or "mixed",
+               "--perception",perception or "perceptive","--seed","42","--output",str(RUNS/f"smoke-{attempt}")]
         if num_envs is not None:
             cmd.extend(["--num-envs", str(num_envs)])
     else:
         folder = RUNS/f"smoke-{attempt}"
+        config = json.loads((folder/"config.json").read_text())
+        hard = config["terrain"] == "hard_course"
         if stage == "export":
             cmd = [exe, "-B","-m","d1_gpu_lab.export_onnx","--checkpoint",str(folder/"checkpoint.pt"),
                    "--output",str(folder/"actor.onnx")]
-            cpp = Path.home()/"ddt_ros2_ws/downloads/onnxruntime-linux-x64-1.10.0"
-            if cpp.is_dir():
+            if "D1_ORT_CPP_SDK" in os.environ:
+                cpp = Path(os.environ["D1_ORT_CPP_SDK"]).resolve(strict=True)
                 cmd += ["--cpp-sdk",str(cpp)]
+            elif hard:
+                raise ValueError("Set D1_ORT_CPP_SDK to the native ORT 1.10.0 SDK")
+            else:
+                cpp = Path.home()/"ddt_ros2_ws/downloads/onnxruntime-linux-x64-1.10.0"
+                if cpp.is_dir():
+                    cmd += ["--cpp-sdk",str(cpp)]
         else:
             # The deployment bridge also checks the workstation's native MuJoCo 3.12 installation.
-            cmd = ["/usr/bin/python3","-B","-m","d1_gpu_lab.eval_native_cpu","--actor",str(folder/"actor.onnx"),
+            evaluator = "d1_gpu_lab.eval_hard_cpu" if hard else "d1_gpu_lab.eval_native_cpu"
+            cmd = ["/usr/bin/python3","-B","-m",evaluator,"--actor",str(folder/"actor.onnx"),
                    "--output",str(folder/"native_eval.json")]
+            if hard:
+                cmd.append("--smoke")
     logs = RUNS/"guards"/run_name
     logs.parent.mkdir(parents=True, exist_ok=True)
     with (logs.parent/".serial").open("a") as lock:
@@ -114,7 +126,7 @@ def launch(stage, attempt, *, seed=None, perception=None, iterations=None, num_e
         if logs.exists():
             raise FileExistsError(logs)
         thread_names = ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","NUMEXPR_NUM_THREADS","LP_NUM_THREADS")
-        vendor_env = ["--setenv=D1_MJCF_DIR="+os.environ["D1_MJCF_DIR"]] if phase_a else []
+        vendor_env = ["--setenv=D1_MJCF_DIR="+os.environ["D1_MJCF_DIR"]] if "D1_MJCF_DIR" in os.environ else []
         args = ["systemd-run","--user","--wait","--collect","--pipe","--slice=app.slice","--unit="+unit,
                 "-p","Nice=10","-p","CPUWeight=25","-p","OOMPolicy=kill","-p",f"MemoryHigh={MEMORY_HIGH_GIB}G",
                 "-p",f"MemoryMax={MEMORY_MAX_GIB}G","-p","MemorySwapMax=0","--working-directory="+str(ROOT),
@@ -134,9 +146,10 @@ if __name__ == "__main__":
     parser.add_argument("stage", choices=STAGES)
     parser.add_argument("attempt")
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--perception", choices=("blind", "perceptive"))
+    parser.add_argument("--perception", choices=("blind", "perceptive", "ame2_map"))
+    parser.add_argument("--terrain", choices=("flat", "mixed", "hard_course"))
     parser.add_argument("--iterations", type=int)
     parser.add_argument("--num-envs", type=int)
     args = parser.parse_args()
     sys.exit(launch(args.stage, args.attempt, seed=args.seed, perception=args.perception, iterations=args.iterations,
-                    num_envs=args.num_envs))
+                    num_envs=args.num_envs, terrain=args.terrain))

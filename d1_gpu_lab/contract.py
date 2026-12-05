@@ -1,31 +1,21 @@
-"""D1 v2 deployable sensor, action and actuation contract for batched Torch tensors."""
+"""Deployable D1 sensor, action and asymmetric training contracts for Torch."""
 from functools import lru_cache
-import json
-from pathlib import Path
 
 import torch
 
-
-SCHEMA = json.loads(Path(__file__).with_name("contract.schema.json").read_text())["x-d1-contract"]
-JOINT_NAMES = tuple(SCHEMA["joint_order"])
-WHEEL_INDICES = tuple(SCHEMA["wheel_indices"])
-LEG_INDICES = tuple(i for i in range(16) if i not in WHEEL_INDICES)
-DEFAULT_Q = tuple(SCHEMA["default_joint_q_per_leg"] * 4)
-KP = tuple(SCHEMA["kp_per_leg"] * 4)
-KD = tuple(SCHEMA["kd_per_leg"] * 4)
-TORQUE_LIMIT = tuple(SCHEMA["torque_limit_nm_per_leg"] * 4)
-ACTION_SCALE = tuple(SCHEMA["action_scale_per_leg"] * 4)
-FRAME_SIZE, HISTORY, ACTION_DIM = 57, 10, 16
-POLICY_DT, SERVO_DT, PHYSICS_DT = .020, .004, .002
-NOMINAL_BASE_MASS_KG = 22.6528
+from .contract_spec import (ACTION_DIM, ACTION_SCALE, BODY_WIDTH, DEFAULT_Q, FRAME_SIZE, HISTORY,
+                            JOINT_NAMES, KD, KP, LEG_INDICES, NOMINAL_BASE_MASS_KG, PHYSICS_DT,
+                            POLICY_DT, SCHEMA, SERVO_DT, TORQUE_LIMIT, WHEEL_INDICES)
+from .map_geometry import MAP_SHAPE
 
 
 def actor_width(enable_perception=False):
-    return FRAME_SIZE * (1 + HISTORY) + (8 if enable_perception else 0)
+    return BODY_WIDTH + (8 if enable_perception else 0)
 
 
-def critic_width(enable_perception=False):
-    return actor_width(enable_perception) + 23
+def critic_width(enable_perception=False, *, hard_course=False):
+    ground_width = MAP_SHAPE[1]*MAP_SHAPE[2] if hard_course else 4
+    return actor_width(enable_perception) + 19 + ground_width
 
 
 @lru_cache(maxsize=128)

@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
 
-from ..perception_map import (DEPTH_DIRECTIONS, DEPTH_ORIGIN, GRID_XY, NOMINAL_HEIGHT, NX, NY,
+from ..map_geometry import (DEPTH_DIRECTIONS, DEPTH_ORIGIN, GRID_XY, NOMINAL_HEIGHT, NX, NY,
                               RAY_MAX as DEPTH_MAX, RAY_MIN as DEPTH_MIN)
 
 
@@ -28,6 +28,7 @@ HARD_LANES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (9, 10))
 HARD_START_RANGE = (-.6, .4)
 HARD_EDGE = 2.5
 HARD_GAP_WIDTH = .16
+HARD_VOID_FLOOR_M = -.30
 RAY_MAX = 1.5
 # Four fixed fan beams from two forward mounts. A nearer hit on D1 masks the range.
 RAY_ORIGINS = np.array([[.36, y, .035] for y in (.165, .165, -.165, -.165)])
@@ -127,7 +128,7 @@ def _hard_road(world, seed):
     stairs(6, 1, .11, 0.)
     stairs(7, 2, .08, .55)
     platform(8, 0, start, edge, 0.)
-    platform(8, 1, edge, edge+HARD_GAP_WIDTH, -.30)
+    platform(8, 1, edge, edge+HARD_GAP_WIDTH, HARD_VOID_FLOOR_M)
     platform(8, 2, edge+HARD_GAP_WIDTH, end, 0.)
     stairs(9, 1, .14, 0.)
     stairs(10, 3, .10, .50)

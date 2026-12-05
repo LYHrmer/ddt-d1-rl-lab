@@ -11,7 +11,10 @@ import subprocess
 import sys
 import time
 
-from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, digest, write_checkpoint, write_json
+from d1_gpu_lab.contract_spec import PERCEPTION_MODES
+from d1_gpu_lab.map_geometry import MAP_SHAPE
+from d1_gpu_lab.policy_io import (AME2_FORMAT, FORMAT, actor_groups, actor_input_width, actor_options,
+                                 deployment_schema, digest, materialize_actor_options, write_checkpoint, write_json)
 from d1_gpu_lab.qualification import implementation_hashes
 
 
@@ -19,6 +22,7 @@ READY = Path(__file__).parent / "runs/ready"
 SMOKE_SECONDS = 118.
 ROLLOUT_STEPS = 24
 ABORT_PENETRATION_M = .060
+STD_FLOOR, STD_FLOOR_ITERATIONS = .20, 1000
 
 
 def print_progress(message, enabled=True):
@@ -45,8 +49,8 @@ def configure():
     p.add_argument("--num-envs", type=int, help="Default is the hardware-qualified environment count")
     p.add_argument("--iterations", type=int, default=5)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--perception", choices=("blind", "perceptive"), default="perceptive")
-    p.add_argument("--terrain", choices=("flat", "mixed"), default="mixed")
+    p.add_argument("--perception", choices=PERCEPTION_MODES, default="perceptive")
+    p.add_argument("--terrain", choices=("flat", "mixed", "hard_course"), default="mixed")
     p.add_argument("--output", type=Path, help="Fresh output directory")
     args = p.parse_args()
     if args.iterations < 1 or (args.smoke and not 5 <= args.iterations <= 10):
@@ -70,6 +74,10 @@ def qualify(args):
         limit = min(limit, int(gates["qualification"]["max_num_envs"]))
         if gates["qualification"].get("implementation") != implementation_hashes():
             raise ValueError("The implementation differs from the locally qualified training and deployment stack")
+        if args.terrain == "hard_course" and (
+                gates["qualification"].get("terrain") != "hard_course" or
+                args.perception not in gates["qualification"].get("qualified_perception", ())):
+            raise ValueError("The hard-course formal run requires the AME-2 smoke qualification")
     if args.num_envs is None:
         args.num_envs = limit
     if not 1 <= args.num_envs <= limit:
@@ -77,18 +85,38 @@ def qualify(args):
     return {name: digest(READY/f"{name}.json") for name in names}
 
 
-def build_ppo():
-    return {
+def build_ppo(perception="blind", *, hard_course=False):
+    cnn = perception == "ame2_map"
+    config = {
         "algorithm": {"class_name": "rsl_rl.algorithms:PPO", "num_learning_epochs": 5, "num_mini_batches": 4,
                       "learning_rate": .0005, "schedule": "adaptive", "desired_kl": .015, "gamma": .99, "lam": .95,
                       "entropy_coef": .0005, "clip_param": .2, "value_loss_coef": 1.},
-        "actor": {"class_name": "rsl_rl.models:MLPModel", **actor_options()},
+        "actor": {"class_name": "rsl_rl.models:CNNModel" if cnn else "rsl_rl.models:MLPModel",
+                  **actor_options(perception)},
         "critic": {"class_name": "rsl_rl.models:MLPModel", "hidden_dims": [512, 256, 128],
                    "activation": "elu", "obs_normalization": True},
         "num_steps_per_env": ROLLOUT_STEPS,
         "multi_gpu": None,
-        "obs_groups": {"actor": ["actor"], "critic": ["critic"]},
+        "obs_groups": {"actor": actor_groups(perception), "critic": ["critic"]},
     }
+    if hard_course or cnn:
+        config["algorithm"]["symmetry_cfg"] = {
+            "data_augmentation_func": "d1_gpu_lab.symmetry:mirror_batch",
+            "use_data_augmentation": False, "use_mirror_loss": True, "mirror_loss_coeff": .5,
+        }
+    return config
+
+
+def apply_std_floor(actor, iteration):
+    import torch
+
+    if 1 <= iteration <= STD_FLOOR_ITERATIONS:
+        dist = actor.distribution
+        with torch.no_grad():
+            if dist.std_type == "log":
+                dist.log_std_param.clamp_min_(math.log(STD_FLOOR))
+            else:
+                dist.std_param.clamp_min_(STD_FLOOR)
 
 
 def record_physics(output, physics, iteration, rollout_ticks, *, problem=None, recovered_nan_resets=0):
@@ -130,6 +158,19 @@ def record_physics(output, physics, iteration, rollout_ticks, *, problem=None, r
     return record
 
 
+def record_nonfinite_batch(output, env, fields, iteration, tick):
+    faults = {}
+    for name, values in fields.items():
+        bad = (~values.isfinite()).nonzero(as_tuple=False)
+        if len(bad):
+            coords = bad[:16].tolist()
+            worlds = list(dict.fromkeys(point[0] for point in coords))
+            faults[name] = {"count": len(bad), "example_coordinates": coords,
+                            "poses": {i: [v if math.isfinite(v) else None for v in env.physics.qpos[i].tolist()]
+                                      for i in worlds}}
+    write_json(output/"nonfinite_batch.json", {"iteration": iteration, "rollout_tick": tick, "fields": faults})
+
+
 def _train_worker(args, output):
     import random
     import numpy as np
@@ -145,26 +186,48 @@ def _train_worker(args, output):
     device = "cuda:0"
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA device required for the D1 GPU PPO")
-    perception = args.perception == "perceptive"
-    order = dict(enable_perception=perception, actor_width=actor_width(perception),
-                 critic_width=critic_width(perception), actor_options=actor_options())
-    info = dict(format=FORMAT, contract_sha256=digest(SCHEMA), **order)
-    train_cfg = build_ppo()
+    four_rays = args.perception == "perceptive"
+    cnn = args.perception == "ame2_map"
+    hard_course = args.terrain == "hard_course"
+    phase_b = hard_course or cnn
+    body_width = actor_width(four_rays)
+    order = dict(enable_perception=four_rays, perception=args.perception, actor_width=actor_input_width(args.perception),
+                 actor_body_width=body_width, critic_width=critic_width(four_rays, hard_course=hard_course),
+                 actor_options=actor_options(args.perception))
+    if cnn:
+        order["actor_map_shape"] = list(MAP_SHAPE)
+    info = dict(format=AME2_FORMAT if cnn else FORMAT, contract_sha256=digest(deployment_schema(args.perception)), **order)
+    train_cfg = build_ppo(args.perception, hard_course=hard_course)
     env_cfg = EnvCfg(num_envs=args.num_envs, device=device, seed=args.seed, terrain=args.terrain,
-                     enable_perception=perception, domain_randomization=True)
+                     perception=args.perception, domain_randomization=True)
     write_json(output/"config.json", {"seed": args.seed, "num_envs": args.num_envs, "terrain": args.terrain,
                "timing": {"policy_hz": 50, "servo_hz": 250, "physics_hz": 500},
-               "iterations": args.iterations, "rsl_rl": train_cfg, "environment": asdict(env_cfg), **info})
+               "iterations": args.iterations, "rsl_rl": train_cfg, "environment": asdict(env_cfg),
+               "critic_initialization_seed": args.seed if phase_b else None,
+               "exploration_floor": {"std": STD_FLOOR, "through_iteration": STD_FLOOR_ITERATIONS} if phase_b else None,
+               **info})
     env = D1Env(env_cfg)
     record_physics(output, env.physics, 0, 0)
     obs = env.get_observations()
-    if set(obs.keys()) != {"actor", "critic"} or any(
-            tuple(obs[key].shape) != (args.num_envs, order[f"{key}_width"]) for key in ("actor", "critic")):
+    shapes = {"actor": (args.num_envs, body_width), "critic": (args.num_envs, order["critic_width"])}
+    if cnn:
+        shapes["actor_map"] = (args.num_envs, *MAP_SHAPE)
+    if set(obs.keys()) != set(shapes) or any(tuple(obs[k].shape) != shape for k, shape in shapes.items()):
         raise ValueError("invalid asymmetric observation groups at reset")
 
     from rsl_rl.algorithms import PPO
 
+    train_cfg["actor"] = materialize_actor_options(train_cfg["actor"])
     alg = PPO.construct_algorithm(obs, env, train_cfg, device)
+    if phase_b:
+        from rsl_rl.models import MLPModel
+
+        # The CNN has extra random draws at construction. Initialise both
+        # critics from the same independent CPU RNG state for the paired run.
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(args.seed)
+            critic = MLPModel(obs, train_cfg["obs_groups"], "critic", 1, **train_cfg["critic"])
+        alg.critic.load_state_dict(critic.state_dict())
     alg.train_mode()
     started = time.monotonic()
     previous_zero = torch.zeros(args.num_envs, dtype=torch.bool, device=device)
@@ -188,8 +251,9 @@ def _train_worker(args, output):
                         record_physics(output, env.physics, iteration, tick, problem=f"env.step: {error}")
                         raise
                     rollout_nan_resets += int(extras.get("nonfinite_resets", 0))
-                    package = (action, rewards, next_obs["actor"], next_obs["critic"])
-                    if not bool(torch.stack([torch.isfinite(v).all() for v in package]).all()):
+                    fields = {"action": action, "reward": rewards, **next_obs}
+                    if not bool(torch.stack([torch.isfinite(v).all() for v in fields.values()]).all()):
+                        record_nonfinite_batch(output, env, fields, iteration, tick)
                         record_physics(output, env.physics, iteration, tick,
                                        problem="nonfinite rollout observations, action or rewards",
                                        recovered_nan_resets=rollout_nan_resets)
@@ -211,6 +275,8 @@ def _train_worker(args, output):
                                         recovered_nan_resets=rollout_nan_resets)
                 alg.compute_returns(obs)
             losses = alg.update()
+            if phase_b:
+                apply_std_floor(alg.actor, iteration)
             terms = {k: float(v/ROLLOUT_STEPS) for k, v in reward_sums.items()}
             if not {"value", "surrogate", "entropy"}.issubset(losses) or not all(
                     math.isfinite(v) for v in (*losses.values(), *terms.values(), float(total_reward))):
@@ -226,6 +292,8 @@ def _train_worker(args, output):
                        mean_curriculum_level=env.course.level.float().mean().item(),
                        mean_episode_length=env.episode_length_buf.float().mean().item(),
                        elapsed_learning_s=time.monotonic()-started)
+            if phase_b:
+                row["exploration_std_min"] = alg.actor.distribution.log_std_param.detach().exp().min().item()
             stream.write(json.dumps(row, allow_nan=False)+"\n")
             stdout_enabled = print_progress(f"PPO {iteration}/{args.iterations} {losses}", stdout_enabled)
             if args.formal and iteration % 100 == 0 and iteration < args.iterations:

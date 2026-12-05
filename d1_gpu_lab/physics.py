@@ -12,7 +12,7 @@ from mjlab.managers.event_manager import RecomputeLevel
 from mjlab.sim import MujocoCfg, Simulation, SimulationCfg
 from mujoco_warp._src.types import vec6
 
-from .assets import (GROUND_OFFSETS, HALF_WIDTH, HARD_LANES, HARD_START_RANGE, LANE_SPACING,
+from .assets import (GROUND_OFFSETS, HALF_WIDTH, HARD_LANES, HARD_START_RANGE, HARD_VOID_FLOOR_M, LANE_SPACING,
                      RAY_DIRECTIONS, RAY_MAX, RAY_ORIGINS, TerrainConfig, WHEEL_RADIUS,
                      initial_qpos, make_model, model_ids)
 from .contract import servo_torque
@@ -318,7 +318,12 @@ class GPUPhysics:
         center = wp.to_torch(self.data.geom_xpos)[:, self._wx]
         axis_z = wp.to_torch(self.data.geom_xmat)[:, self._wx, 2, 2]
         extent = WHEEL_RADIUS * torch.sqrt((1.-axis_z.square()).clamp_min(0.)) + HALF_WIDTH * axis_z.abs()
-        return center[..., 2] - extent - self._ground(center[..., :2])
+        ground = self._ground(center[..., :2])
+        if self._hard_course:
+            # A finite lane has no hit under a wheel reaching past its edge.
+            # The critic uses the same void elevation as its 105-cell grid.
+            ground = torch.where(torch.isnan(ground), HARD_VOID_FLOOR_M, ground)
+        return center[..., 2] - extent - ground
 
     def ground_samples(self):
         points, _ = self._points(self._ground_offsets)

@@ -1,6 +1,8 @@
 """Configurable D1 v2 curriculum, domain and reward parameters."""
 from dataclasses import dataclass, field
 
+from d1_gpu_lab.contract_spec import PERCEPTION_MODES
+
 
 @dataclass(frozen=True)
 class DomainCfg:
@@ -68,9 +70,16 @@ class EnvCfg:
     domain: DomainCfg = field(default_factory=DomainCfg)
     rewards: RewardCfg = field(default_factory=RewardCfg)
     commands: CommandCfg = field(default_factory=CommandCfg)
+    perception: str | None = None
+    sensor_degradation: bool = True
 
     def __post_init__(self):
         c, d = self.commands, self.domain
+        mode = self.perception or ("perceptive" if self.enable_perception else "blind")
+        if mode not in PERCEPTION_MODES or (self.enable_perception and mode != "perceptive"):
+            raise ValueError("inconsistent perception mode and legacy four-ray flag")
+        object.__setattr__(self, "perception", mode)
+        object.__setattr__(self, "enable_perception", mode == "perceptive")
         if self.num_envs < 1 or self.max_episode_length < 1 or self.fixed_action_delay not in (0, 1, 2):
             raise ValueError("invalid environment count, horizon or action delay")
         if not 0 <= c.initial_level <= 3 or c.cycle_ticks < 2 or not .15 <= c.zero_ticks/c.cycle_ticks <= .20:

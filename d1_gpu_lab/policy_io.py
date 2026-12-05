@@ -8,7 +8,9 @@ from pathlib import Path
 
 
 SCHEMA = Path(__file__).with_name("contract.schema.json")
+AME2_SCHEMA = Path(__file__).with_name("ame2_contract.schema.json")
 FORMAT = "d1_v2_rsl_ppo"
+AME2_FORMAT = "d1_v3_ame2_rsl_ppo"
 
 
 def digest(path: Path) -> str:
@@ -32,8 +34,8 @@ def write_checkpoint(path: Path, state: dict):
         torch.save(state, stream)
 
 
-def actor_options():
-    return {
+def actor_options(perception="blind"):
+    options = {
         "hidden_dims": [256, 128, 64],
         "activation": "elu",
         "obs_normalization": False,
@@ -43,31 +45,86 @@ def actor_options():
             "std_type": "log",
         },
     }
+    if perception == "ame2_map":
+        options["cnn_cfg"] = {"actor_map": {"output_channels": [16, 32, 32], "kernel_size": 3,
+                                            "stride": [1, 2, 2], "padding": 1, "activation": "elu"}}
+    return options
+
+
+def materialize_actor_options(options):
+    """Provide CNNModel its public encoder override with explicit symmetric padding."""
+    from torch import nn
+
+    from .map_geometry import MAP_SHAPE
+
+    resolved = deepcopy(options)
+    config = resolved.pop("cnn_cfg", None)
+    if config is None:
+        return resolved
+    cfg = config["actor_map"]
+    channels, nx, ny = MAP_SHAPE
+    kernel, padding = cfg["kernel_size"], cfg["padding"]
+    layers = []
+    for count, stride in zip(cfg["output_channels"], cfg["stride"]):
+        layers.extend((nn.Conv2d(channels, count, kernel, stride=stride, padding=padding), nn.ELU()))
+        nx, ny = ((side+2*padding-kernel)//stride+1 for side in (nx, ny))
+        channels = count
+    encoder = nn.Sequential(*layers, nn.Flatten(start_dim=1))
+    encoder.output_channels = None
+    encoder.output_dim = channels*nx*ny
+    resolved["cnns"] = {"actor_map": encoder}
+    return resolved
+
+
+def deployment_schema(perception):
+    return AME2_SCHEMA if perception == "ame2_map" else SCHEMA
+
+
+def actor_groups(perception):
+    return ["actor", "actor_map"] if perception == "ame2_map" else ["actor"]
+
+
+def actor_input_width(perception):
+    from .contract_spec import BODY_WIDTH
+    from .map_geometry import MAP_WIDTH
+
+    return BODY_WIDTH + {"blind": 0, "perceptive": 8, "ame2_map": MAP_WIDTH}[perception]
+
+
+def split_actor_input(flat, perception):
+    from .contract_spec import BODY_WIDTH
+    from .map_geometry import MAP_SHAPE
+
+    if perception == "ame2_map":
+        return {"actor": flat[:, :BODY_WIDTH], "actor_map": flat[:, BODY_WIDTH:].reshape(-1, *MAP_SHAPE)}
+    return {"actor": flat}
 
 
 def checkpoint_actor(checkpoint: Path):
     """Restore the actor with the observation preprocessing declared by its checkpoint."""
     import torch
-    from rsl_rl.models import MLPModel
+    from rsl_rl.models import CNNModel, MLPModel
     from tensordict import TensorDict
-
-    from d1_gpu_lab.contract import actor_width
 
     saved = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
     meta = saved["infos"]
-    if meta["format"] != FORMAT or meta["contract_sha256"] != digest(SCHEMA):
-        raise ValueError("checkpoint contract differs from the local v2 schema")
-    width = actor_width(meta["enable_perception"])
+    mode = meta.get("perception", "perceptive" if meta["enable_perception"] else "blind")
+    format_id = AME2_FORMAT if mode == "ame2_map" else FORMAT
+    if meta["format"] != format_id or meta["contract_sha256"] != digest(deployment_schema(mode)):
+        raise ValueError("checkpoint contract differs from the local deployment schema")
+    width = actor_input_width(mode)
     options = meta["actor_options"]
-    current = actor_options()
+    current = actor_options(mode)
     normalized = {**current, "obs_normalization": True}
     old_std = {**normalized, "distribution_cfg": {**normalized["distribution_cfg"], "init_std": 0.40}}
     old_widths = {**old_std, "hidden_dims": [128, 64]}
-    if width != meta["actor_width"] or options not in (current, normalized, old_std, old_widths):
+    supported = (current,) if mode == "ame2_map" else (current, normalized, old_std, old_widths)
+    if width != meta["actor_width"] or options not in supported:
         raise ValueError("checkpoint actor architecture differs from its declared deployment contract")
-    inputs = TensorDict({"actor": torch.zeros(1, width)}, batch_size=[1])
+    inputs = TensorDict(split_actor_input(torch.zeros(1, width), mode), batch_size=[1])
     # RSL-RL consumes distribution_cfg["class_name"] during construction.
-    model = MLPModel(inputs, {"actor": ["actor"]}, "actor", 16, **deepcopy(options))
+    model_type = CNNModel if mode == "ame2_map" else MLPModel
+    model = model_type(inputs, {"actor": actor_groups(mode)}, "actor", 16, **materialize_actor_options(options))
     model.load_state_dict(saved["actor_state_dict"], strict=True)
     model.eval()
     return model, meta

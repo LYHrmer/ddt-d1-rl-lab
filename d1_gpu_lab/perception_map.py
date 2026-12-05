@@ -4,27 +4,11 @@ import math
 import torch
 from torch.nn import functional as F
 
-from .contract import POLICY_DT
-
-
-NX, NY, RESOLUTION = 15, 7, .10
-X_MIN, X_MAX, Y_MIN, Y_MAX = -.40, 1., -.30, .30
-GRID_XY = tuple((round(X_MIN + i*RESOLUTION, 2), round(Y_MIN + j*RESOLUTION, 2))
-                for i in range(NX) for j in range(NY))
-DEPTH_ORIGIN = (.36, 0., .055)
-DEPTH_PITCH_DEG = (15, 24, 34, 45, 57, 70)
-DEPTH_YAW_DEG = tuple(range(-40, 41, 8))
-DEPTH_DIRECTIONS = tuple((math.cos(p)*math.cos(y), math.cos(p)*math.sin(y), -math.sin(p))
-                         for p in map(math.radians, DEPTH_PITCH_DEG)
-                         for y in map(math.radians, DEPTH_YAW_DEG))
-RAY_MIN, RAY_MAX = .12, 2.50
-SAMPLE_TICKS, DELAY_TICKS = 5, 2
-WHEEL_RADIUS = .087
-NOMINAL_HEIGHT = .452374  # Nominal base_link height above level ground.
-VAR_MIN, VAR_MAX = .01**2, .25
-VAR_MEAS = .015**2
-SIGMA_PROCESS, MOTION_VARIANCE = .02, .001
-MIN_SUPPORT = .05
+from .contract_spec import POLICY_DT
+from .map_geometry import (DELAY_TICKS, DEPTH_DIRECTIONS, DEPTH_ORIGIN, DEPTH_PITCH_DEG, DEPTH_YAW_DEG,
+                           GRID_XY, HEIGHT_SCALE, MIN_SUPPORT, MOTION_VARIANCE, NOMINAL_HEIGHT, NX, NY,
+                           RAY_MAX, RAY_MIN, RESOLUTION, SAMPLE_TICKS, SIGMA_PROCESS, VAR_MAX, VAR_MEAS,
+                           VAR_MIN, WHEEL_RADIUS, X_MAX, X_MIN, Y_MAX, Y_MIN)
 
 
 class LocalElevationMap:
@@ -59,11 +43,11 @@ class LocalElevationMap:
     def observed(self):
         return self._support >= MIN_SUPPORT
 
-    def reset(self, ids):
+    def reset(self, ids, *, sample_phase=0):
         self.height[ids] = 0.
         self.variance[ids] = VAR_MAX
         self._support[ids] = 0.
-        self._age[ids] = 0
+        self._age[ids] = sample_phase
         self._pending[ids] = 0.
         self._pending_valid[ids] = False
 
@@ -177,6 +161,6 @@ class LocalElevationMap:
 
     def tensor(self):
         observed = self.observed
-        height = torch.where(observed, (self.height/.30).clamp(-1., 1.), 0.)
+        height = torch.where(observed, (self.height/HEIGHT_SCALE).clamp(-1., 1.), 0.)
         variance = ((self.variance/VAR_MIN).log()/math.log(VAR_MAX/VAR_MIN)).clamp(0., 1.)
         return torch.stack((height, torch.where(observed, variance, 1.), observed.to(height.dtype)), dim=1)

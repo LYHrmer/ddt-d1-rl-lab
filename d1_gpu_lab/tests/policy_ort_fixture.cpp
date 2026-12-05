@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
   const auto input_tensor = input_info.GetTensorTypeAndShapeInfo();
   const auto output_tensor = output_info.GetTensorTypeAndShapeInfo();
   auto shape = input_tensor.GetShape();
-  if (shape.size() != 2 || shape[0] != 1 || (shape[1] != 627 && shape[1] != 635)) return 4;
+  if (shape.size() != 2 || shape[0] != 1 || (shape[1] != 627 && shape[1] != 635 && shape[1] != 942)) return 4;
   if (input_tensor.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
       output_tensor.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
       output_tensor.GetShape() != std::vector<int64_t>{1, 16}) return 5;
@@ -31,5 +31,6 @@ int main(int argc, char** argv) {
     if (values.front().GetTensorTypeAndShapeInfo().GetElementCount() != 16) return 5;
     std::cout.write(reinterpret_cast<const char*>(values.front().GetTensorData<float>()), sizeof(float)*16);
   }
+  std::cerr << OrtGetApiBase()->GetVersionString() << '\n';
   return std::cin.eof() && std::cin.gcount() == 0 && std::cout ? 0 : 6;
 }

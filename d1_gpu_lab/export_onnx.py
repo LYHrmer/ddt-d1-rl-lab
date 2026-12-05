@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from d1_gpu_lab.policy_io import SCHEMA, checkpoint_actor, digest, write_json
+from d1_gpu_lab.policy_io import SCHEMA, checkpoint_actor, deployment_schema, digest, split_actor_input, write_json
 
 
 def cpp_verify(sdk, model, tests, expected):
@@ -24,7 +24,10 @@ def cpp_verify(sdk, model, tests, expected):
     pred = np.frombuffer(run.stdout, dtype=np.float32).reshape(expected.shape)
     if not np.isfinite(pred).all():
         raise FloatingPointError("C++ ORT produced nonfinite actions")
-    return {"sdk_version": (sdk/"VERSION_NUMBER").read_text().strip(), "samples": len(tests),
+    runtime = run.stderr.decode().strip().splitlines()[-1]
+    if runtime != "1.10.0":
+        raise ValueError(f"The C++ probe loaded ORT {runtime}, expected 1.10.0")
+    return {"sdk_version": runtime, "samples": len(tests),
             "max_abs_error": float(np.abs(pred-expected).max())}
 
 
@@ -36,6 +39,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     from tensordict import TensorDict
 
     reference, metadata = checkpoint_actor(checkpoint)
+    mode = metadata.get("perception", "perceptive" if metadata["enable_perception"] else "blind")
+    schema = deployment_schema(mode)
 
     class DeployedActor(torch.nn.Module):
         def __init__(self):
@@ -43,7 +48,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
             self.actor = reference.as_onnx(verbose=False)
 
         def forward(self, actor_obs):
-            return self.actor(actor_obs).clamp(-1.0, 1.0)
+            inputs = split_actor_input(actor_obs, mode)
+            return self.actor(*inputs.values()).clamp(-1.0, 1.0)
 
     width = metadata["actor_width"]
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +67,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     if any(node.op_type.startswith("Random") for node in graph.graph.node):
         raise ValueError("stochastic operation in deterministic deployment graph")
     onnx.helper.set_model_props(graph, {
-        "d1.contract_sha256": digest(SCHEMA), "d1.checkpoint_sha256": digest(checkpoint),
+        "d1.contract_sha256": digest(schema), "d1.checkpoint_sha256": digest(checkpoint),
+        "d1.proprio_contract_sha256": digest(SCHEMA), "d1.perception": mode,
         "d1.enable_perception": json.dumps(metadata["enable_perception"]),
         "d1.actor_width": str(width), "d1.actor_hidden_dims": json.dumps(metadata["actor_options"]["hidden_dims"]),
         "d1.action_order": "FL FR RL RR / hip thigh calf foot",
@@ -74,19 +81,27 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     session = ort.InferenceSession(str(output), options, providers=["CPUExecutionProvider"])
     obs, = session.get_inputs()
     act, = session.get_outputs()
-    if (obs.name, obs.shape, act.name, act.shape) != ("actor_obs", [1, width], "nn_output", [1, 16]):
+    if (obs.name, obs.shape, act.name, act.shape) != ("actor_obs", [1, width], "nn_output", [1, 16]) or (
+            obs.type, act.type) != ("tensor(float)", "tensor(float)"):
         raise ValueError("unexpected names or shapes in deployed graph")
     # Current actors consume the fixed-scale contract directly. For legacy actors,
     # sample around the saved statistics and still vary constant or rare channels.
     g = torch.Generator().manual_seed(31415926)
     tests = torch.randn((64, width), generator=g)
+    if mode == "ame2_map":
+        grid = split_actor_input(tests, mode)["actor_map"]
+        observed = torch.rand(grid[:, 2].shape, generator=g) > .30
+        observed[0] = False  # Also verify the exact deployment blackout input.
+        grid[:, 0] = torch.where(observed, grid[:, 0].clamp(-1., 1.), 0.)
+        grid[:, 1] = torch.where(observed, torch.rand(grid[:, 1].shape, generator=g), 1.)
+        grid[:, 2] = observed
     if reference.obs_normalization:
         normalizer = reference.obs_normalizer
         tests = normalizer.mean + tests*normalizer.std.clamp_min(.1)
     prediction, expected = [], []
     with torch.inference_mode():
         for value in tests.split(1):
-            inp = TensorDict({"actor": value}, batch_size=[1])
+            inp = TensorDict(split_actor_input(value, mode), batch_size=[1])
             expected.append(reference(inp, stochastic_output=False).clamp(-1., 1.).numpy())
             prediction.append(session.run(["nn_output"], {"actor_obs": value.numpy()})[0])
     pred, truth = np.concatenate(prediction), np.concatenate(expected)
@@ -96,7 +111,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     cpp = cpp_verify(cpp_sdk, output, tests, truth) if cpp_sdk is not None else None
     passed = error < 1e-5 and (cpp is None or cpp["max_abs_error"] < 1e-5)
     result = {"status": "PASS" if passed else "FAIL", "checkpoint_sha256": digest(checkpoint),
-              "onnx_sha256": digest(output), "contract_sha256": digest(SCHEMA), "seed": 31415926,
+              "onnx_sha256": digest(output), "contract_sha256": digest(schema), "seed": 31415926,
+              "perception": mode, "python_ort_version": ort.__version__,
               "samples": len(tests), "batch_size": 1, "input_width": width, "output_width": 16,
               "actor_hidden_dims": metadata["actor_options"]["hidden_dims"],
               "graph_inputs": [obs.name], "graph_outputs": [act.name], "max_abs_error": error,

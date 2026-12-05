@@ -6,12 +6,13 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .policy_io import digest as sha, write_json
+from .policy_io import deployment_schema, digest as sha, write_json
 
 
 ROOT = Path(__file__).resolve().parent
 READY = ROOT/"runs/ready"
 SMOKE_BOARD_LIMIT_BYTES = 2_000_000_000
+HARD_BOARD_LIMIT_BYTES = 2_500_000_000
 
 
 def load(path):
@@ -24,7 +25,8 @@ def implementation_hashes():
              "env/config.py", "env/curriculum.py", "env/rewards.py", "env/vector.py", "train.py", "policy_io.py",
              "export_onnx.py", "eval_native_cpu.py", "guarded_stage.py", "resources.py", "requirements.txt",
              "qualification.py", "phase_a_checks.py", "policy_input.hpp", "tests/policy_ort_fixture.cpp",
-             "tests/test_contract.py", "tests/test_perception_map.py"]
+             "tests/test_contract.py", "tests/test_perception_map.py", "ame2_contract.schema.json", "contract_spec.py",
+             "map_geometry.py", "symmetry.py", "native_io.py", "eval_hard_cpu.py", "tests/test_phase_b.py"]
     return {name: sha(ROOT/name) for name in paths}
 
 
@@ -82,6 +84,7 @@ def complete(smoke):
     run, worker = load(smoke/"run.json"), load(smoke/"worker.json")
     export, native = load(smoke/"actor.verification.json"), load(smoke/"native_eval.json")
     cfg, bench = load(smoke/"config.json"), load(READY/"bench.json")
+    hard = cfg["terrain"] == "hard_course"
     records = [json.loads(line) for line in (smoke/"iterations.jsonl").read_text().splitlines()]
     for row in records:
         rate = row["learning_rate"]
@@ -100,10 +103,21 @@ def complete(smoke):
         raise ValueError("The smoke run encountered a host memory limit event")
     cpp = export.get("cpp_ort") or {}
     rollout_steps = cfg["rsl_rl"]["num_steps_per_env"]
+    memory = run["memory"]
+    vram_ok = (memory["board_peak_bytes"] < HARD_BOARD_LIMIT_BYTES if hard else
+               memory["board_peak_bytes"] - memory["board_start_bytes"] < SMOKE_BOARD_LIMIT_BYTES)
+    native_courses = ["flat", "step_110_mm"] if hard else ["flat", "compound"]
+    if hard and not (worker["perception"] == "ame2_map" and run["num_envs"] == 512 and worker["iterations"] == 5
+                     and cfg["actor_width"] == export["input_width"] == 942 and cfg["critic_width"] == 751
+                     and cpp.get("sdk_version") == "1.10.0" and export["python_ort_version"] == "1.23.2"
+                     and all(not row["overflow"] and not row["nonfinite"] and row["nonfinite_env_resets"] == 0
+                             for row in physics)
+                     and all(row["exploration_std_min"] >= .20-1e-7 and "symmetry" in row["losses"] for row in records)):
+        raise ValueError("Incomplete AME-2 512-world PPO or dual-ORT smoke evidence")
     if not (run["mode"] == "smoke" and run["passed"] and worker["passed"] and run["elapsed_wall_s"] < 120.
             and len(records) == worker["iterations"] == run["iterations_requested"] <= 10
             and worker["iterations"] >= 5 and run["memory"]["within_limit"]
-            and (run["memory"]["board_peak_bytes"] - run["memory"]["board_start_bytes"]) < SMOKE_BOARD_LIMIT_BYTES
+            and vram_ok
             and [row["iteration"] for row in physics] == list(range(len(records)+1))
             and all(row["passed"] and row["rollout_ticks"] == rollout_steps for row in physics[1:])
             and physics[0]["passed"]
@@ -113,12 +127,13 @@ def complete(smoke):
             and export["actor_hidden_dims"] == cfg["actor_options"]["hidden_dims"]
             and export["onnx_sha256"] == native["onnx_sha256"] == sha(smoke/"actor.onnx")
             and worker["checkpoint_sha256"] == export["checkpoint_sha256"] == sha(smoke/"checkpoint.pt")
-            and [c["terrain"] for c in native["cases"]] == ["flat","compound"]
+            and [c["terrain"] for c in native["cases"]] == native_courses
             and all(c["completed"] and c["physics_steps"] == 3000 for c in native["cases"])):
         raise ValueError("Incomplete smoke, mismatched checkpoint/actor, or incomplete native evaluation")
     refresh_qualification(dict(passed=True, max_num_envs=min(run["num_envs"],bench["recommended_num_envs"]),
-          deployment_contract_sha256=sha(ROOT/"contract.schema.json"), implementation=implementation,
+          deployment_contract_sha256=sha(deployment_schema(worker["perception"])), implementation=implementation,
           mode=worker["perception"],
+          terrain=cfg["terrain"], qualified_perception=["blind", "ame2_map"] if hard else ["blind", "perceptive"],
           actor_width=cfg["actor_width"], critic_width=cfg["critic_width"], iterations=worker["iterations"],
           rollout_steps=rollout_steps, actor_hidden_dims=export["actor_hidden_dims"],
           smoke_vram_bytes=run["memory"]["board_peak_bytes"], duration_s=run["elapsed_wall_s"],

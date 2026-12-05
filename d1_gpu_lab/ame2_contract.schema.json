@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "D1 AME-2 FP32 actor observation",
+  "type": "array",
+  "items": {"type": "number"},
+  "minItems": 942,
+  "maxItems": 942,
+  "x-d1-contract": {
+    "perception": "ame2_map",
+    "body_schema": "contract.schema.json",
+    "body_slice": [0, 627],
+    "map_slice": [627, 942],
+    "map_shape": [3, 15, 7],
+    "map_order": "C, X, Y (Y contiguous)",
+    "channels": ["height_over_0.30m_clipped", "log_variance_normalized", "observed"],
+    "unknown": [0, 1, 0],
+    "policy_hz": 50,
+    "ray_packet_hz": 10,
+    "ray_packet_delay_s": 0.04,
+    "onnx_input": "actor_obs",
+    "onnx_input_shape": [1, 942],
+    "onnx_output": "nn_output",
+    "onnx_output_shape": [1, 16]
+  }
+}
