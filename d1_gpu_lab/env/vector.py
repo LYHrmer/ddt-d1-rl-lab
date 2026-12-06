@@ -154,6 +154,7 @@ class D1Env(VecEnv):
 
     def step(self, actions):
         p, v = self.physics.qpos, self.physics.qvel
+        hard_course = self.cfg.terrain == "hard_course"
         parked = (self.command == 0.).all(dim=-1)
         previous_issued = self.fifo.last_clipped.clone()
         applied = self.fifo.push(actions)
@@ -183,7 +184,8 @@ class D1Env(VecEnv):
             failed = terminated(self.cfg.rewards, safe_h, safe_g, state.nonwheel, edge_relax=safe_relax) | bad_env
             terms = reward_terms(self.cfg.rewards, self.command, safe_vel, safe_gyro, safe_h,
                                  safe_g, safe_q, safe_dq, safe_ctrl, self.fifo.last_clipped,
-                                 previous_issued, state.nonwheel & ~bad_env, failed, edge_relax=safe_relax)
+                                 previous_issued, state.nonwheel & ~bad_env, failed, edge_relax=safe_relax,
+                                 hard_course=hard_course)
             for key, values in terms.items():
                 if key != "failure_termination":
                     terms[key] = torch.where(bad_env, 0., values)
@@ -194,7 +196,8 @@ class D1Env(VecEnv):
                                 edge_relax=state.edge_relax)
             terms = reward_terms(self.cfg.rewards, self.command, state.body_vel, v[:, 3:6], state.support_height,
                                  state.gravity, p[:, 7:], v[:, 6:], self.physics.ctrl, self.fifo.last_clipped,
-                                 previous_issued, state.nonwheel, failed, edge_relax=state.edge_relax)
+                                 previous_issued, state.nonwheel, failed, edge_relax=state.edge_relax,
+                                 hard_course=hard_course)
             self.course.record(self.command, state.body_vel)
         reward = torch.stack(list(terms.values())).sum(dim=0)
         self.episode_length_buf += 1

@@ -6,11 +6,14 @@ import hashlib
 import json
 from pathlib import Path
 
+from .contract_spec import ACTION_SCALE_PER_LEG, HARD_ACTION_SCALE_PER_LEG
+
 
 SCHEMA = Path(__file__).with_name("contract.schema.json")
 AME2_SCHEMA = Path(__file__).with_name("ame2_contract.schema.json")
 FORMAT = "d1_v2_rsl_ppo"
 AME2_FORMAT = "d1_v3_ame2_rsl_ppo"
+LEGACY_AME2_SCHEMA_SHA256 = "48a7ca4d6fd5bdfc42255ed3839ed9ef91549aa1a5b2861f862dde57c65a8f9f"
 
 
 def digest(path: Path) -> str:
@@ -80,6 +83,19 @@ def deployment_schema(perception):
     return AME2_SCHEMA if perception == "ame2_map" else SCHEMA
 
 
+def action_scale_from_metadata(scale=ACTION_SCALE_PER_LEG):
+    scale = tuple(scale)
+    if scale not in (ACTION_SCALE_PER_LEG, HARD_ACTION_SCALE_PER_LEG):
+        raise ValueError("Unknown D1 action scale per leg")
+    return scale
+
+
+def valid_deployment_digest(perception, checksum, scale):
+    if perception == "ame2_map" and checksum == LEGACY_AME2_SCHEMA_SHA256:
+        return scale == ACTION_SCALE_PER_LEG
+    return checksum == digest(deployment_schema(perception))
+
+
 def actor_groups(perception):
     return ["actor", "actor_map"] if perception == "ame2_map" else ["actor"]
 
@@ -110,7 +126,8 @@ def checkpoint_actor(checkpoint: Path):
     meta = saved["infos"]
     mode = meta.get("perception", "perceptive" if meta["enable_perception"] else "blind")
     format_id = AME2_FORMAT if mode == "ame2_map" else FORMAT
-    if meta["format"] != format_id or meta["contract_sha256"] != digest(deployment_schema(mode)):
+    scale = action_scale_from_metadata(meta.get("action_scale_per_leg", ACTION_SCALE_PER_LEG))
+    if meta["format"] != format_id or not valid_deployment_digest(mode, meta["contract_sha256"], scale):
         raise ValueError("checkpoint contract differs from the local deployment schema")
     width = actor_input_width(mode)
     options = meta["actor_options"]

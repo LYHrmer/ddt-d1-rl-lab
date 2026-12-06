@@ -7,6 +7,8 @@ import torch
 LANES = ((0,), (0, 1, 4, 7), (0, 1, 2, 4, 5, 7, 8, 9), tuple(range(11)))
 FORWARD_LIMIT = (.70, 1.50, 1.75, 2.)
 REVERSE_LIMIT = (.35, .65, .85, 1.)
+OBSTACLE_ZERO_FRACTION = .05
+OBSTACLE_TURN_DRIVE_FRACTION = .15/(1.-OBSTACLE_ZERO_FRACTION)
 
 
 def sample(ids, episodes, seed, stream, width, cycle=0):
@@ -27,6 +29,7 @@ class Course:
         self.episode = torch.full((n,), -1, dtype=torch.int64, device=device)
         self.level = torch.full((n,), cfg.commands.initial_level, dtype=torch.long, device=device)
         self.phase0 = torch.zeros_like(self.level)
+        self.lane = torch.zeros_like(self.level)
         self.track_sum = torch.zeros(n, device=device)
         self.track_count = torch.zeros(n, device=device)
         self.vmax = torch.tensor(FORWARD_LIMIT, device=device)
@@ -48,7 +51,17 @@ class Course:
         self.phase0[ids] = (fractions[:, 0]*self.settings.cycle_ticks).long()
         level = self.level[ids]
         lane_slot = (fractions[:, 1]*self.lane_count[level]).long()
-        return self.lane_map[level, lane_slot]
+        assigned = self.lane_map[level, lane_slot]
+        self.lane[ids] = assigned
+        return assigned
+
+    def _drive_ticks(self):
+        c = self.settings
+        flat = c.cycle_ticks - c.zero_ticks
+        if self.cfg.terrain != "hard_course":
+            return flat
+        obstacle = c.cycle_ticks - round(c.cycle_ticks * OBSTACLE_ZERO_FRACTION)
+        return torch.where(self.lane == 0, flat, obstacle)
 
     def _drive_target(self, counter):
         draw = sample(self.ids, self.episode, self.cfg.seed, 23, 5, counter)
@@ -62,19 +75,24 @@ class Course:
         fast_stop = last_slot & (draw[:, 4] < .50)
         vx = torch.where(fast_stop, (.65+.35*draw[:, 1])*self.vmax[self.level], vx)
         wz = torch.where(fast_stop, 0., wz)
+        if self.cfg.terrain == "hard_course":
+            obstacle = self.lane != 0
+            vx = torch.where(obstacle, (.25+.75*draw[:, 1])*self.vmax[self.level], vx)
+            obstacle_yaw = torch.where(mode < OBSTACLE_TURN_DRIVE_FRACTION, .40*yaw, 0.)
+            wz = torch.where(obstacle, obstacle_yaw, wz)
         return torch.stack((vx, torch.zeros_like(vx), wz), dim=-1)
 
     def segment(self, age):
         """Return the sampled command segment (the last segment is always parked)."""
         c = self.settings
         phase = (age + self.phase0) % c.cycle_ticks
-        return ((phase*c.drive_segments)//(c.cycle_ticks-c.zero_ticks)).clamp_max(c.drive_segments)
+        return ((phase*c.drive_segments)//self._drive_ticks()).clamp_max(c.drive_segments)
 
     def command(self, age):
         c = self.settings
         k = age + self.phase0
         phase, cycle = k % c.cycle_ticks, k // c.cycle_ticks
-        drive_ticks = c.cycle_ticks - c.zero_ticks
+        drive_ticks = self._drive_ticks()
         slot = self.segment(age).clamp_max(c.drive_segments-1)
         counter = cycle*c.drive_segments+slot
         start = (slot*drive_ticks + c.drive_segments-1)//c.drive_segments

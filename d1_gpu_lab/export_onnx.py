@@ -5,7 +5,8 @@ import argparse
 import json
 from pathlib import Path
 
-from d1_gpu_lab.policy_io import SCHEMA, checkpoint_actor, deployment_schema, digest, split_actor_input, write_json
+from d1_gpu_lab.contract_spec import ACTION_SCALE_PER_LEG
+from d1_gpu_lab.policy_io import SCHEMA, action_scale_from_metadata, checkpoint_actor, digest, split_actor_input, write_json
 
 
 def cpp_verify(sdk, model, tests, expected):
@@ -40,7 +41,7 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
 
     reference, metadata = checkpoint_actor(checkpoint)
     mode = metadata.get("perception", "perceptive" if metadata["enable_perception"] else "blind")
-    schema = deployment_schema(mode)
+    scale = action_scale_from_metadata(metadata.get("action_scale_per_leg", ACTION_SCALE_PER_LEG))
 
     class DeployedActor(torch.nn.Module):
         def __init__(self):
@@ -67,11 +68,12 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     if any(node.op_type.startswith("Random") for node in graph.graph.node):
         raise ValueError("stochastic operation in deterministic deployment graph")
     onnx.helper.set_model_props(graph, {
-        "d1.contract_sha256": digest(schema), "d1.checkpoint_sha256": digest(checkpoint),
+        "d1.contract_sha256": metadata["contract_sha256"], "d1.checkpoint_sha256": digest(checkpoint),
         "d1.proprio_contract_sha256": digest(SCHEMA), "d1.perception": mode,
         "d1.enable_perception": json.dumps(metadata["enable_perception"]),
         "d1.actor_width": str(width), "d1.actor_hidden_dims": json.dumps(metadata["actor_options"]["hidden_dims"]),
         "d1.action_order": "FL FR RL RR / hip thigh calf foot",
+        "d1.action_scale_per_leg": json.dumps(scale),
         "d1.output": "clipped normalized action [-1,1]",
     })
     onnx.checker.check_model(graph, full_check=True)
@@ -111,7 +113,8 @@ def export(checkpoint: Path, output: Path, cpp_sdk: Path | None = None):
     cpp = cpp_verify(cpp_sdk, output, tests, truth) if cpp_sdk is not None else None
     passed = error < 1e-5 and (cpp is None or cpp["max_abs_error"] < 1e-5)
     result = {"status": "PASS" if passed else "FAIL", "checkpoint_sha256": digest(checkpoint),
-              "onnx_sha256": digest(output), "contract_sha256": digest(schema), "seed": 31415926,
+              "onnx_sha256": digest(output), "contract_sha256": metadata["contract_sha256"], "seed": 31415926,
+              "action_scale_per_leg": list(scale),
               "perception": mode, "python_ort_version": ort.__version__,
               "samples": len(tests), "batch_size": 1, "input_width": width, "output_width": 16,
               "actor_hidden_dims": metadata["actor_options"]["hidden_dims"],

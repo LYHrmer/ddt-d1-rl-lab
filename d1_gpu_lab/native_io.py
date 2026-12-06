@@ -139,8 +139,8 @@ class NativeDeployIO:
         return delayed
 
 
-def native_torque(action, q, dq):
-    scaled = np.asarray(action, dtype=np.float64)*ACTION_SCALE
+def native_torque(action, q, dq, *, action_scale=ACTION_SCALE):
+    scaled = np.asarray(action, dtype=np.float64)*action_scale
     target_q = np.asarray(DEFAULT_Q)+scaled
     target_dq = np.zeros(ACTION_DIM)
     target_dq[3::4] = scaled[3::4]

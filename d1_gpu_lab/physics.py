@@ -12,10 +12,11 @@ from mjlab.managers.event_manager import RecomputeLevel
 from mjlab.sim import MujocoCfg, Simulation, SimulationCfg
 from mujoco_warp._src.types import vec6
 
-from .assets import (GROUND_OFFSETS, HALF_WIDTH, HARD_LANES, HARD_START_RANGE, HARD_VOID_FLOOR_M, LANE_SPACING,
+from .assets import (GROUND_OFFSETS, HALF_WIDTH, HARD_LANE_COUNT, HARD_START_RANGE, HARD_VOID_FLOOR_M, LANE_SPACING,
                      RAY_DIRECTIONS, RAY_MAX, RAY_ORIGINS, TerrainConfig, WHEEL_RADIUS,
                      initial_qpos, make_model, model_ids)
 from .contract import servo_torque
+from .contract_spec import ACTION_SCALE, HARD_ACTION_SCALE
 from .env.curriculum import sample
 from .perception_map import (DEPTH_DIRECTIONS, DEPTH_ORIGIN, GRID_XY, NOMINAL_HEIGHT, NX, NY,
                              RAY_MAX as DEPTH_MAX, RAY_MIN as DEPTH_MIN)
@@ -91,7 +92,8 @@ class GPUPhysics:
         self.torch_stream = wp.stream_to_torch(self.stream)
         kind = getattr(terrain, "kind", terrain)
         self._hard_course = kind == "hard_course"
-        self._nlanes = sum(map(len, HARD_LANES)) if self._hard_course else (11 if kind in ("mixed", "course") else 1)
+        self._nlanes = HARD_LANE_COUNT if self._hard_course else (11 if kind in ("mixed", "course") else 1)
+        self.action_scale = HARD_ACTION_SCALE if self._hard_course else ACTION_SCALE
         self._seed = getattr(terrain, "seed", seed)
         self.local_course = self._nlanes > 1 and local_course
         upload_terrain = terrain
@@ -229,7 +231,7 @@ class GPUPhysics:
         kd = 1. if kd_scale is None else kd_scale
         with self._work_stream():
             for servo in range(5):
-                tau = servo_torque(action, self.qpos[:, 7:], self.qvel[:, 6:], kp, kd)
+                tau = servo_torque(action, self.qpos[:, 7:], self.qvel[:, 6:], kp, kd, action_scale=self.action_scale)
                 self._integrate(tau, 2, clear_illegal=servo == 0)
 
     def contacts(self):

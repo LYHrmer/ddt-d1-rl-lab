@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from d1_gpu_lab.policy_io import SCHEMA, digest, write_json
+from d1_gpu_lab.contract_spec import ACTION_SCALE_PER_LEG
 
 
 TICKS = 300
@@ -209,6 +210,8 @@ def evaluate(actor: Path, output: Path):
     opts.intra_op_num_threads = opts.inter_op_num_threads = 1
     session = ort.InferenceSession(str(actor), sess_options=opts, providers=["CPUExecutionProvider"])
     props = session.get_modelmeta().custom_metadata_map
+    if "d1.action_scale_per_leg" in props and tuple(json.loads(props["d1.action_scale_per_leg"])) != ACTION_SCALE_PER_LEG:
+        raise ValueError("Use the hard-course evaluator for this actor's action scale")
     perceptive = json.loads(props["d1.enable_perception"])
     if props["d1.contract_sha256"] != digest(SCHEMA) or session.get_inputs()[0].shape != [1, actor_width(perceptive)]:
         raise ValueError("CPU observation builder and trained actor disagree")

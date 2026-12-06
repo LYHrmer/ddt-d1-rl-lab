@@ -1,4 +1,5 @@
 """AME-2 observation, symmetry, native deployment and PPO regressions."""
+from itertools import product
 from pathlib import Path
 import os
 from types import SimpleNamespace
@@ -8,9 +9,13 @@ import numpy as np
 import torch
 from tensordict import TensorDict
 
-from d1_gpu_lab.assets import HARD_VOID_FLOOR_M, _cpu_ground, cpu_depth_rays, initial_qpos, make_model, model_ids
+from d1_gpu_lab.assets import (HALF_WIDTH, HARD_LANE_COUNT, HARD_LANES, HARD_VOID_FLOOR_M, WHEEL_RADIUS,
+                              _cpu_ground, cpu_depth_rays, initial_qpos, make_model, model_ids)
 from d1_gpu_lab.contract import DEFAULT_Q, JOINT_NAMES, DeployIO, critic_width, inverse_rotate, servo_torque
+from d1_gpu_lab.contract_spec import HARD_ACTION_SCALE, HARD_ACTION_SCALE_PER_LEG, POLICY_DT
 from d1_gpu_lab.env import D1Env, EnvCfg
+from d1_gpu_lab.env.curriculum import Course
+from d1_gpu_lab.env.rewards import reward_terms
 from d1_gpu_lab.export_onnx import export
 from d1_gpu_lab.map_geometry import MAP_SHAPE, RAY_MAX
 from d1_gpu_lab.native_io import NativeDeployIO, NativeElevationMap, native_torque
@@ -189,6 +194,89 @@ def test_hard_course_footprint_uses_finite_void_elevation():
     assert extras["nonfinite_resets"] == 0
 
 
+def test_hard_action_workspace_lifts_both_front_wheels_at_least_180_mm():
+    model = make_model("flat")
+    data = mj.MjData(model)
+    wheels = list(model_ids(model).wheel_geoms[:2])
+    neutral = initial_qpos(model)
+
+    def wheel_bottom(pose):
+        data.qpos[:] = pose
+        mj.mj_kinematics(model, data)
+        axle_z = np.abs(data.geom_xmat[wheels, 8])
+        return data.geom_xpos[wheels, 2] - WHEEL_RADIUS*np.sqrt(1.-axle_z**2) - HALF_WIDTH*axle_z
+
+    bottom = wheel_bottom(neutral)
+    samples = []
+    for hip, thigh, calf in product((-1., 0., 1.), repeat=3):
+        pose = neutral.copy()
+        pose[7:10] += np.asarray(HARD_ACTION_SCALE[:3]) * [hip, thigh, calf]
+        pose[11:14] += np.asarray(HARD_ACTION_SCALE[:3]) * [-hip, thigh, calf]
+        samples.append(wheel_bottom(pose)-bottom)
+    assert np.all(np.max(samples, axis=0) >= .180)
+    u, q, dq = np.tile([.7, -.9, .8, .6], 4), np.asarray(DEFAULT_Q), np.zeros(16)
+    torch_tau = servo_torque(*(torch.from_numpy(x) for x in (u, q, dq)), action_scale=HARD_ACTION_SCALE)
+    np.testing.assert_allclose(torch_tau.numpy(), native_torque(u, q, dq, action_scale=HARD_ACTION_SCALE))
+
+
+def test_hard_course_lanes_and_obstacle_commands():
+    course = Course(EnvCfg(num_envs=4096, device="cpu", seed=42, terrain="hard_course"))
+    course.level.copy_(course.ids % 4)
+    lanes = course.reset(course.ids)
+    assert HARD_LANE_COUNT == 11
+    for level, expected in enumerate(HARD_LANES):
+        assert set(lanes[course.level == level].tolist()) == set(expected)
+        assert 0 in expected
+    arms = torch.stack([course._drive_target(slot) for slot in range(5)])[:, lanes != 0]
+    assert (arms[..., 0] > 0).all() and not arms[..., 1].any()
+    assert arms[..., 2].abs().max() <= .4
+    assert abs(float((arms[..., 2] != 0).float().mean())*.95 - .15) < .015
+
+    stops = Course(EnvCfg(num_envs=2, device="cpu", seed=42, terrain="hard_course"))
+    stops.reset(stops.ids)
+    stops.lane[:] = torch.tensor([0, 3])
+    stops.phase0.zero_()
+    commands = torch.stack([stops.command(torch.full_like(stops.ids, i)) for i in range(500)])
+    assert (commands[:, 1, 0] >= 0.).all()
+    assert (commands == 0.).all(dim=-1).sum(dim=0).tolist() == [90, 25]
+
+
+def test_hard_rewards_keep_braking_gradients_and_release_leg_posture_at_edges():
+    cfg = EnvCfg(terrain="hard_course").rewards
+    command = torch.tensor([[0., 0., 0.], [0., 0., 0.], [1.5, 0., 0.], [1.5, 0., 0.]])
+    vel = torch.tensor([[1., 0., 0.], [1.2, 0., 0.], [0., 0., 0.], [0., 0., 0.]])
+    gyro = torch.zeros_like(command)
+    gyro[:2, 2] = torch.tensor([.8, 1.])
+    height = torch.full((4,), cfg.nominal_base_height_m)
+    gravity = torch.zeros_like(command)
+    gravity[:, 2] = -1.
+    q = torch.tensor(DEFAULT_Q).repeat(4, 1)
+    q[2:, 2::4] -= .6
+    dq = torch.zeros_like(q)
+    dq[:2, 3::4] = torch.tensor([[6.], [8.]])
+    zero = torch.zeros_like(q)
+    no_contact = torch.zeros(4, dtype=torch.bool)
+    terms = reward_terms(cfg, command, vel, gyro, height, gravity, q, dq, zero, zero, zero,
+                         no_contact, no_contact, edge_relax=torch.tensor([0., 0., 0., 1.]), hard_course=True)
+    for name, raw in (("parking_speed", vel[:2, 0].square()), ("parking_wheel_vel", dq[:2, 3].square()),
+                      ("parking_yaw", gyro[:2, 2].square())):
+        torch.testing.assert_close(terms[name][:2], getattr(cfg, name)*POLICY_DT*raw)
+        assert terms[name][1] < terms[name][0] < -POLICY_DT
+    for name in ("leg_posture", "high_speed_leg_support"):
+        torch.testing.assert_close(terms[name][3], .15*terms[name][2])
+
+    extreme = torch.full_like(q, 1e30)
+    contact = torch.ones_like(no_contact)
+    terms = reward_terms(cfg, command, vel*1e30, gyro*1e30, height*1e30, torch.ones_like(gravity), extreme,
+                         extreme, extreme, extreme, -extreme, contact, contact, hard_course=True)
+    for name in ("parking_speed", "parking_wheel_vel", "parking_yaw"):
+        torch.testing.assert_close(terms[name].min(), torch.tensor(-12.*POLICY_DT))
+    for name in ("base_height", "attitude", "leg_posture", "high_speed_leg_support", "torque", "action_rate",
+                 "nonwheel_contact"):
+        torch.testing.assert_close(terms[name].min(), torch.tensor(-2.*POLICY_DT))
+    assert all(term.isfinite().all() for term in terms.values())
+
+
 def test_cpu_map_and_observation_match_the_torch_contract():
     numpy_map, torch_map = NativeElevationMap(), LocalElevationMap(1)
     numpy_io, torch_io = NativeDeployIO(), DeployIO(1, "cpu")
@@ -257,10 +345,12 @@ def test_cnn_onnx_uses_one_fp32_input_and_matches_native_ort(tmp_path):
     checkpoint = tmp_path/"checkpoint.pt"
     write_checkpoint(checkpoint, {"actor_state_dict": actor.state_dict(), "infos": {
         "format": AME2_FORMAT, "enable_perception": False, "perception": mode, "actor_width": 942,
+        "action_scale_per_leg": list(HARD_ACTION_SCALE_PER_LEG),
         "actor_options": options, "contract_sha256": digest(deployment_schema(mode))}})
     sdk = os.environ.get("D1_ORT_CPP_SDK")
     receipt = export(checkpoint, tmp_path/"actor.onnx", Path(sdk) if sdk else None)
     assert receipt["input_width"] == 942 and receipt["graph_inputs"] == ["actor_obs"]
+    assert tuple(receipt["action_scale_per_leg"]) == HARD_ACTION_SCALE_PER_LEG
     assert receipt["samples"] == 64 and receipt["max_abs_error"] < 1e-5
     if sdk:
         assert receipt["cpp_ort"]["sdk_version"] == "1.10.0"

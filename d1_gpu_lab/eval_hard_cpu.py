@@ -12,11 +12,11 @@ import onnxruntime as ort
 
 from .assets import (HARD_EDGE, HARD_GAP_WIDTH, LANE_SPACING, ROBOT_SHA, SCENE_SHA, TerrainConfig,
                      cpu_depth_rays, initial_qpos, make_model, model_ids)
-from .contract_spec import PHYSICS_DT, POLICY_DT
+from .contract_spec import ACTION_SCALE_PER_LEG, PHYSICS_DT, POLICY_DT
 from .eval_native_cpu import TICKS, command
 from .map_geometry import DEPTH_DIRECTIONS, RAY_MAX
 from .native_io import NativeDeployIO, NativeElevationMap, native_torque
-from .policy_io import SCHEMA, actor_input_width, deployment_schema, digest, write_json
+from .policy_io import SCHEMA, action_scale_from_metadata, actor_input_width, digest, valid_deployment_digest, write_json
 
 
 STARTS = (-.60, -.35, -.10, .15, .40)
@@ -43,15 +43,18 @@ def session_for(actor, expected_mode):
     options.intra_op_num_threads = options.inter_op_num_threads = 1
     session = ort.InferenceSession(str(actor), options, providers=["CPUExecutionProvider"])
     meta = session.get_modelmeta().custom_metadata_map
+    scale = action_scale_from_metadata(json.loads(meta["d1.action_scale_per_leg"]) if "d1.action_scale_per_leg" in meta
+                                       else ACTION_SCALE_PER_LEG)
     inp, = session.get_inputs()
     output, = session.get_outputs()
     if (meta.get("d1.perception") != expected_mode or
-            meta["d1.contract_sha256"] != digest(deployment_schema(expected_mode)) or
+            not valid_deployment_digest(expected_mode, meta["d1.contract_sha256"], scale) or
             meta["d1.proprio_contract_sha256"] != digest(SCHEMA) or
+            scale != action_scale_from_metadata(check.get("action_scale_per_leg", ACTION_SCALE_PER_LEG)) or
             (inp.name, inp.shape, inp.type) != ("actor_obs", [1, actor_input_width(expected_mode)], "tensor(float)") or
             (output.name, output.shape, output.type) != ("nn_output", [1, 16], "tensor(float)")):
         raise ValueError("Hard-course evaluator and deployable actor contract disagree")
-    return session
+    return session, scale
 
 
 def contact_tick(model, data, wheel_index, terrain, target, edge, loaded, force):
@@ -75,8 +78,9 @@ def contact_tick(model, data, wheel_index, terrain, target, edge, loaded, force)
     return illegal
 
 
-def episode(model, session, scene, x_start, *, perceptive, blackout=False):
+def episode(model, session, scene, x_start, *, perceptive, action_scale_per_leg=ACTION_SCALE_PER_LEG, blackout=False):
     name, lane, section, edge = scene
+    action_scale = action_scale_per_leg * 4
     ids = model_ids(model)
     wheels = {g: i for i, g in enumerate(ids.wheel_geoms)}
     terrain = set(ids.terrain_geoms)
@@ -129,7 +133,7 @@ def episode(model, session, scene, x_start, *, perceptive, blackout=False):
             parking_x = float(data.qpos[0])
         for substep in range(10):
             if substep % 2 == 0:
-                data.ctrl[:] = native_torque(delayed, data.qpos[7:], data.qvel[6:])
+                data.ctrl[:] = native_torque(delayed, data.qpos[7:], data.qvel[6:], action_scale=action_scale)
             work += float(np.abs(data.ctrl*data.qvel[6:]).sum())*PHYSICS_DT
             mj.mj_step(model, data)
             if not (np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()):
@@ -208,14 +212,18 @@ def evaluate(output, perceptive_actor, *, blind_actor=None, smoke=False):
         raise ValueError("Expected native float64 and a 500 Hz physics clock")
     runtime = dict(backend="native_cpu", mujoco_version=mj.__version__, precision="float64", ort_version=ort.__version__,
                    robot_sha256=ROBOT_SHA, scene_sha256=SCENE_SHA, physics_dt_s=PHYSICS_DT, policy_dt_s=POLICY_DT)
-    perceptive = session_for(perceptive_actor, "ame2_map")
+    perceptive, scale = session_for(perceptive_actor, "ame2_map")
+    runtime["action_scale_per_leg"] = scale
     if smoke:
-        cases = [episode(model, perceptive, scene, 0., perceptive=True) for scene in (SCENES[0], SCENES[2])]
+        cases = [episode(model, perceptive, scene, 0., perceptive=True, action_scale_per_leg=scale)
+                 for scene in (SCENES[0], SCENES[2])]
         result = dict(status="PASS" if all(c["completed"] and c["warnings"] == 0 and c["lidar_valid_beams"] > 0
                                           for c in cases) else "FAIL",
                       runtime=runtime, onnx_sha256=digest(perceptive_actor), cases=cases, scope="smoke")
     else:
-        blind = session_for(blind_actor, "blind")
+        blind, blind_scale = session_for(blind_actor, "blind")
+        if blind_scale != scale:
+            raise ValueError("The paired hard-course arms require the same action scale")
         arms = (("blind", blind, False, False), ("ame2_map", perceptive, True, False),
                 ("blackout", perceptive, True, True))
         metrics = {arm: {} for arm, *_ in arms}
@@ -225,7 +233,8 @@ def evaluate(output, perceptive_actor, *, blind_actor=None, smoke=False):
             for x_start in STARTS:
                 hashes = set()
                 for arm, session, uses_map, blackout in arms:
-                    row = episode(model, session, scene, x_start, perceptive=uses_map, blackout=blackout)
+                    row = episode(model, session, scene, x_start, perceptive=uses_map, blackout=blackout,
+                                  action_scale_per_leg=scale)
                     rows[arm].append(row)
                     hashes.add(row["initial_state_sha256"])
                 if len(hashes) != 1:

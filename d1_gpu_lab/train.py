@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from d1_gpu_lab.contract_spec import PERCEPTION_MODES
+from d1_gpu_lab.contract_spec import ACTION_SCALE_PER_LEG, HARD_ACTION_SCALE_PER_LEG, PERCEPTION_MODES
 from d1_gpu_lab.map_geometry import MAP_SHAPE
 from d1_gpu_lab.policy_io import (AME2_FORMAT, FORMAT, actor_groups, actor_input_width, actor_options,
                                  deployment_schema, digest, materialize_actor_options, write_checkpoint, write_json)
@@ -76,6 +76,7 @@ def qualify(args):
             raise ValueError("The implementation differs from the locally qualified training and deployment stack")
         if args.terrain == "hard_course" and (
                 gates["qualification"].get("terrain") != "hard_course" or
+                gates["qualification"].get("action_scale_per_leg") != list(HARD_ACTION_SCALE_PER_LEG) or
                 args.perception not in gates["qualification"].get("qualified_perception", ())):
             raise ValueError("The hard-course formal run requires the AME-2 smoke qualification")
     if args.num_envs is None:
@@ -193,6 +194,7 @@ def _train_worker(args, output):
     body_width = actor_width(four_rays)
     order = dict(enable_perception=four_rays, perception=args.perception, actor_width=actor_input_width(args.perception),
                  actor_body_width=body_width, critic_width=critic_width(four_rays, hard_course=hard_course),
+                 action_scale_per_leg=list(HARD_ACTION_SCALE_PER_LEG if hard_course else ACTION_SCALE_PER_LEG),
                  actor_options=actor_options(args.perception))
     if cnn:
         order["actor_map_shape"] = list(MAP_SHAPE)
@@ -207,6 +209,8 @@ def _train_worker(args, output):
                "exploration_floor": {"std": STD_FLOOR, "through_iteration": STD_FLOOR_ITERATIONS} if phase_b else None,
                **info})
     env = D1Env(env_cfg)
+    if env.physics.action_scale[:4] != tuple(info["action_scale_per_leg"]):
+        raise ValueError("Training servo and checkpoint action contracts disagree")
     record_physics(output, env.physics, 0, 0)
     obs = env.get_observations()
     shapes = {"actor": (args.num_envs, body_width), "critic": (args.num_envs, order["critic_width"])}

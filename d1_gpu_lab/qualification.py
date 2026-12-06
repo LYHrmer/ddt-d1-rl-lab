@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .contract_spec import ACTION_SCALE_PER_LEG, HARD_ACTION_SCALE_PER_LEG
 from .policy_io import deployment_schema, digest as sha, write_json
 
 
@@ -85,6 +86,7 @@ def complete(smoke):
     export, native = load(smoke/"actor.verification.json"), load(smoke/"native_eval.json")
     cfg, bench = load(smoke/"config.json"), load(READY/"bench.json")
     hard = cfg["terrain"] == "hard_course"
+    scale = list(HARD_ACTION_SCALE_PER_LEG if hard else ACTION_SCALE_PER_LEG)
     records = [json.loads(line) for line in (smoke/"iterations.jsonl").read_text().splitlines()]
     for row in records:
         rate = row["learning_rate"]
@@ -109,6 +111,8 @@ def complete(smoke):
     native_courses = ["flat", "step_110_mm"] if hard else ["flat", "compound"]
     if hard and not (worker["perception"] == "ame2_map" and run["num_envs"] == 512 and worker["iterations"] == 5
                      and cfg["actor_width"] == export["input_width"] == 942 and cfg["critic_width"] == 751
+                     and cfg["action_scale_per_leg"] == export["action_scale_per_leg"]
+                     == native["runtime"]["action_scale_per_leg"] == scale
                      and cpp.get("sdk_version") == "1.10.0" and export["python_ort_version"] == "1.23.2"
                      and all(not row["overflow"] and not row["nonfinite"] and row["nonfinite_env_resets"] == 0
                              for row in physics)
@@ -134,6 +138,7 @@ def complete(smoke):
           deployment_contract_sha256=sha(deployment_schema(worker["perception"])), implementation=implementation,
           mode=worker["perception"],
           terrain=cfg["terrain"], qualified_perception=["blind", "ame2_map"] if hard else ["blind", "perceptive"],
+          action_scale_per_leg=scale,
           actor_width=cfg["actor_width"], critic_width=cfg["critic_width"], iterations=worker["iterations"],
           rollout_steps=rollout_steps, actor_hidden_dims=export["actor_hidden_dims"],
           smoke_vram_bytes=run["memory"]["board_peak_bytes"], duration_s=run["elapsed_wall_s"],

@@ -133,13 +133,13 @@ class ActionFIFO:
         return applied
 
 
-def servo_torque(executed, joint_q, joint_dq, kp_scale=1., kd_scale=1.):
+def servo_torque(executed, joint_q, joint_dq, kp_scale=1., kd_scale=1., *, action_scale=ACTION_SCALE):
     """One 250 Hz update. A leg uses position PD; each wheel has a velocity servo."""
     if isinstance(kp_scale, torch.Tensor) and kp_scale.ndim == 1:
         kp_scale = kp_scale[:, None]
     if isinstance(kd_scale, torch.Tensor) and kd_scale.ndim == 1:
         kd_scale = kd_scale[:, None]
-    scaled = executed * _like(ACTION_SCALE, joint_q)
+    scaled = executed * _like(action_scale, joint_q)
     target_q = _like(DEFAULT_Q, joint_q) + scaled
     target_dq = scaled * _like((0., 0., 0., 1.) * 4, joint_dq)
     raw = kp_scale * _like(KP, joint_q) * (target_q-joint_q) + kd_scale * _like(KD, joint_dq) * (target_dq-joint_dq)
