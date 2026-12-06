@@ -14,7 +14,7 @@ from d1_gpu_lab.assets import (HALF_WIDTH, HARD_LANE_COUNT, HARD_LANES, HARD_VOI
 from d1_gpu_lab.contract import DEFAULT_Q, JOINT_NAMES, DeployIO, critic_width, inverse_rotate, servo_torque
 from d1_gpu_lab.contract_spec import HARD_ACTION_SCALE, HARD_ACTION_SCALE_PER_LEG, POLICY_DT
 from d1_gpu_lab.env import D1Env, EnvCfg
-from d1_gpu_lab.env.curriculum import Course
+from d1_gpu_lab.env.curriculum import Course, sample
 from d1_gpu_lab.env.rewards import reward_terms
 from d1_gpu_lab.export_onnx import export
 from d1_gpu_lab.map_geometry import MAP_SHAPE, RAY_MAX
@@ -227,18 +227,37 @@ def test_hard_course_lanes_and_obstacle_commands():
     for level, expected in enumerate(HARD_LANES):
         assert set(lanes[course.level == level].tolist()) == set(expected)
         assert 0 in expected
-    arms = torch.stack([course._drive_target(slot) for slot in range(5)])[:, lanes != 0]
+    arms = torch.stack([course._drive_target(slot) for slot in range(4)])[:, lanes != 0]
     assert (arms[..., 0] > 0).all() and not arms[..., 1].any()
     assert arms[..., 2].abs().max() <= .4
-    assert abs(float((arms[..., 2] != 0).float().mean())*.95 - .15) < .015
+    assert abs(float((arms[..., 2] != 0).float().mean()) - .15) < .015
 
-    stops = Course(EnvCfg(num_envs=2, device="cpu", seed=42, terrain="hard_course"))
+    last_slot = course.settings.drive_segments - 1
+    draw = sample(course.ids, course.episode, course.cfg.seed, 23, 5, last_slot)
+    fast = draw[:, 4] < .50
+    target = course._drive_target(last_slot)
+    vmax = course.vmax[course.level]
+    torch.testing.assert_close(target[fast, 0], ((.65 + .35*draw[:, 1])*vmax)[fast])
+    assert not target[fast, 1:].any()
+    for lane in (0, 3, 6):
+        assert abs(float(fast[lanes == lane].float().mean()) - .50) < .06
+    other_obstacle = ~fast & (lanes != 0)
+    yaw = torch.where(draw[:, 2] < .15, .40*(2.*draw[:, 3] - 1.), 0.)
+    torch.testing.assert_close(target[other_obstacle, 0], ((.25 + .75*draw[:, 1])*vmax)[other_obstacle])
+    torch.testing.assert_close(target[other_obstacle, 2], yaw[other_obstacle])
+
+
+def test_hard_course_all_lanes_have_the_same_parking_window():
+    stops = Course(EnvCfg(num_envs=HARD_LANE_COUNT, device="cpu", seed=42, terrain="hard_course"))
     stops.reset(stops.ids)
-    stops.lane[:] = torch.tensor([0, 3])
+    stops.lane.copy_(stops.ids)
     stops.phase0.zero_()
     commands = torch.stack([stops.command(torch.full_like(stops.ids, i)) for i in range(500)])
-    assert (commands[:, 1, 0] >= 0.).all()
-    assert (commands == 0.).all(dim=-1).sum(dim=0).tolist() == [90, 25]
+    assert (commands[:, 1:, 0] >= 0.).all()
+    assert not (commands[:410] == 0.).all(dim=-1).any()
+    assert not commands[410:].any()
+    brake = torch.arange(25, 0, -1).view(-1, 1, 1) / 25.
+    torch.testing.assert_close(commands[385:410], commands[385]*brake)
 
 
 def test_hard_rewards_keep_braking_gradients_and_release_leg_posture_at_edges():

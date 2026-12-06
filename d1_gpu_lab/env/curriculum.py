@@ -7,8 +7,7 @@ import torch
 LANES = ((0,), (0, 1, 4, 7), (0, 1, 2, 4, 5, 7, 8, 9), tuple(range(11)))
 FORWARD_LIMIT = (.70, 1.50, 1.75, 2.)
 REVERSE_LIMIT = (.35, .65, .85, 1.)
-OBSTACLE_ZERO_FRACTION = .05
-OBSTACLE_TURN_DRIVE_FRACTION = .15/(1.-OBSTACLE_ZERO_FRACTION)
+OBSTACLE_TURN_DRIVE_FRACTION = .15
 
 
 def sample(ids, episodes, seed, stream, width, cycle=0):
@@ -57,11 +56,7 @@ class Course:
 
     def _drive_ticks(self):
         c = self.settings
-        flat = c.cycle_ticks - c.zero_ticks
-        if self.cfg.terrain != "hard_course":
-            return flat
-        obstacle = c.cycle_ticks - round(c.cycle_ticks * OBSTACLE_ZERO_FRACTION)
-        return torch.where(self.lane == 0, flat, obstacle)
+        return c.cycle_ticks - c.zero_ticks
 
     def _drive_target(self, counter):
         draw = sample(self.ids, self.episode, self.cfg.seed, 23, 5, counter)
@@ -71,15 +66,15 @@ class Course:
         yaw = 2.*draw[:, 3]-1.
         turn = torch.where(yaw < 0., -1., 1.)*(.15 + 1.35*yaw.abs())
         wz = torch.where(mode < .40, 0., turn)
-        last_slot = counter % self.settings.drive_segments == self.settings.drive_segments-1
-        fast_stop = last_slot & (draw[:, 4] < .50)
-        vx = torch.where(fast_stop, (.65+.35*draw[:, 1])*self.vmax[self.level], vx)
-        wz = torch.where(fast_stop, 0., wz)
         if self.cfg.terrain == "hard_course":
             obstacle = self.lane != 0
             vx = torch.where(obstacle, (.25+.75*draw[:, 1])*self.vmax[self.level], vx)
             obstacle_yaw = torch.where(mode < OBSTACLE_TURN_DRIVE_FRACTION, .40*yaw, 0.)
             wz = torch.where(obstacle, obstacle_yaw, wz)
+        last_slot = counter % self.settings.drive_segments == self.settings.drive_segments-1
+        fast_stop = last_slot & (draw[:, 4] < .50)
+        vx = torch.where(fast_stop, (.65+.35*draw[:, 1])*self.vmax[self.level], vx)
+        wz = torch.where(fast_stop, 0., wz)
         return torch.stack((vx, torch.zeros_like(vx), wz), dim=-1)
 
     def segment(self, age):
