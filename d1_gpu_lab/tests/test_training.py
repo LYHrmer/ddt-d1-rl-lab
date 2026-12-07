@@ -9,10 +9,13 @@ import pytest
 import torch
 
 from d1_gpu_lab import qualification
+from d1_gpu_lab.contract_spec import HARD_ACTION_SCALE_PER_LEG
 from d1_gpu_lab.env import EnvCfg
 from d1_gpu_lab.env.curriculum import Course, sample
-from d1_gpu_lab.policy_io import FORMAT, SCHEMA, actor_options, checkpoint_actor, digest, write_checkpoint
-from d1_gpu_lab.train import build_ppo, record_physics
+from d1_gpu_lab.map_geometry import MAP_SHAPE
+from d1_gpu_lab.policy_io import (FORMAT, SCHEMA, actor_options, checkpoint_actor, digest, materialize_actor_options,
+                                 write_checkpoint)
+from d1_gpu_lab.train import apply_std_floor, build_ppo, configure, initialize_policy, record_physics
 
 
 def physics_snapshot(*, wheel=0., nonwheel=0., overflow=False, nonfinite=False):
@@ -160,6 +163,68 @@ def test_ppo_rollout_and_network_configuration():
     assert ppo["schedule"] == "adaptive" and ppo["desired_kl"] == .015
     assert cfg["actor"]["obs_normalization"] is False
     assert cfg["critic"]["obs_normalization"] is True
+
+
+@pytest.fixture
+def warm_start_contract():
+    return dict(perception="ame2_map", actor_width=942, critic_width=751,
+                action_scale_per_leg=list(HARD_ACTION_SCALE_PER_LEG))
+
+
+@pytest.mark.parametrize("std_type", ["log", "scalar"])
+def test_init_from_restores_models_and_normalization_before_std_reset(tmp_path, warm_start_contract, std_type):
+    from rsl_rl.algorithms import PPO
+    from tensordict import TensorDict
+
+    checkpoint = tmp_path/"checkpoint.pt"
+    args = configure(["--formal", "--init-from", str(checkpoint), "--reset-std", "0.30", "--lr", "3e-4",
+                      "--std-floor", "0.15", "--std-floor-iters", "400"])
+    assert args.init_from == checkpoint
+    obs = TensorDict(dict(actor=torch.zeros(2, 627), actor_map=torch.zeros(2, *MAP_SHAPE),
+                          critic=torch.arange(2.)[:, None].expand(2, 751)), batch_size=[2])
+    env = SimpleNamespace(num_envs=2, num_actions=16)
+
+    def make_ppo(rate):
+        cfg = build_ppo("ame2_map", hard_course=True)
+        cfg["actor"]["distribution_cfg"]["std_type"] = std_type
+        cfg["actor"] = materialize_actor_options(cfg["actor"])
+        cfg["algorithm"]["learning_rate"] = rate
+        return PPO.construct_algorithm(obs, env, cfg, "cpu")
+
+    source = make_ppo(.0005)
+    source.critic.update_normalization(obs)
+    state = source.save()
+    assert state["critic_state_dict"]["obs_normalizer.count"].item() == 2
+    write_checkpoint(checkpoint, {**state, "iter": 2000, "infos": warm_start_contract})
+
+    target = make_ppo(args.lr)
+    initialize_policy(target, warm_start_contract, init_from=args.init_from, init_from_sha256=digest(checkpoint),
+                      reset_std=args.reset_std)
+    for key, value in target.actor.state_dict().items():
+        if not key.startswith("distribution."):
+            torch.testing.assert_close(value, state["actor_state_dict"][key], rtol=0., atol=0.)
+    torch.testing.assert_close(target.critic.state_dict(), state["critic_state_dict"], rtol=0., atol=0.)
+    assert target.learning_rate == target.optimizer.param_groups[0]["lr"] == .0003
+    dist = target.actor.distribution
+    dist.update(torch.zeros(2, 16))
+    torch.testing.assert_close(dist.std, torch.full((2, 16), .30))
+    initialize_policy(target, warm_start_contract, reset_std=.10)
+    apply_std_floor(target.actor, 400, std=args.std_floor, through_iteration=args.std_floor_iters)
+    dist.update(torch.zeros(2, 16))
+    torch.testing.assert_close(dist.std, torch.full((2, 16), .15))
+    initialize_policy(target, warm_start_contract, reset_std=.10)
+    apply_std_floor(target.actor, 401, std=args.std_floor, through_iteration=args.std_floor_iters)
+    dist.update(torch.zeros(2, 16))
+    torch.testing.assert_close(dist.std, torch.full((2, 16), .10))
+
+
+@pytest.mark.parametrize("field, value", [("perception", "blind"), ("actor_width", 627), ("critic_width", 650),
+                                          ("action_scale_per_leg", [.25, .25, .25, 20.])])
+def test_init_from_rejects_each_contract_mismatch_before_loading_weights(tmp_path, warm_start_contract, field, value):
+    checkpoint = tmp_path/"checkpoint.pt"
+    write_checkpoint(checkpoint, {"infos": {**warm_start_contract, field: value}})
+    with pytest.raises(ValueError, match=f"{field} mismatch"):
+        initialize_policy(None, warm_start_contract, init_from=checkpoint, init_from_sha256=digest(checkpoint))
 
 
 @pytest.mark.parametrize("hidden_dims, init_std, normalize", [

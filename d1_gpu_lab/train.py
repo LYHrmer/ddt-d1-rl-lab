@@ -41,7 +41,7 @@ def print_progress(message, enabled=True):
     return enabled
 
 
-def configure():
+def configure(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     modes = p.add_mutually_exclusive_group(required=True)
     modes.add_argument("--smoke", action="store_true", help="5–10 bounded PPO iterations")
@@ -52,9 +52,20 @@ def configure():
     p.add_argument("--perception", choices=PERCEPTION_MODES, default="perceptive")
     p.add_argument("--terrain", choices=("flat", "mixed", "hard_course"), default="mixed")
     p.add_argument("--output", type=Path, help="Fresh output directory")
-    args = p.parse_args()
+    p.add_argument("--init-from", type=Path, help="Initialize actor and critic from a compatible checkpoint")
+    p.add_argument("--reset-std", type=float, help="Exploration standard deviation after initialization")
+    p.add_argument("--lr", type=float, help="Initial PPO learning rate")
+    p.add_argument("--std-floor", type=float, help=f"Exploration standard deviation floor (default: {STD_FLOOR})")
+    p.add_argument("--std-floor-iters", type=int,
+                   help=f"Iteration count for the exploration floor (default: {STD_FLOOR_ITERATIONS})")
+    args = p.parse_args(argv)
     if args.iterations < 1 or (args.smoke and not 5 <= args.iterations <= 10):
         p.error("--smoke permits 5–10 iterations, --formal requires a positive count")
+    for flag, value in (("--reset-std", args.reset_std), ("--lr", args.lr), ("--std-floor", args.std_floor)):
+        if value is not None and (not math.isfinite(value) or value <= 0.):
+            p.error(f"{flag} requires a positive, finite value")
+    if args.std_floor_iters is not None and args.std_floor_iters < 0:
+        p.error("--std-floor-iters requires a nonnegative count")
     return args
 
 
@@ -108,16 +119,40 @@ def build_ppo(perception="blind", *, hard_course=False):
     return config
 
 
-def apply_std_floor(actor, iteration):
-    import torch
+def _std_parameter(actor, std):
+    dist = actor.distribution
+    if dist.std_type == "log":
+        return dist.log_std_param, math.log(std)
+    return dist.std_param, std
 
-    if 1 <= iteration <= STD_FLOOR_ITERATIONS:
-        dist = actor.distribution
-        with torch.no_grad():
-            if dist.std_type == "log":
-                dist.log_std_param.clamp_min_(math.log(STD_FLOOR))
-            else:
-                dist.std_param.clamp_min_(STD_FLOOR)
+
+def apply_std_floor(actor, iteration, *, std=STD_FLOOR, through_iteration=STD_FLOOR_ITERATIONS):
+    if 1 <= iteration <= through_iteration:
+        parameter, bound = _std_parameter(actor, std)
+        parameter.detach().clamp_min_(bound)
+
+
+def initialize_policy(alg, contract, *, init_from=None, init_from_sha256=None, reset_std=None):
+    if init_from is not None:
+        import torch
+
+        if digest(init_from) != init_from_sha256:
+            raise ValueError("Warm-start checkpoint changed after the run was reserved")
+        saved = torch.load(init_from, map_location="cpu", weights_only=True, mmap=True)
+        metadata = saved.get("infos")
+        if not isinstance(metadata, dict):
+            raise ValueError("Warm-start checkpoint is missing its D1 contract metadata")
+        for field in ("perception", "actor_width", "critic_width", "action_scale_per_leg"):
+            actual, expected = metadata.get(field), contract[field]
+            if field == "action_scale_per_leg" and isinstance(actual, tuple):
+                actual = list(actual)
+            if actual != expected:
+                raise ValueError(f"Warm-start checkpoint {field} mismatch: expected {expected!r}, got {actual!r}")
+        # Model state dictionaries also restore the observation normalization buffers.
+        alg.load(saved, {"actor": True, "critic": True}, strict=True)
+    if reset_std is not None:
+        parameter, value = _std_parameter(alg.actor, reset_std)
+        parameter.detach().fill_(value)
 
 
 def record_physics(output, physics, iteration, rollout_ticks, *, problem=None, recovered_nan_resets=0):
@@ -200,13 +235,20 @@ def _train_worker(args, output):
         order["actor_map_shape"] = list(MAP_SHAPE)
     info = dict(format=AME2_FORMAT if cnn else FORMAT, contract_sha256=digest(deployment_schema(args.perception)), **order)
     train_cfg = build_ppo(args.perception, hard_course=hard_course)
+    if args.lr is not None:
+        train_cfg["algorithm"]["learning_rate"] = args.lr
+    floor_enabled = phase_b or args.std_floor is not None or args.std_floor_iters is not None
+    std_floor = STD_FLOOR if args.std_floor is None else args.std_floor
+    std_floor_iters = STD_FLOOR_ITERATIONS if args.std_floor_iters is None else args.std_floor_iters
     env_cfg = EnvCfg(num_envs=args.num_envs, device=device, seed=args.seed, terrain=args.terrain,
                      perception=args.perception, domain_randomization=True)
     write_json(output/"config.json", {"seed": args.seed, "num_envs": args.num_envs, "terrain": args.terrain,
                "timing": {"policy_hz": 50, "servo_hz": 250, "physics_hz": 500},
                "iterations": args.iterations, "rsl_rl": train_cfg, "environment": asdict(env_cfg),
-               "critic_initialization_seed": args.seed if phase_b else None,
-               "exploration_floor": {"std": STD_FLOOR, "through_iteration": STD_FLOOR_ITERATIONS} if phase_b else None,
+               "critic_initialization_seed": args.seed if phase_b and args.init_from is None else None,
+               "init_from": args.init_from, "init_from_sha256": args.init_from_sha256,
+               "reset_std": args.reset_std, "lr": args.lr, "std_floor": std_floor, "std_floor_iters": std_floor_iters,
+               "exploration_floor": {"std": std_floor, "through_iteration": std_floor_iters} if floor_enabled else None,
                **info})
     env = D1Env(env_cfg)
     if env.physics.action_scale[:4] != tuple(info["action_scale_per_leg"]):
@@ -223,7 +265,7 @@ def _train_worker(args, output):
 
     train_cfg["actor"] = materialize_actor_options(train_cfg["actor"])
     alg = PPO.construct_algorithm(obs, env, train_cfg, device)
-    if phase_b:
+    if phase_b and args.init_from is None:
         from rsl_rl.models import MLPModel
 
         # The CNN has extra random draws at construction. Initialise both
@@ -232,6 +274,8 @@ def _train_worker(args, output):
             torch.random.default_generator.manual_seed(args.seed)
             critic = MLPModel(obs, train_cfg["obs_groups"], "critic", 1, **train_cfg["critic"])
         alg.critic.load_state_dict(critic.state_dict())
+    init_from = Path(args.init_from) if args.init_from is not None else None
+    initialize_policy(alg, info, init_from=init_from, init_from_sha256=args.init_from_sha256, reset_std=args.reset_std)
     alg.train_mode()
     started = time.monotonic()
     previous_zero = torch.zeros(args.num_envs, dtype=torch.bool, device=device)
@@ -279,8 +323,8 @@ def _train_worker(args, output):
                                         recovered_nan_resets=rollout_nan_resets)
                 alg.compute_returns(obs)
             losses = alg.update()
-            if phase_b:
-                apply_std_floor(alg.actor, iteration)
+            if floor_enabled:
+                apply_std_floor(alg.actor, iteration, std=std_floor, through_iteration=std_floor_iters)
             terms = {k: float(v/ROLLOUT_STEPS) for k, v in reward_sums.items()}
             if not {"value", "surrogate", "entropy"}.issubset(losses) or not all(
                     math.isfinite(v) for v in (*losses.values(), *terms.values(), float(total_reward))):
@@ -296,8 +340,10 @@ def _train_worker(args, output):
                        mean_curriculum_level=env.course.level.float().mean().item(),
                        mean_episode_length=env.episode_length_buf.float().mean().item(),
                        elapsed_learning_s=time.monotonic()-started)
-            if phase_b:
-                row["exploration_std_min"] = alg.actor.distribution.log_std_param.detach().exp().min().item()
+            if floor_enabled:
+                dist = alg.actor.distribution
+                std = dist.log_std_param.detach().exp() if dist.std_type == "log" else dist.std_param.detach()
+                row["exploration_std_min"] = std.min().item()
             stream.write(json.dumps(row, allow_nan=False)+"\n")
             stdout_enabled = print_progress(f"PPO {iteration}/{args.iterations} {losses}", stdout_enabled)
             if args.formal and iteration % 100 == 0 and iteration < args.iterations:
@@ -338,10 +384,14 @@ def run(args):
 
     gates = qualify(args)
     stage = "smoke" if args.smoke else "formal"
+    init_from = args.init_from.resolve(strict=True) if args.init_from is not None else None
+    init_from_sha256 = digest(init_from) if init_from is not None else None
     output = (args.output or READY.parent/f"{stage}_{args.perception}_{args.seed}_{time.time_ns()}").resolve()
     output.mkdir(parents=True, exist_ok=False)
     write_json(output/"reservation.json", {"mode": stage, "seed": args.seed, "num_envs": args.num_envs,
                "iterations": args.iterations, "perception": args.perception, "terrain": args.terrain,
+               "init_from": str(init_from) if init_from is not None else None, "init_from_sha256": init_from_sha256,
+               "reset_std": args.reset_std, "lr": args.lr, "std_floor": args.std_floor, "std_floor_iters": args.std_floor_iters,
                "pretraining_gates": gates, "implementation": implementation_hashes(),
                "wall_limit_seconds": SMOKE_SECONDS if args.smoke else None})
     started = time.monotonic()

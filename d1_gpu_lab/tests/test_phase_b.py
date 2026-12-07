@@ -224,9 +224,13 @@ def test_hard_course_lanes_and_obstacle_commands():
     course.level.copy_(course.ids % 4)
     lanes = course.reset(course.ids)
     assert HARD_LANE_COUNT == 11
+    assert HARD_LANES == ((0, 1, 2), (0, 3, 4, 5, 7), (0, 3, 6, 7, 7, 8), (0, 6, 7, 7, 8, 9, 9, 10))
     for level, expected in enumerate(HARD_LANES):
-        assert set(lanes[course.level == level].tolist()) == set(expected)
-        assert 0 in expected
+        assigned = lanes[course.level == level]
+        assert set(assigned.tolist()) == set(expected)
+        measured = torch.bincount(assigned, minlength=HARD_LANE_COUNT) / len(assigned)
+        weights = torch.bincount(torch.tensor(expected), minlength=HARD_LANE_COUNT) / len(expected)
+        torch.testing.assert_close(measured, weights, rtol=0., atol=.04)
     arms = torch.stack([course._drive_target(slot) for slot in range(4)])[:, lanes != 0]
     assert (arms[..., 0] > 0).all() and not arms[..., 1].any()
     assert arms[..., 2].abs().max() <= .4
