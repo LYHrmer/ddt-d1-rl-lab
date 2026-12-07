@@ -29,7 +29,8 @@ class ReplayFrame:
     fallen: bool
 
 
-def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout=False, ticks=TICKS, command_at=command):
+def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout=False, ticks=TICKS, command_at=command,
+                  capture_frames=True, extra_delay_ticks=0, transform_ranges=None, torque_scale=1., force_at=None):
     """A 50 Hz capture with native 250 Hz PD, 500 Hz integration and one action tick of delay."""
     _, lane, section, edge = scene
     if not 1 <= ticks <= TICKS or (blackout and not perceptive):
@@ -46,14 +47,18 @@ def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout
     initial_state = hashlib.sha256(np.concatenate((data.qpos, data.qvel, data.mocap_pos.ravel())).tobytes()).hexdigest()
     io = NativeDeployIO()
     mapping = NativeElevationMap() if perceptive else None
+    if mapping is not None:
+        # Delay already projected returns so wheel and IMU motion still compensates every queued packet.
+        mapping.pending.extend([None] * extra_delay_ticks)
     missing = np.full(len(DEPTH_DIRECTIONS), RAY_MAX, dtype=np.float32)
     loaded, force = np.zeros(4, dtype=bool), np.zeros(6)
-    nonwheel, fallen = 0, False
+    nonwheel, completed_steps, fallen, drift = 0, 0, False, 0.
     tilt_cos = math.cos(RUBRIC["tilt_limit_rad"])
-    frames, cruise, park = [], [], []
+    frames, cruise, errors, park = [], [], [], []
     rollback, park_x = 0., None
     action_scale = scale * 4
     elevation = None
+    scans, valid_beams, observed_max = 0, 0, 0
     for tick in range(ticks + 1):
         mj.mj_kinematics(model, data)
         rotation = data.xmat[ids.base_body].reshape(3, 3)
@@ -63,41 +68,67 @@ def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout
         if mapping is not None and tick < ticks:
             if mapping.sample_due:
                 scan = missing if blackout else cpu_depth_rays(model, data)
+                if transform_ranges is not None:
+                    scan = transform_ranges(scan)
+                scans += 1
+                valid_beams += int(np.count_nonzero(scan < RAY_MAX))
             elevation = mapping.update(rates[3::4], gyro, gravity, scan)
+            observed_max = max(observed_max, int(elevation[2].sum()))
         vx = command_at(tick)
         speed = float(rotation[:, 0] @ data.qvel[:3])
-        frames.append(ReplayFrame(data.qpos.copy(), data.qvel.copy(), vx, io.last_clipped.copy(),
-                                  scan, elevation, speed, nonwheel, tuple(bool(v) for v in loaded), bool(fallen)))
+        if capture_frames:
+            frames.append(ReplayFrame(data.qpos.copy(), data.qvel.copy(), vx, io.last_clipped.copy(),
+                                      scan, elevation, speed, nonwheel, tuple(bool(v) for v in loaded), bool(fallen)))
         if tick == ticks:
             break
         packed = io.observe(gyro, gravity, (vx, 0., 0.), joints, rates, elevation)
         if not np.isfinite(packed).all():
-            raise FloatingPointError(f"Nonfinite native observation at tick {tick}")
+            if capture_frames:
+                raise FloatingPointError(f"Nonfinite native observation at tick {tick}")
+            break
         (action,) = session.run(["nn_output"], {"actor_obs": packed})
         if action.shape != (1, 16) or not np.isfinite(action).all() or np.abs(action).max() > 1. + 1e-7:
-            raise FloatingPointError(f"Invalid native action at tick {tick}")
+            if capture_frames:
+                raise FloatingPointError(f"Invalid native action at tick {tick}")
+            break
         delayed = io.issue(action[0])
         if 75 <= tick < 225:
             cruise.append(speed)
+            errors.append(abs(vx - speed))
         if tick == 250:
             park_x = float(data.qpos[0])
         for substep in range(10):
             if substep % 2 == 0:
-                data.ctrl[:] = native_torque(delayed, data.qpos[7:], data.qvel[6:], action_scale=action_scale)
+                data.ctrl[:] = torque_scale * native_torque(delayed, data.qpos[7:], data.qvel[6:],
+                                                          action_scale=action_scale)
+            if force_at is not None:
+                data.xfrc_applied[ids.base_body, :3] = force_at(completed_steps)
             mj.mj_step(model, data)
             if not (np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()):
-                raise FloatingPointError(f"Nonfinite native state at tick {tick}, substep {substep}")
+                if capture_frames:
+                    raise FloatingPointError(f"Nonfinite native state at tick {tick}, substep {substep}")
+                break
+            completed_steps += 1
             nonwheel += int(contact_tick(model, data, wheels, terrain, target, edge, loaded, force))
+            drift = max(drift, float(abs(data.qpos[1])))
             fallen |= data.xmat[ids.base_body, 8] < tilt_cos or data.qpos[2] < .10
             if park_x is not None:
                 park_x = max(park_x, float(data.qpos[0]))
                 rollback = max(rollback, park_x - float(data.qpos[0]))
-            if tick * 10 + substep + 1 >= 2750:
+            if completed_steps >= 2750:
                 park.append(float(np.linalg.norm(data.qvel[:2])))
-    if any(w.number for w in data.warning):
+        if completed_steps != (tick + 1) * 10:
+            break
+    warnings = sum(int(w.number) for w in data.warning)
+    if warnings and capture_frames:
         raise ValueError("Native replay produced a MuJoCo warning")
-    return frames, dict(initial_state_sha256=initial_state, physics_steps=ticks * 10, fallen=bool(fallen),
-                        nonwheel_contact_steps=nonwheel, wheels_far_side=list(frames[-1].wheels_far_side) if target is not None else None,
-                        cruise_mean_m_s=float(np.mean(cruise)) if cruise else None,
+    completed = completed_steps == ticks * 10
+    return frames, dict(initial_state_sha256=initial_state, physics_steps=completed_steps, fallen=bool(fallen),
+                        completed=completed, warnings=warnings, max_abs_y_m=drift,
+                        nonwheel_contact_steps=nonwheel, wheels_far_side=loaded.tolist() if target is not None else None,
+                        cruise_mean_m_s=float(np.mean(cruise)) if cruise else None, lidar_scans=scans,
+                        lidar_valid_beams=valid_beams, map_max_observed_cells=observed_max,
+                        cruise_mae_m_s=float(np.mean(errors)) if errors else None,
                         parking_peak_m_s=max(park, default=None), parking_rollback_m=rollback if park_x is not None else None,
-                        net_forward_m=float(data.qpos[0] - x_start), duration_s=ticks * POLICY_DT)
+                        net_forward_m=float(data.qpos[0] - x_start) if completed else None,
+                        duration_s=completed_steps * POLICY_DT / 10)

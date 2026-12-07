@@ -3,15 +3,15 @@
   "contract_version": "d1_v3_ame2_rsl_ppo",
   "ort_cpp_version": "1.10.0",
   "mujoco_version": "3.12.0",
-  "actor_sha256": "7fc3e89e1f172b132035bf0cde66822289348360c743eb6988a7cb04d32fc671",
-  "actor": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/v3-ame2-42-r3/actor.onnx",
+  "actor_sha256": "34d8c557dcc7ac335f5165d224345d2e53ecd41d9aa4a02e0cf809cedf390244",
+  "actor": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/v3-ame2-42-r4/actor.onnx",
   "contract_sha256": "3660b832f278260c5fc0d0c09bf9a706e0428977159f06fd78a13a77d4901928",
   "training_updates": 0,
   "native_physics_steps": 750,
   "alignment": {
-    "map_max_abs_error": 5.610287189483643e-06,
+    "map_max_abs_error": 3.904104232788086e-06,
     "body_max_abs_error": 0.0,
-    "action_max_abs_error": 3.5762786865234375e-07,
+    "action_max_abs_error": 1.0281801223754883e-06,
     "scenarios": [
       {
         "terrain": "step_110_mm",
@@ -22,9 +22,9 @@
         ],
         "depth_packets": 5,
         "malformed_beams_per_packet": 4,
-        "map_max_abs_error": 5.610287189483643e-06,
+        "map_max_abs_error": 3.904104232788086e-06,
         "body_max_abs_error": 0.0,
-        "action_max_abs_error": 3.5762786865234375e-07
+        "action_max_abs_error": 1.0281801223754883e-06
       },
       {
         "terrain": "drop_80_mm",
@@ -35,9 +35,9 @@
         ],
         "depth_packets": 5,
         "malformed_beams_per_packet": 4,
-        "map_max_abs_error": 1.341104507446289e-06,
+        "map_max_abs_error": 1.475214958190918e-06,
         "body_max_abs_error": 0.0,
-        "action_max_abs_error": 2.980232238769531e-07
+        "action_max_abs_error": 3.5762786865234375e-07
       },
       {
         "terrain": "gap_160_mm",
@@ -48,9 +48,9 @@
         ],
         "depth_packets": 5,
         "malformed_beams_per_packet": 4,
-        "map_max_abs_error": 1.944601535797119e-06,
+        "map_max_abs_error": 2.0042061805725098e-06,
         "body_max_abs_error": 0.0,
-        "action_max_abs_error": 2.384185791015625e-07
+        "action_max_abs_error": 2.980232238769531e-07
       }
     ]
   },
@@ -62,38 +62,38 @@
     "deadline_us": 20000,
     "timings": {
       "sample_us": {
-        "p50": 1.804,
-        "p95": 2.7943,
-        "p99": 4.782939999999999,
-        "max": 17.669
+        "p50": 1.745,
+        "p95": 2.9903,
+        "p99": 4.369529999999999,
+        "max": 15.062
       },
       "map_us": {
-        "p50": 14.126999999999999,
-        "p95": 20.4534,
-        "p99": 22.667549999999995,
-        "max": 27.475
+        "p50": 8.6415,
+        "p95": 19.9571,
+        "p99": 25.53873,
+        "max": 32.245
       },
       "pack_us": {
-        "p50": 3.1215,
-        "p95": 4.1884,
-        "p99": 5.3025199999999995,
-        "max": 10.226
+        "p50": 2.54,
+        "p95": 4.61305,
+        "p99": 6.1145799999999975,
+        "max": 18.91
       },
       "infer_us": {
-        "p50": 279.414,
-        "p95": 371.4554499999999,
-        "p99": 430.62877999999995,
-        "max": 538.98
+        "p50": 269.72,
+        "p95": 410.57599999999985,
+        "p99": 463.1847499999999,
+        "max": 589.27
       },
       "total_us": {
-        "p50": 301.172,
-        "p95": 395.1155,
-        "p99": 455.8553299999999,
-        "max": 566.291
+        "p50": 284.99,
+        "p95": 434.8606,
+        "p99": 490.6312,
+        "max": 621.164
       }
     },
-    "measured_span_s": 19.980186,
-    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/phase_c1_cpp_runtime_timings.csv"
+    "measured_span_s": 19.980142,
+    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/v3_r4_release/phase_c1_cpp_runtime_timings.csv"
   },
   "watchdog": {
     "status": "PASS",
@@ -116,6 +116,6 @@
     "command_timeout_zero_command_with_damping": true,
     "trace_capacity": 1024,
     "trace_frames_written": 1024,
-    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/phase_c1_cpp_runtime_watchdog.csv"
+    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/v3_r4_release/phase_c1_cpp_runtime_watchdog.csv"
   }
 }

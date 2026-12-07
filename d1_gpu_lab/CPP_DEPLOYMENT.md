@@ -22,27 +22,27 @@
 
 ### 工作站实测
 
-使用 `v3-ame2-42-r3/actor.onnx`、原生 MuJoCo 3.12.0 和 C++ ORT 1.10.0。110 mm 台阶、80 mm 下台阶和 160 mm 沟壑各采集 25 拍。对齐时每条轨迹注入两次组包复位和无效射线。地图最大绝对误差 `5.61e-6`，627 维本体误差 `0`，16 维动作误差 `3.58e-7`。
+使用 `v3-ame2-42-r4/actor.onnx`、原生 MuJoCo 3.12.0 和 C++ ORT 1.10.0。110 mm 台阶、80 mm 下台阶和 160 mm 沟壑分别采集 25 拍，对齐覆盖组包复位与无效射线。627 维本体最大绝对误差 **0**，局部地图 **3.9e-06**，16 维动作 **1.03e-06**。
 
-| 50 Hz 单线程，1,000 拍 | P50 μs | P95 μs | P99 μs | Max μs |
+| 单线程 1,000 拍，50 Hz | P50（µs） | P95（µs） | P99（µs） | Max（µs） |
 |---|---:|---:|---:|---:|
-| 采样与接线 | 1.80 | 2.79 | 4.78 | 17.67 |
-| 地图 | 14.13 | 20.45 | 22.67 | 27.48 |
-| 组包 | 3.12 | 4.19 | 5.30 | 10.23 |
-| ORT 推理 | 279.41 | 371.46 | 430.63 | 538.98 |
-| 端到端 | 301.17 | 395.12 | 455.86 | 566.29 |
+| 采样与接线 | 1.75 | 2.99 | 4.37 | 15.06 |
+| 地图更新 | 8.64 | 19.96 | 25.54 | 32.24 |
+| 组包 | 2.54 | 4.61 | 6.11 | 18.91 |
+| ORT 推理 | 269.72 | 410.58 | 463.18 | 589.27 |
+| 全链路 | 284.99 | 434.86 | 490.63 | 621.16 |
 
-基准按墙钟 50 Hz 调度，耗时统计覆盖每拍计算和门控，睡眠间隔留在统计窗外。在 1,000 拍中最大耗时低于 20,000 μs。故障注入覆盖上述各项、推理异常、显式复位及迟到票据，卷绕后保留的 1,024 帧全部写入 CSV。验收范围是工作站上的 C++ 推理与监督循环。
+看门狗 **10/10** 类注入通过，9 类硬故障零力矩锁存，遥控超时归零并施加阻尼。飞行记录仪保留并导出 1,024 帧。 基准按墙钟 50 Hz 调度，统计覆盖每拍计算和门控，最长 621.16 µs，周期预算 20,000 µs。验收范围是工作站 C++ 推理与监督循环。[r4 实测回执](results/phase_c1_cpp_runtime.json)
 
 ```bash
 export D1_MJCF_DIR="$PWD/d1_gpu_lab/runs/checks/phase_a_v3_vendor"
 export D1_ORT_CPP_SDK="$PWD/d1_gpu_lab/runs/deps/onnxruntime-linux-x64-1.10.0"
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   /usr/bin/python3 -B -m d1_gpu_lab.tests.test_cpp_ame2_runtime \
-    --output d1_gpu_lab/runs/checks/phase_c1_cpp_runtime.json
+    --output d1_gpu_lab/runs/checks/phase_c1_r4_replay.json
 ```
 
-实测 JSON 与两份 CSV 存放在 `d1_gpu_lab/runs/checks/`。原生对比视频通过 `MUJOCO_GL=egl /usr/bin/python3 -B -m d1_gpu_lab.render_demo_video` 生成。渲染前逐条核对初态哈希、速度和接触指标与归档评测一致。复跑时使用新的输出文件名或目录保留已有产物。
+实测 JSON 纳入 `d1_gpu_lab/results/`，两份 CSV 留在本机 `d1_gpu_lab/runs/checks/`。原生对比视频通过 `MUJOCO_GL=egl /usr/bin/python3 -B -m d1_gpu_lab.render_demo_video` 生成。渲染前逐条核对初态哈希、速度和接触指标与归档评测一致。复跑时使用新的输出文件名或目录保留已有产物。
 
 ## v2 盲控与四束感知接口
 

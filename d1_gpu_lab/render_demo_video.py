@@ -24,14 +24,15 @@ from .policy_io import digest, write_json
 
 
 RUNS = Path(__file__).resolve().parent / "runs"
+RESULTS = RUNS.parent / "results"
 WIDTH, HEIGHT, FPS = 1280, 720, 24
 PANEL_W, PANEL_H, PANEL_Y = 610, 426, 146
 PANEL_X = (22, 648)
 INK, MUTED, DARK = "#ecf4fc", "#9eb1c4", "#101b29"
 TEAL, AMBER = "#79e2ca", "#ffbc76"
-R2 = "v3-ame2-42-r2"
-R3 = "v3-ame2-42-r3"
+R4 = "v3-ame2-42-r4"
 BLIND = "v3-blind42-r3"
+R4_REPORT = RESULTS / "v3_seed42_hard_eval_r4.json"
 
 
 @dataclass(frozen=True)
@@ -53,17 +54,29 @@ class Clip:
     playback: float
 
 
-CLIPS = (
-    Clip("140 mm 超轮半径台阶", "同一起点 +0.15 m  ·  原生 MuJoCo 闭环回放  ·  0.33× 慢放",
-         (Trial(R2, "step_140_mm", .15, "AME-2 高程图 · r2"),
-          Trial(BLIND, "step_140_mm", .15, "纯盲控 · r3")), .55, 4.45, .33),
-    Clip("160 mm 沟壑", "同一份 r2 权重、同一起点 −0.35 m  ·  右侧屏蔽雷达  ·  0.33× 慢放",
-         (Trial(R2, "gap_160_mm", -.35, "雷达正常 · r2"),
-          Trial(R2, "gap_160_mm", -.35, "雷达黑屏 · r2", blackout=True)), .65, 4.75, .33),
-    Clip("110 mm 台阶与平地驻车", "同一份 r3 感知策略  ·  速度与停车数值均来自本次回放  ·  0.36× 慢放",
-         (Trial(R3, "step_110_mm", -.10, "110 mm 台阶 · r3"),
-          Trial(R3, "flat", -.10, "平地减速 · r3")), 1.30, 6.00, .36),
-)
+def demo_clips(benchmark):
+    terrain = "step_140_mm"
+    scores = benchmark["metrics"]
+    best = max((row for row in benchmark["trajectories"]["blackout"] if row["terrain"] == terrain),
+               key=lambda row: (row["fallen"], row["nonwheel_contact_steps"]))
+    blackout_start = best["x_start_m"]
+    flat_start = max((row for row in benchmark["trajectories"]["ame2_map"] if row["terrain"] == "flat"),
+                     key=lambda row: row["parking_rollback_m"])["x_start_m"]
+    normal, blackout = (scores[arm][terrain] for arm in ("ame2_map", "blackout"))
+    return (
+        Clip("140 mm 超轮半径台阶", "同一起点 +0.15 m  ·  原生 MuJoCo 闭环回放  ·  0.33× 慢放",
+             (Trial(R4, terrain, .15, "AME-2 高程图 · r4"),
+              Trial(BLIND, terrain, .15, "纯盲控 · r3")), .55, 4.45, .33),
+        Clip("140 mm 台阶 · 同权重雷达黑屏对照",
+             f"起点 {blackout_start:+.2f} m  ·  雷达正常 {normal['passes']}/{normal['total']}  "
+             f"·  雷达黑屏 {blackout['passes']}/{blackout['total']}  ·  0.35× 慢放",
+             (Trial(R4, terrain, blackout_start, "雷达正常 · r4"),
+              Trial(R4, terrain, blackout_start, "雷达黑屏 · r4", blackout=True)), .65, 6.00, .35),
+        Clip("两级 80 mm 楼梯与平地驻车",
+             "同一份 r4 感知权重  ·  左侧四轮上楼，右侧完成减速驻停  ·  0.36× 慢放",
+             (Trial(R4, "stairs_2x80_mm", flat_start, "两级 80 mm 楼梯 · r4"),
+              Trial(R4, "flat", flat_start, "平地减速 · r4")), .85, 6.00, .36),
+    )
 
 
 @lru_cache(maxsize=32)
@@ -72,14 +85,12 @@ def font(size, bold=False):
     return ImageFont.truetype(f"/usr/share/fonts/opentype/noto/NotoSansCJK-{variant}.ttc", size, index=2)
 
 
-def replay(model, trial):
+def replay(model, trial, archive, source):
     scene = next(row for row in SCENES if row[0] == trial.terrain)
     path = RUNS / trial.run / "actor.onnx"
     mode = "blind" if trial.run == BLIND else "ame2_map"
     session, scale = session_for(path, mode)
-    filename = "v3_seed42_hard_eval_r2_ame2.json" if trial.run == R2 else "v3_seed42_hard_eval_r3.json"
     arm = "blackout" if trial.blackout else mode
-    archive = json.loads((RUNS / "checks" / filename).read_text())
     checkpoint = digest(path)
     if checkpoint != archive["arm_onnx_sha256"][arm]:
         raise ValueError("Demo policy does not match the scored ONNX")
@@ -97,7 +108,7 @@ def replay(model, trial):
             raise ValueError(f"Demo replay diverged from the archive in {key}: {trial}")
     if trial.blackout and any(frame.elevation[2].any() for frame in frames):
         raise ValueError("Blackout trace has observed cells")
-    return frames, dict(actor=trial.run, actor_sha256=checkpoint, source=filename, arm=arm, row=expected)
+    return frames, dict(actor=trial.run, actor_sha256=checkpoint, source=source.name, arm=arm, row=expected)
 
 
 class NativeView:
@@ -194,12 +205,12 @@ def heatmaps(draw, grid, at):
     draw.text((x + 9, y + 94), "后轮方向                                       车头 →", fill=MUTED, font=font(12))
 
 
-def compose(view, clip, tick, pair):
+def compose(view, clip, ticks, pair):
     image = Image.new("RGB", (WIDTH, HEIGHT), DARK)
     draw = ImageDraw.Draw(image)
     draw.text((22, 14), clip.title, font=font(36, True), fill=INK)
     draw.text((24, 68), clip.subtitle, font=font(19), fill=MUTED)
-    for i, (trial, recording) in enumerate(zip(clip.trials, pair)):
+    for i, (trial, recording, tick) in enumerate(zip(clip.trials, pair, ticks)):
         frames, proof = recording
         frame = frames[tick]
         row = proof["row"]
@@ -234,19 +245,26 @@ def compose(view, clip, tick, pair):
 def end_card(c1, benchmark):
     image = Image.new("RGB", (WIDTH, HEIGHT), DARK)
     draw = ImageDraw.Draw(image)
-    draw.text((72, 52), "D1   ·   原生越障对照", fill=INK, font=font(49, True))
-    draw.text((74, 136), "seed 42 / v3-r3    80、110、140 mm 单台阶 × 5 起点", fill=MUTED, font=font(26))
+    draw.text((72, 52), "D1   ·   原生越障与驻车", fill=INK, font=font(49, True))
+    scores = benchmark["metrics"]
+    draws = len(benchmark["starts_m"])
+    draw.text((74, 136), f"seed {benchmark['seed']} / v3-r4    {len(scores['ame2_map'])} 个场景 × {draws} 起点",
+              fill=MUTED, font=font(26))
     for x, arm, title, colour in ((74, "blind", "纯盲控", MUTED), (446, "ame2_map", "AME-2 感知", TEAL),
                                  (818, "blackout", "同权重黑屏", AMBER)):
-        count = sum(benchmark["metrics"][arm][f"step_{height}_mm"]["passes"] for height in (80, 110, 140))
+        count = sum(row["passes"] for row in scores[arm].values())
+        total = sum(row["total"] for row in scores[arm].values())
         draw.rounded_rectangle((x, 211, x + 338, 406), radius=12, fill="#1a2b3b")
         draw.text((x + 25, 227), title, fill=colour, font=font(25, True))
-        draw.text((x + 24, 275), f"{count} / 15", fill=INK, font=font(58, True))
+        draw.text((x + 24, 275), f"{count} / {total}", fill=INK, font=font(58, True))
     value = c1["benchmark"]["timings"]["total_us"]["p99"]
     draw.text((74, 474), f"C++17  ·  50 Hz  ·  端到端 P99   {value:.1f} μs", fill=TEAL, font=font(33, True))
-    draw.text((75, 548), "地图、942 维组包、ORT 1.10.0 与安全检查  /  单线程 1,000 拍", fill=MUTED, font=font(21))
-    draw.text((75, 604), "越障按原规则计数。r3 感知组的硬地形巡航速度仍未达 1.40 m/s 门槛。",
-              fill=MUTED, font=font(19))
+    flat = scores["ame2_map"]["flat"]
+    contacts = sum(row["nonwheel_contact_steps"] for row in scores["ame2_map"].values())
+    draw.text((75, 548), f"感知组非轮触地 {contacts} 步  ·  平地巡航 {flat['mean_cruise_speed_m_s']:.2f} m/s  "
+              f"·  停车峰速 {flat['max_parking_peak_m_s']:.3f} m/s  ·  最大回退 {flat['max_parking_rollback_m']*1000:.1f} mm",
+              fill=MUTED, font=font(21))
+    draw.text((75, 604), "MuJoCo 原生 CPU 闭环  ·  C++17 工作站单线程实测", fill=MUTED, font=font(19))
     return image
 
 
@@ -258,7 +276,7 @@ def clip_ticks(clip, hold_tick):
     return indices
 
 
-def render(output, c1_path):
+def render(output, c1_path, benchmark_path=R4_REPORT):
     if mj.__version__ != "3.12.0" or os.environ["MUJOCO_GL"] not in ("egl", "osmesa"):
         raise ValueError("Use native MuJoCo 3.12.0 with EGL or OSMesa")
     os.environ.setdefault("D1_MJCF_DIR", str(RUNS / "checks/phase_a_v3_vendor"))
@@ -269,41 +287,44 @@ def render(output, c1_path):
     if any(path.exists() for path in (movie, collage, receipt)):
         raise FileExistsError("Provide a fresh demo directory")
     c1 = json.loads(c1_path.read_text())
-    if c1["status"] != "PASS" or c1["actor_sha256"] != digest(RUNS / R3 / "actor.onnx"):
-        raise ValueError("The closing card requires the verified C1 measurement of the r3 actor")
-    r3 = json.loads((RUNS / "checks/v3_seed42_hard_eval_r3.json").read_text())
+    benchmark = json.loads(benchmark_path.read_text())
+    actor_sha = digest(RUNS / R4 / "actor.onnx")
+    if (c1["status"] != "PASS" or benchmark["status"] != "COMPLETE" or
+            not actor_sha == c1["actor_sha256"] == benchmark["arm_onnx_sha256"]["ame2_map"]
+            == benchmark["arm_onnx_sha256"]["blackout"]):
+        raise ValueError("Demo, paired evaluation and C1 must use the same verified r4 actor")
+    clips = demo_clips(benchmark)
     model = make_model(TerrainConfig("hard_course", seed=42, course_anchor=True))
-    records = [tuple(replay(model, trial) for trial in clip.trials) for clip in CLIPS]
+    records = [tuple(replay(model, trial, benchmark, benchmark_path) for trial in clip.trials) for clip in clips]
     for left, right in records[:2]:
         if left[1]["row"]["initial_state_sha256"] != right[1]["row"]["initial_state_sha256"]:
             raise ValueError("Compared replay starts differ")
     events = (next(i for i, frame in enumerate(records[0][0][0]) if all(frame.wheels_far_side)),
-              next(i for i, frame in enumerate(records[1][1][0]) if frame.fallen), 289)
-    # The first falling frame can precede the clearest pose. Hold 100 ms later.
-    events = (events[0], min(300, events[1] + 5), events[2])
+              min(300, next(i for i, frame in enumerate(records[1][1][0]) if frame.fallen) + 5), 289)
+    stair_tick = next(i for i, frame in enumerate(records[2][0][0]) if all(frame.wheels_far_side[:2]))
+    keyframes = ((events[0], events[0]), (events[1], events[1]), (stair_tick, events[2]))
     ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
               "-video_size", f"{WIDTH}x{HEIGHT}", "-framerate", str(FPS), "-i", "pipe:0", "-an", "-c:v", "libx264",
               "-pix_fmt", "yuv420p", "-preset", "fast", "-crf", "20", "-maxrate", "1250k", "-bufsize", "2500k",
               "-threads", "1", "-filter_threads", "1", "-movflags", "+faststart", str(movie)]
     view = NativeView()
-    sheet = Image.new("RGB", (WIDTH, HEIGHT * len(CLIPS)), DARK)
+    sheet = Image.new("RGB", (WIDTH, HEIGHT * len(clips)), DARK)
     encoded = 0
     try:
         with subprocess.Popen(ffmpeg, stdin=subprocess.PIPE) as encoder:
             try:
-                for i, (clip, pair, event) in enumerate(zip(CLIPS, records, events)):
+                for i, (clip, pair, event, key_ticks) in enumerate(zip(clips, records, events, keyframes)):
                     previous = None
                     for tick in clip_ticks(clip, event):
                         if tick != previous:
-                            frame = compose(view, clip, tick, pair)
+                            frame = compose(view, clip, (tick, tick), pair)
                             rendered = frame.tobytes()
                             previous = tick
-                            if tick == event:
-                                sheet.paste(frame, (0, i * HEIGHT))
                         encoder.stdin.write(rendered)
                         encoded += 1
+                    sheet.paste(compose(view, clip, key_ticks, pair), (0, i * HEIGHT))
                     print(f"Rendered {clip.title} ({encoded} frames so far)", flush=True)
-                card = end_card(c1, r3).tobytes()
+                card = end_card(c1, benchmark).tobytes()
                 for _ in range(6 * FPS):
                     encoder.stdin.write(card)
                     encoded += 1
@@ -324,18 +345,22 @@ def render(output, c1_path):
         raise ValueError("Demo did not meet the video delivery limits")
     with collage.open("xb") as file:
         sheet.save(file, format="PNG", optimize=True)
-    write_json(receipt, dict(status="PASS", training_updates=0, native_physics_steps=18_000, backend=os.environ["MUJOCO_GL"],
+    steps = sum(proof["row"]["physics_steps"] for pair in records for _, proof in pair)
+    write_json(receipt, dict(status="PASS", training_updates=0, native_physics_steps=steps, backend=os.environ["MUJOCO_GL"],
                              movie=str(movie.resolve()), keyframes=str(collage.resolve()), video=metadata,
-                             frames=encoded, c1_receipt_sha256=digest(c1_path),
-                             chapters=[dict(title=clip.title, hold_tick=event, sources=[part[1] for part in pair])
-                                       for clip, event, pair in zip(CLIPS, events, records)]))
+                             keyframes_size=list(sheet.size), frames=encoded, c1_receipt_sha256=digest(c1_path),
+                             evaluation_sha256=digest(benchmark_path),
+                             chapters=[dict(title=clip.title, hold_tick=event, keyframe_ticks=list(key_ticks),
+                                            sources=[part[1] for part in pair])
+                                       for clip, event, key_ticks, pair in zip(clips, events, keyframes, records)]))
     return movie, collage
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=RUNS / "demo")
-    parser.add_argument("--c1", type=Path, default=RUNS / "checks/phase_c1_cpp_runtime.json")
+    parser.add_argument("--output", type=Path, default=RUNS / "demo-r4")
+    parser.add_argument("--c1", type=Path, default=RESULTS / "phase_c1_cpp_runtime.json")
+    parser.add_argument("--benchmark", type=Path, default=R4_REPORT)
     args = parser.parse_args()
-    for artifact in render(args.output, args.c1):
+    for artifact in render(args.output, args.c1, args.benchmark):
         print(artifact)

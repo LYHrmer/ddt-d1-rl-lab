@@ -1,38 +1,56 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
 DDT D1 是一台 16-DoF 四轮足机器人，50 Hz 全身策略输出 12 路腿关节位置目标和 4 路轮速目标，底层以 250 Hz 更新 PD 与轮速伺服，仿真以 500 Hz 积分。
-在本地 RTX 5060 Laptop GPU（8 GB）上，通过 MJLab、MuJoCo Warp 和 RSL-RL，从零训练带 AME-2 风格因果随动高程图的全身 PPO 策略，冻结权重后直接进入原生 CPU MuJoCo 3.12.0 闭环。
-验证覆盖**仿真闭环和离线 C++17 / ORT 1.10.0 实时实测**，50 Hz 全链路 P99 为 **0.46 ms**，通过 Fail-Closed Watchdog 注入验收，实机上电待硬件验证。
+在本地 RTX 5060 Laptop GPU（8 GB）上，通过 MJLab、MuJoCo Warp 和 RSL-RL 训练带 AME-2 风格因果随动高程图的全身 PPO 策略，冻结权重后进入原生 CPU MuJoCo 3.12.0 闭环。
+**r4 在 seed 42 的原生评测中通过 35/35，非轮触地 0 步。** 同一模型完成高速越障与平地驻车。工作站 C++17 端到端 P99 为 **0.491 ms**，实机部署待硬件验证。
 
 ![D1 AME-2 对比关键帧](docs/assets/d1_ame2_keyframes.png)
 
-[播放 48.54 秒并排慢放 MP4（2.25 MB）](docs/assets/d1_ame2_perceptive_demo.mp4) · [技术报告与面试底稿](PORTFOLIO.md)
+[播放 52.67 秒并排慢放 MP4（2.46 MB）](docs/assets/d1_ame2_perceptive_demo.mp4) · [技术报告与面试底稿](PORTFOLIO.md)
 
 ## 硬地形闭环与黑屏反事实
 
-**v3-r3，seed 42。** 七个场景各五个相同初态，三臂各 35 条，合计 105 条原生轨迹。Blackout 使用和 AME-2 完全相同的 ONNX，屏蔽全部雷达回波。区间为按对应轨迹汇总的 Wilson 95% 区间。[逐起点成绩与权重摘要](d1_gpu_lab/results/v3_seed42_hard_eval_r3.json)
+**v3-r4，seed 42。** 三臂在同一组初态完成 105 条轨迹。雷达黑屏复用 r4 的同一份 ONNX。140 mm 台阶开启雷达时 **5/5**，完全遮挡时 **0/5**。
 
-| 通过率与 Wilson 95% 区间 | Blind | AME-2 | Same-Weights Blackout |
+| 通过率与 Wilson 95% 区间 | r3 Blind | r4 AME-2 | r4 同权重黑屏 |
 |---|---:|---:|---:|
-| 80 / 110 / 140 mm 上台阶 | 0/15（0%，0–20.4%） | **12/15（80.0%，54.8–93.0%）** | 3/15（20.0%，7.0–45.2%） |
-| 六种障碍合计 | 9/30（30.0%，16.7–47.9%） | **21/30（70.0%，52.1–83.3%）** | 8/30（26.7%，14.2–44.4%） |
-| 七场景合计，含平地 | 14/35（40.0%，25.6–56.4%） | **21/35（60.0%，43.6–74.4%）** | 8/35（22.9%，12.1–39.0%） |
+| 80 / 110 / 140 mm 上台阶 | 0/15（0.0%，0–20.4%） | **15/15（100.0%，79.6–100%）** | 8/15（53.3%，30.1–75.2%） |
+| 六种障碍合计 | 9/30（30.0%，16.7–47.9%） | **30/30（100.0%，88.6–100%）** | 21/30（70.0%，52.1–83.3%） |
+| 七场景合计，含平地 | 14/35（40.0%，25.6–56.4%） | **35/35（100.0%，90.1–100%）** | 26/35（74.3%，57.9–85.8%） |
 
-越障通过要求四轮越过并在远侧承重，同时通过安全判定。r3 感知组在三种单台阶上的巡航均速为 **0.728–0.739 m/s**，同时满足越障与巡航均速 ≥1.40 m/s 的障碍轨迹为 **0/30**。平地综合验收中盲控为 **5/5**，感知为 **0/5**，感知组最大回退为 **17.7 mm**。两级 80 mm 楼梯三臂均为 **0/5**。[评分规则与原始轨迹摘要](d1_gpu_lab/results/v3_seed42_hard_eval_r3.json)
+平地巡航 **1.463 m/s**，最差停车峰速 **0.0174 m/s**，最大回退 **4.5 mm**。感知组两级楼梯 **5/5**，30 条障碍轨迹全部达到 ≥1.40 m/s 的巡航均速。
 
-**v3-r2 高速参考。** 感知组在 80 / 110 / 140 mm 上台阶和 160 mm 沟壑各 **5/5**、非轮触地为 **0**，四个场景的巡航均速为 **1.44–1.48 m/s**。两级 80 mm 楼梯 **3/5**，六种障碍共 **26/30（86.7%）**。r3 将全车道的零指令窗恢复为 **18%**。同起点下，感知组平地最差停车峰速从 **0.161** 降至 **0.0523 m/s**，最大回退从 **41.4** 降至 **17.7 mm**，高速越障能力同时下降。视频前两段选取 r2 代表回放，片尾汇总使用 r3 全部起点。[r2 感知及黑屏回执](d1_gpu_lab/results/v3_seed42_hard_eval_r2_ame2.json) · [r3 课程](d1_gpu_lab/env/curriculum.py)
+| 感知版 | 平地通过 | 平地巡航 | 停车峰速 | 最大回退 | 两级楼梯 | 六种障碍 |
+|---|---:|---:|---:|---:|---:|---:|
+| r2 | 0/5 | 1.449 m/s | 0.1609 m/s | 41.4 mm | 3/5 | 26/30 |
+| r3 | 0/5 | 1.322 m/s | 0.0523 m/s | 17.7 mm | 0/5 | 21/30 |
+| r4 | 5/5 | 1.463 m/s | 0.0174 m/s | 4.5 mm | 5/5 | 30/30 |
+
+r3 恢复全车道的驻停窗。r4 沿用该驻停课程，从 r2 恢复 Actor 与 Critic 权重及 Critic 观测统计，并以新的优化器微调。`HARD_LANES` 提前引入楼梯并增加楼梯和最高台阶的采样权重。前 400 轮将探索标准差下限保持在 0.15，给收腿和跨阶动作留出探索空间，之后解除下限，让探索程度随训练调整。本轮同一个模型达到了巡航、停车与越障三类门槛，组合改动的独立贡献仍待消融。[采样权重](d1_gpu_lab/assets/__init__.py) · [训练入口](d1_gpu_lab/train.py) · [r2 回执](d1_gpu_lab/results/v3_seed42_hard_eval_r2_ame2.json) · [r3 回执](d1_gpu_lab/results/v3_seed42_hard_eval_r3.json) · [r4 回执](d1_gpu_lab/results/v3_seed42_hard_eval_r4.json)
+
+## T2–T4 鲁棒性压测
+
+在同一份 r4 权重上完成 **530 条**原生试验。T2 分别改变质量、摩擦与出力，T3 在巡航时施加瞬态外力，T4 独立扫描延迟、固定视场遮挡与测距噪声。[T2–T4 逐轨迹回执](d1_gpu_lab/results/v3_seed42_r4_robustness.json)
+
+![D1 r4 物理扰动、推搡恢复与雷达退化](docs/assets/d1_r4_robustness.png)
+
+- **T2。** 加重 15% 后通过 **20/25**，失败集中在平地回退。摩擦系数 1.20 和出力 ×0.85 档分别为 **24/25** 和 **23/25**。
+- **T3。** 200 ms 推搡条件合计 **50/50**，使用原路线和停车门槛。
+- **T4。** 总延迟 120 ms 与测距噪声 σ=30 mm 档各 **30/30**。视场遮挡 50% → 75% → 100% 时，障碍通过率为 **30/30 → 27/30 → 21/30**。
+
+当前为 seed 42 的原生仿真与工作站测量，多种子复现（seeds 41/43）和实机验证仍待完成。
 
 ## C++17 运行时
 
-110 mm 台阶、80 mm 下台阶和 160 mm 沟壑各取 25 拍原生数据，对齐 C++ 与 Python 的输入和动作。**627 维本体最大绝对误差为 0，高程图为 5.61e-6，16 维动作为 3.58e-7**。[C1 数值与延迟回执](d1_gpu_lab/results/phase_c1_cpp_runtime.json)
+使用 r4 同一份 ONNX，在 110 mm 台阶、80 mm 下台阶和 160 mm 沟壑执行 Python / C++ 对齐。627 维本体最大绝对误差 **0**，局部地图 **3.9e-06**，16 维动作 **1.03e-06**。 [C1 数值与延迟回执](d1_gpu_lab/results/phase_c1_cpp_runtime.json)
 
-| 单线程 1,000 拍，按 50 Hz 调度 | P50 | P95 | P99 | Max |
+| 单线程 1,000 拍，50 Hz | P50（µs） | P95（µs） | P99（µs） | Max（µs） |
 |---|---:|---:|---:|---:|
-| 地图更新 | 14.1 µs | 20.5 µs | 22.7 µs | 27.5 µs |
-| ORT 推理 | 279 µs | 371 µs | 431 µs | 539 µs |
-| 全链路 | **0.30 ms** | 0.40 ms | **0.46 ms** | **0.57 ms** |
+| 地图更新 | 8.64 | 19.96 | 25.54 | 32.24 |
+| ORT 推理 | 269.72 | 410.58 | 463.18 | 589.27 |
+| 全链路 | 284.99 | 434.86 | 490.63 | 621.16 |
 
-实测最大耗时约为 20 ms 周期预算的 **1/35**。**10/10 类故障注入通过**，9 类硬故障零力矩锁存，遥控超时强制零指令并以阻尼制动。硬故障需要显式复位和新鲜的推理结果才能恢复。飞行记录仪循环预分配 **1,024 帧**。[门控代码](d1_gpu_lab/runtime_watchdog.hpp) · [C++ 接线与复现](d1_gpu_lab/CPP_DEPLOYMENT.md)
+看门狗 **10/10** 类注入通过，9 类硬故障零力矩锁存，遥控超时归零并施加阻尼。飞行记录仪保留并导出 1,024 帧。 [看门狗](d1_gpu_lab/runtime_watchdog.hpp) · [C++ 接线与复现](d1_gpu_lab/CPP_DEPLOYMENT.md)
 
 ## 系统架构与双引擎门禁
 
@@ -66,7 +84,7 @@ flowchart LR
 
 ## 复现与目录
 
-先准备经校验的厂方 MJCF、ORT SDK、本地已导出的三份 Actor 和相邻验签 JSON。训练依赖通过项目 venv 安装，原生工具使用带 MuJoCo 3.12.0 的系统解释器。以下验收只使用已导出的权重，输出到新路径。[环境搭建](d1_gpu_lab/SETUP.md)
+先准备经校验的厂方 MJCF、ORT SDK、本地已导出的两份 Actor 和相邻验签 JSON。训练依赖通过项目 venv 安装，原生工具使用带 MuJoCo 3.12.0 的系统解释器。以下验收只使用已导出的权重，输出到新路径。[环境搭建](d1_gpu_lab/SETUP.md)
 
 ```bash
 export D1_MJCF_DIR=/path/to/verified-d1-mjcf
@@ -74,20 +92,25 @@ export D1_ORT_CPP_SDK=/path/to/onnxruntime-linux-x64-1.10.0
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 env -u PYTHONPATH -u PYTHONHOME .venv_gpu/bin/python -B -m pytest -q d1_gpu_lab/tests
 /usr/bin/python3 -B -m d1_gpu_lab.eval_hard_cpu \
-  --actor d1_gpu_lab/runs/v3-ame2-42-r3/actor.onnx \
+  --actor d1_gpu_lab/runs/v3-ame2-42-r4/actor.onnx \
   --blind-actor d1_gpu_lab/runs/v3-blind42-r3/actor.onnx \
-  --output d1_gpu_lab/runs/checks/hard_eval_replay.json
+  --output d1_gpu_lab/runs/checks/hard_eval_r4_replay.json
 /usr/bin/python3 -B -m d1_gpu_lab.tests.test_cpp_ame2_runtime \
-  --output d1_gpu_lab/runs/checks/c1_replay.json
+  --output d1_gpu_lab/runs/checks/c1_r4_replay.json
 MUJOCO_GL=egl /usr/bin/python3 -B -m d1_gpu_lab.render_demo_video \
-  --c1 d1_gpu_lab/results/phase_c1_cpp_runtime.json --output d1_gpu_lab/runs/demo-replay
+  --c1 d1_gpu_lab/results/phase_c1_cpp_runtime.json --output d1_gpu_lab/runs/demo-r4-replay
+/usr/bin/python3 -B -m d1_gpu_lab.eval_robustness_cpu \
+  --output d1_gpu_lab/runs/checks/robustness_r4_replay.json
+/usr/bin/python3 -B -m d1_gpu_lab.plot_robustness \
+  --receipt d1_gpu_lab/runs/checks/robustness_r4_replay.json \
+  --output d1_gpu_lab/runs/checks/robustness_r4_replay.png
 ```
 
 | 路径 | 内容 |
 |---|---|
 | [d1_gpu_lab/](d1_gpu_lab/) | 当前主线，GPU 训练、原生闭环、ONNX、C++ 组包与安全监督 |
-| [d1_gpu_lab/results/](d1_gpu_lab/results/) | 七份可追踪回执，包含评分规则、轨迹摘要或实测门禁 |
-| [docs/assets/](docs/assets/) | 演示视频和关键帧 |
+| [d1_gpu_lab/results/](d1_gpu_lab/results/) | 原生评测、T2–T4 压测、C++ 基准与双引擎门禁回执 |
+| [docs/assets/](docs/assets/) | 演示视频、关键帧与鲁棒性三联图 |
 | [docs/](docs/) · [reports/](reports/) | 早期 CPU 控制、可微世界模型和评测记录，源代码沿原 `tools04`–`tools120` 目录保留 |
 
 模型权重、外部 SDK、厂方原始资产和大体积逐步日志使用本地归档。[MIT License](LICENSE) · [第三方来源](THIRD_PARTY_NOTICES.md) · [GitHub 静态检查](https://github.com/LYHrmer/ddt-d1-rl-lab/actions/workflows/static-checks.yml)

@@ -25,7 +25,7 @@ from d1_gpu_lab.policy_io import AME2_FORMAT, AME2_SCHEMA, digest, write_json
 
 LAB = Path(__file__).resolve().parents[1]
 DEFAULT_SDK = LAB / "runs/deps/onnxruntime-linux-x64-1.10.0"
-ACTOR_PATH = LAB / "runs/v3-ame2-42-r3/actor.onnx"
+ACTOR_PATH = LAB / "runs/v3-ame2-42-r4/actor.onnx"
 VENDOR_PATH = LAB / "runs/checks/phase_a_v3_vendor"
 TERRAIN_NAMES = ("step_110_mm", "drop_80_mm", "gap_160_mm")
 WINDOW_TICKS = 25
@@ -154,7 +154,7 @@ def test_cpp_ame2_runtime_faults(cpp_fixture, tmp_path):
 
 def test_cpp_ame2_runtime_matches_native_packets(cpp_fixture, monkeypatch):
     if not ACTOR_PATH.is_file() or not VENDOR_PATH.is_dir():
-        pytest.skip("Requires the completed local seed 42 r3 actor and its verified MJCF")
+        pytest.skip("Requires the completed local seed 42 r4 actor and its verified MJCF")
     if not os.environ.get("D1_MJCF_DIR"):
         monkeypatch.setenv("D1_MJCF_DIR", str(VENDOR_PATH))
     # The training virtualenv pins MuJoCo Warp's companion MuJoCo release.
@@ -165,8 +165,7 @@ def test_cpp_ame2_runtime_matches_native_packets(cpp_fixture, monkeypatch):
     run = subprocess.run(["/usr/bin/python3", "-B", "-c", worker, str(cpp_fixture)], cwd=LAB.parent,
                          check=True, capture_output=True, text=True)
     receipt = json.loads(run.stdout)
-    assert receipt["map_max_abs_error"] < 1e-5
-    assert receipt["action_max_abs_error"] < 1e-5
+    assert max(receipt[key] for key in ("body_max_abs_error", "map_max_abs_error", "action_max_abs_error")) < 1e-5
 
 
 def measure(output, actor, sdk):
@@ -184,8 +183,9 @@ def measure(output, actor, sdk):
         alignment = parity(binary, actor, raw, expected, descriptions)
         watchdog = fault_checks(binary, fault_csv)
         benchmark = latency(binary, actor, raw, bench_csv)
-    passed = (alignment["map_max_abs_error"] < 1e-5 and alignment["action_max_abs_error"] < 1e-5 and
-              benchmark["timings"]["total_us"]["max"] < benchmark["deadline_us"])
+    passed = (max(alignment[key] for key in ("body_max_abs_error", "map_max_abs_error", "action_max_abs_error")) < 1e-5
+              and benchmark["timings"]["total_us"]["max"] < benchmark["deadline_us"]
+              and watchdog["status"] == "PASS" and len(watchdog["sources"]) == 10)
     receipt = dict(status="PASS" if passed else "FAIL", contract_version=AME2_FORMAT, ort_cpp_version="1.10.0",
                    mujoco_version=mj.__version__, actor_sha256=digest(actor), actor=str(actor.resolve()),
                    contract_sha256=digest(AME2_SCHEMA), training_updates=0, native_physics_steps=750,
