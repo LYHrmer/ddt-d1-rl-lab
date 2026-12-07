@@ -1,0 +1,121 @@
+{
+  "status": "PASS",
+  "contract_version": "d1_v3_ame2_rsl_ppo",
+  "ort_cpp_version": "1.10.0",
+  "mujoco_version": "3.12.0",
+  "actor_sha256": "7fc3e89e1f172b132035bf0cde66822289348360c743eb6988a7cb04d32fc671",
+  "actor": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/v3-ame2-42-r3/actor.onnx",
+  "contract_sha256": "3660b832f278260c5fc0d0c09bf9a706e0428977159f06fd78a13a77d4901928",
+  "training_updates": 0,
+  "native_physics_steps": 750,
+  "alignment": {
+    "map_max_abs_error": 5.610287189483643e-06,
+    "body_max_abs_error": 0.0,
+    "action_max_abs_error": 3.5762786865234375e-07,
+    "scenarios": [
+      {
+        "terrain": "step_110_mm",
+        "ticks": 25,
+        "injected_resets_at_ticks": [
+          7,
+          17
+        ],
+        "depth_packets": 5,
+        "malformed_beams_per_packet": 4,
+        "map_max_abs_error": 5.610287189483643e-06,
+        "body_max_abs_error": 0.0,
+        "action_max_abs_error": 3.5762786865234375e-07
+      },
+      {
+        "terrain": "drop_80_mm",
+        "ticks": 25,
+        "injected_resets_at_ticks": [
+          7,
+          17
+        ],
+        "depth_packets": 5,
+        "malformed_beams_per_packet": 4,
+        "map_max_abs_error": 1.341104507446289e-06,
+        "body_max_abs_error": 0.0,
+        "action_max_abs_error": 2.980232238769531e-07
+      },
+      {
+        "terrain": "gap_160_mm",
+        "ticks": 25,
+        "injected_resets_at_ticks": [
+          7,
+          17
+        ],
+        "depth_packets": 5,
+        "malformed_beams_per_packet": 4,
+        "map_max_abs_error": 1.944601535797119e-06,
+        "body_max_abs_error": 0.0,
+        "action_max_abs_error": 2.384185791015625e-07
+      }
+    ]
+  },
+  "benchmark": {
+    "paced_hz": 50,
+    "samples": 1000,
+    "ort_intra_op_threads": 1,
+    "ort_inter_op_threads": 1,
+    "deadline_us": 20000,
+    "timings": {
+      "sample_us": {
+        "p50": 1.804,
+        "p95": 2.7943,
+        "p99": 4.782939999999999,
+        "max": 17.669
+      },
+      "map_us": {
+        "p50": 14.126999999999999,
+        "p95": 20.4534,
+        "p99": 22.667549999999995,
+        "max": 27.475
+      },
+      "pack_us": {
+        "p50": 3.1215,
+        "p95": 4.1884,
+        "p99": 5.3025199999999995,
+        "max": 10.226
+      },
+      "infer_us": {
+        "p50": 279.414,
+        "p95": 371.4554499999999,
+        "p99": 430.62877999999995,
+        "max": 538.98
+      },
+      "total_us": {
+        "p50": 301.172,
+        "p95": 395.1155,
+        "p99": 455.8553299999999,
+        "max": 566.291
+      }
+    },
+    "measured_span_s": 19.980186,
+    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/phase_c1_cpp_runtime_timings.csv"
+  },
+  "watchdog": {
+    "status": "PASS",
+    "sources": {
+      "imu_timeout": 1,
+      "motor_feedback_timeout": 2,
+      "inference_timeout": 4,
+      "command_timeout_braking": 8,
+      "lidar_blackout": 16,
+      "nonfinite_observation": 32,
+      "nonfinite_action": 64,
+      "excess_tilt": 128,
+      "backward_clock": 256,
+      "inference_error": 512
+    },
+    "hard_faults_zero_torque": true,
+    "latched_until_handshake": true,
+    "rearm_requires_fresh_inference": true,
+    "obsolete_inference_rejected": true,
+    "command_timeout_zero_command_with_damping": true,
+    "trace_capacity": 1024,
+    "trace_frames_written": 1024,
+    "trace_csv": "/home/lyh/ddt_d1_gpu_v2/d1_gpu_lab/runs/checks/phase_c1_cpp_runtime_watchdog.csv"
+  }
+}
