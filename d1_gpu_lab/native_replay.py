@@ -30,8 +30,9 @@ class ReplayFrame:
 
 
 def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout=False, ticks=TICKS, command_at=command,
-                  capture_frames=True, extra_delay_ticks=0, transform_ranges=None, torque_scale=1., force_at=None):
-    """A 50 Hz capture with native 250 Hz PD, 500 Hz integration and one action tick of delay."""
+                  capture_frames=True, extra_delay_ticks=0, transform_ranges=None, torque_scale=1., force_at=None,
+                  observe_step=None):
+    """Capture native replay. An optional read-only observer sees each step's endpoint and held inputs."""
     _, lane, section, edge = scene
     if not 1 <= ticks <= TICKS or (blackout and not perceptive):
         raise ValueError("Invalid native playback request")
@@ -117,6 +118,8 @@ def record_replay(model, session, scale, scene, x_start, *, perceptive, blackout
                 rollback = max(rollback, park_x - float(data.qpos[0]))
             if completed_steps >= 2750:
                 park.append(float(np.linalg.norm(data.qvel[:2])))
+            if observe_step is not None:
+                observe_step(completed_steps, vx, delayed, data)
         if completed_steps != (tick + 1) * 10:
             break
     warnings = sum(int(w.number) for w in data.warning)
