@@ -1,0 +1,197 @@
+[
+  {
+    "base_seed": 41,
+    "p0": {
+      "stage": "p0",
+      "seed": 41,
+      "steps": 16384,
+      "seconds": 4.004,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 1024,
+      "gamma": 0.96,
+      "device": "cpu"
+    },
+    "p1": {
+      "stage": "p1",
+      "seed": 41,
+      "steps": 32768,
+      "seconds": 11.864,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 2048,
+      "gamma": 0.94,
+      "focus": true,
+      "device": "cpu",
+      "continued_from": "p01-s41",
+      "first_batch": {
+        "stage": "p1",
+        "seed": 41,
+        "steps": 32768,
+        "seconds": 11.529,
+        "n_envs": 4,
+        "n_steps": 128,
+        "batch_size": 128,
+        "epochs": 8,
+        "updates": 2048,
+        "gamma": 0.99,
+        "device": "cpu"
+      }
+    },
+    "camera_finetune": {
+      "seed": 41,
+      "continued_from": "lift4-s41",
+      "steps": 16384,
+      "device": "cpu",
+      "seconds": 7.45,
+      "camera_hz": 10,
+      "speed_mps": [
+        0.45,
+        0.7
+      ],
+      "start_m": [
+        1.12,
+        1.46
+      ],
+      "terrain": "single 40 mm step",
+      "envs": 4,
+      "n_steps": 128,
+      "epochs": 8,
+      "batch_size": 128
+    }
+  },
+  {
+    "base_seed": 42,
+    "p0": {
+      "stage": "p0",
+      "seed": 42,
+      "steps": 16384,
+      "seconds": 3.986,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 1024,
+      "gamma": 0.96,
+      "device": "cpu"
+    },
+    "p1": {
+      "stage": "p1",
+      "seed": 42,
+      "steps": 32768,
+      "seconds": 11.752,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 2048,
+      "gamma": 0.94,
+      "focus": true,
+      "device": "cpu",
+      "continued_from": "p01-s42",
+      "first_batch": {
+        "stage": "p1",
+        "seed": 42,
+        "steps": 32768,
+        "seconds": 11.488,
+        "n_envs": 4,
+        "n_steps": 128,
+        "batch_size": 128,
+        "epochs": 8,
+        "updates": 2048,
+        "gamma": 0.99,
+        "device": "cpu"
+      }
+    },
+    "camera_finetune": {
+      "seed": 42,
+      "continued_from": "lift4-s42",
+      "steps": 16384,
+      "device": "cpu",
+      "seconds": 7.48,
+      "camera_hz": 10,
+      "speed_mps": [
+        0.45,
+        0.7
+      ],
+      "start_m": [
+        1.12,
+        1.46
+      ],
+      "terrain": "single 40 mm step",
+      "envs": 4,
+      "n_steps": 128,
+      "epochs": 8,
+      "batch_size": 128
+    }
+  },
+  {
+    "base_seed": 43,
+    "p0": {
+      "stage": "p0",
+      "seed": 43,
+      "steps": 16384,
+      "seconds": 3.969,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 1024,
+      "gamma": 0.96,
+      "device": "cpu"
+    },
+    "p1": {
+      "stage": "p1",
+      "seed": 43,
+      "steps": 32768,
+      "seconds": 11.83,
+      "n_envs": 4,
+      "n_steps": 128,
+      "batch_size": 128,
+      "epochs": 8,
+      "updates": 2048,
+      "gamma": 0.94,
+      "focus": true,
+      "device": "cpu",
+      "continued_from": "p01-s43",
+      "first_batch": {
+        "stage": "p1",
+        "seed": 43,
+        "steps": 32768,
+        "seconds": 12.303,
+        "n_envs": 4,
+        "n_steps": 128,
+        "batch_size": 128,
+        "epochs": 8,
+        "updates": 2048,
+        "gamma": 0.99,
+        "device": "cpu"
+      }
+    },
+    "camera_finetune": {
+      "seed": 43,
+      "continued_from": "lift4-s43",
+      "steps": 16384,
+      "device": "cpu",
+      "seconds": 7.41,
+      "camera_hz": 10,
+      "speed_mps": [
+        0.45,
+        0.7
+      ],
+      "start_m": [
+        1.12,
+        1.46
+      ],
+      "terrain": "single 40 mm step",
+      "envs": 4,
+      "n_steps": 128,
+      "epochs": 8,
+      "batch_size": 128
+    }
+  }
+]

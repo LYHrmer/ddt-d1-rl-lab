@@ -1,0 +1,245 @@
+<!-- ATEC sensor extension. Compiled with the existing step viewer by atec_view.py. -->
+<style>
+#rig{display:grid;grid-template-columns:minmax(0,1fr) clamp(277px,24vw,321px)}
+#stage{height:clamp(465px,60vh,700px)}
+#depthPanel{background:#112d3d;color:#f5fbff;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+#depthPanel small{color:#afc7d2;font-size:12px}
+#depthPanel button{font-size:12px;padding:5px 9px;color:#c3dce4;border:1px solid #436173;border-radius:6px}
+#depthPanel button:is(:hover,[aria-pressed=true]){background:#235361;color:#baf7eb;border-color:#70d0c4}
+#depthPanel button:disabled{opacity:.5;cursor:default}
+#depthPanel .spread,.sensorActions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#depthPanel .sensorActions{justify-content:flex-start}
+#depthPanel h2{font-size:16px;letter-spacing:.01em;margin:0;font-weight:625}
+#confirm{color:#dce7eb;background:#2c4757;padding:3px 8px;font-size:12px;border-radius:5px}
+#confirm.ok{background:#225550;color:#9ef4d5}
+#depthPanel .summary{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 7px}
+#depthPanel .summary div+div{padding-left:13px;border-left:1px solid #3b5564}
+.summary b{font-size:24px;letter-spacing:-.03em;line-height:1.25}
+#depthPanel .statline{font-size:13px;color:#dceaf0}
+#scanBlock{border-block:1px solid #3b5564;padding:12px 0}
+#depthMap{height:clamp(110px,16vh,195px);display:block;margin:9px 0 5px}
+#depthLegend{font-size:11px;color:#c3d9e3;white-space:nowrap}
+#depthLegend i{flex:1;background:linear-gradient(to right,#ffd482,#35e4b8,#338de6,#765abc);height:5px;border-radius:8px}
+#depthPanel [hidden]{display:none!important}
+#sourceTime{color:#dbeaf0;font-size:12px;font-weight:520}
+#sourceTime.fresh{color:#8defd0}
+#cameraSpecs{margin-top:7px;line-height:1.6;display:block;letter-spacing:0}
+#depthPanel .eyebrow{letter-spacing:.08em;font-size:11px;color:#90e2d4}
+#stage .readings{gap:12px;left:12px;bottom:12px;padding:8px 12px}
+#stage .readings div+div{padding-left:12px}
+#stage .readings b{font-size:19px}
+#stage .angles{right:12px;top:13px}
+#stage .angles button{padding:6px 8px}
+#stage #stamp{left:12px;top:13px;padding:5px 10px}
+#stage #stamp b{font-size:16px}
+#stage #notice{background:#edf6fad9;bottom:14px;right:12px;border-radius:8px;padding:4px 10px}
+#stage #notice b{font-size:14px}
+#cameraInfo{padding-top:4px;line-height:1.7;color:#4f6875;font-size:12px}
+@media(max-width:1030px) and (min-width:901px){
+ #stage .angles button{font-size:12px;padding:6px}
+ #stage .readings{gap:7px;padding:8px 10px}
+ #stage .readings div+div{padding-left:8px}
+}
+@media(max-width:900px){
+ #rig{display:flex;flex-direction:column}
+ #stage{height:clamp(358px,52svh,580px)}
+ #depthPanel{display:grid;grid-template-columns:1fr 1fr;padding:13px 17px;gap:8px 18px}
+ #scanBlock{border:none;grid-column:2;grid-row:1 / 3;padding:0}
+ #depthMap{height:106px}
+ .summary b{font-size:20px}
+}
+@media(max-width:600px){
+ #stage #notice{top:13px;bottom:auto}
+ #stage .angles{left:9px;right:auto;top:78px;gap:0}
+ #stage .angles button{font-size:11px;padding:5px}
+ #stage .readings{padding:6px;left:8px;right:8px;gap:2px}
+ #stage .readings div+div{padding-left:6px}#stage .readings b{font-size:16px}
+ #stage #stamp{left:8px;padding:4px 6px}#stage #stamp b{font-size:14px}
+ #depthPanel{padding:9px;gap:9px 11px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #depthPanel small,#depthPanel .statline,#confirm,#sourceTime{font-size:10px;letter-spacing:0}
+ #depthPanel .eyebrow{font-size:9px}
+ #depthPanel h2{font-size:12px}#confirm{padding:2px 4px}
+ #depthPanel button{font-size:10px;padding:4px}
+ #depthPanel .summary{margin:7px 0}#depthPanel .summary div+div{padding-left:6px}
+ .summary b{font-size:16px}#depthMap{height:85px}
+ #depthPanel .spread{gap:3px;flex-wrap:wrap}#depthPanel .sensorActions{gap:4px}
+ #cameraSpecs{margin-top:4px}#depthLegend{font-size:10px}
+ .controls{padding:10px;gap:6px}#play{min-width:63px}.controls button,.controls select{font-size:12px;padding:6px}output{font-size:11px}
+}
+</style>
+<template id="depthTemplate">
+<aside id="depthPanel" aria-label="虚拟前视相机与台阶估计">
+ <div>
+  <div class="spread"><h2>台沿估计</h2><div id="confirm"></div></div>
+  <div class="summary">
+   <div><small>估计高度</small><br><b id="estHeight"></b> <small>mm</small></div>
+   <div><small>机身距台沿</small><br><b id="estDistance"></b> <small>cm</small></div>
+  </div>
+  <div class="spread statline"><span>距上次有效采样</span><b id="age"></b></div>
+ </div>
+ <div id="scanBlock">
+  <div class="spread"><span class="eyebrow" id="chartTitle">深度点剖面</span><button id="mapSwitch">切换深度图</button></div>
+  <canvas id="depthMap" aria-label="稀疏采样的光轴深度或世界高度剖面"></canvas>
+  <div class="spread" id="depthLegend"><span>近 0 m</span><i></i><span>远 ≥ 3 m</span></div>
+  <div class="spread" style="margin-top:8px"><span id="sourceTime"></span><small id="count"></small></div>
+ </div>
+ <div>
+  <div class="sensorActions">
+   <button id="cone" aria-pressed="true">视锥</button>
+   <button id="cloud" aria-pressed="true">采样点</button>
+   <button id="nextScan">下一帧深度</button>
+  </div>
+  <small id="cameraSpecs"></small>
+ </div>
+</aside>
+</template>
+<script>
+window.installDepth=async function({THREE,scene,cam,dt,sensor,sensorBytes,draw,show,state}){
+ const $=id=>document.getElementById(id);
+ const {cam:C,streams}=sensor,cols=C.us.length,rows=C.vs.length,n=cols*rows;
+ const stage=$('stage'),rig=document.createElement('div');rig.id='rig';
+ stage.before(rig);rig.append(stage,$('depthTemplate').content.cloneNode(true));
+ document.title='ATEC Task A × 本末科技 D1 · 前视深度越阶仿真';
+ document.querySelector('h1').textContent='ATEC Task A × 本末科技 D1';
+ document.querySelector('.brand small').textContent='MuJoCo 三维仿真　/　RGB-D 前视深度与轮足越阶';
+ const depthButton=document.createElement('button');depthButton.id='depth';depthButton.textContent='感知视角';
+ document.querySelector('.angles').prepend(depthButton);
+ $('cameraSpecs').textContent='虚拟光心 · 下俯 '+C.pitch_deg+'° · '+C.width+' × '+C.height+' 像素。以 10 Hz 采样 '+cols+' 列 × '+rows+' 行。';
+ $('cameraSpecs').title='机身坐标系中的光心坐标（m） '+C.origin_body.join(' / ');
+ const note=document.createElement('div');note.id='cameraInfo';
+ note.textContent='橙色圆环标记虚拟光心，蓝色视锥示意视场。剖面横轴为相对光心的前向距离，纵轴为相对平地的高度。颜色表示沿光轴的深度，深度图仅展示采样行列。点云按采集时刻显示，台沿估计使用延迟到达的有效样本和里程推算。距离为负表示机身原点已越过台沿。';
+ document.querySelector('footer').after(note);
+ const bytes=Uint8Array.from(atob(sensorBytes),c=>c.charCodeAt(0));
+ const buffer=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const V=(...a)=>new THREE.Vector3(...a);
+ const center=V(),quat=new THREE.Quaternion(),finalQuat=new THREE.Quaternion(),mark=V();
+ // OpenCV x right, y down, z forward. The body axes are forward, left, up.
+ const pitch=C.pitch_deg*Math.PI/180,cs=Math.cos(pitch),sn=Math.sin(pitch);
+ function ray(u,v){
+   const right=(u-C.K[0][2])/C.K[0][0],down=(v-C.K[1][2])/C.K[1][1];
+   return V(cs-down*sn,-right,-sn-down*cs).multiplyScalar(.77);
+ }
+ const corners=[[0,0],[C.width-1,0],[C.width-1,C.height-1],[0,C.height-1]].map(uv=>ray(...uv));
+ const frustum=new THREE.Group(),borders=[],faces=[];
+ corners.forEach((a,i)=>{
+   const b=corners[(i+1)%4];
+   borders.push(V(),a,a,b);faces.push(V(),a,b);
+ });
+ const wire=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(borders),
+   new THREE.LineBasicMaterial({color:0x1672a7,transparent:true,opacity:.75,depthWrite:false}));
+ const skin=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(faces),
+   new THREE.MeshBasicMaterial({color:0x36c0eb,transparent:true,opacity:.085,side:THREE.DoubleSide,depthWrite:false}));
+ frustum.add(skin,wire);scene.add(frustum);
+ const geometry=new THREE.BufferGeometry(),xyz=new Float32Array(n*3),rgb=new Float32Array(n*3);
+ geometry.setAttribute('position',new THREE.BufferAttribute(xyz,3));
+ geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+ const dots=new THREE.Points(geometry,new THREE.PointsMaterial({size:3,sizeAttenuation:false,
+   vertexColors:true,transparent:true,depthWrite:false,depthFunc:THREE.LessEqualDepth}));
+ dots.renderOrder=5;dots.frustumCulled=false;scene.add(dots);
+ const ramp=[[255,212,130],[53,228,184],[51,141,230],[118,90,188]];
+ const palette=Array.from({length:301},(_,k)=>{
+   const j=Math.min(2,Math.floor(k/100)),a=k/100-j;
+   const color=ramp[j].map((v,i)=>Math.round(v*(1-a)+a*ramp[j+1][i]));
+   const css='rgb('+color.join(',')+')';
+   return {css,value:new THREE.Color(css)};
+ });
+ const shade=z=>palette[Math.min(300,Math.round(z*100))];
+ let previous=null,packet=null,enabled=true,profile=true;
+ function loadPacket(scan){
+   previous=scan?.offset??null;
+   if(!scan){packet=null;geometry.setDrawRange(0,0);return}
+   const points=new Float32Array(buffer,scan.offset,n*3),depth=new Float32Array(buffer,scan.offset+n*12,n);
+   packet={points,depth};
+   let used=0;
+   depth.forEach((z,k)=>{
+     if(z<=0)return;
+     for(let j=0;j<3;j++)xyz[3*used+j]=points[3*k+j];
+     shade(z).value.toArray(rgb,used*3);used++;
+   });
+   geometry.setDrawRange(0,used);
+   geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;
+ }
+ function chart(origin){
+   const el=$('depthMap'),c=el.getContext('2d'),w=el.clientWidth,h=el.clientHeight,d=Math.min(2,devicePixelRatio);
+   if(el.width!==Math.round(w*d)||el.height!==Math.round(h*d)){el.width=Math.round(w*d);el.height=Math.round(h*d)}
+   c.setTransform(d,0,0,d,0,0);c.fillStyle='#081e2d';c.fillRect(0,0,w,h);
+   c.fillStyle='#afc7d2';c.font='11px system-ui';c.textAlign='center';
+   if(!packet){c.fillText('暂无采样',w/2,h/2);return}
+   const {points,depth}=packet;
+   if(!profile){
+     depth.forEach((z,k)=>{
+       if(z<=0)return;
+       c.fillStyle=shade(z).css;
+       const r=Math.floor(k/cols),a=Math.round(r*h*d/rows),b=Math.round((r+1)*h*d/rows);
+       c.fillRect((k%cols)*w/cols,a/d,w/cols-1,(b-a)/d);
+     });
+     return;
+   }
+   // A fixed-scale longitudinal section in the recorded world coordinates.
+   const x=r=>27+(w-35)*r/2,y=z=>h-24-(h-42)*z/.06;
+   c.textAlign='right';c.fillStyle='#aac5d3';c.font='10px system-ui';
+   for(const mm of [0,40]){
+     c.fillText(mm,22,y(mm/1000)+3);
+     c.fillStyle='#415965';c.fillRect(27,y(mm/1000),w-33,1);c.fillStyle='#aac5d3';
+   }
+   c.textAlign='left';c.fillText('mm',5,12);c.fillText('0',27,h-6);
+   c.textAlign='center';c.fillText('1',x(1),h-6);
+   c.textAlign='right';c.fillText('2 m',w-5,h-6);
+   depth.forEach((z,k)=>{
+     const dx=points[3*k]-origin[0],level=points[3*k+2];
+     if(z<=0||dx<0||dx>2||level<-.01||level>.065)return;
+     c.fillStyle=shade(z).css;c.fillRect(x(dx)-1.1,y(level)-1.1,2.2,2.2);
+   });
+ }
+ function update(active,i,j,w){
+   const list=streams[active],a=list[i],b=list[j];
+   center.fromArray(a.origin).lerp(mark.fromArray(b.origin),w);
+   quat.fromArray(a.quat).slerp(finalQuat.fromArray(b.quat),w);
+   frustum.position.copy(center);frustum.quaternion.copy(quat);
+   // Never interpolate measurements. A packet belongs to its own acquisition
+   // tick, even when seeking backwards or switching controllers.
+   const index=Math.min(list.length-1,Math.floor(i+w+1e-8));
+   const t=list[index],scan=t.last,fresh=scan?.tick===index;
+   const elapsed=scan?(index-scan.tick)*dt:Infinity;
+   if((scan?.offset??null)!==previous)loadPacket(scan);
+   dots.visible=enabled&&!!scan&&elapsed<.1-1e-6;
+   dots.material.opacity=fresh?1:.53;
+   chart(scan?list[scan.tick].origin:null);
+   $('sourceTime').textContent=scan?(fresh?'本次采样':'上次采样')+' '+(scan.tick*dt).toFixed(2)+' s':'暂无采样';
+   $('sourceTime').classList.toggle('fresh',fresh);
+   $('count').textContent=scan?'有效 '+scan.valid+' / '+n:'';
+   $('estHeight').textContent=t.height==null?'—':(t.height*1000).toFixed(1);
+   $('estDistance').textContent=t.distance==null?'—':(t.distance*100).toFixed(1);
+   $('age').textContent=t.age==null?'—':t.age+' ms';
+   $('confirm').textContent=t.confirmed?(t.age>140?'已确认 · 推算中':'已确认'):'未确认';
+   $('confirm').classList.toggle('ok',t.confirmed);
+   $('nextScan').disabled=!list.slice(index+1).some(r=>r.last?.tick>index);
+ }
+ function label(){
+   const el=$('overlay'),c=el.getContext('2d'),w=el.clientWidth,h=el.clientHeight;
+   const p=mark.copy(center).project(cam),x=(1+p.x)*w/2,y=(1-p.y)*h/2;
+   if(x<0||x>w||y<0||y>h)return;
+   c.save();
+   c.strokeStyle='white';c.lineWidth=3;c.fillStyle='#d85311';c.beginPath();c.arc(x,y,7,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle='white';c.beginPath();c.arc(x,y,2.2,0,Math.PI*2);c.fill();
+   if(x<w-103&&y>98){
+     c.lineWidth=1.5;c.strokeStyle='#a9450a';
+     c.beginPath();c.moveTo(x+6,y-5);c.lineTo(x+23,y-26);c.lineTo(x+35,y-26);c.stroke();
+     c.font='600 13px system-ui';c.textAlign='left';c.fillStyle='#913a09';c.fillText('虚拟光心',x+39,y-21);
+   }
+   c.restore();
+ }
+ $('cone').onclick=()=>{frustum.visible=!frustum.visible;$('cone').setAttribute('aria-pressed',frustum.visible);draw()};
+ $('cloud').onclick=()=>{enabled=!enabled;$('cloud').setAttribute('aria-pressed',enabled);draw()};
+ $('mapSwitch').onclick=()=>{
+   profile=!profile;$('mapSwitch').textContent=profile?'切换深度图':'切换剖面';
+   $('chartTitle').textContent=profile?'深度点剖面':'RGB-D · 深度通道';draw();
+ };
+ $('nextScan').onclick=()=>{
+   const {active,time}=state(),tick=Math.floor(time/dt+1e-8);
+   const next=streams[active].findIndex((r,i)=>i>tick&&r.last?.tick===i);
+   if(next!==-1)show(next*dt);
+ };
+ return {update,label};
+};
+</script>

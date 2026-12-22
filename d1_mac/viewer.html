@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末 D1 · 三维仿真回放</title>
+<style>
+:root{--ink:#162b36;--teal:#006d68;--line:#d4dfe2;--muted:#4c636f}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fa;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1480px;margin:auto;padding:0 clamp(12px,3vw,56px) 16px}
+header,.controls,.tabs,.poses,.metrics,footer,.brand,.tools{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding:18px 0;gap:12px}
+.brand{gap:16px}
+.mark{font-size:32px;line-height:1;font-weight:850;letter-spacing:-2px;color:var(--teal);font-style:italic;border-right:1px solid #b5c5c9;padding-right:18px}
+h1{font-size:18px;margin:0;letter-spacing:.025em}
+small,footer{font-size:12px;color:var(--muted)}
+small{letter-spacing:.06em}
+button,select{appearance:none;font:inherit;font-weight:550;border:none;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;padding:8px 14px;white-space:nowrap}
+button:hover,select:hover{background:#e8eff0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #0a9799;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tabs,.poses,.tools{background:#ffffffeb;border:1px solid var(--line);padding:3px;border-radius:11px}
+article{overflow:hidden;background:white;border:1px solid var(--line);border-radius:17px;box-shadow:0 8px 24px #405e7010}
+.stage{overflow:hidden;position:relative;height:clamp(410px,66vh,830px);background:linear-gradient(#f2f5f7,#d6e1e7)}
+canvas{display:block;height:100%;width:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#hint{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);padding:10px;border-radius:8px;text-align:center;background:#ffffffd0;pointer-events:none}
+.poses,.tools{position:absolute;top:16px;gap:2px;font-size:13px}
+.poses{left:18px}.tools{right:18px}.poses button,.tools button{padding:6px 11px}
+.metrics{position:absolute;bottom:17px;left:18px;gap:20px;background:#ffffffea;border:1px solid #d9e3e8;border-radius:12px;padding:10px 16px;pointer-events:none}
+.metrics > div+div{border-left:1px solid var(--line);padding-left:20px}
+.metrics b{display:inline-block;font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.03em;min-width:48px}
+#vx{color:var(--teal)}
+.metrics small{display:block;margin-bottom:3px}
+.unit{font-size:12px;color:var(--muted)}
+.controls{padding:15px 18px;gap:16px;border-top:1px solid var(--line)}
+#play{background:var(--teal);color:white;min-width:90px}#play:hover{background:#005953}
+input{flex:auto;min-width:40px;cursor:pointer;accent-color:var(--teal)}
+select{border:1px solid var(--line);padding:7px 12px}
+output{font-weight:550;white-space:nowrap}
+footer{padding:13px 2px;gap:8px;flex-wrap:wrap}
+@media(max-width:660px){
+ main{padding:0 9px 12px}.brand{gap:9px}header{padding:13px 2px;gap:4px}
+ .mark{font-size:24px;padding-right:10px}h1{font-size:15px}small{font-size:11px;letter-spacing:0}
+ header button{padding:6px 8px;font-size:12px}.poses,.tools{top:10px;gap:0;font-size:12px}
+ .poses{left:9px}.tools{right:9px}.poses button,.tools button{padding:6px}
+ .stage{height:clamp(360px,59svh,570px)}.metrics{left:10px;bottom:10px;padding:8px 10px;gap:12px}
+ .metrics > div+div{padding-left:12px}.metrics b{font-size:18px;min-width:0}.controls{gap:10px;padding:12px;flex-wrap:wrap}
+ input{order:4;flex-basis:100%}output{margin-left:auto}footer{font-size:11px}
+}
+@media(max-width:365px){.mark{display:none}.poses button,.tools button{padding:5px 4px}.tools,.poses{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><div class="mark">D1</div><div><h1>本末无界 · 四轮足</h1><small>MuJoCo　/　PPO　/　3D 回放</small></div></div>
+  <div class="tabs" aria-label="策略"><button id="before" aria-pressed="false">训练前</button><button id="after" aria-pressed="true">训练后</button></div>
+</header>
+<article>
+<div class="stage">
+  <canvas id="view" aria-label="D1 四轮足仿真，拖动旋转，滚轮或双指缩放"></canvas>
+  <div id="hint" role="status">正在装配本末 D1 网格…</div>
+  <div class="poses"><button id="iso">斜视</button><button id="side">侧视</button><button id="top">俯视</button></div>
+  <div class="tools"><button id="material" title="切换 XML 原始颜色与部件分色">原始灰模</button><button id="follow" aria-pressed="true">跟随</button></div>
+  <div class="metrics" aria-live="off">
+    <div><small>指令速度</small><b id="cmd">0.00</b> <span class="unit">m/s</span></div>
+    <div><small>实际速度</small><b id="vx">0.00</b> <span class="unit">m/s</span></div>
+    <div><small>纵向位移</small><b id="pos">0.00</b> <span class="unit">m</span></div>
+  </div>
+</div>
+<div class="controls">
+  <button id="play">▶ 播放</button>
+  <input id="seek" type="range" min="0" max="4" value="0" step=".001" aria-label="仿真时间">
+  <output id="time">0.00 / 4.00 s</output>
+  <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="2">2.0×</option></select>
+</div>
+</article>
+<footer><span>拖动旋转 · 滚轮或双指缩放 · 空格播放 · 方向键逐帧</span><span id="details">本末 D1 原厂 STL</span></footer>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script type="module">
+const $=id=>document.getElementById(id);
+const meta=__D1_META__;
+const data='__D1_GZIP__';
+async function main(){
+ const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
+ const compressed=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+ const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const buffer=await new Response(stream).arrayBuffer();
+ const view=$('view'), renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:true});
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(33,1,.015,60);
+ cam.up.set(0,0,1);
+ const V=(...a)=>new THREE.Vector3(...a);
+ scene.add(new THREE.HemisphereLight(0xf5faff,0xb5c4cc,1.32));
+ scene.children[0].position.set(0,0,1);
+ const key=new THREE.DirectionalLight(0xfffaf0,2.02);
+ key.castShadow=true;
+ key.shadow.mapSize.set(1536,1536);
+ Object.assign(key.shadow.camera,{near:.1,far:9,top:1.03,bottom:-1.03,left:-1.03,right:1.03});
+ key.shadow.bias=-.00013; key.shadow.normalBias=.00075;
+ scene.add(key,key.target);
+ const rim=new THREE.DirectionalLight(0xd3ebff,2.05);
+ rim.position.set(-2,1,2);scene.add(rim);
+ const fill=new THREE.DirectionalLight(0xf0f9ff,.62);
+ fill.position.set(-1,-2,.8);scene.add(fill);
+ // A soft engineering grid. The ground stays fixed while the camera tracks the body.
+ const tile=document.createElement('canvas');tile.width=tile.height=1024;
+ const g=tile.getContext('2d');
+ g.fillStyle='#e8eff3';g.fillRect(0,0,1024,1024);
+ for(let j=0;j<10;j++){
+   const v=j*102.4;
+   g.fillStyle=j%5?'#d9e3e9':'#c4d2db';
+   g.fillRect(v,0,j%5?1.4:2.5,1024);g.fillRect(0,v,1024,j%5?1.4:2.5);
+ }
+ const grid=new THREE.CanvasTexture(tile);
+ grid.wrapS=grid.wrapT=THREE.RepeatWrapping;grid.repeat.set(40,40);
+ grid.colorSpace=THREE.SRGBColorSpace;grid.anisotropy=4;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:grid}));
+ ground.position.z=-.0005;scene.add(ground);
+ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({color:0x223c4d,opacity:.235}));
+ shadow.receiveShadow=true;scene.add(shadow);
+ scene.fog=new THREE.FogExp2(0xe9f0f4,.102);
+ const blur=document.createElement('canvas');blur.width=blur.height=128;
+ const b=blur.getContext('2d'), grad=b.createRadialGradient(64,64,0,64,64,64);
+ grad.addColorStop(0,'#0b1926');grad.addColorStop(.5,'rgba(11,25,38,.46)');grad.addColorStop(1,'rgba(11,25,38,0)');
+ b.fillStyle=grad;b.fillRect(0,0,128,128);
+ const soft=new THREE.CanvasTexture(blur);
+ function occlusion(w,h,opacity){
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:soft,transparent:true,opacity,depthWrite:false}));
+   m.renderOrder=2;scene.add(m);return m;
+ }
+ const AO=occlusion(1.08,.78,.21);
+ let offset=0;
+ const shapes=meta.meshes.map(m=>{
+   const shape=new THREE.BufferGeometry();
+   shape.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buffer,offset,3*m.vertices),3));offset+=12*m.vertices;
+   shape.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer,offset,3*m.triangles),1));offset+=12*m.triangles;
+   shape.computeVertexNormals();return shape;
+ });
+ const objects=meta.parts.map(p=>{
+   const name=meta.meshes[p.mesh].name;
+   const mat=new THREE.MeshStandardMaterial({metalness:.28,roughness:.43,flatShading:true,side:THREE.DoubleSide});
+   const mesh=new THREE.Mesh(shapes[p.mesh],mat);
+   mesh.castShadow=mesh.receiveShadow=true;
+   mesh.name=p.body;scene.add(mesh);
+   const wheel=name.endsWith('foot');
+   const tint=wheel?0x28343e:name.endsWith('calf')?0x405262:name.endsWith('hip')?0x607280:
+       name==='docking_Link'?0x344957:name==='funtion_Link'?0x718999:0xd3dce1;
+   return {mesh,contact:wheel?occlusion(.21,.133,.64):null,tint,gray:new THREE.Color().setRGB(...p.color,THREE.SRGBColorSpace)};
+ });
+ const clips={};
+ for(const stage of ['before','after']){
+   const size=meta.clips[stage].length*objects.length*7;
+   clips[stage]=new Float32Array(buffer,offset,size);offset+=4*size;
+ }
+ if(offset!==buffer.byteLength)throw new Error('轨迹长度错误');
+ let active='after', follow=true, original=false, time=0, playing=false, last=0, handle;
+ const end=meta.dt*(meta.clips.after.length-1);
+ $('seek').max=end;
+ const A=new THREE.Quaternion(), B=new THREE.Quaternion(), point=V();
+ const presets={iso:[-.98,.39],side:[-Math.PI/2,.057],top:[-Math.PI/2,Math.PI/2-.0001]};
+ let [az,alt]=presets.iso, zoom=1;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
+ const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
+ function draw(){
+   const frame=clamp(time/meta.dt,0,meta.clips[active].length-1), i=Math.floor(frame), j=Math.ceil(frame), w=frame-i;
+   const poses=clips[active], stats=meta.clips[active], x=stats[i][0]*(1-w)+stats[j][0]*w;
+   objects.forEach(({mesh,contact},k)=>{
+     const a=7*(i*objects.length+k),b=7*(j*objects.length+k);
+     mesh.position.fromArray(poses,a).lerp(point.fromArray(poses,b),w);
+     mesh.quaternion.copy(A.fromArray(poses,a+3)).slerp(B.fromArray(poses,b+3),w);
+     if(contact)contact.position.set(mesh.position.x,mesh.position.y,.00035);
+   });
+   AO.position.set(x,0,.0003);
+   key.target.position.set(x,0,.16);key.position.set(x+2,-2.6,4.4);
+   const center=follow?x:meta.clips.after.at(-1)[0]/2;
+   const radius=(follow?Math.max(1.56,1.94/cam.aspect):Math.max(2.8,5.78/cam.aspect))*zoom;
+   cam.position.set(center+radius*Math.cos(az)*Math.cos(alt),radius*Math.sin(az)*Math.cos(alt),.255+radius*Math.sin(alt));
+   cam.lookAt(center,0,.255);
+   renderer.render(scene,cam);
+   $('cmd').textContent=fmt(stats[j][2]);$('pos').textContent=fmt(x);
+   $('vx').textContent=fmt(stats[i][1]*(1-w)+stats[j][1]*w);
+   $('seek').value=time;$('time').textContent=time.toFixed(2)+' / '+end.toFixed(2)+' s';
+   $('play').textContent=playing?'Ⅱ 暂停':time>=end?'↻ 重播':'▶ 播放';
+ }
+ function material(){
+   for (const p of objects)p.mesh.material.color.set(original?p.gray:p.tint);
+   $('material').textContent=original?'部件分色':'原始灰模';
+   $('details').textContent='本末原厂 STL · '+(original?'XML 原色':'展示分色')+' · 11 种网格 / 22 个部件 · 种子 '+meta.seed;
+ }
+ $('material').onclick=()=>{original=!original;material();draw()};
+ $('follow').onclick=()=>{follow=!follow;zoom=1;$('follow').setAttribute('aria-pressed',follow);draw()};
+ function choosePose(name){
+   for(const id in presets)$(id).setAttribute('aria-pressed',name===id);
+   if(name){[az,alt]=presets[name];zoom=1;draw()}
+ }
+ for(const id in presets)$(id).onclick=()=>choosePose(id);
+ for(const id of ['before','after'])$(id).onclick=()=>{
+   active=id;for(const s of ['before','after'])$(s).setAttribute('aria-pressed',s===id);draw();
+ };
+ const ptr=new Map();
+ function span(){
+   const a=[...ptr.values()];return Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y));
+ }
+ view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e)};
+ view.onpointermove=e=>{
+   const p=ptr.get(e.pointerId);if(!p)return;
+   const prior=ptr.size===2?span():0;ptr.set(e.pointerId,e);
+   if(ptr.size===2)zoom=clamp(zoom*prior/span(),.45,2.3);
+   else{az-=(e.x-p.x)*.009;alt=clamp(alt+(e.y-p.y)*.009,.025,1.5707);choosePose(null)}
+   draw();
+ };
+ view.onlostpointercapture=e=>ptr.delete(e.pointerId);
+ view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(.0015*e.deltaY),.45,2.3);draw()};
+ function stop(){playing=false;cancelAnimationFrame(handle)}
+ function update(now){
+   time=Math.min(end,time+Math.max(0,now-last)*Number($('rate').value)/1000);last=now;
+   if(time>=end)stop();draw();if(playing)handle=requestAnimationFrame(update);
+ }
+ function toggle(){
+   if(playing){stop();draw();return}
+   if(time>=end)time=0;
+   playing=true;last=performance.now();handle=requestAnimationFrame(update);
+ }
+ $('play').onclick=toggle;
+ $('seek').oninput=()=>{stop();time=+$('seek').value;draw()};
+ window.addEventListener('keydown',e=>{
+   if(e.target.tagName==='SELECT')return;
+   if(e.code==='Space'){e.preventDefault();toggle()}
+   if(['ArrowLeft','ArrowRight'].includes(e.code)){
+     e.preventDefault();stop();time=clamp((Math.round(time/meta.dt)+(e.code==='ArrowLeft'?-1:1))*meta.dt,0,end);draw()
+   }
+ });
+ function size(){
+   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
+   renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();draw();
+ }
+ material();size();choosePose('iso');new ResizeObserver(size).observe(view);
+ $('hint').hidden=true;
+}
+main().catch(error=>{console.error(error);$('hint').textContent='三维场景未加载。请用支持 WebGL 2 的新版 Chrome 或 Safari 打开本地文件。'});
+</script>
+</body>
+</html>
