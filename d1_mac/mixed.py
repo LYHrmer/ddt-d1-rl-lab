@@ -41,10 +41,12 @@ class Driver:
         return wheel,delta,edges
 
 
-def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None):
+def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None, audit_type=MixedAudit):
     p = Plant(world.model)
     p.reset(start)
-    audit = MixedAudit(p,world.edges,brake)
+    audit = audit_type(p,world.edges,brake)
+    if hasattr(audit, "command"):
+        audit.command = speed
     sensor = Sensors(audit, world.d435)
     frames = []
     max_seen = pulses = 0

@@ -86,6 +86,9 @@ class MixedAudit:
     edges contains (leading x, absolute top z) pairs in metres. Terrain names
     are platform_0, platform_1, ... . No edges means a no-riser control.
     """
+    riser_type = _Riser
+    pre_contact = None
+
     def __init__(self, p, edges, brake_tick):
         if not math.isclose(p.m.opt.timestep,.002):
             raise ValueError('MixedAudit requires 500 Hz physics')
@@ -98,7 +101,7 @@ class MixedAudit:
                 raise ValueError('Expected strictly ascending edges')
             geom = p.m.geom(f'platform_{i}').id
             self.platforms[geom] = i
-            self.stairs.append(_Riser(float(x),float(z),base,i==0))
+            self.stairs.append(self.riser_type(float(x),float(z),base,i==0))
             base,last_x = float(z),float(x)
         self.force = np.empty(6)
         self.count = self.run = self.longest = 0
@@ -134,6 +137,8 @@ class MixedAudit:
             step = self.stairs[k]
             if step.touch[j] is None:
                 step.touch[j] = ms
+            if self.pre_contact is not None and step.cross_ms[j] is None and d.geom_xpos[a,0] < step.x:
+                self.pre_contact(p, i, step, j)
             if (abs(c.frame[2]) < .7 or abs(c.pos[2]-step.top) > .010 or
                     d.geom_xpos[a,0] < step.x):
                 continue
