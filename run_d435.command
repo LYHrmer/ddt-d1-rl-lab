@@ -15,6 +15,24 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  smooth|audit-smooth|train-smooth)
+    weights="${3:-d1_mac/results/smooth/smooth.npz}"
+    cases="d1_mac/results/smooth/cases.json"
+    if [[ "$mode" == train-smooth ]]; then
+      "$py" -m d1_mac.smooth_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.smooth_select "$out" --jobs "$jobs"
+      weights="$out/smooth.npz"
+    fi
+    if [[ "$mode" != smooth ]]; then
+      "$py" -m d1_mac.smooth_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.smooth_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.smooth_plot "$out"
+      cases="$out/cases.json"
+      echo "俯仰、车速波动与后轮过沿净空对测位于 $out"
+      if [[ "$mode" == audit-smooth ]]; then exit 0; fi
+    fi
+    demo_args=(--smooth "$cases")
+    ;;
   split|audit-split|train-split)
     weights="${3:-d1_mac/results/split/guard/split.npz}"
     cases="d1_mac/results/split/cases.json"
@@ -160,7 +178,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then
