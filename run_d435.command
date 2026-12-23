@@ -15,6 +15,27 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  drive|audit-drive|train-drive)
+    weights="${3:-d1_mac/results/drive/drive.npz}"
+    cases="d1_mac/results/drive/cases.json"
+    if [[ "$mode" == train-drive ]]; then
+      "$py" -m d1_mac.drive_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.drive_select "$out" --jobs "$jobs"
+      weights="$out/drive.npz"
+    fi
+    if [[ "$mode" != drive ]]; then
+      "$py" -m d1_mac.drive_diagnose "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.drive_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.drive_plot "$out"
+      "$py" -m d1_mac.drive_speed "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.balance_load "$out" --drive --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.drive_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      cases="$out/cases.json"
+      echo "轮速、承重、推进轨迹和历史回归位于 $out"
+      if [[ "$mode" == audit-drive ]]; then exit 0; fi
+    fi
+    demo_args=(--drive "$cases")
+    ;;
   balance|balance-slowdown|audit-balance|train-balance)
     weights="${3:-d1_mac/results/balance/balance.npz}"
     cases="d1_mac/results/balance/cases.json"
@@ -221,7 +242,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 balance、balance-slowdown、train-balance、audit-balance、advance、train-advance、audit-advance、smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 drive、train-drive、audit-drive、balance、balance-slowdown、train-balance、audit-balance、advance、train-advance、audit-advance、smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then
