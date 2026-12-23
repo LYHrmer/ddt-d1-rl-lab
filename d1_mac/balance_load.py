@@ -125,9 +125,9 @@ def summarize(rows):
     return result
 
 
-def evaluate(out, weights, jobs):
-    hashes = dict(before_sha256=digest(audit.BASELINE), after_sha256=digest(weights))
-    config = hashes | dict(scope='fresh', holdout_seed=audit.SEED,
+def evaluate(out, weights, jobs, *, protocol=audit):
+    hashes = dict(before_sha256=digest(protocol.BASELINE), after_sha256=digest(weights))
+    config = hashes | dict(scope='fresh', holdout_seed=protocol.SEED,
                            mujoco=mj.__version__, numpy=np.__version__)
     report = json.loads((out/'summary.json').read_text())
     if any(report[k]!=v for k,v in config.items()):
@@ -135,8 +135,8 @@ def evaluate(out, weights, jobs):
     with (out/'episodes.csv').open(newline='') as f:
         records = [r for r in csv.DictReader(f) if r['split']=='low']
     reference = {(int(r['case']), r['mode']):r for r in records}
-    suite = [audit.metadata(i,s) for i,s in audit.cases() if s[0]=='low']
-    arms = [(audit.BASELINE, 'before'), (weights, 'after')]
+    suite = [protocol.metadata(i,s) for i,s in protocol.cases() if s[0]=='low']
+    arms = [(protocol.BASELINE, 'before'), (weights, 'after')]
     tasks = [(p,meta,m) for meta in suite for p,m in arms]
     if len(reference) != len(tasks) or len(records) != len(tasks):
         raise ValueError('Unexpected low-speed audit size')
@@ -147,7 +147,7 @@ def evaluate(out, weights, jobs):
             rows.append(r)
             if len(rows)%40 == 0:
                 print(len(rows), 'of', len(tasks), 'rollouts verified', flush=True)
-    if digest(audit.BASELINE)!=hashes['before_sha256'] or digest(weights)!=hashes['after_sha256']:
+    if digest(protocol.BASELINE)!=hashes['before_sha256'] or digest(weights)!=hashes['after_sha256']:
         raise ValueError('Weights changed during measurement')
     stats = dict(**config, band='low', pairs=len(suite), verified_fields=CHECK,
                  window_m=[1.75,3.15], sample_ms=2,
@@ -170,5 +170,10 @@ if __name__ == '__main__':
     parser.add_argument('audit_dir', type=Path)
     parser.add_argument('--weights', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--drive', action='store_true', help='Use the drive audit and balance baseline')
     args = parser.parse_args()
-    evaluate(args.audit_dir, args.weights, args.jobs)
+    if args.drive:
+        from . import drive_audit as protocol
+    else:
+        protocol = audit
+    evaluate(args.audit_dir, args.weights, args.jobs, protocol=protocol)

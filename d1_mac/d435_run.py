@@ -282,13 +282,55 @@ def balance_approaches(specs):
     return cases
 
 
+def drive_approaches(specs):
+    """Play the exact #5180 slowdown first and one representative low-speed pair."""
+    low, mid = balance_approaches(specs)
+    prior = Path(__file__).parent/'results/balance/slowdown.json'
+    if specs['mid'] != json.loads(prior.read_text())['mid']:
+        raise ValueError('Expected the original #5180 approach')
+    return [mid,low]
+
+
+class DriveImpulses(BalanceImpulses):
+    """Synchronize pre-edge rear support and front braking with the 180 ms window."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.rear2_samples = {}
+        self.front3_samples = {}
+
+    def pre_contact(self, p, i, step, j):
+        before = self.upward[step][j]
+        super().pre_contact(p, i, step, j)
+        ms = 2*self.count
+        if step is self.stairs[1] and j >= 2:
+            delta = self.upward[step][j]-before
+            self.rear2_samples[ms] = self.rear2_samples.get(ms,0.) + delta
+        elif step is self.stairs[2] and j < 2:
+            # Same signed world-x convention as advance_diagnose.FrontAudit.
+            contact = p.d.contact[i]
+            sign = 1. if contact.geom2 == p.w[j] else -1.
+            delta = .002 * sign * float(contact.frame[::3] @ self.force[:3])
+            self.front3_samples[ms] = self.front3_samples.get(ms,0.) + delta
+
+    def metrics(self, p, term):
+        row = super().metrics(p, term)
+        np.testing.assert_allclose(sum(self.rear2_samples.values()),
+                                   self.detail[1]['rear_upward_impulse_ns'], rtol=0., atol=1.e-9)
+        row['drive_impulses'] = dict(rear2=list(self.rear2_samples.items()),
+                                     front3=list(self.front3_samples.items()))
+        row['front3_jx_ns'] = sum(self.front3_samples.values())
+        return row
+
+
 def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False,
-         ablation=None, split=None, smooth=None, advance=False, balance=None):
-    manifest = balance or smooth or split
+         ablation=None, split=None, smooth=None, advance=False, balance=None, drive=None):
+    include_axles = bool(drive or balance)
+    manifest = drive or balance or smooth or split
     paired = bool(manifest or advance)
     comparison = 'advance' if advance else 'smooth' if smooth else 'split'
-    if balance:
-        comparison = 'balance'
+    if include_axles:
+        comparison = 'drive' if drive else 'balance'
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
@@ -301,7 +343,7 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
     audit_type = ReplayPaceAudit
     if paired:
         from .split_audit import BASELINE, SupportAudit
-        if smooth or advance or balance:
+        if smooth or advance or include_axles:
             from . import smooth_audit
 
         class SplitReplayAudit(ReplayPaceAudit, SupportAudit):
@@ -311,14 +353,17 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
         if advance:
             baseline, config = advance_approach()
         audit_type = SplitReplayAudit
-        if balance:
-            class BalanceReplayAudit(BalanceImpulses, SplitReplayAudit):
+        if include_axles:
+            observer = DriveImpulses if drive else BalanceImpulses
+
+            class AxleReplayAudit(observer, SplitReplayAudit):
                 pass
 
-            audit_type = BalanceReplayAudit
-            baseline = Path(__file__).parent/'results/advance/advance.npz'
+            audit_type = AxleReplayAudit
+            previous = 'balance' if drive else 'advance'
+            baseline = Path(__file__).parent/'results'/previous/(previous+'.npz')
             if digest(baseline) != json.loads((baseline.parent/'summary.json').read_text())['after_sha256']:
-                raise ValueError('Advance weights no longer match the published controller')
+                raise ValueError(f'{previous} weights no longer match the published controller')
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
     if ablation:
         config, arms = ablation_plan(ablation)
@@ -333,9 +378,9 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             spec = config['mid']
             cases = [('mid',spec['speed'],0.,spec['seed'],spec['x'])]
             trace[comparison] = stats[comparison] = config
-        elif balance:
+        elif include_axles:
             config = json.loads(manifest.read_text())
-            cases = balance_approaches(config)
+            cases = drive_approaches(config) if drive else balance_approaches(config)
             trace[comparison] = stats[comparison] = config
         elif manifest:
             config = json.loads(manifest.read_text())
@@ -382,23 +427,31 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
                 events[slot].update(complete=row['complete'],
                                     traverse_mps=row['traverse_mps'] if row['complete'] else None,
                                     rmse=row['traverse_rmse_mps'] if row['complete'] else None)
-            if smooth or advance or balance:
+            if smooth or advance or include_axles:
                 smooth_audit.annotate(row,detail)
                 events[slot].update(smooth_metrics(row))
-                if advance:
+                if advance or drive:
                     progress = rear_progress(world.model, frames, rear[slot])
                     row.update(progress)
                     events[slot].update(progress)
+                if advance or include_axles:
                     events[slot].update(advance_metrics(detail))
-                if balance:
+                if include_axles:
                     events[slot]['axle_impulses'] = row.pop('axle_impulses')
                     events[slot].update(balance_metrics(row))
-                    events[slot].update(advance_metrics(detail))
+                if drive:
+                    from .drive_audit import speed_metrics
+                    row.update(speed_metrics(row))
+                    events[slot].update(within_5pct=row['within_5pct'],
+                                        drive_impulses=row.pop('drive_impulses'),
+                                        front3_jx_ns=row['front3_jx_ns'])
             if clearance:
                 events[slot]['max_pitch_deg'] = row['max_pitch_deg']
                 events[slot]['min_command_air_ms'] = min(
                     r[axle+'_command_air_ms'] for r in detail for axle in ('front','rear'))
             for step, riser in enumerate(detail,1):
+                if drive:
+                    events[slot][f'rear{step}_precontact_ms'] = riser['rear_precontact_ms']
                 if not (pace or ((clearance or height) and step in (2,3))
                         or (fast and step==2) or (randomized and step==3)):
                     continue
@@ -453,11 +506,13 @@ if __name__=='__main__':
                             help='Reproduce historical stall #3353 against the frozen smooth policy')
     comparison.add_argument('--balance',type=Path,
                             help='Compare axle support, speed variation and pitch against advance')
+    comparison.add_argument('--drive',type=Path,
+                            help='Replay #5180 and a low-speed pair against balance')
     comparison.add_argument('--ablation',type=Path,
                             help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if any((a.randomized,a.fast,a.height,a.clearance,a.pace,a.split,a.smooth,a.advance,a.balance)) and (
+    if any((a.randomized,a.fast,a.height,a.clearance,a.pace,a.split,a.smooth,a.advance,a.balance,a.drive)) and (
             a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     if a.ablation and (a.mode!='demo' or a.weights is not None):
@@ -468,4 +523,4 @@ if __name__=='__main__':
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
              clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split,smooth=a.smooth,
-             advance=a.advance,balance=a.balance)
+             advance=a.advance,balance=a.balance,drive=a.drive)

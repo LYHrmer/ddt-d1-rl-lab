@@ -34,12 +34,13 @@ def pack_depth(path, samples, camera, binary):
 
 def validate_split(source):
     """Paired views share one clock, approach, and commanded speed trace."""
-    if "balance" in source:
-        from .d435_run import balance_approaches
-        specs = source["balance"]
-        balance_approaches(specs)
+    if "drive" in source or "balance" in source:
+        from .d435_run import balance_approaches, drive_approaches
+        key = "drive" if "drive" in source else "balance"
+        specs = source[key]
+        (drive_approaches if key=="drive" else balance_approaches)(specs)
         if set(source["scenes"]) != set(specs):
-            raise ValueError("Mismatched balance scenes")
+            raise ValueError(f"Mismatched {key} scenes")
     elif "advance" in source:
         from .d435_run import advance_approach
         specs = source["advance"]
@@ -63,7 +64,7 @@ def validate_split(source):
 
 def build(trace, destination):
     source = json.loads(Path(trace).read_text(encoding="utf-8"))
-    comparisons = ("split", "smooth", "advance", "balance")
+    comparisons = ("split", "smooth", "advance", "balance", "drive")
     if any(k in source for k in comparisons):
         validate_split(source)
     dt, camera = float(source["dt"]), source["camera"]
@@ -113,7 +114,7 @@ def build(trace, destination):
                 axle_x = wheel_xyz[:, 0].reshape(2, 2).mean(axis=1)
                 row = [q[0], q[1], *(sample[k] for k in ("v", "target", "front", "rear")),
                        *axle_x, *wheel_xyz.ravel(), q[2], *q[[4, 5, 6, 3]]]
-                if source.get("smooth") or source.get("advance") or source.get("balance"):
+                if any(source.get(k) for k in comparisons[1:]):
                     # Signed body pitch at the pose sample. Peak tilt is the separate 500 Hz audit.
                     rot = data.xmat[body.base_body]
                     row.append(np.rad2deg(np.arctan2(-rot[6], rot[0])))

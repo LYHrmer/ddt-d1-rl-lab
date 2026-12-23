@@ -42,13 +42,16 @@ class TraceAudit(FrontAudit):
         return dict(super().metrics(p, term), positions=self.positions)
 
 
-def collect(weights, mode):
-    spec = next(neighborhood())
+def collect(weights, mode, spec=None, reference=None):
+    if spec is None:
+        spec = next(neighborhood())
     _, seed, speed, x = spec
-    check = measure((weights, mode, 0, spec))
+    check = measure((weights, mode, 0, spec)) if reference is None else reference.copy()
+    if (check['mode'], check['seed'], check['speed'], check['x']) != (mode, seed, speed, x):
+        raise ValueError('The reference measurement used a different approach')
     row, steps, _ = run_episode(weights, seed, speed, x, audit_type=TraceAudit)
     records = row['positions']
-    # Compare against a separate run through the exact same #3353 diagnostic.
+    # Compare against a separate run of the full episode at this approach.
     start = steps[1]['rear_flex_ms'] + 20
     stop = start + 180
     dx = (records[stop//2]['base_x_m']-records[start//2]['base_x_m'])*1000.
@@ -64,19 +67,23 @@ def collect(weights, mode):
 
 def plot(out, weights):
     data = {mode: collect(path, mode) for mode, path in (('before', BASELINE), ('after', weights))}
+    plot_records(out, data, 3353, 4000, 4600, 100, MODES)
+
+
+def plot_records(out, data, case, lo, hi, tick_ms, modes):
+    """Write matched raw samples and a synchronized three-panel comparison."""
     speed = data['before'][0]['speed']
-    lo, hi = 4000, 4600
     rows, series = [], {}
     for mode, (check, records) in data.items():
         clip = [r for r in records if lo <= r['time_ms'] <= hi]
         if len(clip) != (hi-lo)//2+1:
-            raise ValueError('Missing 500 Hz measurements for #3353')
+            raise ValueError(f'Missing 500 Hz measurements for #{case}')
         for r in clip:
-            rows.append(dict(case=3353, mode=mode, speed=speed, **r,
+            rows.append(dict(case=case, mode=mode, speed=speed, **r,
                              in_dx180=int(check['start_ms'] <= r['time_ms'] < check['stop_ms'])))
         series[mode] = {k: np.array([r[k] for r in clip]) for k in clip[0]}
     out.mkdir(exist_ok=True, parents=True)
-    write_csv(out/'trace3353.csv', rows)
+    write_csv(out/f'trace{case}.csv', rows)
 
     font = next(k for k in FONT if k in {f.name for f in mpl.font_manager.fontManager.ttflist})
     fig = plt.figure(figsize=(W/100, H/100), dpi=150, facecolor='white')
@@ -92,11 +99,11 @@ def plot(out, weights):
     def rule(x1, y1, x2, y2, color=GRID, width=1.):
         page.plot([x1, x2], [y1, y2], color=color, lw=width)
 
-    text(44, 45, 'D1   /   #3353', 29, INK, True)
+    text(44, 45, f'D1   /   #{case}', 29, INK, True)
     rule(273, 26, 273, 64, '#adc0ca')
     text(304, 45, '后轮越第二级时，前轮正在爬第三级', 30, INK, True)
     text(44, 91, f'指令 {speed:.5f} m/s    ·    起距 {2.-data["before"][0]["x"]:.5f} m    ·    四级 5 cm 台阶    ·    MuJoCo 仿真，间隔 2 ms', 18, DIM)
-    for i, (_, label, color) in enumerate(MODES):
+    for i, (_, label, color) in enumerate(modes):
         x = 1050 + 188*i
         rule(x, 54, x+34, 54, color, 3.)
         text(x+49, 54, label, 20, color, True)
@@ -110,7 +117,7 @@ def plot(out, weights):
         ax.spines[['top', 'right', 'left']].set_visible(False)
         ax.spines['bottom'].set_color('#a4b9c5')
         ax.set_xlim(lo/1000., hi/1000.)
-        ax.set_xticks(np.arange(lo, hi+1, 100)/1000.)
+        ax.set_xticks(np.arange(lo, hi+1, tick_ms)/1000.)
         ax.tick_params(length=0, pad=6, labelsize=11, colors=DIM)
         ax.set_axisbelow(True)
         ax.grid(lw=.8, color=GRID)
@@ -121,7 +128,7 @@ def plot(out, weights):
             text(960, y, '虚线为指令速度', 16, DIM, align='right')
         if key == 'rear2_min_x_mm':
             text(960, y, '零线为第二级台沿', 16, DIM, align='right')
-        for i, (mode, label, color) in enumerate(MODES):
+        for i, (mode, label, color) in enumerate(modes):
             check = data[mode][0]
             t, val = series[mode]['time_ms']/1000., series[mode][key]
             ax.plot(t, val, lw=2.45, color=color)
@@ -158,7 +165,7 @@ def plot(out, weights):
     text(532, 906, '仿真时间  (s)', 17, DIM, align='center')
     rule(44, 932, W-44, 932)
     text(44, 962, '三幅图共用同一仿真时钟。收腿指令经过 20 ms 执行延迟后生效。过沿时刻按逐轮评测中净空较小一侧的首次过沿记录。', 16, DIM)
-    fig.savefig(out/'trace3353.png', dpi=150)
+    fig.savefig(out/f'trace{case}.png', dpi=150)
     plt.close(fig)
 
 

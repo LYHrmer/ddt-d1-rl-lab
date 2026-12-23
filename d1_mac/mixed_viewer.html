@@ -281,6 +281,8 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 .axle-summary i:after{content:"";display:block;width:var(--amount);height:100%;background:var(--teal);border-radius:3px}
 #compare-wheels .axle-summary i:after{background:var(--amber)}
 @media(max-width:500px){.axle-summary{grid-template-columns:repeat(2,1fr)}}
+.drive-mid .axle-summary,.drive-low .motion{display:none}
+.drive-mid .trial-summary span:nth-child(3){display:none}
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
@@ -361,7 +363,9 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized,fast,pace,ablation,advance,balance}=meta;
+const {dt,camera:C,timing,randomized,fast,pace,ablation,advance,drive}=meta;
+const balance=drive||meta.balance;
+const motionMode=advance||drive;
 const smooth=balance||advance||meta.smooth;
 const split=smooth||meta.split;
 const wholeRun=ablation||split;
@@ -491,6 +495,13 @@ async function main(){
      clip.speed=clip.rows.map((r,i)=>[i*dt,r[2]]);
      if(advance)clip.progress=clip.rows.map((r,i)=>[i*dt,r[0]-clip.rows[0][0]]);
      else if(smooth)clip.pitch=clip.rows.map((r,i)=>[i*dt,r[25]]);
+     if(drive){
+       clip.force={};
+       for(const [slot,series] of Object.entries(clip.event.drive_impulses)){
+         let total=0;
+         clip.force[slot]=[[0,0],...series.map(([ms,v])=>[ms/1000,total+=v]),[(clip.rows.length-1)*dt,total]];
+       }
+     }
      if(balance){
        clip.support={};
        for(const axle of ['front','rear']){
@@ -564,11 +575,12 @@ async function main(){
            };
          }else if(split){
            document.body.classList.add('split','paired');
-           if(advance)document.body.classList.add('advance');
-           document.title=document.querySelector('h1').textContent=balance?'本末科技 D1 · 前后轮支撑与机身姿态':advance?'本末科技 D1 · 第二级卡阶复盘':smooth?'本末科技 D1 · 姿态与后轮净空':'本末科技 D1 · 轮速与抬腿解耦';
+           if(motionMode)document.body.classList.add('advance');
+           if(drive)$('mid').parentNode.insertBefore($('mid'),$('low'));
+           document.title=document.querySelector('h1').textContent=drive?'本末科技 D1 · 第二级推进与车速':balance?'本末科技 D1 · 前后轮支撑与机身姿态':advance?'本末科技 D1 · 第二级卡阶复盘':smooth?'本末科技 D1 · 姿态与后轮净空':'本末科技 D1 · 轮速与抬腿解耦';
            for(const c of courses)$(c).textContent=(advance?'中速复盘':c==='low'?'低速':c==='mid'?'中速':'高速')+' #'+split[c].case;
            $('auto').textContent=smooth?'本轮策略':'解耦策略';
-           $('wheels').textContent=balance?'上轮推进策略':advance?'上轮平滑策略':smooth?'上轮解耦策略':'上轮正式策略';
+           $('wheels').textContent=drive?'上轮均衡策略':balance?'上轮推进策略':advance?'上轮平滑策略':smooth?'上轮解耦策略':'上轮正式策略';
            if(smooth)$('impactPlot').setAttribute('aria-label',advance?'两版机身前进距离，点击定位':'两版机身俯仰角，点击定位');
            $('auto').title='查看本轮策略的 D435 深度、抬腿指令和轮迹';
            $('wheels').title='查看上一轮正式策略的 D435 深度、抬腿指令和轮迹';
@@ -598,6 +610,7 @@ async function main(){
            ' 本页对比同一起距、速度指令和台阶下的一组仿真。'+
            (ablation.train_seed==null?'':'训练种子 '+ablation.train_seed+'，仿真种子 '+ablation.seed+'。')+
            '整段均速与速度均方根误差按首级前 25 cm 至末级后 25 cm 的 1.40 m 计算。冲量差按完整策略减去所选对照。切换消融项时保持仿真时间。未完成时整段指标不计，曲线保留已记录的过程。':
+           drive?' 左侧本轮，右侧上轮。中速画面显示第三级前轮水平净冲量和第二级后轮向上冲量，均在各轮过沿前按 2 ms 累计，负水平值表示制动。收腿指令生效后 180 ms 内的前进量分别取机身和两个后轮轮心均值。车速图色带对应选中策略的该时段。低速画面显示前后轮四级过沿前累计向上冲量。整段均速取首级前 25 cm 到末级后 25 cm 的 1.40 m 测速段，±5% 为更严格的精度指标，原判据为 ±10%。':
            balance?' 双画面共用仿真时钟。低速画面显示两轴各自累计的过沿前向上冲量，每 2 ms 积分一次，包含碰撞与摩擦的向上分量。下方短条按两版中最大的单轴冲量统一缩放，轴间差为前后轴合计值之差的绝对值。中速画面显示实时俯仰，负角表示抬头。最大俯仰取全程 500 Hz 绝对峰值。速度标准差和峰谷差在首级前 25 cm 到末级后 25 cm 的 1.40 m 区间计算。':
            advance?' 同一仿真时钟，左侧为本轮，右侧为上轮。180 ms 位移从各自第二级后腿收腿指令生效起计算，分别取机身与两后轮轮心平均前进量。进度按四轮主动过沿且承重累计。未完成的 1.40 m 测速段不计均速及波动。后轮未过沿时，向上冲量只列该级实际触阶后到仿真结束的累计值。':
            smooth?' 双画面共用仿真时钟。车速与俯仰曲线每 20 ms 采样，俯仰负值表示车头抬起，全程最大俯仰取 500 Hz 实测绝对值。速度波动是首级前 25 cm 到末级后 25 cm 之间的时间加权速度标准差。均速容差为指令的 ±10%。后轮向上冲量按该级两轮各自过沿前的每个接触点累计向上的力，含摩擦。':
@@ -669,7 +682,7 @@ async function main(){
            labels[1].textContent='后轮过沿净空';
            labels[2].textContent=balance?'本级后轮向上冲量':'后轮向上冲量';
          }
-         if(advance){
+         if(motionMode){
            const motion=document.createElement('div');
            motion.className='motion';motion.id='motion-'+key;
            motion.innerHTML='<button>二级推进慢放</button><small></small>'+
@@ -680,7 +693,10 @@ async function main(){
              focusStep=2;
              $('rate').value='.125';
              show(ms/1000-.12,key,'close');
-             clipEnd=ms/1000+.53;toggle();
+             clipEnd=ms/1000+.53;
+             if(drive)clipEnd=Math.max(clipEnd,...keys.map(k=>
+               (meta.scenes[course].clips[k].event.rear2_edge_ms??ms)/1000+.12));
+             toggle();
            };
            row.appendChild(motion);
          }
@@ -696,7 +712,7 @@ async function main(){
        if(detailed){
          const result=document.createElement('div');
          result.id='result-'+key;result.className='third-summary';
-         const aux=advance?'有效离地 <b></b> ms':smooth?'后轮法向冲量 <b></b> N·s':pace?'前轮过沿前冲量 <b></b> N·s':'有效离地 <b></b> ms';
+         const aux=drive?'触沿受力 <b></b> ms':advance?'有效离地 <b></b> ms':smooth?'后轮法向冲量 <b></b> N·s':pace?'前轮过沿前冲量 <b></b> N·s':'有效离地 <b></b> ms';
          result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>'+aux+'</span><button></button>';
          result.querySelector('button').onclick=()=>{
            const instant=jumpTime();
@@ -907,8 +923,12 @@ async function main(){
  }
  function pacePlot(field,title){
    const [c,w,h]=canvas(field+'Plot'),speed=field==='speed';
-   const trajectory=smooth&&!speed;
-   const series=keys.map(k=>meta.scenes[course].clips[k][trajectory?(advance?'progress':'pitch'):field]);
+   const force=drive&&course==='mid'&&!speed;
+   const trajectory=smooth&&!speed&&!force;
+   const series=keys.map(k=>{
+     const clip=meta.scenes[course].clips[k];
+     return force?clip.force.rear2:clip[trajectory?(advance?'progress':'pitch'):field];
+   });
    const target=Math.max(...activeClip().rows.map(r=>r[3]));
    const span=Math.max(...series.map(s=>s.at(-1)[0]));
    const levels=series.flatMap(s=>s.map(v=>v[1]));
@@ -926,6 +946,11 @@ async function main(){
      const t=i*span/n;c.fillText(t.toFixed(1)+' s',x(t),h-4);
    }
    if(speed){
+     if(drive&&course==='mid'&&activeClip().event.rear2_flex_ms!=null){
+       const start=(activeClip().event.rear2_flex_ms+20)/1000;
+       c.fillStyle=colors[keys.indexOf(active)]+'29';
+       c.fillRect(x(start),22,x(start+.18)-x(start),h-43);
+     }
      c.setLineDash([3,3]);c.beginPath();
      activeClip().rows.forEach((r,i)=>c.lineTo(x(i*dt),y(r[3])));
      c.strokeStyle='#546d7b';c.stroke();c.setLineDash([]);
@@ -953,7 +978,7 @@ async function main(){
    c.font='11px system-ui';c.textAlign='right';c.fillStyle='#526975';
    if(pace){
      pacePlot('speed','机身前进速度 · m/s');
-     pacePlot('impact',advance?'机身前进 · m':smooth?'机身俯仰 · °':'四轮过沿前累计冲量 · N·s');
+     pacePlot('impact',drive&&course==='mid'?'二级后轮向上冲量 · N·s':advance?'机身前进 · m':smooth?'机身俯仰 · °':'四轮过沿前累计冲量 · N·s');
      const ev=activeClip().event,touch=ev[rearKey()+'_ms'],end=eventTime(ev);
      if(touch!=null && end!=null && touch<end){
        c.save();c.fillStyle='#f6a25242';c.fillRect(x(touch/1000),0,x(end/1000)-x(touch/1000),h-20);c.restore();
@@ -1094,7 +1119,11 @@ async function main(){
    if(paired){
      const lane=$('lane-'+id),[velocity,target,total,passed]=lane.querySelectorAll('strong');
      velocity.textContent=fmt(v);
-     if(balance&&course==='low'){
+     if(drive&&course==='mid'){
+       const accumulated=k=>clip.force[k].findLast(([t])=>t<=time+1.e-9)[1].toFixed(2);
+       target.textContent=accumulated('front3');
+       total.textContent=accumulated('rear2');
+     }else if(balance&&course==='low'){
        const cumulative=axle=>clip.support[axle].findLast(([ms])=>ms<=time*1000+1.e-6)[1].toFixed(2);
        target.textContent=cumulative('front');
        total.textContent=cumulative('rear');
@@ -1131,6 +1160,11 @@ async function main(){
  function chooseClip(id,stage=course){
    if(!keys.includes(id)||!courses.includes(stage))throw Error('Unknown clip');
    course=stage;active=id;time=Math.min(time,duration());$('seek').max=duration();
+   if(drive){
+     document.body.classList.toggle('drive-low',stage==='low');
+     document.body.classList.toggle('drive-mid',stage==='mid');
+     $('impactPlot').setAttribute('aria-label',stage==='mid'?'第二级后轮累计向上冲量，点击定位':'两版机身俯仰角，点击定位');
+   }
    for(const key of keys)$(key).setAttribute('aria-pressed',key===id);
    for(const c of courses){
      $(c).setAttribute('aria-pressed',course===c);
@@ -1161,8 +1195,8 @@ async function main(){
        legend.appendChild(summary);
        if(balance){
          const labels=$('lane-'+key).querySelectorAll('.run-state small');
-         labels[1].textContent=course==='low'?'前轮累计 N·s':'指令 m/s';
-         labels[2].textContent=course==='low'?'后轮累计 N·s':'俯仰角 °';
+         labels[1].textContent=course==='low'?'前轮累计 N·s':drive?'三级前轮水平 N·s':'指令 m/s';
+         labels[2].textContent=course==='low'?'后轮累计 N·s':drive?'二级后轮向上 N·s':'俯仰角 °';
          const bars=$('axles-'+key),scale=Math.max(1,...keys.map(k=>meta.scenes[course].clips[k].event.axle_peak_ns??0));
          const values=[ev.front_upward_impulse_ns,ev.rear_upward_impulse_ns,ev.axle_gap_ns,ev.speed_span_mps];
          bars.querySelectorAll('b').forEach((b,i)=>b.textContent=values[i]?.toFixed(i===3?3:2)??'—');
@@ -1182,6 +1216,10 @@ async function main(){
              relative.className=bias==null?'':ratio>1.10||ratio<.90?'r':'f';
              relative.textContent=bias==null?'均速缺测':(ratio>1.10?'超速':ratio<.90?'欠速':'均速达标')+
                ' '+(bias>0?'+':'')+(100*bias).toFixed(1)+'%';
+             if(drive&&bias!=null){
+               const precision=ev.within_5pct?'±5% 内':ratio<.90?'欠速':ratio>1.10?'超速':'±10% 内';
+               relative.textContent='均速 '+(bias>0?'+':'')+(100*bias).toFixed(2)+'% · '+precision;
+             }
            }
            rmse.textContent=(smooth?ev.speed_std_mps:ev.rmse)?.toFixed(3)??'—';
            total.textContent=smooth?ev.max_pitch_deg.toFixed(2):ev.complete?clip.impact.at(-1)[1].toFixed(2):'未完成';
@@ -1190,7 +1228,7 @@ async function main(){
          speed.parentElement.title=ev.traverse_s==null?'缺少完整记录':'从首级前 25 cm 到末级后 25 cm 用时 '+ev.traverse_s.toFixed(3)+' s';
          margin.textContent=signedValue(rear(smooth?'edge_mm':'margin_mm'));
          impulse.textContent=ms==null?'—':rear(smooth?'upward_impulse_ns':'impulse_ns')?.toFixed(2)??'—';
-         if(advance){
+         if(motionMode){
            const motion=$('motion-'+key),[body,wheel]=motion.querySelectorAll('b');
            const begin=ev.rear2_flex_ms==null?null:ev.rear2_flex_ms+20;
            motion.querySelector('button').disabled=begin==null;
@@ -1221,12 +1259,12 @@ async function main(){
          status.textContent='第'+stepName()+(passed?'主动达标':'未达标');
          status.className=passed?'f':'r';
          peak.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+'_pre_mm'].toFixed(1);
-         if(advance){
+         if(motionMode){
            const cleared=passed&&ev['step'+focusStep+'_passed'];
            const lifted=ev[rearKey()+'_active'];
            status.textContent='第'+stepName()+(cleared?'主动通过':lifted&&ms==null?'已抬腿 · 未过沿':ms==null?'未过沿':'未达标');
            status.className=cleared?'f':'r';
-           aux.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+'_command_air_ms']??'—';
+           aux.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+(drive?'_precontact_ms':'_command_air_ms')]??'—';
          }
          else if(smooth)aux.textContent=ev[rearKey()+'_edge_ms']==null?'—':ev[rearKey()+'_impulse_ns'].toFixed(2);
          else if(pace)aux.textContent=wholeRun&&ev['front'+focusStep+'_edge_ms']==null?'—':
@@ -1271,7 +1309,10 @@ async function main(){
      const events=keys.map(key=>meta.scenes[course].clips[key].event);
      const values=events.map(ev=>ev[rearKey()+(pace?'_impulse_ns':clearance?'_edge_mm':'_pre_mm')]);
      const diff=values[0]-values[1];
-     if(balance){
+     if(drive&&course==='mid'){
+       const values=events.map(e=>e.rear2_wheel_dx180_mm?.toFixed(1)??'—');
+       $('peakChange').textContent='二级收腿后 180 ms 后轮前进　　本轮 '+values[0]+' mm　上轮 '+values[1]+' mm';
+     }else if(balance){
        const delta=(field,digits)=>{
          if(events.some(e=>e[field]==null))return '—';
          const diff=events[0][field]-events[1][field];
@@ -1303,7 +1344,7 @@ async function main(){
    show(ms==null?time:ms/1000,active,'rearView');
  };
  for(const c of courses)$(c).onclick=()=>{
-   stop();time=0;chooseClip(active,c);choosePose('iso');draw();toggle();
+   stop();time=0;if(drive)focusStep=2;chooseClip(active,c);choosePose('iso');draw();toggle();
  };
  $('rays').onclick=()=>{enabled=!enabled;$('rays').setAttribute('aria-pressed',enabled);draw()};
  for(const key of keys)$(key).onclick=()=>{
@@ -1366,7 +1407,7 @@ async function main(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    renderer.setSize(w,h,false);draw();
  }
- chooseClip('auto',advance?'mid':split?'low':height?'typical':fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
+ chooseClip('auto',motionMode?'mid':split?'low':height?'typical':fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
  $('hint').hidden=true;
  window.d1={show,get course(){return course},get duration(){return duration()},get time(){return time},get clip(){return active}};
  toggle();
