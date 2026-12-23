@@ -68,12 +68,12 @@ class ScheduledSensors(Sensors):
         return super().depth(p,save)
 
 
-def begin(meta,audit_type):
+def begin(meta,audit_type,*,template=None):
     noise = meta['noise_seed']
     scenario = meta['scenario']
     world = _standard() if scenario in ('clean','sensor') else build_world(scenario,noise)
     sensor = Perturb(scenario,meta.get('sensor_seed',noise))
-    driver = Recorder(deepcopy(_template(meta['seed'])),'auto')
+    driver = Recorder(deepcopy((template or _template)(meta['seed'])),'auto')
     speed = meta['speed']
     brake = START+round(5./speed/DT)
     run = Episode(world,driver,speed,brake,meta['start'],fast_audit(audit_type),sensor,

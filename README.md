@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 不规则台阶难例训练与承重切换](d1_mac/HARD.md) · 双击 `run_hard.command` 回放 #6570。查看[双车 3D 动图](d1_mac/results/hard/D1-Hard.gif)和[推进与承重曲线](d1_mac/results/hard/trace/trace6570.png)。
+
 > [Mac 训练提速与四级台阶复测](d1_mac/EFFICIENT.md) · 运行 `./run_efficient.command train 8` 继续训练轮速反馈，查看[耗时与效果对比](d1_mac/results/efficient/efficient.png)。
 
 > [D1 第三级承重切换与车速跟踪](d1_mac/CONFIDENCE.md) · 双击 `run_confidence.command` 回放 #6350。查看[双车 3D 动图](d1_mac/results/confidence/D1-Confidence.gif)、[第三次后轮抬腿时的承重](d1_mac/results/confidence/trace/trace6350.png)、[480 组独立测试](d1_mac/results/confidence/holdout/confidence.png)和[1,014 组回归对比](d1_mac/results/confidence/audit/confidence.png)。

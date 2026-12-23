@@ -86,6 +86,10 @@ class ConfidenceLift(TransferLift):
         self.defer_speed = False
         self.pending_speed = None
         self.decisions = []
+        self.handover = None
+        if 'handover' in data:
+            from .hard_policy import Handover
+            self.handover = Handover(data['handover'],str(data['handover_version']))
 
     def set_confidence(self,w):
         validate(w)
@@ -105,10 +109,16 @@ class ConfidenceLift(TransferLift):
             compression = min(1.,max(0.,(obs[2]-1.)*.30/.008))
             delta *= 1.-self.continuation*compression
         new = np.clip(trigger+.021*delta[:2],.08,.24)
+        adjusted = gain*(1.+.075*delta[2:])
+        if self.handover is not None:
+            new,adjusted = self.handover.plan(self.terrain,self.visible,d,obs,new,adjusted)
+            delta[2:] = (adjusted/gain-1.)/.075
         self.decisions.append((self.terrain.last_tick,*quality,*(new-trigger),*delta[2:]))
-        return new,gain*(1.+.075*delta[2:])
+        return new,adjusted
 
     def step(self,body,wheel,edges):
+        if self.handover is not None:
+            self.visible = edges
         action = super().step(body,wheel,edges)
         cmd = float(body[0])
         if cmd<=0. or not edges:
@@ -124,6 +134,8 @@ class ConfidenceLift(TransferLift):
                 self.pending_speed = cmd,gate
             else:
                 self.apply_speed(action,cmd,gate)
+        if self.handover is not None:
+            self.handover.drive(self.terrain,cmd,self.inertial,action)
         return action
 
     def apply_speed(self,action,cmd,gate):
