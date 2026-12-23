@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from .advance_audit import cases
-from .advance_diagnose import measure
+from .advance_diagnose import fixed_speed, measure
 from .advance_policy import BASELINE, initial
 from .advance_select import calibration, development, ranked, summarize
 from .smooth_diagnose import neighborhood
@@ -19,6 +19,10 @@ class AdvanceSelectionTests(unittest.TestCase):
         self.assertFalse(a & b)
         fresh = {(p,v,x) for _,(_,v,_,p,x) in cases()}
         local = {(p,v,x) for _,p,v,x in neighborhood()}
+        fixed = {(p,v,x) for _,p,v,x in fixed_speed()}
+        self.assertEqual(len(fixed),51)
+        self.assertEqual({v for p,v,x in fixed},{.59})
+        self.assertFalse(fixed & (a|b|fresh|local))
         self.assertFalse((a|b|local) & fresh)
         self.assertFalse((a|b) & local)
 

@@ -42,8 +42,16 @@ def measure(task):
                 rear2_free=steps[1]['rear_free'],rear2_accumulated_ns=steps[1]['rear_upward_impulse_ns'])
 
 
-def diagnose(destination,weights,jobs):
-    tasks = [(p,m,i,s) for i,s in enumerate(neighborhood())
+def fixed_speed():
+    """Unrounded 0.590 m/s at 17 known distances for each of the three P1 actors."""
+    for seed in (41,42,43):
+        for i in range(17):
+            yield 'mid',seed,.590,.35-.70*i/16
+
+
+def diagnose(destination,weights,jobs,exact=False):
+    suite = fixed_speed() if exact else neighborhood()
+    tasks = [(p,m,i,s) for i,s in enumerate(suite)
              for p,m in ((BASELINE,'before'),(weights,'after'))]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         rows = list(pool.map(measure,tasks))
@@ -52,7 +60,7 @@ def diagnose(destination,weights,jobs):
     for mode in ('before','after'):
         group = [r for r in rows if r['mode']==mode]
         print(mode,len(group),sum(r['active'] for r in group),sum(r['hit'] for r in group),
-              'case 3353',group[0],flush=True)
+              'first trial' if exact else 'case 3353',group[0],flush=True)
 
 
 if __name__=='__main__':
@@ -60,5 +68,6 @@ if __name__=='__main__':
     parser.add_argument('destination',type=Path)
     parser.add_argument('--weights',type=Path,required=True)
     parser.add_argument('--jobs',type=int,default=8)
+    parser.add_argument('--exact',action='store_true',help='Use an independent fixed 0.590 m/s grid')
     args = parser.parse_args()
-    diagnose(args.destination,args.weights,args.jobs)
+    diagnose(args.destination,args.weights,args.jobs,args.exact)
