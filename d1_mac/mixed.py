@@ -45,51 +45,71 @@ class Driver:
         return wheel,delta,edges
 
 
+class Episode:
+    """A simulation can pause after observing a tick and resume before actuation."""
+    def __init__(self,world,driver,speed,brake,start,audit_type,perturb,*,sensor_type=Sensors):
+        p = self.p = Plant(world.model)
+        p.reset(start)
+        audit = audit_type(p,world.edges,brake)
+        if hasattr(audit, "command"):
+            audit.command = speed
+        controller = getattr(driver,'driver',driver)
+        self.sensor = sensor_type(audit,world.d435,elevation=getattr(controller,'uses_grid',False))
+        self.driver,self.speed,self.start,self.brake = driver,speed,start,brake
+        self.perturb = perturb
+        self.max_seen = self.pulses = 0
+        self.first = self.first_action = None
+        self.lifting = self.term = False
+
+    def observe(self,trace_depth=False):
+        p,i = self.p,self.p.tick
+        cmd = self.speed if START<=i<self.brake else 0.
+        packet,points = self.sensor.depth(p,trace_depth)
+        body,gravity = p.base_obs(cmd),-p.d.xmat[p.b].reshape(3,3)[2]
+        if self.perturb is not None:
+            body,gravity,packet = self.perturb(i,body,gravity,packet)
+        wheel,delta,edges = self.driver.step(i,body,self.sensor.speed,gravity,
+                                             packet,p.base_action(cmd,0.))
+        if edges and self.first is None:
+            self.first = i*20
+        self.max_seen = max(self.max_seen,len(edges))
+        return wheel,delta,edges,cmd,packet,points
+
+    def advance(self,wheel,delta):
+        active = bool(np.any(delta))
+        if active and not self.lifting:
+            self.pulses += 1
+            if self.first_action is None:
+                self.first_action = self.p.tick*20
+        self.lifting = active
+        self.term = self.p.advance(wheel,delta,self.sensor)
+
+    def results(self):
+        audit = self.sensor.audit
+        row = dict(mode=self.driver.mode,speed=self.speed,start=self.start,first_fix_ms=self.first,
+                   first_action_ms=self.first_action,most_edges=self.max_seen,bursts=self.pulses,
+                   **audit.metrics(self.p,self.term))
+        return row,audit.detail
+
+
 def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None, audit_type=MixedAudit,
             perturb=None, trace_depth=True):
-    p = Plant(world.model)
-    p.reset(start)
-    audit = audit_type(p,world.edges,brake)
-    if hasattr(audit, "command"):
-        audit.command = speed
-    controller = getattr(driver,'driver',driver)
-    sensor = Sensors(audit,world.d435,elevation=getattr(controller,'uses_grid',False))
+    run = Episode(world,driver,speed,brake,start,audit_type,perturb)
     frames = []
-    max_seen = pulses = 0
-    first = first_action = None
-    lifting = False
-    for i in range(brake+60):
-        cmd = speed if START<=i<brake else 0.
-        packet,points = sensor.depth(p,trace and trace_depth)
-        body,gravity = p.base_obs(cmd),-p.d.xmat[p.b].reshape(3,3)[2]
-        if perturb is not None:
-            body,gravity,packet = perturb(i,body,gravity,packet)
-        wheel,delta,edges = driver.step(i,body,sensor.speed,gravity,
-                                        packet,p.base_action(cmd,0.))
+    for _ in range(brake+60):
+        wheel,delta,edges,cmd,packet,points = run.observe(trace and trace_depth)
         if observe_plan is not None:
-            observe_plan(float(p.d.qpos[0]))
-        if edges and first is None:
-            first = i*20
-        max_seen = max(max_seen,len(edges))
-        active = bool(np.any(delta))
-        if active and not lifting:
-            pulses += 1
-            if first_action is None:
-                first_action = i*20
-        lifting = active
+            observe_plan(float(run.p.d.qpos[0]))
         if trace:
-            frames.append(sample(p,world,cmd,delta,edges,points))
+            frames.append(sample(run.p,world,cmd,delta,edges,points))
             if trace_depth and world.d435 and packet is not None:
                 frames[-1]['z_mm'] = np.rint(packet*1000).astype(int).tolist()
-        term = p.advance(wheel,delta,sensor)
-        if term:
+        run.advance(wheel,delta)
+        if run.term:
             break
     if trace:
-        frames.append(sample(p,world,0.,np.zeros(6),edges,None))
-    row = dict(mode=driver.mode,speed=speed,start=start,first_fix_ms=first,
-               first_action_ms=first_action,most_edges=max_seen,bursts=pulses,
-               **audit.metrics(p,term))
-    return row,audit.detail,frames
+        frames.append(sample(run.p,world,0.,np.zeros(6),edges,None))
+    return *run.results(),frames
 
 
 def demo(out,stalled=False):

@@ -105,6 +105,11 @@ def measure(task):
     row, steps, _ = run_episode(weights, meta['seed'], meta['speed'], meta['start'],
                                 audit_type=previous.StairAudit, scenario=meta['scenario'],
                                 noise_seed=meta['noise_seed'], sensor_seed=meta.get('sensor_seed'))
+    return records(mode,meta,row,steps)
+
+
+def records(mode,meta,row,steps):
+    """Shared score extraction for reference and batched rollouts."""
     validate_geometry(meta, steps)
     if row['traverse_s'] is not None and not math.isclose(
             row['traverse_s']*row['traverse_mps'], meta['window_m'], abs_tol=1.e-10):

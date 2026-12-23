@@ -83,6 +83,8 @@ class ConfidenceLift(TransferLift):
         if not 0.<=self.continuation<=1.:
             raise ValueError('Invalid continuation damping')
         self.integral = 0.
+        self.defer_speed = False
+        self.pending_speed = None
         self.decisions = []
 
     def set_confidence(self,w):
@@ -118,9 +120,16 @@ class ConfidenceLift(TransferLift):
         far = edges[-1][0]
         gate = max(0.,min(1.,(.21-far)/.12,(far+.28)/.09))
         if gate:
-            lo = max(0.,min(1.,(.6-cmd)/.055))
-            hi = max(0.,min(1.,(cmd-.68)/.07))
-            k = np.array([lo,1.-lo-hi,hi]) @ self.velocity
-            u = k @ [1.,self.integral*25.,np.clip(4.*(cmd-self.inertial),-1.,1.)]
-            action[2::3] = np.clip(action[2::3]+gate*np.clip(u,-1.6,1.6),-5.,5.)
+            if self.defer_speed:
+                self.pending_speed = cmd,gate
+            else:
+                self.apply_speed(action,cmd,gate)
         return action
+
+    def apply_speed(self,action,cmd,gate):
+        """Only these nine coefficients may vary after the shared approach."""
+        lo = max(0.,min(1.,(.6-cmd)/.055))
+        hi = max(0.,min(1.,(cmd-.68)/.07))
+        k = np.array([lo,1.-lo-hi,hi]) @ self.velocity
+        u = k @ [1.,self.integral*25.,np.clip(4.*(cmd-self.inertial),-1.,1.)]
+        action[2::3] = np.clip(action[2::3]+gate*np.clip(u,-1.6,1.6),-5.,5.)
