@@ -1,0 +1,72 @@
+"""Build the standalone Pages client without republishing the D1 mesh or XML."""
+import argparse
+import base64
+import hashlib
+import importlib.metadata
+from io import BytesIO
+import json
+from pathlib import Path
+import shutil
+import tarfile
+from urllib.request import urlopen
+import numpy as np
+
+from .drive_ui import page
+from .drive_server import WEIGHTS, COURSES, world_for
+
+
+HERE = Path(__file__).parent
+VERSION = '3.12.0'
+URL = f'https://registry.npmjs.org/@mujoco/mujoco/-/mujoco-{VERSION}.tgz'
+CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSocWRP9UmdV/I5+cZA=='
+
+
+def build(out,archive=None):
+    out.mkdir(exist_ok=True,parents=True)
+    (out/'index.html').write_bytes(page(wasm=True))
+    (out/'.nojekyll').touch()
+    for f in ('drive_wasm.js','drive_adapter.js','drive_policy.js'):
+        shutil.copyfile(HERE/f,out/f)
+    data = {}
+    for archive_file in (WEIGHTS,HERE/'results/p1-42.npz'):
+        with np.load(archive_file,allow_pickle=False) as src:
+            data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
+    data['courses'] = [dict(id=k,name=v,profile=world_for(k).profile,
+                            width=2.6 if k.startswith('slope') else 3.3)
+                       for k,v in COURSES.items()]
+    (out/'controller.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
+    runtime = out/'mujoco'
+    runtime.mkdir(exist_ok=True)
+    cache = HERE.parent/'.mac-cache'/f'mujoco-{VERSION}.tgz'
+    expected = base64.b64decode(CHECK)
+    if archive is not None:
+        raw = archive.read_bytes()
+    else:
+        raw = cache.read_bytes() if cache.is_file() else b''
+        if hashlib.sha512(raw).digest()!=expected:
+            with urlopen(URL,timeout=90) as r:
+                raw = r.read(16_000_000)
+            if hashlib.sha512(raw).digest()==expected:
+                cache.parent.mkdir(exist_ok=True)
+                cache.write_bytes(raw)
+    if hashlib.sha512(raw).digest()!=expected:
+        raise ValueError('Unexpected MuJoCo distribution')
+    with tarfile.open(fileobj=BytesIO(raw)) as src:
+        for f in ('mujoco.js','mujoco.wasm'):
+            (runtime/f).write_bytes(src.extractfile('package/'+f).read())
+    dist = importlib.metadata.distribution('mujoco')
+    if dist.version!=VERSION:
+        raise ValueError('Use the pinned MuJoCo version')
+    for name in ('LICENSE','LICENSES_THIRD_PARTY.md'):
+        f = next(k for k in dist.files if str(k).endswith('.dist-info/licenses/'+name))
+        shutil.copyfile(f.locate(),runtime/name)
+    shutil.copyfile(HERE.parent/'LICENSE',out/'LICENSE')
+    (out/'NOTICE.txt').write_text('MuJoCo 3.12.0, Google DeepMind, Apache 2.0. See mujoco/LICENSE and mujoco/LICENSES_THIRD_PARTY.md.\nThree.js license is embedded in index.html.\nD1 robot.xml is obtained from DDTRobot at runtime.\n')
+
+
+if __name__=='__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('out',type=Path)
+    p.add_argument('--archive',type=Path)
+    args = p.parse_args()
+    build(args.out,args.archive)

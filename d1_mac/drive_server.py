@@ -1,0 +1,365 @@
+"""Interactive D1 driving in MuJoCo. No physical robot or external commands.
+
+Run python -m d1_mac.drive_server [--host 127.0.0.1] [--port 7860].
+GET / serves the self-contained viewer. POST /api/drive exchanges an input
+heartbeat and one snapshot. A server clock steps physics independently of
+the browser refresh rate and brakes when commands become stale.
+"""
+import argparse
+from copy import deepcopy
+from functools import lru_cache
+import gzip
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import logging
+import math
+from pathlib import Path
+import re
+from threading import Event, Lock, Thread
+from time import monotonic
+
+import mujoco as mj
+import numpy as np
+
+from . import atec_courses
+from .continuous_stress import panels
+from .elevation import DX, DY, X
+from .mixed_scene import Sensors, course
+from .step_env import DT, START, Plant
+from .timing import TimingDriver
+from .visual_model import make_visual_model
+
+WEIGHTS = Path(__file__).parent/'results/curriculum/refine/final.npz'
+COURSES = {'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+           'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
+           'uneven':'不等高楼梯', 'flat':'平地', 'rollers':'连续起伏',
+           'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
+TIMEOUT = .45
+EXPIRE = 120.
+SESSION = re.compile(r'[a-zA-Z0-9_-]{16,64}')
+LOG = logging.getLogger('d1.drive')
+
+
+def config():
+    return dict(courses=[dict(id=k,name=v) for k,v in COURSES.items()],dt=DT,
+                speed=[-.45,.8],timeout=TIMEOUT)
+
+
+def validate(packet):
+    if not isinstance(packet,dict):
+        raise ValueError('需要驾驶指令')
+    token = packet.get('session')
+    name = packet.get('course','stairs_50')
+    if not isinstance(token,str) or not SESSION.fullmatch(token):
+        raise ValueError('无效的驾驶会话')
+    if not isinstance(name,str) or name not in COURSES:
+        raise ValueError('未知地形')
+    for key,low,high in [('speed',-.45,.8),('turn',-1.,1.)]:
+        value = packet.get(key,0.)
+        if type(value) not in (float,int) or not low<=value<=high:
+            raise ValueError('速度或转向指令超出允许范围')
+    for key in ('reset','stop','paused'):
+        if type(packet.get(key,False)) is not bool:
+            raise ValueError('无效的控制开关')
+    return token,name
+
+
+@lru_cache(maxsize=len(COURSES))
+def world_for(name):
+    """Share read-only geometry, never mutable simulation or perception state."""
+    if name=='flat':
+        return course('flat',d435=True)
+    if name in ('slope','slope_inv'):
+        return atec_courses.build('hf_pyramid_'+name,short=True)
+    if name in ('rollers','bumps','dip'):
+        kind = 'speed_bumps' if name=='bumps' else name
+        return course('plain',approach=panels(kind,42),d435=True)
+    if name not in COURSES:
+        raise ValueError('未知地形')
+    if name=='uneven':
+        geometry = ((.05,.06,.07,.06),(.285,.315,.295))
+    else:
+        geometry = ((int(name[-2:])*.001,)*4,(.30,)*3)
+    return course('mixed' if name=='mixed_60' else 'stairs',d435=True,
+                  stair_geometry=geometry)
+
+
+@lru_cache(maxsize=1)
+def visual():
+    model = make_visual_model(d435=True)
+    ids = np.flatnonzero((model.geom_group==2)&(model.geom_type==mj.mjtGeom.mjGEOM_MESH))
+    return model,ids
+
+
+def poses(qpos):
+    model,ids = visual()
+    data = mj.MjData(model)
+    data.qpos[:] = qpos
+    mj.mj_fwdPosition(model,data)
+    quats = np.empty((len(ids),4))
+    for j,geom in enumerate(ids):
+        mj.mju_mat2Quat(quats[j],data.geom_xmat[geom])
+    return np.column_stack([data.geom_xpos[ids],quats[:,[1,2,3,0]]]).round(7).tolist()
+
+
+def grid(local):
+    z,confidence,age = local.grid()
+    valid = (confidence>0)&np.isfinite(age)&np.isfinite(z)
+    result = np.full(z.shape,None,dtype=object)
+    if valid.any():
+        seen = np.flatnonzero(valid.any(1))
+        row = seen[np.argmin(abs(X[seen]))]
+        zero = np.median(z[row,valid[row]])
+        result[valid] = np.rint((z[valid]-zero)*100.).astype(int)
+    return result.ravel().tolist()
+
+
+class SteeringSensors(Sensors):
+    """Project the same integrated IMU velocity onto the current heading."""
+    def __init__(self):
+        super().__init__(None,True,elevation=True)
+        self.velocity = np.zeros(2)
+
+    def record(self,p,action):
+        rot = p.d.xmat[p.b].reshape(3,3)
+        self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
+
+    def forward_speed(self,rot):
+        axis = rot[:2,0]
+        return float(self.velocity@axis)/max(.25,math.hypot(*axis))
+
+
+@lru_cache(maxsize=2)
+def template(weights):
+    return TimingDriver(42,weights,d435=True)
+
+
+class Session:
+    """A private world and controller. Control ticks are always 20 ms."""
+    def __init__(self,name,weights=WEIGHTS):
+        self.name,self.weights = name,weights
+        self.world = world_for(name)
+        self.p = Plant(self.world.model)
+        if getattr(self.world,'ground_relative',False):
+            self.p.reference_ground = np.asarray(self.world.profile).T
+        self.width = 2.6 if name.startswith('slope') else 3.3
+        self.driver = deepcopy(template(weights))
+        self.sensors = SteeringSensors()
+        self.target = self.turn = self.fold = self.steer = self.rotation = 0.
+        self.paused = self.started = self.manual = False
+        self.terminal = None
+        self.last_input = 0.
+        for _ in range(START):
+            self.step(0.)
+
+    def command(self,packet,now):
+        self.last_input = now
+        self.paused = packet.get('paused',False)
+        brake = self.terminal or self.paused or packet.get('stop') or packet.get('reset')
+        self.target = 0. if brake else float(packet.get('speed',0.))
+        self.turn = 0. if brake else float(packet.get('turn',0.))
+        self.started |= bool(self.target or self.turn)
+
+    def step(self,now):
+        if self.terminal or self.paused:
+            return
+        if now-self.last_input>TIMEOUT:
+            self.target = self.turn = 0.
+        p = self.p
+        rot = p.d.xmat[p.b].reshape(3,3)
+        speed = self.sensors.forward_speed(rot)
+        depth,_ = self.sensors.depth(p)
+        # Straight-course tracks assume a fixed heading. Retract them after
+        # a significant gyro turn or a reverse manoeuvre, then re-observe.
+        self.rotation += p.d.qvel[5]*DT
+        returning = self.manual and self.target>0. and not self.turn
+        if abs(self.rotation)>.125 or returning:
+            self.driver = deepcopy(template(self.weights))
+            self.driver.map.last_tick = p.tick-1
+            self.driver.map.last_v = speed
+            self.rotation = 0.
+        self.manual = self.target<0. or bool(self.turn)
+        cmd = max(0.,self.target)
+        body = p.base_obs(cmd)
+        body[3] = 10.*math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
+        if self.started and (self.turn or abs(rot[1,0])>.04 or rot[0,0]<0.):
+            body[1:3] = speed,cmd-speed
+        base = p.base_action(cmd,0.)
+        wheel,delta,_ = self.driver.step(p.tick,body,speed,-rot[2],depth,base)
+        if self.target<0.:
+            # No rear depth camera. Reverse is bounded manual rolling only.
+            wheel = self.target*.689-.019
+        # Bring the axles closer to reduce tyre scrub when steering. This
+        # changes actual joint targets, never qpos or the drawn pose.
+        self.fold += float(np.clip(min(1.,abs(self.turn)*4.)-self.fold,-.10,.10))
+        self.steer += float(np.clip(self.turn-self.steer,-.18,.18))
+        if self.fold:
+            delta = delta.copy()
+            delta[::3] = np.clip(delta[::3]+np.array([.25,-.25])*self.fold,-.25,.25)
+        if p.advance(wheel,delta,self.sensors,steer=5.*self.steer):
+            self.terminal = 'fallen'
+        x,y = p.d.qpos[:2]
+        if not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32):
+            self.terminal = 'finish'
+        if self.terminal:
+            self.turn = self.target = 0.
+
+    def snapshot(self):
+        p = self.p
+        rot = p.d.xmat[p.b].reshape(3,3)
+        x,y,z = map(float,p.d.qpos[:3])
+        yaw = math.degrees(math.atan2(rot[1,0],rot[0,0]))
+        roll = math.degrees(math.atan2(rot[2,1],rot[2,2]))
+        pitch = math.degrees(math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0])))
+        status = self.terminal or ('paused' if self.paused else 'driving' if self.target or self.turn
+                                   else 'stopped' if self.started else 'ready')
+        return dict(course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
+                    speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
+                    pitch=pitch,roll=roll,yaw=yaw,front=bool(p.last[1]<-.05),rear=bool(p.last[4]<-.05),
+                    status=status,poses=poses(p.d.qpos),grid=grid(self.driver.map),
+                    dx=DX,dy=DY,profile=self.world.profile,width=self.width)
+
+
+class Full(Exception):
+    pass
+
+
+class Hub:
+    def __init__(self,weights,max_sessions=6):
+        self.weights,self.max_sessions = weights,max_sessions
+        self.sessions = {}
+        self.lock = Lock()
+        self.finished = Event()
+
+    def dispatch(self,packet):
+        token,name = validate(packet)
+        with self.lock:
+            now = monotonic()
+            current = self.sessions.get(token)
+            if current is None and len(self.sessions)>=self.max_sessions:
+                idle = [key for key,s in self.sessions.items() if now-s.last_input>4.]
+                if not idle:
+                    raise Full
+                del self.sessions[min(idle,key=lambda k:self.sessions[k].last_input)]
+            if current is None or current.name!=name or packet.get('reset'):
+                current = self.sessions[token] = Session(name,self.weights)
+            current.command(packet,monotonic())
+            return current.snapshot()
+
+    def run(self):
+        deadline = monotonic()
+        while not self.finished.is_set():
+            now = monotonic()
+            with self.lock:
+                for key,s in tuple(self.sessions.items()):
+                    age = now-s.last_input
+                    if age>EXPIRE:
+                        del self.sessions[key]
+                    elif s.started and age<TIMEOUT+1.5:
+                        try:
+                            s.step(now)
+                        except Exception:
+                            LOG.exception('Simulation stopped')
+                            s.terminal = 'fallen'
+            deadline = max(deadline+DT,monotonic())
+            self.finished.wait(max(0.,deadline-monotonic()))
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(8.)
+
+    def log_message(self,*args):
+        pass
+
+    def respond(self,status,payload,kind='application/json'):
+        if kind=='application/json':
+            payload = json.dumps(payload,allow_nan=False,separators=(',',':')).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        if kind=='application/json' and len(payload)>900 and 'gzip' in self.headers.get('Accept-Encoding',''):
+            payload = gzip.compress(payload,compresslevel=1)
+            self.send_header('Content-Encoding','gzip')
+        if status>=400:
+            self.close_connection = True
+            self.send_header('Connection','close')
+        self.send_header('Content-Length',str(len(payload)))
+        self.end_headers()
+        if self.command!='HEAD':
+            self.wfile.write(payload)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = self.path.split('?',1)[0]
+        if path=='/':
+            self.respond(200,self.server.page,'text/html')
+        elif path=='/api/config':
+            self.respond(200,config())
+        elif path=='/healthz':
+            self.respond(200,{'ok':True})
+        elif path=='/favicon.ico':
+            self.respond(204,b'','image/x-icon')
+        else:
+            self.respond(404,{'error':'资源不存在'})
+
+    def do_POST(self):
+        if self.path.split('?',1)[0]!='/api/drive':
+            return self.respond(404,{'error':'资源不存在'})
+        if self.headers.get_content_type()!='application/json' or 'Transfer-Encoding' in self.headers:
+            return self.respond(415,{'error':'需要 JSON 指令'})
+        try:
+            n = int(self.headers.get('Content-Length','0'))
+            if not 0<n<=1024:
+                raise ValueError()
+            packet = json.loads(self.rfile.read(n))
+            reply = self.server.hub.dispatch(packet)
+        except (ValueError,RecursionError):
+            return self.respond(400,{'error':'无效的驾驶指令'})
+        except Full:
+            return self.respond(503,{'error':'当前驾驶人数已满，请稍后重试'})
+        self.respond(200,reply)
+
+
+def serve(host,port,weights,max_sessions=6,*,open_browser=False):
+    from .drive_ui import page
+    visual()
+    template(weights)
+    with ThreadingHTTPServer((host,port),Handler) as server:
+        server.page = page()
+        server.hub = Hub(weights,max_sessions)
+        clock = Thread(target=server.hub.run,daemon=True)
+        clock.start()
+        url = f'http://{host}:{server.server_port}/'
+        print(f'D1 simulator  {url}',flush=True)
+        try:
+            if open_browser:
+                import webbrowser
+                Thread(target=webbrowser.open_new_tab,args=(url,),daemon=True).start()
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.hub.finished.set()
+            clock.join()
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--host',default='127.0.0.1')
+    parser.add_argument('--port',type=int,default=7860)
+    parser.add_argument('--weights',type=Path,default=WEIGHTS)
+    parser.add_argument('--max-sessions',type=int,default=6)
+    parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
+    args = parser.parse_args()
+    if not 0<=args.port<=65535 or not 1<=args.max_sessions<=32:
+        parser.error('Invalid port or session limit')
+    if args.open and args.host not in ('127.0.0.1','localhost'):
+        parser.error('--open requires a local address')
+    serve(args.host,args.port,args.weights,args.max_sessions,open_browser=args.open)

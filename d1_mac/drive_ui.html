@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%235eead4%27/%3E%3Ctext x=%273%27 y=%2723%27 font-family=%27sans-serif%27 font-weight=%27bold%27 font-size=%2718%27%3ED1%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>本末科技 D1 · 在线驾驶</title>
+<!-- __THREE_LICENSE__ -->
+<style>
+*{box-sizing:border-box}
+:root{--ink:#e5f1fa;--muted:#93aabb;--line:#2b4051;--cyan:#62ead0;--base:#0b151f;--panel:#122231}
+body{margin:0;color:var(--ink);background:var(--base);font:14px/1.45 system-ui,-apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1680px;margin:auto;padding:0 24px 15px}
+header,.row,.tabs,button,.pill,.route,.keys,.signal,.brand{display:flex;align-items:center;gap:10px}
+header,.row{justify-content:space-between}
+header{height:76px}
+h1,h2,p{margin:0}
+h1{font-size:19px;font-weight:660}
+h2{font-size:14px;font-weight:600}
+.logo{display:grid;place-items:center;background:var(--cyan);color:#0d2f32;font:italic 900 21px/1 system-ui;width:47px;height:35px;border-radius:9px;letter-spacing:-1px}
+.sub,.muted,small,footer{font-size:12px;color:var(--muted)}
+.sub{letter-spacing:.8px}
+.pill,.signal{font-size:13px;border-radius:100px;gap:7px}
+.pill{background:#172837;border:1px solid var(--line);padding:6px 12px}
+#led{display:inline-block;width:7px;height:7px;border-radius:100%;background:currentColor;box-shadow:0 0 9px currentColor}
+#link{color:#ffce80}
+#link.ok{color:var(--cyan)}
+#link.err{color:#ff9282}
+.shell{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:15px}
+.panel,.glass{border-radius:18px;border:1px solid var(--line);overflow:hidden;background:var(--panel)}
+.glass{display:grid;grid-template-rows:auto minmax(353px,1fr) auto}
+#bar{padding:13px 16px;gap:12px;flex-wrap:wrap}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+button,select{background:#1c3041;border:1px solid #30485a;border-radius:10px;padding:9px 14px;min-height:40px;justify-content:center;white-space:nowrap}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover,select:hover{background:#244356}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+select{padding-right:8px;max-width:245px;font-weight:620}
+.tabs{gap:2px;background:#0a1721;padding:3px;border-radius:11px}
+.tabs button{color:#afc3d3;background:none;font-size:13px;border:0;min-height:32px;padding:5px 11px;border-radius:8px}
+.tabs button:hover{color:white}
+.tabs button[aria-pressed=true]{color:var(--cyan);background:#1a393e}
+#scene{position:relative;background:linear-gradient(#bad5e4,#e0ebf2 65%,#c4d5dd);isolation:isolate;overflow:hidden}
+#world{width:100%;height:100%;position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
+#world:active{cursor:grabbing}
+.viewbar,.hud,#notice{position:absolute;pointer-events:none;display:flex;gap:6px}
+.viewbar{left:15px;top:15px}
+.hud{right:15px;top:15px}
+.badge,#notice{background:#0c2031de;backdrop-filter:blur(8px);border-radius:9px;padding:7px 11px;color:#eef8ff;font-size:13px;font-weight:540}
+#notice{left:50%;transform:translateX(-50%);bottom:15px;width:max-content;max-width:92%;padding:9px 15px;text-align:center;justify-content:center}
+#notice:empty{display:none}
+#notice.warning{color:#ffcfb2;background:#441b17e8}
+.badge.on{background:#015e5b;color:#bcfff2}
+.info{padding:14px 18px 12px}
+.legend{display:flex;gap:7px;align-items:center;color:#b1c3d0;font-size:11px}
+.scale{height:7px;width:93px;border-radius:5px;background:linear-gradient(to right,#2851a8,#219aae,#4ad6b4,#ffc457,#f07038)}
+.unknown{display:inline-block;background:#344858;height:9px;width:9px;margin-left:6px}
+#surface{display:block;width:100%;height:79px;margin-top:10px;image-rendering:pixelated;border-radius:6px}
+#axis{position:relative;height:17px;margin-top:4px;color:#9bb2c3;font-size:11px}
+#axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#axis span:first-child{left:0;transform:none}
+#axis span:last-child{right:0;transform:none}
+.panel{padding:18px;display:flex;flex-direction:column;gap:15px}
+.panel section+section{padding-top:15px;border-top:1px solid var(--line)}
+#velocity{font-size:45px;letter-spacing:-2px;font-weight:620;line-height:1.22}
+#spark{display:block;width:100%;height:42px;margin:6px 0}
+#cmd,#set{color:var(--cyan);font-weight:650}
+.triplet{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.triplet b{display:block;font-size:16px;font-weight:590;margin-top:2px}
+#speed{width:100%;margin:12px 0 0;accent-color:var(--cyan);height:22px}
+.labels{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:var(--muted)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,54px);gap:6px;margin:11px 0 12px}
+.pad button{touch-action:none;flex-direction:column;gap:0;padding:0;font-size:13px}
+.pad strong{font-size:17px;line-height:1.4}
+.pad .unit{font-size:11px;color:#b4c9d7;align-self:end;text-align:center;padding-bottom:7px}
+.pad button.pressed,.pad button:active{background:var(--cyan);color:#0a3230;transform:translateY(1px)}
+.keys button{flex:1}
+kbd{font-family:inherit;font-size:11px;font-weight:500;border:1px solid #ffffff40;border-radius:4px;padding:1px 4px;color:#e8f0f4}
+#stop{background:#552c30;border-color:#8b4445;color:#ffbbb0;width:100%;margin-top:8px;font-size:15px;font-weight:650;min-height:45px}
+#stop:hover,#stop:active{background:#863938;color:#fff}
+footer{display:flex;gap:14px;justify-content:space-between;padding:13px 2px 0;line-height:1.65}
+@media(min-width:1000px) and (min-height:860px){.glass{min-height:min(80vh,925px)}.panel{gap:22px}.panel section+section{padding-top:22px}.pad{grid-template-rows:repeat(2,65px)}#surface{height:102px}}
+@media(max-width:1080px){main{padding:0 12px 10px}.shell{grid-template-columns:minmax(0,1fr) 265px;gap:10px}.panel{padding:13px}.tabs button{padding:4px 8px}#bar{padding:10px}.keys{gap:6px}}
+@media(max-width:920px) and (orientation:portrait),(max-width:720px){
+main{padding:0 8px 12px}header{height:57px}h1{font-size:16px}.logo{width:38px;height:31px;font-size:18px}.sub{display:none}.shell{display:flex;flex-direction:column}.panel,.glass{border-radius:13px}.glass{display:contents}
+#bar{background:var(--panel);border-radius:11px;padding:7px;gap:6px;flex-wrap:nowrap}.route label,.hud,.hide{display:none}
+.route{flex:1;min-width:0}select{min-height:35px;padding:5px;width:100%;min-width:0;font-size:13px}.tabs button{font-size:12px;padding:4px 7px}
+#scene{height:clamp(225px,35svh,360px);border-radius:12px}.viewbar{top:8px;left:8px}.badge,#notice{padding:5px 8px;font-size:11px}#notice{bottom:8px}
+.panel{order:2;display:grid;grid-template-columns:42% 1fr;gap:12px;padding:10px}.panel section+section{border:0;padding:0}
+#telemetry{grid-column:1}#settings{grid-column:1}#controls{grid-column:2;grid-row:1/3}
+#velocity{font-size:29px}#spark{height:24px;margin:3px 0}.triplet{grid-template-columns:repeat(2,1fr)}.triplet b{font-size:13px}.triplet>div:last-child{display:none}
+.pad{grid-template-rows:repeat(2,47px);gap:5px;margin:5px 0 8px}.pad strong{font-size:14px}.pad button{font-size:11px}.pad .unit{font-size:10px}
+.keys button,#stop{padding:5px;min-height:36px;font-size:13px}.keys kbd,#stop kbd{display:none}#stop{margin-top:6px}#controls h2{font-size:12px}
+#speed{margin-top:5px}.info{order:3;padding:11px 12px 7px;background:var(--panel);border-radius:12px}
+#surface{height:63px}.legend{font-size:10px;gap:4px}.scale{width:48px}.unknown{margin-left:0}
+footer{display:block;padding-top:8px}#link{font-size:12px}.pill{padding:5px 7px}.row{gap:4px}.info h2{font-size:12px}
+}
+@media(max-height:610px) and (min-width:721px) and (orientation:landscape){
+header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{font-size:15px}.logo{height:27px;width:37px;font-size:15px}
+.shell{grid-template-columns:minmax(0,1fr) 226px}.panel{padding:8px;gap:5px}.panel section+section{padding-top:5px}
+#bar,.info{padding:4px 8px}#velocity{font-size:20px}#surface{height:29px;margin-top:3px}#axis{display:none}.glass{grid-template-rows:auto minmax(185px,1fr) auto}
+.pad{grid-template-rows:repeat(2,39px);margin:4px 0}.pad button:first-child{grid-column:2}.pad button:nth-child(2){grid-column:2}.pad button:nth-child(4){grid-column:1;grid-row:2}
+.pad button,.keys button,#stop{padding:1px;font-size:12px;min-height:31px}.pad strong{font-size:13px}#stop,#speed{margin:3px 0 0}#speed{height:15px}
+.keys kbd,#stop kbd,.labels,#controls h2,#telemetry h2{display:none}.triplet b{font-size:13px}.triplet small{font-size:10px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><strong class="logo">D1</strong><div><h1>本末科技 D1 · 在线驾驶</h1><div class="sub">MUJOCO　/　感知轮足仿真</div></div></div>
+<div class="row"><span class="muted hide" id="latency"></span><div class="pill" id="link" role="status"><i id="led"></i><span id="linkText">正在连接</span></div></div>
+</header>
+<div class="shell">
+<div class="glass">
+<div id="bar" class="row">
+<div class="route"><label for="route" class="muted">地形</label><select id="route" aria-label="选择地形并复位" disabled><option>加载地形</option></select></div>
+<div class="tabs" id="views" role="group" aria-label="视角">
+<button id="follow" aria-pressed="true">跟随</button><button id="side">侧视</button><button id="cockpit">车载</button><button id="top">俯视</button>
+</div>
+</div>
+<div id="scene">
+<canvas id="world" aria-label="D1 实时三维驾驶场景"></canvas>
+<div class="viewbar"><span class="badge" id="status">加载仿真</span><span class="badge" id="clock">0.00 s</span></div>
+<div class="hud"><span id="front" class="badge">前轮</span><span id="rear" class="badge">后轮</span></div>
+<div id="notice" role="status">载入外观与相机模型…</div>
+</div>
+<div class="info">
+<div class="row"><h2>D435 局部高程图</h2><div class="legend"><span>−10</span><i class="scale"></i><span>+30 cm</span><i class="unknown"></i><span>未知</span></div></div>
+<canvas id="surface" width="1152" height="120" aria-label="左为车后，右为车前，上方为车体左侧"></canvas>
+<div id="axis"><span>−0.6 m</span><span style="left:18.75%">车身</span><span style="left:50%">前方 1 m</span><span style="left:81.25%">2 m</span><span>2.6 m</span></div>
+</div>
+</div>
+<aside class="panel">
+<section id="telemetry">
+<div class="row"><h2>实时车速</h2><small class="hide">指令 <span id="cmd">0.00</span> m/s</small></div>
+<div><strong id="velocity">0.00</strong> <span class="muted">m/s</span></div>
+<canvas id="spark" width="520" height="84" aria-label="近六秒车速曲线"></canvas>
+<div class="triplet"><div><small>前向位置</small><b id="position">0.00 m</b></div><div><small>俯仰</small><b id="pitch">0.0°</b></div><div><small>横滚</small><b id="roll">0.0°</b></div></div>
+</section>
+<section id="settings">
+<div class="row"><h2>前进速度</h2><output id="set" for="speed">0.60 m/s</output></div>
+<input type="range" id="speed" min="0.45" max="0.80" value="0.60" step="0.01" aria-label="前进速度">
+<div class="labels"><span>0.45</span><span>0.80 m/s</span></div>
+</section>
+<section id="controls">
+<div class="row"><h2>按住驾驶</h2><small class="muted">松开刹车</small></div>
+<div class="pad">
+<span class="unit">← 左转</span><button data-key="w"><strong>W ↑</strong>前进</button><span class="unit">右转 →</span>
+<button data-key="a"><strong>A ←</strong>左转</button><button data-key="s"><strong>S ↓</strong>倒车</button><button data-key="d"><strong>D →</strong>右转</button>
+</div>
+<div class="keys"><button id="pause">暂停 <kbd>P</kbd></button><button id="reset">重开 <kbd>R</kbd></button></div>
+<button id="stop">紧急制动 <kbd>空格</kbd></button>
+</section>
+</aside>
+</div>
+<footer><span>支持 WASD 和方向键。拖动视角，滚轮缩放，按 C 切换视角。切换地形将复位。</span><span>直行越障策略 · 转向与倒车仅供仿真试驾 · 不连接实机</span></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const meta=__D1_META__;
+const payload='__D1_GZIP__';
+const moduleUrl='data:text/javascript;base64,__THREE_MODULE__';
+const keys={w:new Set(),a:new Set(),s:new Set(),d:new Set()};
+const controls=[...document.querySelectorAll('[data-key]')];
+const held=k=>keys[k].size>0;
+const session=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiting=false;
+let course='stairs_50',api,retry,dirty=true,invalidate=0,lastPacket=-1;
+let mode='follow',zoom=1,angle=0,tilt=0;
+const directions={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
+const views=[...$('views').children];
+const names={ready:'就绪',driving:'行驶中',stopped:'已制动',fallen:'失稳',finish:'到达边界',paused:'已暂停'};
+function signal(label,css=''){
+ $('link').className='pill '+css;$('linkText').textContent=label;
+}
+function message(text,warn=false){
+ $('notice').textContent=text;$('notice').className=warn?'warning':'';
+}
+function reschedule(){
+ if(!waiting&&api){clearTimeout(retry);retry=setTimeout(send,0)}
+}
+function highlight(){for(const b of controls)b.classList.toggle('pressed',held(b.dataset.key))}
+function input(k,id,on){
+ if(on&&(!online||paused||reset||brake||['finish','fallen'].includes(packet?.status)))return;
+ if(on)keys[k].add(id);else keys[k].delete(id);
+ highlight();reschedule();
+}
+function release(){for(const key of Object.values(keys))key.clear();highlight()}
+function halt(){
+ release();brake=true;invalidate++;reschedule()
+}
+function pause(value){
+ release();paused=value;invalidate++;$('pause').firstChild.textContent=value?'继续 ':'暂停 ';reschedule()
+}
+function restart(){
+ reset=true;brake=false;pause(false);packet=null;prev=null;historyData=[];message('正在复位…');dirty=true;
+}
+function view(id){
+ mode=id;angle=tilt=0;zoom=1;dirty=true;
+ for(const v of views)v.setAttribute('aria-pressed',String(v.id===id));
+}
+for(const b of views)b.onclick=()=>view(b.id);
+$('speed').oninput=()=>{$('set').textContent=Number($('speed').value).toFixed(2)+' m/s';reschedule()};
+$('route').onchange=()=>{course=$('route').value;$('route').blur();restart()};
+$('pause').onclick=()=>pause(!paused);
+$('reset').onclick=restart;$('stop').onclick=halt;
+for(const button of controls){
+ const k=button.dataset.key;
+ button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();button.setPointerCapture(e.pointerId);input(k,e.pointerId,true)};
+ button.onpointercancel=button.onlostpointercapture=button.onpointerup=e=>input(k,e.pointerId,false);
+ button.oncontextmenu=e=>e.preventDefault();
+}
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)halt();return}
+ if(['SELECT','INPUT'].includes(e.target.tagName)&&e.code.startsWith('Arrow'))return;
+ if(e.repeat){if(directions[e.code])e.preventDefault();return}
+ if(directions[e.code]){e.preventDefault();input(directions[e.code],e.code,true)}
+ if(e.code==='KeyR')restart();
+ if(e.code==='KeyP')pause(!paused);
+ if(e.code==='KeyC')view(views[(views.findIndex(v=>v.id===mode)+1)%views.length].id);
+});
+window.addEventListener('keyup',e=>{if(directions[e.code])input(directions[e.code],e.code,false)});
+window.addEventListener('blur',halt);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();else reschedule()});
+let drag;
+const world=$('world');
+world.onpointerdown=e=>{if(mode==='cockpit')return;world.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
+world.onpointermove=e=>{if(!drag)return;angle=drag[2]-(e.clientX-drag[0])*.009;tilt=clamp(drag[3]+(e.clientY-drag[1])*.008,-.35,1.1);dirty=true};
+world.onpointerup=world.onpointercancel=world.onlostpointercapture=()=>drag=null;
+world.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.65,2.7);dirty=true};
+const palette=Array.from({length:41},(_,i)=>{
+ const c=[[40,81,168],[33,154,174],[74,214,180],[255,196,87],[240,112,56]];
+ const a=Math.min(3,Math.floor(i/10)),t=i/10-a;
+ return 'rgb('+c[a].map((x,j)=>Math.round(x+t*(c[a+1][j]-x))).join(',')+')'
+});
+function map(grid){
+ const g=$('surface').getContext('2d');
+ g.fillStyle='#344858';g.fillRect(0,0,1152,120);
+ if(grid){
+   for(let i=0;i<2560;i++){
+     const z=grid[i];if(z==null||!Number.isFinite(z))continue;
+     g.fillStyle=palette[clamp(Math.round(z)+10,0,40)];
+     g.fillRect(9*Math.floor(i/20),6*(19-i%20),9,6);
+   }
+ }
+ for(const i of [24,64,104]){
+   g.fillStyle=i===24?'#fff':'#ffffff85';g.fillRect(i*9,0,2,120);
+ }
+ g.beginPath();g.moveTo(233,60);g.lineTo(203,43);g.lineTo(203,77);g.closePath();
+ g.fillStyle='white';g.fill();g.lineWidth=2;g.strokeStyle='#133147';g.stroke();
+}
+let historyData=[];
+function spark(r){
+ const g=$('spark').getContext('2d');
+ historyData=historyData.filter(p=>p.t>=r.t-6&&p.t<r.t);historyData.push({t:r.t,v:r.speed,goal:r.target});
+ g.clearRect(0,0,520,84);
+ g.fillStyle='#395266';g.fillRect(0,56,520,2);
+ for(const [field,tint] of [['goal','#708da1'],['v','#62ead0']]){
+   g.beginPath();g.lineWidth=field==='goal'?2:4;g.strokeStyle=tint;
+   for(const p of historyData)g.lineTo(519-86*(r.t-p.t),clamp(56-59*p[field],1,83));
+   g.stroke();
+ }
+}
+function readout(r){
+ const numbers={velocity:r.speed.toFixed(2),pitch:r.pitch.toFixed(1)+'°',roll:r.roll.toFixed(1)+'°',
+   cmd:r.target.toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
+ for(const [k,v] of Object.entries(numbers))$(k).textContent=v;
+ for(const [id,axle] of [['front','前轮'],['rear','后轮']]){
+   $(id).classList.toggle('on',!!r[id]);$(id).textContent=axle+(r[id]?'收腿':'');
+ }
+ $('status').textContent=paused?'已暂停':names[r.status]||'仿真中';
+ if(['fallen','finish'].includes(r.status)){
+   release();message((r.status==='fallen'?'姿态失稳或碰撞':'已到场地边界')+' · 按 R 或重开复位',r.status==='fallen');
+ }else if(paused)message('已暂停 · 按 P 或继续驾驶');
+ else if(r.status==='stopped')message('已制动 · 按住方向键继续');
+ else if(r.status==='ready'&&!held('w')&&!held('s'))message('按住 W 或前进按钮，开始驾驶');
+ else message('');
+ map(r.grid);spark(r);
+}
+async function request(path,body){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),body&&!body.reset?2500:25000);
+ try{
+   const opts={signal:c.signal,cache:'no-store'};
+   if(body)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const resp=await fetch('./api/'+path,opts),result=await resp.json();
+   if(!resp.ok)throw Error(result.error||'仿真服务异常');
+   return result;
+ }finally{clearTimeout(timer)}
+}
+async function send(){
+ if(waiting||!api)return;
+ if(document.hidden&&!brake)return;
+ waiting=true;
+ const gen=invalidate,start=performance.now(),v=Number($('speed').value);
+ const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
+                turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
+ if(paused||brake||reset)command.speed=command.turn=0;
+ try{
+   const r=await api.drive(command);
+   if(gen!==invalidate||r.course!==course)return;
+   const now=performance.now();
+   online=true;reset=brake=false;
+   if(!packet||r.t<packet.t)historyData=[];
+   prev=packet&&r.t>=packet.t?packet:null;packet=r;lastPacket=now;
+   signal(meta.wasm?'浏览器仿真':'仿真已连接','ok');
+   $('latency').textContent=(meta.wasm?'计算 ':'往返 ')+Math.round(now-start)+' ms';
+   readout(r);dirty=true;
+ }catch(e){
+   release();online=false;brake=true;signal('正在重连','err');
+   message(e.name==='AbortError'?'仿真超时，已请求制动':'正在恢复连接 · '+String(e.message).slice(0,144),true);
+ }finally{
+   waiting=false;
+   const interval=paused?180:meta.wasm?20:34;
+   retry=setTimeout(send,gen!==invalidate?0:online?Math.max(1,interval-(performance.now()-start)):1200);
+ }
+}
+async function run(){
+ const T=await import(moduleUrl);
+ const V=(...a)=>new T.Vector3(...a);
+ const renderer=new T.WebGLRenderer({canvas:world,antialias:true,alpha:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const cam=new T.PerspectiveCamera(42,1,.015,155);cam.up.set(0,0,1);
+ const scene=new T.Scene();scene.fog=new T.FogExp2(0xd5e6ef,.064);
+ const sky=new T.HemisphereLight(0xf8fcff,0x869aaf,2.05);sky.position.set(0,0,3);
+ const lamp=new T.DirectionalLight(0xfffaf1,2.65);
+ const fill=new T.DirectionalLight(0xc1ebff,1.18);fill.position.set(-4,-2,3);
+ lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);lamp.shadow.normalBias=.002;
+ Object.assign(lamp.shadow.camera,{left:-1.65,right:1.65,bottom:-1.65,top:1.65,near:.1,far:12});
+ scene.add(lamp,lamp.target,sky,fill);
+ const robot=new T.Group();scene.add(robot);
+ const objects=[];
+ function part(parent,shape,mat,x=0,y=0,z=0){
+   const obj=new T.Mesh(shape,mat);obj.position.set(x,y,z);parent.add(obj);return obj;
+ }
+ const paint=(color,roughness=.55)=>new T.MeshStandardMaterial({color,metalness:.23,roughness});
+ if(!meta.wasm){
+   const raw=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+   const buffer=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+   let offset=0;
+   const shapes=meta.meshes.map(m=>{
+     const shape=new T.BufferGeometry();
+     shape.setAttribute('position',new T.BufferAttribute(new Float32Array(buffer,offset,3*m.vertices),3));offset+=12*m.vertices;
+     shape.setIndex(new T.BufferAttribute(new Uint32Array(buffer,offset,3*m.triangles),1));offset+=12*m.triangles;
+     shape.computeVertexNormals();return shape;
+   });
+   for(const p of meta.parts){
+     const n=meta.meshes[p.mesh].name;
+     const tint=n.endsWith('foot')?0x22303c:n.endsWith('calf')?0x42586c:n.endsWith('hip')?0x647c89:
+                n==='docking_Link'?0x344957:n==='funtion_Link'?0x718999:0xe2e9ec;
+     const mat=paint(tint);mat.flatShading=true;mat.side=T.DoubleSide;
+     if(p.body.startsWith('d435'))mat.color.setRGB(...p.color,T.SRGBColorSpace);
+     objects.push(part(robot,shapes[p.mesh],mat));
+   }
+ }else{
+   const shell=paint(0xe7edf1),graphite=paint(0x293b50),rim=paint(0x8197a9),tire=paint(0x1c2831,.92),stripe=paint(0x049f98);
+   function rig(name){
+     const r=new T.Group();r.name=name;robot.add(r);objects.push(r);return r;
+   }
+   function box(r,mat,x,y,z,a,b,c){return part(r,new T.BoxGeometry(a,b,c),mat,x,y,z)}
+   function cylinder(r,mat,x,y,z,radius,len){
+     const m=part(r,new T.CylinderGeometry(radius,radius,len,32),mat,x,y,z);m.rotation.x=Math.PI/2;return m;
+   }
+   const base=rig('base_link');
+   box(base,graphite,0,0,-.057,.68,.14,.115);
+   box(base,shell,0,0,.011,.717,.154,.14);
+   box(base,rim,0,0,.081,.63,.138,.014);
+   box(base,graphite,.362,0,.001,.042,.154,.14);
+   box(base,graphite,-.362,0,.001,.042,.154,.14);
+   box(base,stripe,-.383,0,.04,.003,.135,.02);
+   box(base,graphite,.364,0,.082,.089,.052,.014);
+   box(base,tire,.405,0,.10,.029,.095,.035).rotation.y=.43;
+   for(const y of [-.026,.026])box(base,stripe,.42,y,.096,.004,.014,.015).rotation.y=.43;
+   for(const s of [-1,1]){
+     box(base,stripe,0,s*.078,.035,.384,.004,.017);
+     for(let k=-4;k<=4;k++)box(base,tire,k*.021,s*.078,-.005,.008,.004,.043).rotation.y=-.33;
+   }
+   for(const id of ['FL','FR','RL','RR']){
+     const s=id[1]==='L'?1:-1;
+     const hip=rig(id+'_hip'),thigh=rig(id+'_thigh'),calf=rig(id+'_calf'),foot=rig(id+'_foot');
+     box(hip,graphite,s*.042,0,-.048,.105,.09,.145);
+     box(hip,rim,s*.047,.0,-.025,.112,.066,.108);
+     cylinder(thigh,graphite,0,0,0,.064,.08);
+     cylinder(thigh,rim,0,0,s*.042,.044,.012);
+     cylinder(thigh,stripe,0,0,s*.05,.018,.005);
+     box(thigh,shell,.127,0,0,.246,.08,.053);
+     box(thigh,rim,.13,0,s*.026,.149,.029,.005);
+     cylinder(thigh,shell,.25,0,0,.044,.053);
+     cylinder(calf,rim,0,0,s*.028,.031,.008);
+     box(calf,graphite,.134,0,0,.233,.04,.038);
+     box(calf,rim,.14,0,s*.021,.119,.02,.003);
+     cylinder(calf,graphite,.25,0,s*.016,.032,.044);
+     cylinder(foot,tire,0,0,0,.087,.041);
+     cylinder(foot,rim,0,0,s*.021,.058,.006);
+     cylinder(foot,graphite,0,0,s*.024,.042,.006);
+     cylinder(foot,stripe,0,0,s*.028,.022,.005);
+     for(let j=0;j<6;j++){
+       const a=j*Math.PI/3;
+       box(foot,tire,.05*Math.cos(a),.05*Math.sin(a),s*.025,.017,.008,.003).rotation.z=a;
+     }
+   }
+ }
+ robot.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+ const road=new T.Group();scene.add(road);
+ const tile=document.createElement('canvas');tile.width=tile.height=256;
+ const ctx=tile.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
+ for(let j=0;j<10;j++){
+   ctx.fillStyle=j?'#e9eef2':'#c6d6df';const p=Math.round(j*25.6);
+   ctx.fillRect(p,0,1,256);ctx.fillRect(0,p,256,1);
+ }
+ const plane=(len,width,mat,x,y,z,pitch=0)=>{
+   const m=part(road,new T.PlaneGeometry(len,width),mat,x,y,z);m.rotation.y=pitch;m.receiveShadow=true;return m;
+ };
+ let seen='';
+ function build(r){
+   const profile=r.profile;
+   const fingerprint=JSON.stringify(profile);
+   if(seen===fingerprint)return;
+   seen=fingerprint;
+   for(const o of road.children){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}
+   road.clear();
+   const width=r.width||3.3;
+   const bottom=Math.min(...profile.map(q=>q[1]))-.6;
+   const mat=c=>new T.MeshLambertMaterial({color:c,side:T.DoubleSide});
+   for(let i=1;i<profile.length;i++){
+     const [a,z]=profile[i-1],[b,h]=profile[i],d=Math.hypot(b-a,h-z);
+     if(d<.000001)continue;
+     const pitch=-Math.atan2(h-z,b-a),x=(a+b)/2,v=(z+h)/2;
+     if(Math.abs(b-a)<.00001){
+       plane(d,width,mat(0xf37832),x,0,v,pitch);
+       plane(.018,width,mat(0xffb431),a+.009,0,h+.0008);continue;
+     }
+     const grid=new T.CanvasTexture(tile);grid.wrapS=grid.wrapT=T.RepeatWrapping;grid.anisotropy=4;grid.colorSpace=T.SRGBColorSpace;
+     grid.repeat.set(d,width);grid.offset.x=a;
+     plane(d,width,new T.MeshLambertMaterial({map:grid,color:Math.abs(z-h)>.005?0xabcac8:0xb7cad6}),x,0,v,pitch);
+     for(const side of [-1,1]){
+       const y=width*side/2;
+       plane(d,.037,mat(0x08787d),x,y-.091*side,v+.001,pitch);
+       plane(d,.022,mat(0xf8ffff),x,y-.055*side,v+.001,pitch);
+       const wall=new T.BufferGeometry().setFromPoints([V(a,y,z),V(b,y,h),V(b,y,bottom),V(a,y,bottom)]);
+       wall.setIndex([0,1,2,0,2,3]);wall.computeVertexNormals();part(road,wall,mat(0x567489));
+     }
+   }
+   plane(130,130,mat(0x90abbf),0,0,bottom-.001);
+ }
+ const rad=Math.PI/180,Q=new T.Quaternion(),P=V(),A=new T.Quaternion(),B=new T.Quaternion();
+ function pose(r,k){
+   if(!meta.wasm)return r.poses[k];
+   const b=r.bodies[objects[k].name];
+   if(!b)return null;
+   const [w,x,y,z]=b.quat;return [...b.pos,x,y,z,w]
+ }
+ function render(now){
+   requestAnimationFrame(render);
+   const r=packet;if(!r)return;
+   const a=prev||r,u=prev?clamp((now-lastPacket)/clamp((r.t-a.t)*1000,16,80),0,1):1;
+   if(!dirty&&u===1)return;
+   dirty=u<1;build(r);
+   objects.forEach((obj,k)=>{
+     const end=pose(r,k),start=pose(a,k)||end;
+     if(!end){obj.visible=false;return}
+     obj.visible=true;
+     obj.position.fromArray(start).lerp(P.fromArray(end),u);
+     obj.quaternion.copy(A.fromArray(start,3)).slerp(B.fromArray(end,3),u);
+   });
+   const position=V(a.x,a.y,a.z).lerp(V(r.x,r.y,r.z),u);
+   const yaw=(a.yaw+u*(((r.yaw-a.yaw)+540)%360-180))*rad;
+   lamp.target.position.copy(position);lamp.position.copy(position).add(V(2,-2.6,4.4));
+   robot.visible=mode!=='cockpit';
+   if(mode==='cockpit'){
+     Q.setFromEuler(new T.Euler(r.roll*rad,r.pitch*rad,yaw,'ZYX'));
+     cam.position.copy(position).add(V(.409,0,.10).applyQuaternion(Q));
+     cam.up.copy(V(0,0,1).applyQuaternion(Q));
+     cam.lookAt(cam.position.clone().add(V(1,0,-.30).applyQuaternion(Q)));
+     cam.fov=clamp(73*zoom,43,104);
+   }else{
+     const tall=mode==='top',side=mode==='side';
+     const az=yaw+angle+(side?-1.571:-2.27),el=clamp((tall?1.555:side ? .145 : .394)+tilt,.075,1.556);
+     const span=(tall?3.5:side?2.1:1.92)*zoom;
+     const target=position.clone().add(V((side ? .16 : .32)*Math.cos(yaw),(side ? .16 : .32)*Math.sin(yaw),-.125));
+     cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
+     cam.up.set(0,0,1);cam.lookAt(target);cam.fov=43;
+   }
+   cam.updateProjectionMatrix();renderer.render(scene,cam);
+ }
+ new ResizeObserver(()=>{
+   const w=world.clientWidth,h=world.clientHeight;
+   renderer.setSize(w,h,false);cam.aspect=w/h;dirty=true;
+ }).observe($('scene'));
+ world.addEventListener('webglcontextlost',e=>{e.preventDefault();halt();message('图形渲染暂停，请重新加载页面',true)});
+ if(meta.wasm){
+   document.querySelector('.sub').textContent='MUJOCO WASM　/　轻量驾驶策略';
+   document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
+   message('载入浏览器物理引擎…');
+ }
+ const endpoint=meta.wasm?await import('./drive_adapter.js'):{
+   config:()=>request('config'), drive:body=>request('drive',body)
+ };
+ const config=await endpoint.config();
+ if(!config.courses?.length)throw Error('无可用场地');
+ if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
+ $('route').replaceChildren(...config.courses.map(c=>new Option(c.name,c.id,false,c.id===course)));
+ $('route').disabled=false;
+ api=endpoint;
+ requestAnimationFrame(render);
+ await send();
+}
+run().catch(e=>{
+ signal('未连接','err');
+ message('驾驶舱加载失败。请检查 WebGL 2 和仿真服务。'+e.message.slice(0,144),true);
+});
+</script>
+</body>
+</html>

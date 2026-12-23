@@ -1,0 +1,162 @@
+"""Simulation boundaries, private sessions and actual D1 drive controls."""
+import io
+import json
+import subprocess
+import sys
+from types import SimpleNamespace
+import unittest
+import numpy as np
+
+from . import drive_server as drive
+
+
+class DriveTests(unittest.TestCase):
+    TOKEN = '0123456789abcdef'
+
+    def test_drive_without_training_libraries(self):
+        subprocess.run([sys.executable,'-c',"""
+import sys
+sys.modules['torch'] = sys.modules['stable_baselines3'] = None
+from d1_mac.drive_ui import page
+from d1_mac.drive_server import Session
+s = Session('stairs_50')
+s.command(dict(speed=.6),0.)
+s.step(.01)
+assert s.snapshot()['t'] > 0.
+"""],check=True)
+
+    def test_api_and_validation(self):
+        sample = dict(session=self.TOKEN,speed=.6,turn=-1.,course='mixed_60')
+        self.assertEqual(drive.validate(sample),(self.TOKEN,'mixed_60'))
+        for change in (dict(speed=.9),dict(speed=float('nan')),dict(turn=True),
+                       dict(turn=-1.1),dict(paused=0),dict(stop='false'),dict(reset=[]),
+                       dict(course='invalid'),dict(session=''),dict(session=1)):
+            with self.assertRaises(ValueError):
+                drive.validate(sample|change)
+        self.assertEqual(len(drive.config()['courses']),12)
+
+    def test_all_courses_load_and_emit_real_map(self):
+        for name in drive.COURSES:
+            with self.subTest(name=name):
+                s = drive.Session(name)
+                state = s.snapshot()
+                self.assertEqual(state['status'],'ready')
+                self.assertEqual(state['t'],0.)
+                self.assertEqual(len(state['grid']),128*20)
+                self.assertTrue(any(v is not None for v in state['grid']))
+                self.assertIn(None,state['grid'])
+                self.assertEqual(np.shape(state['poses']),(36,7))
+                q = np.array(state['poses'])[:,3:]
+                np.testing.assert_allclose(np.linalg.norm(q,axis=1),1.,atol=1e-6)
+                json.dumps(state,allow_nan=False)
+
+    def test_climb_from_manual_command(self):
+        s = drive.Session('stairs_50')
+        s.command(dict(speed=.60),0.)
+        lifts = np.zeros(2,dtype=bool)
+        for _ in range(395):
+            s.step(.01)
+            lifts |= s.p.last[1::3]<-.05
+        r = s.snapshot()
+        self.assertEqual(r['status'],'driving')
+        self.assertGreater(r['x'],4.)
+        self.assertGreater(r['z'],.62)
+        self.assertAlmostEqual(r['speed'],.6,delta=.05)
+        self.assertTrue(lifts.all())
+
+    def test_signed_steering_and_reverse(self):
+        for direction in (1.,-1.):
+            s = drive.Session('flat')
+            s.command(dict(speed=.6,turn=direction),0.)
+            for _ in range(90):
+                s.step(0.)
+            r = s.snapshot()
+            self.assertGreater(direction*r['yaw'],20.)
+            self.assertGreater(direction*r['y'],.04)
+            self.assertIsNone(s.terminal)
+            self.assertLessEqual(np.abs(s.p.io.last_clipped).max(),1.)
+        s = drive.Session('flat')
+        s.command(dict(speed=-.35),0.)
+        for _ in range(75):
+            s.step(0.)
+        self.assertLess(s.snapshot()['x'],-.3)
+        self.assertLess(s.snapshot()['speed'],-.3)
+
+    def test_brake_pause_and_heartbeat(self):
+        s = drive.Session('flat')
+        s.command(dict(speed=.7),0.)
+        for _ in range(75):
+            s.step(.01)
+        x = s.p.d.qpos.copy()
+        s.command(dict(paused=True,speed=.7),1.)
+        s.step(2.)
+        np.testing.assert_array_equal(s.p.d.qpos,x)
+        self.assertEqual(s.snapshot()['status'],'paused')
+        s.command(dict(speed=.7,stop=True),2.)
+        self.assertEqual(s.target,0.)
+        for _ in range(60):
+            s.step(2.01)
+        self.assertLess(abs(s.snapshot()['speed']),.03)
+        s.command(dict(speed=.6),3.)
+        for _ in range(60):
+            s.step(3.)
+        self.assertGreater(s.snapshot()['speed'],.45)
+        for _ in range(65):
+            s.step(3.+drive.TIMEOUT+.01)
+        self.assertLess(abs(s.snapshot()['speed']),.03)
+        self.assertEqual(s.snapshot()['status'],'stopped')
+
+    def test_session_isolation_reset_and_limits(self):
+        hub = drive.Hub(drive.WEIGHTS,max_sessions=2)
+        first = dict(session=self.TOKEN,speed=.6,course='flat')
+        second = dict(first,session='b'*16,speed=0.)
+        hub.dispatch(first)
+        hub.dispatch(second)
+        with self.assertRaises(drive.Full):
+            hub.dispatch(dict(first,session='c'*16))
+        a,b = (hub.sessions[x['session']] for x in (first,second))
+        self.assertIsNot(a.p.d,b.p.d)
+        self.assertIsNot(a.driver.map,b.driver.map)
+        for _ in range(6):
+            a.step(a.last_input)
+        self.assertEqual(hub.dispatch(second)['t'],0.)
+        self.assertGreater(hub.dispatch(first)['t'],0.)
+        self.assertEqual(hub.dispatch(dict(first,reset=True))['t'],0.)
+        self.assertEqual(hub.dispatch(dict(first,course='slope'))['course'],'slope')
+
+    def test_http_without_network_access(self):
+        class Socket:
+            def __init__(self,request):
+                self.raw,self.out = io.BytesIO(request),io.BytesIO()
+
+            def makefile(self,*args):
+                return self.raw
+
+            def settimeout(self,value):
+                pass
+
+            def sendall(self,data):
+                self.out.write(data)
+
+        server = SimpleNamespace(page=b'D1',hub=drive.Hub(drive.WEIGHTS))
+
+        def request(method,path,body=b'',mime='application/json'):
+            headers = f'{method} {path} HTTP/1.0\r\nContent-Length: {len(body)}\r\nContent-Type: {mime}\r\n\r\n'
+            sock = Socket(headers.encode()+body)
+            drive.Handler(sock,('127.0.0.1',0),server)
+            return sock.out.getvalue().split(b'\r\n\r\n',1)
+
+        self.assertEqual(request('GET','/')[1],b'D1')
+        self.assertTrue(json.loads(request('GET','/healthz')[1])['ok'])
+        self.assertIn(b'404',request('GET','/other')[0])
+        self.assertIn(b'415',request('POST','/api/drive',b'{}','text/plain')[0])
+        self.assertIn(b'400',request('POST','/api/drive',b'bad request')[0])
+        self.assertIn(b'400',request('POST','/api/drive',b'X'*1025)[0])
+        cmd = dict(session=self.TOKEN,course='stairs_50',speed=.5)
+        headers,response = request('POST','/api/drive',json.dumps(cmd).encode())
+        self.assertIn(b'200',headers)
+        self.assertEqual(json.loads(response)['target'],.5)
+
+
+if __name__=='__main__':
+    unittest.main()

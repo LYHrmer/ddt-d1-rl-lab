@@ -1,0 +1,253 @@
+// D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
+// Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
+const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
+const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
+const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
+              "/urdfs/d1_description/mujoco/robot.xml";
+const CDN = "https://cdn.jsdelivr.net/npm/@mujoco/mujoco@3.12.0/";
+
+export async function loadMuJoCo(baseURL=CDN) {
+  const url = String(baseURL);
+  const base = new URL(url.endsWith('/') ? url : url+'/', import.meta.url);
+  const {default: load} = await import(new URL('mujoco.js',base).href);
+  return load();
+}
+
+export async function loadRobot(url=MODEL) {
+  try { return await verifiedRobot(url); }
+  catch(err) {
+    if(url!==MODEL) throw err;
+    return verifiedRobot('https://cdn.jsdelivr.net/gh/DDTRobot/ddt_ros2_control@'+REV+
+                         '/urdfs/d1_description/mujoco/robot.xml');
+  }
+}
+
+async function verifiedRobot(url) {
+  const res = await fetch(url,{signal:AbortSignal.timeout(15000)});
+  if (!res.ok) throw Error('D1 模型加载失败 HTTP '+res.status);
+  const raw = await res.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+  if (Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')!==SHA)
+    throw Error('D1 robot.xml 与指定版本不匹配');
+  return new TextDecoder().decode(raw);
+}
+
+function ground(terrain) {
+  if (typeof terrain==='string') return terrain;
+  const p = terrain.profile ?? terrain, w = terrain.width ?? 3.3;
+  if (!p.length) return '<geom name="floor" type="plane" size="0 0 .05" group="0"/>';
+  if (p.length<2 || !(w>0) || !Number.isFinite(w) ||
+      p.some(([x,z],i)=>!Number.isFinite(x)||!Number.isFinite(z)||(i>0 && x<p[i-1][0])))
+    throw Error('Invalid terrain profile');
+  let xml='';
+  for (let i=1;i<p.length;i++) {
+    const [a,h]=p[i-1], [b,k]=p[i];
+    if (a===b) continue;
+    const t=-Math.atan2(k-h,b-a);
+    const half=Math.max(.07,Math.abs(h-(p[i-2]?.[1]??h))*.5,Math.abs(k-(p[i+1]?.[1]??k))*.5);
+    const pos=[(a+b)/2-half*Math.sin(t),0,(h+k)/2-half*Math.cos(t)];
+    const size=[Math.hypot(b-a,k-h)/2,w/2,half];
+    xml+='<geom name="ground_'+i+'" type="box" group="0" pos="'+pos.join(' ')+
+         '" size="'+size.join(' ')+'" euler="0 '+t+' 0"/>';
+  }
+  if (!xml) throw Error('Empty terrain');
+  return xml;
+}
+
+// Same accessory inertia and collision proxies as d435.install, without visual meshes.
+const RIG = '<body name="d435_adapter">'+
+ '<inertial mass=".05466891569" pos=".300181475 -.024595318 .096824494" fullinertia="2.77088523e-5 .000139112588 .000160168627 -9.965887e-6 -1.881555e-5 -1.596104e-6"/>'+
+ '<geom name="adapter_plate" type="box" group="4" pos=".270 -.0275 .092" size=".0355 .0355 .002"/>'+
+ '<geom name="adapter_rib1" type="box" group="4" pos=".342 -.031 .1015" size=".046 .002 .005" euler="0 -.145 0"/>'+
+ '<geom name="adapter_rib2" type="box" group="4" pos=".342 -.008 .1015" size=".046 .002 .005" euler="0 -.145 0"/>'+
+ '<geom name="adapter_seat" type="box" group="4" pos=".38822 -.0175 .11113" size=".0015 .028 .0075" euler="0 .5235987755982988 0"/>'+
+ '<body name="d435" pos=".4075 0 .1" euler="0 .5235987755982988 0">'+
+ '<geom name="d435_case" type="box" group="5" mass=".075" size=".012525 .045 .0125" pos="-.008225 -.0175 0"/>'+
+ '</body></body>';
+
+export function makeXML(raw,terrain=[]) {
+  // Transform the pinned vendor file only. Do not evaluate external asset paths.
+  let leg=0;
+  const xml = raw.replace(/ meshdir="[^"]*"/,'')
+    .replace(/<asset>[\s\S]*?<\/asset>/,'')
+    .replace(/<geom\b[^>]*class="visual"[^>]*\/>/g,'')
+    .replace(/<sensor>[\s\S]*?<\/sensor>/,'<sensor><accelerometer name="trunk_accel" site="trunk_imu"/></sensor>')
+    .replace(/<option([^>]+)\/>/,'<option$1 timestep=".002"><flag multiccd="disable"/></option>')
+    .replace(/<geom\b(?=[^>]*type="cylinder")(?=[^>]*class="collision")/g,
+             ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
+    .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
+    .replace('<worldbody>',()=>'<worldbody>'+ground(terrain))
+    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body></worldbody>');
+  if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
+    throw Error('Unexpected D1 model layout');
+  return xml;
+}
+
+const clamp=(x,max)=>Math.min(max,Math.max(-max,x));
+const rest=[0,.8,-1.5,0], scales=[.25,.25,.40,20];
+const slice=(x,i,n=3)=>Array.from(x.subarray(i,i+n));
+const types=['plane','hfield','sphere','capsule','ellipsoid','cylinder','box','mesh'];
+const mul=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
+
+export class Physics {
+  constructor(Module,xml) {
+    this.M=Module;
+    const m=this.m=Module.MjModel.from_xml_string(xml);
+    try {
+      if (m.nq!==23 || m.nv!==22 || m.nu!==16) throw Error('Expected D1 with 16 motors');
+      this.d=new Module.MjData(m);
+      this.names=Array.from({length:m.nbody},(_,i)=>Module.mj_id2name(m,1,i));
+      this.base=this.names.indexOf('base_link');
+      this.cam=this.names.indexOf('d435');
+      this.geometry=Array.from({length:m.ngeom},(_,i)=>({
+        name:Module.mj_id2name(m,5,i)||'', body:this.names[m.geom_bodyid[i]],
+        type:types[m.geom_type[i]], size:slice(m.geom_size,i*3)
+      }));
+      this.wheels=this.geometry.flatMap((g,i)=>g.name.endsWith('_foot_collision')?[i]:[]);
+      if(this.wheels.length!==4||this.base<0||this.cam<0) throw Error('Missing D1 wheel or camera');
+      this.jac=new Module.DoubleBuffer(3*m.nv);
+      this.quat=new Module.DoubleBuffer(4);
+      this.initDepth();
+      this.reset();
+    } catch(e){this.dispose(); throw e;}
+  }
+
+  reset(x=0,y=0,yaw=0) {
+    const {M,m,d}=this;
+    M.mj_resetData(m,d);
+    d.qpos.set([x,y,.8,Math.cos(yaw/2),0,0,Math.sin(yaw/2)]);
+    for(let j=0;j<4;j++) d.qpos.set(rest,7+4*j);
+    M.mj_forward(m,d);
+    const gap=Math.min(...this.wheels.map(i=>{
+      const axis=Math.abs(d.geom_xmat[9*i+8]);
+      // Seed the pose just above the reset surface. This probe never reaches an observation.
+      const from=slice(d.geom_xpos,3*i);
+      from[2]=8;
+      const dz=M.mj_ray(m,d,from,[0,0,-1],[1,0,0,0,0,0],true,-1,this.ids,this.normals);
+      const floor=dz<0 ? 0 : from[2]-dz;
+      return d.geom_xpos[3*i+2]-floor-.087*Math.sqrt(Math.max(0,1-axis*axis))-.02*axis;
+    }));
+    d.qpos[2]+=.002-gap;
+    M.mj_forward(m,d);
+    this.last=new Float64Array(16);
+    this.tick=this.speed=this.v=this.ax=this.ay=0;
+    return this.state();
+  }
+
+  step({base=0,delta=[0,0,0,0,0,0],steer=0}={}) {
+    if (delta.length!==6 || ![base,steer,...delta].every(Number.isFinite))
+      throw Error('Expected finite axle commands');
+    const {M,m,d}=this, prev=this.last;
+    const next=this.last=new Float64Array(16);
+    for(let j=0;j<4;j++){
+      const k=4*j, a=j<2?0:3;
+      next[k+1]=clamp(delta[a]*4,1);
+      next[k+2]=clamp(delta[a+1]/.4,1);
+      next[k+3]=clamp(base+delta[a+2]/20+(j%2?steer:-steer)/20,1);
+    }
+    for(let s=0;s<5;s++){
+      const q=d.qpos,v=d.qvel,ctrl=d.ctrl;
+      for(let j=0;j<16;j++){
+        const k=j%4, u=prev[j]*scales[k];
+        ctrl[j]=k===3 ? clamp(.5*(u-v[6+j]),4) :
+           clamp(450*(rest[k]+u-q[7+j])-12*v[6+j],80);
+      }
+      for(let i=0;i<2;i++){
+        M.mj_step(m,d);
+        const acc=mul(d.xmat.subarray(9*this.base),d.sensordata);
+        this.ax+=acc[0]*.002;
+        this.ay+=acc[1]*.002;
+      }
+    }
+    M.mj_forward(m,d);
+    this.tick++;
+    if(!Number.isFinite(d.time) || Math.abs(d.time-this.tick*.02)>1e-7 || !d.qvel.every(Number.isFinite))
+      throw Error('MuJoCo integration error');
+    this.estimate();
+    return this.state();
+  }
+
+  estimate(){
+    const {M,m,d}=this, yaw=this.yaw, c=Math.cos(yaw),s=Math.sin(yaw);
+    this.speed=c*this.ax+s*this.ay;
+    const speeds=this.wheels.map(i=>{
+      const rim=slice(d.geom_xpos,3*i);
+      rim[2]-=.087;
+      M.mj_jac(m,d,this.jac,null,rim,m.geom_bodyid[i]);
+      const J=this.jac.GetView(), v=d.qvel;
+      let speed=0;
+      for(let j=3;j<m.nv;j++) speed-=(c*J[j]+s*J[j+m.nv])*v[j];
+      return speed;
+    }).sort((a,b)=>a-b);
+    this.v+=clamp(.5*(speeds[1]+speeds[2])-this.v,.11);
+  }
+
+  get rot(){return this.d.xmat.subarray(9*this.base,9*this.base+9);}
+  get yaw(){return Math.atan2(this.rot[3],this.rot[0]);}
+  get pitch(){return Math.atan2(-this.rot[6],Math.hypot(this.rot[0],this.rot[3]));}
+  get roll(){return Math.atan2(this.rot[7],this.rot[8]);}
+
+  state(){
+    const {M,d}=this, bodies={};
+    this.names.forEach((name,i)=>{bodies[name]={pos:slice(d.xpos,3*i),quat:slice(d.xquat,4*i,4)};});
+    const geoms=this.geometry.map((g,i)=>{
+      M.mju_mat2Quat(this.quat,d.geom_xmat.subarray(9*i,9*i+9));
+      return {...g,pos:slice(d.geom_xpos,3*i),quat:Array.from(this.quat.GetView())};
+    });
+    const [x,y,z]=bodies.base_link.pos,[vx,vy,vz]=d.qvel;
+    return {tick:this.tick,time:d.time,x,y,z,vx,vy,vz,gyro:slice(d.qvel,3),roll:this.roll,
+            pitch:this.pitch,yaw:this.yaw,speed:this.speed,qpos:Array.from(d.qpos),qvel:Array.from(d.qvel),
+            bodies,geoms};
+  }
+
+  initDepth(){
+    // Rectified optical Z at five columns. Y points left and image rows point down.
+    const rays=this.rays=[];
+    this.cos=[];
+    for(const u of [208,264,320,376,432]){
+      for(let v=3;v<480;v+=4) {
+        const y=(319.2182922363281-u)/385.240478515625;
+        const z=(236.77352905273438-v)/385.240478515625;
+        const c=1/Math.hypot(1,y,z);
+        this.cos.push(c);
+        rays.push([c,c*y,c*z]);
+      }
+    }
+    this.ids=new this.M.IntBuffer(rays.length);
+    this.dist=new this.M.DoubleBuffer(rays.length);
+    this.normals=new this.M.DoubleBuffer(3*rays.length);
+  }
+
+  depth(){
+    const {M,m,d,rays}=this;
+    const origin=slice(d.xpos,3*this.cam), R=d.xmat.subarray(9*this.cam);
+    const dirs=rays.flatMap(ray=>mul(R,ray));
+    M.mj_multiRay(m,d,origin,dirs,[1,0,0,1,1,0],true,-1,this.ids,this.dist,this.normals,rays.length,8);
+    const distances=this.dist.GetView(), points=[];
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
+    const offset=mul(this.rot,[.4075,0,.1]);
+    for(let i=0;i<rays.length;i++){
+      const z=Math.round(distances[i]*this.cos[i]*1000)/1000;
+      if(!(z>=.18 && z<=5))continue;
+      const t=z/this.cos[i];
+      const x=offset[0]+t*dirs[3*i], y=offset[1]+t*dirs[3*i+1];
+      points.push([c*x+s*y,c*y-s*x,offset[2]+t*dirs[3*i+2]]);
+    }
+    return points;
+  }
+
+  observe(cmd=0){
+    const v=this.d.qvel;
+    const body=[cmd,this.v,cmd-this.v,this.pitch*10,v[4]*.3,
+                (v[9]+v[13]+v[17]+v[21])/60,this.last[3],this.last[11]];
+    return {body,speed:this.speed,gravity:Array.from(this.rot.subarray(6),x=>-x),
+            depth:this.tick%5===0 ? this.depth() : null};
+  }
+
+  dispose(){
+    for(const k of ['normals','ids','dist','quat','jac','d','m']){
+      this[k]?.delete();
+      this[k]=null;
+    }
+  }
+}

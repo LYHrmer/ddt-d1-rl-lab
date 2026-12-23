@@ -1,0 +1,31 @@
+"""Local, standalone WebGL assets for the D1 drive service."""
+import base64
+from functools import lru_cache
+import gzip
+import json
+from pathlib import Path
+
+from .view3d import geometry, renderer_files
+from .visual_model import make_visual_model
+
+
+@lru_cache(maxsize=2)
+def page(wasm=False) -> bytes:
+    """Embed verified Three.js and manufacturer geometry; no remote browser scripts."""
+    js, license_text = renderer_files()
+    meshes, parts, data = [], [], b''
+    if not wasm:
+        meshes, parts, _, data = geometry(make_visual_model(d435=True))
+    text = Path(__file__).with_name('drive_ui.html').read_text(encoding='utf-8')
+    meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm),allow_nan=False,separators=(',',':'))
+    fields = {
+        '__THREE_LICENSE__':license_text.decode(),
+        '__D1_META__':meta.replace('<',r'\u003c'),
+        '__THREE_MODULE__':base64.b64encode(js).decode(),
+        '__D1_GZIP__':base64.b64encode(gzip.compress(data,5,mtime=0)).decode(),
+    }
+    for token,value in fields.items():
+        if text.count(token)!=1:
+            raise ValueError('Missing or duplicate driving asset in template')
+        text = text.replace(token,value)
+    return text.encode('utf-8')

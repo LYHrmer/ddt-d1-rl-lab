@@ -5,8 +5,6 @@ import sys
 import numpy as np
 import mujoco as mj
 from .step_env import ROOT, Plant, scene, START, BRAKE, N, DT, EDGE, END, HEIGHT, ZERO
-from .step_eval import Audit, sample
-from .step_train import PPO
 
 ATEC = Path(os.environ.get('ATEC_ROOT',ROOT.parent/'atec-robotics-projects')).resolve()
 if not (ATEC/'task_a/tools/d1g2_taska_depth.py').is_file():
@@ -40,7 +38,7 @@ def load_base(path):
 
 def export_policy(run,dest,stage='p1'):
     """Portable P0 or P1 actor export from the trusted local training run."""
-    from .step_train import torch
+    from .step_train import PPO, torch
     policy = PPO.load(run/(stage+'.zip'),device='cpu').policy
     layers = [l for l in policy.mlp_extractor.policy_net if isinstance(l,torch.nn.Linear)]
     layers.append(policy.action_net)
@@ -114,6 +112,7 @@ class DepthController:
 
 
 def episode(p,base,actor,mode,x0,speed,trace=False):
+    from .step_eval import Audit, sample
     p.reset(x0)
     controller = DepthController(p,base,mode,trace)
     tracker = controller.tracker
