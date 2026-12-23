@@ -21,8 +21,10 @@ def profile():
                 us=US.tolist(), vs=VS.tolist(), hz=10, unit='mm', missing=0)
 
 
-def trial(world, weights, seed, speed, x, label, trace=False):
+def trial(world, weights, seed, speed, x, label, trace=False, *, action_log=None):
     driver = TimingDriver(seed, weights, d435=True)
+    if action_log is not None:
+        driver.lift.action_log = action_log
     controller = Recorder(driver,label)
     row, detail, frames = episode(world,controller,speed,START+round(5./speed/DT),x,trace)
     controller.annotate(row,detail)
@@ -99,33 +101,38 @@ def images(world,frames):
     return np.stack(captures)
 
 
-def demo_cases(fast=False, height=False):
+def demo_cases(fast=False, height=False, clearance=False):
     """Preserve the original approach parameters across policy comparisons."""
-    if height:
+    if height or clearance:
         # #1710 represents the previous high-speed group's median heights.
         yield 'typical', .7847431527035513, 0., 43, -.08015836202720727
-    if fast or height:
+    if fast or height or clearance:
         yield 'fast', .7678785027630806, 0., 42, -.1974735888170014
     yield 'stairs', .60, -.17, 43, .083
-    if not (fast or height):
+    if not (fast or height or clearance):
         yield 'slow', .45, -.17, 43, .083
     yield 'third', .60, .19, 43, .083
 
 
-def demo(out,weights,*,randomized=False,fast=False,height=False):
+def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False):
     baseline = NEW if randomized else OLD
-    if fast or height:
-        baseline = Path(__file__).parent/'results'/('fast' if height else 'randomized')/'timing.npz'
+    for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
+        if enabled:
+            baseline = Path(__file__).parent/'results'/previous/'timing.npz'
     stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
-    for mode, enabled in [('height',height), ('fast',fast), ('randomized',randomized)]:
+    for mode, enabled in [('clearance',clearance), ('height',height), ('fast',fast), ('randomized',randomized)]:
         if enabled:
             trace[mode] = stats[mode] = True
-    for name,speed,offset,seed,x in demo_cases(fast,height):
+    decisions = []
+    for name,speed,offset,seed,x in demo_cases(fast,height,clearance):
         world = course('stairs',offset=offset,d435=True)
         clips, rear, results, events = {},{},{},{}
         for slot,label,w in [('auto','after',weights),('wheels','before',baseline)]:
-            row,detail,frames = trial(world,w,seed,speed,x,label,True)
+            log = [] if clearance and label=='after' else None
+            row,detail,frames = trial(world,w,seed,speed,x,label,True,action_log=log)
+            if log:
+                decisions.extend(dict(scene=name, cmd=speed, **r) for r in log)
             frames16 = images(world,frames)
             np.savez_compressed(out/f'{name}-{slot}-depth.npz',depth_mm=frames16,
                                 ticks=np.arange(len(frames16))*5,K=K)
@@ -134,14 +141,21 @@ def demo(out,weights,*,randomized=False,fast=False,height=False):
             events[slot] = dict(park=row['park_pass'],passed=row['steps_passed'],
                                 active=row['steps_active'],rear3_ms=detail[2]['rear_first_ms'])
             # Score from the 500 Hz contact audit, not the 50 Hz render samples.
+            if clearance:
+                events[slot]['max_pitch_deg'] = row['max_pitch_deg']
+                events[slot]['min_command_air_ms'] = min(
+                    r[axle+'_command_air_ms'] for r in detail for axle in ('front','rear'))
             for step in (2, 3):
-                if not (height or (fast and step==2) or (randomized and step==3)):
+                if not (clearance or height or (fast and step==2) or (randomized and step==3)):
                     continue
                 riser = detail[step-1]
                 events[slot][f'step{step}_active'] = riser['active']
                 events[slot][f'rear{step}_ms'] = riser['rear_first_ms']
-                if height:
+                if height or clearance:
                     events[slot][f'rear{step}_flex_ms'] = riser['rear_flex_ms']
+                if clearance:
+                    for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
+                        events[slot][f'rear{step}_{field}'] = riser.get('rear_'+field)
                 for field in ('active','pre_mm','command_air_ms'):
                     events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
             results[label] = dict(seed=seed,offset=offset,result=row,risers=detail,
@@ -149,6 +163,8 @@ def demo(out,weights,*,randomized=False,fast=False,height=False):
             print(name,label,row['active_pass'],len(frames16),'exposures',flush=True)
         trace['scenes'][name] = dict(profile=world.profile,clips=clips,rear2_ms=rear,events=events)
         stats['scenes'][name] = results
+    if decisions:
+        write_csv(out/'actions.csv', decisions)
     (out/'demo.json').write_text(json.dumps(stats,indent=2,allow_nan=False)+'\n')
     (out/'trace.json').write_text(json.dumps(trace,separators=(',',':'),allow_nan=False))
 
@@ -165,12 +181,15 @@ if __name__=='__main__':
                             help='Compare against the randomized policy on #764 and two regressions')
     comparison.add_argument('--height',action='store_true',
                             help='Compare rear lift on steps 2 and 3 against the fast policy')
+    comparison.add_argument('--clearance',action='store_true',
+                            help='Compare rear-wheel edge clearance against the height policy')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast or a.height) and (a.mode!='demo' or a.weights is None):
+    if (a.randomized or a.fast or a.height or a.clearance) and (a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     a.out.mkdir(exist_ok=True,parents=True)
     if a.mode=='audit':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
-        demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height)
+        demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
+             clearance=a.clearance)

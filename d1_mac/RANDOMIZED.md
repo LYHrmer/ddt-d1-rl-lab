@@ -51,7 +51,7 @@
 
 ## Mac 复现
 
-按 [Mac 配置](README.md)准备同级 ATEC 仓库和 Python 环境。双击启动脚本默认播放[高速第二、三级高度对比](HEIGHT.md)。运行 `./run_d435.command random` 播放本页的第三级复盘，点“三级慢放”逐版查看触阶前后，点“相机”和“背板”检查六处紧固件。其余入口可在仓库根目录执行。
+按 [Mac 配置](README.md)准备同级 ATEC 仓库和 Python 环境。双击启动脚本默认播放[高速第二、三级净空对比](CLEARANCE.md)。运行 `./run_d435.command random` 播放本页的第三级复盘，点“三级慢放”逐版查看触阶前后，点“相机”和“背板”检查六处紧固件。其余入口可在仓库根目录执行。
 
 ```bash
 ./run_d435.command random

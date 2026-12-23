@@ -11,10 +11,26 @@ fi
 out="mac_runs/d435-$(date +%Y%m%d-%H%M%S)-$$"
 jobs="${2:-4}"
 weights="d1_mac/results/d435/timing.npz"
-mode="${1:-height}"
+mode="${1:-clearance}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  clearance|audit-clearance|train-clearance)
+    demo_args=(--clearance)
+    weights="${3:-d1_mac/results/clearance/joint.npz}"
+    if [[ "$mode" == train-clearance ]]; then
+      "$py" -m d1_mac.clear_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.clear_select "$out" --jobs "$jobs"
+      weights="$out/joint.npz"
+    fi
+    if [[ "$mode" != clearance ]]; then
+      "$py" -m d1_mac.clear_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.clear_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.clear_ablation "$out" --weights "$weights" --jobs "$jobs"
+      echo "台沿净空、承重与姿态配对记录位于 $out"
+      if [[ "$mode" == audit-clearance ]]; then exit 0; fi
+    fi
+    ;;
   control-height)
     if [[ -z "${3:-}" || ! -f "$3/selection.json" ]]; then
       echo '第三个参数需要指定已有的 train-height 运行目录。'
@@ -92,7 +108,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 "$py" -m d1_mac.d435_run demo "$out" --weights "$weights" "${demo_args[@]}"

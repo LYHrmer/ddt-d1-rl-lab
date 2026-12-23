@@ -27,6 +27,7 @@ class JointLift:
     """Execute both axles' trigger and gain decisions from one Gaussian action."""
     def __init__(self, actor, timing, predict):
         self.actor, self.timing, self.predict = actor, timing, predict
+        self.action_log = None
         self.reset()
 
     def reset(self):
@@ -46,7 +47,15 @@ class JointLift:
                 obs = features(body, edges, i)
                 action = self.predict(np.append(obs, 1.), d)
                 change = residual(obs, action)
-                trigger = .16+.08*np.tanh(self.timing(obs)+change[:2])
+                base = self.timing(obs)
+                trigger = .16+.08*np.tanh(base+change[:2])
+                if self.action_log is not None:
+                    row = dict(distance=d)
+                    for j, axle in enumerate(('front','rear')):
+                        shift = np.tanh(base[j]+change[j])-np.tanh(base[j])
+                        row[axle+'_trigger_correction_mm'] = float(80*shift)
+                        row[axle+'_gain_correction_pct'] = float(100*change[2+j])
+                    self.action_log.append(row)
                 gain = 1.+change[2:]
             else:
                 trigger, gain = match[2:]

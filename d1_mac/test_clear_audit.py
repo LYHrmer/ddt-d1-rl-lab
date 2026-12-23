@@ -1,4 +1,7 @@
 """Check pairing, missing values and stratified IDs on historical and synthetic data."""
+import csv
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -40,6 +43,31 @@ class ClearAuditTests(unittest.TestCase):
         empty = audit.distribution([None, None])
         self.assertIsNone(empty['median'])
         self.assertIsNone(empty['positive_rate'])
+
+    def test_published_splits_and_demos(self):
+        path = Path(__file__).parent/'results/clearance'
+        def read(name):
+            return json.loads((path/name).read_text())
+        demo, main = read('demo.json'), read('summary.json')
+        chosen = audit.digest(path/'joint.npz')
+        self.assertEqual(read('ablation.json')['weights_sha256'], chosen)
+        self.assertEqual(read('selection.json')['sha256'], chosen)
+        for info in (main, read('regression/summary.json'), demo):
+            self.assertEqual(info['before_sha256'], audit.digest(audit.BASELINE))
+            self.assertEqual(info['after_sha256'], chosen)
+        self.assertEqual(main['holdout_seed'], audit.SEED)
+        with (path/'pairs.csv').open() as f, (path/'ablation.csv').open() as g:
+            keys = ('case','speed','distance_m','seed')
+            fast = [tuple(row[k] for k in keys) for row in csv.DictReader(f) if row['split']=='fast']
+            self.assertEqual(len(fast),360)
+            self.assertEqual([tuple(row[k] for k in keys) for row in csv.DictReader(g)], fast)
+        with (path/'regression/risers.csv').open() as f:
+            rows = [r for r in csv.DictReader(f) if r['case'] in ('1710','764')]
+        self.assertEqual(len(rows),16)
+        for row in rows:
+            clip = demo['scenes']['typical' if row['case']=='1710' else 'fast'][row['mode']]
+            for k,v in clip['risers'][int(row['step'])-1].items():
+                self.assertEqual(row[k], '' if v is None else str(v))
 
     def test_identical_policies_on_published_probe(self):
         case = dict(audit.cases('regression'))[764]

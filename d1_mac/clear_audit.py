@@ -120,6 +120,38 @@ def summarize(pairs):
     return stats
 
 
+def contact_report(rows):
+    """Check whether positive clearance followed earlier contact and slower travel."""
+    by_id = {(r['case'], r['mode'], r['step']): r for r in rows if r['speed'] >= .75}
+    ids = sorted({k[0] for k in by_id})
+    report = dict(fast=len(ids))
+    for step in (2, 3, 4):
+        group = {}
+        for mode in ('before', 'after'):
+            sample = [by_id[i, mode, step] for i in ids]
+            valid = [r for r in sample if r['rear_edge_ms'] is not None]
+            pos = [r for r in valid if r['rear_edge_mm'] > 0]
+            def prior(r):
+                t = r['rear_first_ms']
+                return t is not None and t < r['rear_edge_ms']
+            group[mode] = dict(valid=len(valid), positive=len(pos),
+                               touched_first=sum(map(prior, valid)),
+                               positive_with_earlier_contact=sum(map(prior, pos)))
+            for field in ('rear_edge_ms','rear_loaded_ms'):
+                group[mode][field] = distribution([r[field] for r in sample])
+            group[mode]['touch_to_edge_ms'] = distribution([
+                r['rear_edge_ms']-r['rear_first_ms'] if r['rear_first_ms'] is not None else None
+                for r in valid])
+        for field in ('rear_edge_ms', 'rear_loaded_ms'):
+            values = []
+            for i in ids:
+                a, b = (by_id[i, m, step][field] for m in ('before', 'after'))
+                values.append(None if None in (a, b) else b-a)
+            group['delta_'+field] = distribution(values)
+        report[f'step{step}'] = group
+    return report
+
+
 def audit(out, weights, jobs, scope='fresh'):
     out.mkdir(parents=True, exist_ok=True)
     hashes = digest(BASELINE), digest(weights)
@@ -137,6 +169,7 @@ def audit(out, weights, jobs, scope='fresh'):
     write_csv(out/'pairs.csv', pairs)
     write_csv(out/'episodes.csv', episodes)
     write_csv(out/'risers.csv', risers)
+    (out/'contacts.json').write_text(json.dumps(contact_report(risers), indent=2, allow_nan=False)+'\n')
     with (out/'failures.csv').open('w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=list(episodes[0]), lineterminator='\n')
         writer.writeheader()
