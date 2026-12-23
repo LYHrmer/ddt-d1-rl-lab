@@ -35,6 +35,10 @@ class TimingDriver(Driver):
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
                                          float(data.get('rear_calf_slope', 0.)),
                                          None if low is None else low.item())
+                if 'drive' in data:
+                    from .split_policy import load_split
+                    self.lift = load_split(data, actor)
+                    return
                 if 'pace' in data:
                     from .pace_policy import load_pace
                     self.lift = load_pace(data, actor)
