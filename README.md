@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 轮速与抬腿解耦](d1_mac/SPLIT.md) · 双击 `run_split.command` 同步回放低速与高速越阶。查看[360 组车速与支撑受力](d1_mac/results/split/split.png)和[双画面对比](d1_mac/results/split/split.gif)。
+
 > [D1 四级台阶六项消融实验](d1_mac/ABLATION.md) · 双击 `run_ablation.command` 在同一工况切换六组对照，或查看[贡献图](d1_mac/results/ablation/contributions.png)与[三栏 3D 回放](d1_mac/results/ablation/ablation.gif)。
 
 > [D435 连续台阶的车速与台沿受力](d1_mac/PACE.md) · 双击 `run_d435.command` 切换新旧策略，查看四级 5 cm 台阶上的实际车速与过沿前冲量，或直接看[慢动作对比](d1_mac/results/pace/pace.gif)。

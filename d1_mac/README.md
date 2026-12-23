@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 轮速与抬腿解耦](SPLIT.md) · 双击 `run_split.command` 同步回放低速与高速越阶。查看[360 组车速与支撑受力](results/split/split.png)和[双画面对比](results/split/split.gif)。
+
 > [D1 四级台阶六项消融实验](ABLATION.md) · 双击 `run_ablation.command` 在同一工况切换六组对照，或查看[贡献图](results/ablation/contributions.png)与[三栏 3D 回放](results/ablation/ablation.gif)。
 
 > [D435 连续台阶的车速与台沿受力](PACE.md) · 双击 `run_d435.command` 切换新旧策略，查看四级 5 cm 台阶上的实际车速与过沿前冲量，或直接看[慢动作对比](results/pace/pace.gif)。
