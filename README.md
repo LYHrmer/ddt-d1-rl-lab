@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [D435 联合学习抬腿时机与幅度](d1_mac/CLEARANCE.md) · 双击 `run_d435.command` 对比第二、三级的后轮净空和连续承重，或直接查看[过沿慢放](d1_mac/results/clearance/clearance.gif)。
+> [D435 连续台阶的车速与台沿受力](d1_mac/PACE.md) · 双击 `run_d435.command` 切换新旧策略，查看四级 5 cm 台阶上的实际车速与过沿前冲量，或直接看[慢动作对比](d1_mac/results/pace/pace.gif)。
+
+> [D435 联合学习抬腿时机与幅度](d1_mac/CLEARANCE.md) · 运行 `./run_d435.command clearance` 对比第二、三级的后轮净空和连续承重，或直接查看[过沿慢放](d1_mac/results/clearance/clearance.gif)。
 
 > [D435 高速第二、三级后轮抬升高度](d1_mac/HEIGHT.md) · 运行 `./run_d435.command height` 对比两版轮腿动作，或直接看[两级慢放](d1_mac/results/height/lift.gif)。
 

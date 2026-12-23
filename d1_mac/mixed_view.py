@@ -100,7 +100,11 @@ def build(trace, destination):
         onset_times = {}
         if source.get("timing") and scene.get("rear2_ms"):
             onset_times["rear2"] = scene["rear2_ms"]
-        if d435 and (source.get("height") or source.get("clearance")):
+        if d435 and source.get("pace"):
+            for n in range(1,5):
+                onset_times[f"rear{n}"] = {
+                    mode:c["event"][f"rear{n}_flex_ms"] for mode,c in clips.items()}
+        elif d435 and (source.get("height") or source.get("clearance")):
             onset_times["rear3"] = {mode:c["event"]["rear3_flex_ms"] for mode,c in clips.items()}
         for axle, times in onset_times.items():
             ticks = {}
@@ -119,7 +123,7 @@ def build(trace, destination):
     payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera,
                    maxScan=max_scan, timing=bool(source.get("timing")))
     if d435:
-        for flag in ("randomized", "fast", "height", "clearance"):
+        for flag in ("randomized", "fast", "height", "clearance", "pace"):
             if source.get(flag):
                 payload[flag] = True
     js, license_text = renderer_files()

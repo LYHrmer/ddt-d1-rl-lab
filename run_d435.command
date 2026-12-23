@@ -11,10 +11,28 @@ fi
 out="mac_runs/d435-$(date +%Y%m%d-%H%M%S)-$$"
 jobs="${2:-4}"
 weights="d1_mac/results/d435/timing.npz"
-mode="${1:-clearance}"
+mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  pace|audit-pace|train-pace)
+    demo_args=(--pace)
+    weights="${3:-d1_mac/results/pace/pace.npz}"
+    if [[ "$mode" == train-pace ]]; then
+      "$py" -m d1_mac.pace_train "$out/train" --jobs "$jobs" --updates 80
+      "$py" -m d1_mac.pace_select "$out" --jobs "$jobs"
+      "$py" -m d1_mac.pace_train "$out/refine/train" --jobs "$jobs" --updates 56 --resume "$out/train/policy-080.npz"
+      "$py" -m d1_mac.pace_select "$out/refine" --jobs "$jobs"
+      "$py" -m d1_mac.pace_freeze "$out" --jobs "$jobs"
+      weights="$out/pace.npz"
+    fi
+    if [[ "$mode" != pace ]]; then
+      "$py" -m d1_mac.pace_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.pace_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      echo "速度跟踪、主动抬腿和过沿前冲量配对评测位于 $out"
+      if [[ "$mode" == audit-pace ]]; then exit 0; fi
+    fi
+    ;;
   clearance|audit-clearance|train-clearance)
     demo_args=(--clearance)
     weights="${3:-d1_mac/results/clearance/joint.npz}"
@@ -108,7 +126,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 "$py" -m d1_mac.d435_run demo "$out" --weights "$weights" "${demo_args[@]}"

@@ -1,6 +1,8 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> [D435 联合学习抬腿时机与幅度](CLEARANCE.md) · 双击 `run_d435.command` 对比第二、三级的后轮净空和连续承重，或直接查看[过沿慢放](results/clearance/clearance.gif)。
+> [D435 连续台阶的车速与台沿受力](PACE.md) · 双击 `run_d435.command` 切换新旧策略，查看四级 5 cm 台阶上的实际车速与过沿前冲量，或直接看[慢动作对比](results/pace/pace.gif)。
+
+> [D435 联合学习抬腿时机与幅度](CLEARANCE.md) · 运行 `./run_d435.command clearance` 对比第二、三级的后轮净空和连续承重，或直接查看[过沿慢放](results/clearance/clearance.gif)。
 
 > [D435 高速第二、三级后轮抬升高度](HEIGHT.md) · 运行 `./run_d435.command height` 对比两版轮腿动作，或直接看[两级慢放](results/height/lift.gif)。
 

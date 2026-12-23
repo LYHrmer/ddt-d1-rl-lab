@@ -11,6 +11,7 @@ import numpy as np
 from .d435 import K, W, H, PITCH, OLD, NEW, Depth, fov
 from .mixed import START, DT, US, VS, T_BODY_CAMERA, course, episode
 from .mixed_eval import write_csv
+from .pace_metrics import PaceAudit
 from .timing import TimingDriver
 from .timing_eval import Recorder
 
@@ -101,36 +102,74 @@ def images(world,frames):
     return np.stack(captures)
 
 
-def demo_cases(fast=False, height=False, clearance=False):
+class ReplayPaceAudit(PaceAudit):
+    """Retain the 2 ms pre-crossing impulse increments for the offline player."""
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.impulses = {s: {'front':{}, 'rear':{}} for s in self.stairs}
+
+    def pre_contact(self, p, i, step, j):
+        before = step.impulse[j]
+        super().pre_contact(p,i,step,j)
+        # Contact time is the start of the step. Its integral is available at the end.
+        ms = 2*self.count
+        series = self.impulses[step]['front' if j < 2 else 'rear']
+        series[ms] = series.get(ms,0.) + (step.impulse[j]-before)
+
+    def metrics(self, p, term):
+        row = super().metrics(p,term)
+        records = []
+        for step, detail in zip(self.stairs,self.detail):
+            record = {}
+            for axle, series in self.impulses[step].items():
+                np.testing.assert_allclose(sum(series.values()), detail[axle+'_impulse_ns'],
+                                           rtol=0., atol=1e-9)
+                record[axle] = list(series.items())
+            records.append(record)
+        row['impulses'] = records
+        return row
+
+
+def demo_cases(fast=False, height=False, clearance=False, pace=False):
     """Preserve the original approach parameters across policy comparisons."""
-    if height or clearance:
+    if height or clearance or pace:
         # #1710 represents the previous high-speed group's median heights.
         yield 'typical', .7847431527035513, 0., 43, -.08015836202720727
-    if fast or height or clearance:
+    if fast or height or clearance or pace:
         yield 'fast', .7678785027630806, 0., 42, -.1974735888170014
+    if pace:
+        return  # Use the exact unshifted stair course from the pace audit.
     yield 'stairs', .60, -.17, 43, .083
     if not (fast or height or clearance):
         yield 'slow', .45, -.17, 43, .083
     yield 'third', .60, .19, 43, .083
 
 
-def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False):
+def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False):
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
             baseline = Path(__file__).parent/'results'/previous/'timing.npz'
+    if pace:
+        from .pace_run import BASE, run_episode
+        baseline = BASE
     stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
-    for mode, enabled in [('clearance',clearance), ('height',height), ('fast',fast), ('randomized',randomized)]:
+    for mode, enabled in [('pace',pace), ('clearance',clearance), ('height',height),
+                          ('fast',fast), ('randomized',randomized)]:
         if enabled:
             trace[mode] = stats[mode] = True
     decisions = []
-    for name,speed,offset,seed,x in demo_cases(fast,height,clearance):
+    for name,speed,offset,seed,x in demo_cases(fast,height,clearance,pace):
         world = course('stairs',offset=offset,d435=True)
         clips, rear, results, events = {},{},{},{}
         for slot,label,w in [('auto','after',weights),('wheels','before',baseline)]:
             log = [] if clearance and label=='after' else None
-            row,detail,frames = trial(world,w,seed,speed,x,label,True,action_log=log)
+            if pace:
+                row,detail,frames = run_episode(w,seed,speed,x,record=True,audit_type=ReplayPaceAudit)
+                row['mode'] = label
+            else:
+                row,detail,frames = trial(world,w,seed,speed,x,label,True,action_log=log)
             if log:
                 decisions.extend(dict(scene=name, cmd=speed, **r) for r in log)
             frames16 = images(world,frames)
@@ -141,19 +180,25 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False)
             events[slot] = dict(park=row['park_pass'],passed=row['steps_passed'],
                                 active=row['steps_active'],rear3_ms=detail[2]['rear_first_ms'])
             # Score from the 500 Hz contact audit, not the 50 Hz render samples.
+            if pace:
+                events[slot].update(stair_mps=row['stair_mps'], traverse_s=row['traverse_s'],
+                                    impulses=row.pop('impulses'))
             if clearance:
                 events[slot]['max_pitch_deg'] = row['max_pitch_deg']
                 events[slot]['min_command_air_ms'] = min(
                     r[axle+'_command_air_ms'] for r in detail for axle in ('front','rear'))
-            for step in (2, 3):
-                if not (clearance or height or (fast and step==2) or (randomized and step==3)):
+            for step, riser in enumerate(detail,1):
+                if not (pace or ((clearance or height) and step in (2,3))
+                        or (fast and step==2) or (randomized and step==3)):
                     continue
-                riser = detail[step-1]
                 events[slot][f'step{step}_active'] = riser['active']
                 events[slot][f'rear{step}_ms'] = riser['rear_first_ms']
-                if height or clearance:
+                if height or clearance or pace:
                     events[slot][f'rear{step}_flex_ms'] = riser['rear_flex_ms']
-                if clearance:
+                if pace:
+                    for field in ('impulse_ns','free','margin_mm'):
+                        events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
+                if clearance or pace:
                     for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
                         events[slot][f'rear{step}_{field}'] = riser.get('rear_'+field)
                 for field in ('active','pre_mm','command_air_ms'):
@@ -183,13 +228,15 @@ if __name__=='__main__':
                             help='Compare rear lift on steps 2 and 3 against the fast policy')
     comparison.add_argument('--clearance',action='store_true',
                             help='Compare rear-wheel edge clearance against the height policy')
+    comparison.add_argument('--pace',action='store_true',
+                            help='Compare speed and pre-crossing wheel contact against the clearance policy')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast or a.height or a.clearance) and (a.mode!='demo' or a.weights is None):
+    if (a.randomized or a.fast or a.height or a.clearance or a.pace) and (a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     a.out.mkdir(exist_ok=True,parents=True)
     if a.mode=='audit':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
-             clearance=a.clearance)
+             clearance=a.clearance,pace=a.pace)

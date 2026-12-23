@@ -56,6 +56,14 @@ output{font-weight:550;white-space:nowrap}
 .key span{font-size:12px;font-weight:600}
 .key span:before{content:"";display:inline-block;width:18px;vertical-align:middle;margin-right:6px;border-top:3px solid currentColor}
 #plot{height:84px;min-width:0;cursor:crosshair}
+#pacePlots[hidden]{display:none}
+#pacePlots canvas{height:94px;min-width:0;cursor:crosshair}
+#pacePlots .key{min-width:140px}
+#pacePlots .key small{font-size:11px}
+@media(max-width:800px){
+ #pacePlots:not([hidden]){display:block}
+ #pacePlots .key{flex-direction:row;gap:10px;align-items:center;flex-wrap:wrap}
+}
 footer{gap:6px;padding:11px 2px 0}
 @media(max-width:810px){
  header{gap:8px;padding:12px 0}.brand{gap:11px}.logo{font-size:28px;padding-right:13px}
@@ -186,6 +194,9 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 .edge-summary b{font-size:16px}
 .edge-summary span{font-size:11px;color:var(--muted)}
 .edge-summary div+div{border-left:1px solid #c9dade;padding-left:9px}
+.edge-summary button{text-align:left;padding:0 0 0 9px;border-left:1px solid #c9dade;border-radius:0}
+.edge-summary button span{color:#00645f}
+.edge-summary button:hover{background:#d7eee9}
 @media(min-width:931px) and (max-width:1024px){.d435 .edge-summary small{font-size:10px;letter-spacing:0}}
 @media(max-width:500px){.edge-summary{grid-template-columns:1fr 1fr}.edge-summary b{font-size:14px}.edge-summary div:nth-child(odd){border-left:0;padding-left:0}}
 #heightSwitch:not([hidden]){display:flex;align-items:center;gap:12px;padding:10px 20px 0;flex-wrap:wrap}
@@ -245,7 +256,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 </aside>
 </div>
 <div id="heightSwitch" hidden>
- <div class="tabs" aria-label="后轮触阶定位"><button id="riser2">第二级后轮</button><button id="riser3">第三级后轮</button></div>
+ <div class="tabs" aria-label="后轮触阶定位"><button id="riser1" hidden>第一级后轮</button><button id="riser2">第二级后轮</button><button id="riser3">第三级后轮</button><button id="riser4" hidden>第四级后轮</button></div>
  <b id="peakChange" aria-live="polite"></b>
  <small>选台阶定位到触阶时刻，切换策略保持时间不变</small>
 </div>
@@ -256,6 +267,11 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <input id="seek" type="range" min="0" value="0" step=".001" aria-label="仿真时间">
  <output id="time"></output>
  <select id="rate" aria-label="播放倍速"><option value=".125">0.125×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="2">2.0×</option></select>
+</div>
+<div class="info" id="pacePlots" hidden>
+ <div class="key"><b>越阶过程</b><span class="f">新版策略</span><span class="r">上版策略</span><small>虚线 · 速度指令</small></div>
+ <canvas id="speedPlot" aria-label="两版机身前进速度与目标指令随时间变化，点击定位"></canvas>
+ <canvas id="impactPlot" aria-label="两版四轮过沿前累计法向冲量，点击定位"></canvas>
 </div>
 <div class="info">
  <div class="key"><b>离地高度 · mm</b><span class="f">前轮</span><span class="r">后轮</span><small>蓝线 · 首次识别</small></div>
@@ -274,14 +290,16 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized,fast,clearance}=meta;
+const {dt,camera:C,timing,randomized,fast,pace}=meta;
+const clearance=meta.clearance||pace;
 const height=meta.height||clearance;
 const detailed=height||fast||randomized,focusPose=height?'rearView':'close';
+const risers=pace?[1,2,3,4]:[2,3];
 let focusStep=height||fast?2:3;
-const stepName=()=>focusStep===2?'二级':'三级';
+const stepName=()=>'一二三四'[focusStep-1]+'级';
 const rearKey=()=>'rear'+focusStep,flexKey=()=>height?rearKey():'rear2';
 const eventTime=ev=>ev[rearKey()+(clearance?'_edge_ms':'_ms')];
-const signedMm=value=>value==null?'—':(value>0?'+':'')+value.toFixed(2);
+const signedValue=value=>value==null?'—':(value>0?'+':'')+value.toFixed(2);
 const touchId=height?'contact-':fast?'touch2-':'rear3-';
 const d435=C.name==='D435',keys=['auto','wheels'],courses=Object.keys(meta.scenes);
 async function main(){
@@ -394,6 +412,14 @@ async function main(){
    const clip=meta.scenes[stage].clips[key];
    clip.poses=new Float32Array(buffer,clip.pose,clip.rows.length*objects.length*7);
    clip.first=clip.status.findIndex(a=>a[2].length>0);
+   if(pace){
+     const impulses=clip.event.impulses.flatMap(s=>[...s.front,...s.rear]).sort((a,b)=>a[0]-b[0]);
+     clip.speed=clip.rows.map((r,i)=>[i*dt,r[2]]);
+     clip.impact=[[0,0]];
+     let sum=0;
+     for(const [ms,value] of impulses)clip.impact.push([ms/1000,sum+=value]);
+     clip.impact.push([(clip.rows.length-1)*dt,sum]);
+   }
    // In timing traces both controllers can retract. "wheels" is the baseline.
    if(timing)clip.onsets=[0,1].map(axle=>clip.status.flatMap((state,i)=>
      state[axle]<-.05 && (!i||clip.status[i-1][axle]>=-.05)?[i]:[]));
@@ -402,6 +428,7 @@ async function main(){
    document.body.classList.add('d435');
    for(const id of [...courses,'imagePanel','mount','backplate'])$(id).hidden=false;
    $('stairs').textContent='原工况';
+   $('stairs').hidden=!courses.includes('stairs');
    if(fast||height)$('third').textContent='远距复测';
    if(height){
      document.body.classList.add('height-mode');
@@ -432,20 +459,29 @@ async function main(){
        $('auto').title='针对后轮过沿净空优化的策略';$('wheels').title='上版高速抬腿高度策略';
        $('heightSwitch').querySelector('.tabs').setAttribute('aria-label','后轮过沿定位');
        $('heightSwitch').querySelector('small').textContent='选台阶定位到过沿时刻，切换策略保持时间不变';
-       $('cameraNote').insertAdjacentText('beforeend',' 净空取左右后轮轮心各自首次过沿时轮底相对新踏面高度的较小值，按该侧过沿时刻定位。负值可能来自仿真接触压入。双后轮承重取在该踏面同时连续承重的最长时间。最短有效离地取全程四级、四轮中的最小值。三维姿态由 50 Hz 记录插值。');
+       $('cameraNote').insertAdjacentText('beforeend',' 净空取左右后轮轮心各自首次过沿时轮底相对新踏面高度的较小值，按该侧过沿时刻定位。负值可能来自仿真接触压入。三维姿态由 50 Hz 记录插值。');
+       if(pace){
+         $('auto').textContent='新版策略';$('wheels').textContent='上版策略';
+         $('auto').title='联合优化速度与台沿接触的新策略';$('wheels').title='上一轮学习过沿净空、连续承重和姿态的策略';
+         $('typical').textContent='高速 #1710';
+         $('pacePlots').hidden=false;
+         $('riser1').hidden=$('riser4').hidden=false;
+         $('heightSwitch').querySelector('small').textContent='点击台阶定位过沿，点击接触状态定位首次触阶';
+         $('cameraNote').insertAdjacentText('beforeend',' 楼梯均速按机身越过第一至第四级台沿计算。触阶前余量取首次触阶或过沿两者中较早时刻的前一帧，比较轮底与新踏面的高度，取两后轮较小值。冲量按各轮首次过沿前与该级接触的法向力积分，分轴求和。点击接触状态可查看该级首次触阶，图表色带表示首次触阶至过沿的时间窗，中间可能短暂离开。');
+       }else $('cameraNote').insertAdjacentText('beforeend',' 双后轮承重取在该踏面同时连续承重的最长时间。最短有效离地取全程四级、四轮中的最小值。');
      }
      if(detailed){
        document.body.classList.add('randomized');
-       const label=height?'第二、三级':'第'+stepName();
+       const label=pace?'四级':height?'第二、三级':'第'+stepName();
        $('timing').setAttribute('aria-label','两版策略的全程结果和'+label+'抬腿对比');
        $('cameraNote').insertAdjacentText('beforeend',' '+label+'数据来自 500 Hz 接触记录。后轮峰值取左右轮触阶前各自最大离地高度的较小值。有效离地要求发出收腿指令且连续离地超过 10 mm，四轮均达到 20 ms 才算该级主动达标。');
        if(fast)$('cameraNote').insertAdjacentText('beforeend',' 暂停后切换策略，可对比同一时刻的姿态。二级后腿时间显示“—”表示未确认触阶前有效收腿。');
      }
    }
    $('timing').hidden=false;
-   document.querySelector('.key small').insertAdjacentHTML('afterend','<small>三角 · 收腿指令</small>');
+   document.querySelector('.info:not(#pacePlots) .key small').insertAdjacentHTML('afterend','<small>三角 · 收腿指令</small>');
    $('cameraNote').insertAdjacentText('beforeend',' 三角标记每次收腿指令超过 0.05 rad 的时刻。点击时间可定位，橙色刻度标记台沿。');
-   if(meta.scenes.stairs.rear2){
+   if(meta.scenes[courses[0]].rear2){
      $('cameraNote').insertAdjacentText('beforeend',' 圆圈标出触阶记录对应的'+(height?'所选台阶':'第二级')+'后腿收腿指令。');
    }
    for(const key of keys){
@@ -479,7 +515,16 @@ async function main(){
        if(clearance){
          const metrics=document.createElement('div');
          metrics.className='edge-summary';metrics.id='edge-'+key;
-         metrics.innerHTML='<div><small>后轮台沿净空</small><b></b><span> mm</span></div>'+
+         if(pace){
+           metrics.innerHTML='<div><small>楼梯均速</small><b></b><span> m/s</span></div>'+
+             '<div><small>触阶前余量</small><b></b><span> mm</span></div>'+
+             '<div><small>后轮过沿前冲量</small><b></b><span> N·s</span></div>'+
+             '<button><small>后轮首次触阶</small><b></b><span></span></button>';
+           metrics.querySelector('button').onclick=()=>{
+             const ms=meta.scenes[course].clips[key].event[rearKey()+'_ms'];
+             show(ms/1000,key,focusPose);
+           };
+         }else metrics.innerHTML='<div><small>后轮台沿净空</small><b></b><span> mm</span></div>'+
            '<div><small>双后轮连续承重</small><b></b><span> ms</span></div>'+
            '<div><small>全程最短有效离地</small><b></b><span> ms</span></div>'+
            '<div><small>全程最大俯仰</small><b></b><span> °</span></div>';
@@ -488,7 +533,8 @@ async function main(){
        if(detailed){
          const result=document.createElement('div');
          result.id='result-'+key;result.className='third-summary';
-         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>有效离地 <b></b> ms</span><button></button>';
+         const aux=pace?'前轮过沿前冲量 <b></b> N·s':'有效离地 <b></b> ms';
+         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>'+aux+'</span><button></button>';
          result.querySelector('button').onclick=()=>{
            const instant=jumpTime();
            $('rate').value='.125';
@@ -520,7 +566,7 @@ async function main(){
  // Keep the inspection target attached to the robot during playback and orbiting.
  const targets={mount:V(.33,-.023,.096),backplate:V(.384,-.0175,.111)};
  let [az,alt,scale,focusZ]=presets.iso,zoom=1,inspect=null,followRear=false;
- const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
+ const fmt=v=>pace?(Math.abs(v)<.0005?'0.000':v.toFixed(3)):(Math.abs(v)<.005?'0.00':v.toFixed(2));
  let H,ylo,yhi;
  const n=meta.maxScan;
  const center=V(),quat=new THREE.Quaternion(),finalQuat=new THREE.Quaternion(),mark=V();
@@ -672,9 +718,58 @@ async function main(){
  function dot(c,x,y,r,color){
    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
  }
+ function pacePlot(field,title){
+   const [c,w,h]=canvas(field+'Plot'),speed=field==='speed';
+   const series=keys.map(k=>meta.scenes[course].clips[k][field]);
+   const target=Math.max(...activeClip().rows.map(r=>r[3]));
+   const span=Math.max(...series.map(s=>s.at(-1)[0]));
+   const levels=series.flatMap(s=>s.map(v=>v[1]));
+   const lo=Math.min(0,...levels),hi=Math.max(speed?target:1,...levels);
+   const x=t=>32+(w-53)*t/span,y=v=>h-21-(h-47)*(v-lo)/(hi-lo);
+   c.fillStyle='#152f3c';c.font='600 12px system-ui';c.textAlign='left';c.fillText(title,3,13);
+   c.fillStyle='#526975';c.font='11px system-ui';c.textAlign='right';
+   for(const value of [hi,0]){
+     line(c,32,y(value),w-21,y(value),'#d9e3e8');
+     c.fillText(value.toFixed(speed?1:0),28,y(value)+3);
+   }
+   c.textAlign='center';
+   for(let i=0,n=w<500?4:8;i<=n;i++){
+     const t=i*span/n;c.fillText(t.toFixed(1)+' s',x(t),h-4);
+   }
+   if(speed){
+     c.setLineDash([3,3]);c.beginPath();
+     activeClip().rows.forEach((r,i)=>c.lineTo(x(i*dt),y(r[3])));
+     c.strokeStyle='#546d7b';c.stroke();c.setLineDash([]);
+   }
+   line(c,x(time),21,x(time),h-19,'#203947');
+   for(const i of [1,0]){
+     let level=0;
+     c.beginPath();
+     for(const [t,v] of series[i]){
+       if(!speed)c.lineTo(x(t),y(level));
+       c.lineTo(x(t),y(v));level=v;
+     }
+     c.lineWidth=1.8;c.strokeStyle=colors[i];c.stroke();
+     const value=series[i].findLast(([t])=>t<=time)?.[1];
+     if(value!=null&&time<=series[i].at(-1)[0]){
+       dot(c,x(time),y(value),3,colors[i]);
+       c.textAlign='right';c.fillStyle=colors[i];
+       c.fillText(value.toFixed(speed?3:1),w-10-(1-i)*52,13);
+     }
+   }
+   $(field+'Plot').onclick=e=>show((e.offsetX-32)*span/(w-53));
+ }
  function plot(rows,current){
    const [c,w,h]=canvas('plot'),x=t=>33+(w-57)*t/duration(),y=mm=>h-22-(mm-ylo)*(h-31)/(yhi-ylo);
    c.font='11px system-ui';c.textAlign='right';c.fillStyle='#526975';
+   if(pace){
+     pacePlot('speed','机身前进速度 · m/s');
+     pacePlot('impact','四轮过沿前累计冲量 · N·s');
+     const ev=activeClip().event,touch=ev[rearKey()+'_ms'],end=eventTime(ev);
+     if(touch!=null && end!=null && touch<end){
+       c.save();c.fillStyle='#f6a25242';c.fillRect(x(touch/1000),0,x(end/1000)-x(touch/1000),h-20);c.restore();
+     }
+   }
    for(const value of [0,H]){
      c.setLineDash(value?[4,3]:[]);line(c,33,y(value),w-24,y(value),value?'#dc9b62':'#cfdae1');
      c.fillText(value,26,y(value)+4);
@@ -799,7 +894,7 @@ async function main(){
    // Only the audited 500 Hz event carries the clearance relative to the new tread.
    const crossing=clearance && eventTime(activeClip().event)===Math.round(time*1000);
    if(clearance)$('rearLabel').textContent=crossing?stepName()+'净空':'后轮离地';
-   $('rear').textContent=crossing?signedMm(activeClip().event[rearKey()+'_edge_mm']):mm(rear);
+   $('rear').textContent=crossing?signedValue(activeClip().event[rearKey()+'_edge_mm']):mm(rear);
    $('target').textContent=fmt(row[3]);$('velocity').textContent=fmt(v);
    const clock=time.toFixed(clearance?3:2);
    $('clock').textContent=clock+' s　·　'+Number($('rate').value)+'×';
@@ -838,23 +933,38 @@ async function main(){
        const end=ev.park?'已停稳':ev.passed===4?'未停稳':'通过 '+ev.passed+' 级';
        $('compare-'+key).querySelector('strong').innerHTML=$(key).textContent+
          '<small>'+end+' · 主动 '+ev.active+'/4</small>';
-       if(clearance){
+       if(pace){
+         const metrics=$('edge-'+key),[speed,margin,impulse,state]=metrics.querySelectorAll('b');
+         const rear=field=>ev[rearKey()+'_'+field],hit=rear('ms');
+         speed.textContent=ev.stair_mps?.toFixed(3)??'—';
+         speed.parentElement.title=ev.traverse_s==null?'缺少完整记录':'从首级前 25 cm 到末级后 25 cm 用时 '+ev.traverse_s.toFixed(3)+' s';
+         margin.textContent=signedValue(rear('margin_mm'));
+         impulse.textContent=rear('impulse_ns')?.toFixed(2)??'—';
+         state.textContent=ms==null?'未过沿':rear('free')?'无提前接触':'提前接触';
+         state.className=ms==null?'':rear('free')?'f':'r';
+         metrics.querySelector('button').disabled=hit==null;
+         state.nextElementSibling.textContent=hit==null?'':' ↗';
+         metrics.querySelector('button small').textContent=hit==null?'未触阶':'初触 '+(hit/1000).toFixed(3)+' s';
+       }else if(clearance){
          const [gap,support,minimum,pitch]=$('edge-'+key).querySelectorAll('b');
          const value=ev[rearKey()+'_edge_mm'];
-         gap.textContent=signedMm(value);
+         gap.textContent=signedValue(value);
          gap.className=value==null?'':value<0?'r':'f';
          support.textContent=ev[rearKey()+'_support_ms']??'—';
          minimum.textContent=ev.min_command_air_ms;
          pitch.textContent=ev.max_pitch_deg.toFixed(2);
        }
        if(detailed){
-         const result=$('result-'+key),[status,peak,air]=result.querySelectorAll('b');
+         const result=$('result-'+key),[status,peak,aux]=result.querySelectorAll('b');
          const passed=ev['step'+focusStep+'_active'];
          status.textContent='第'+stepName()+(passed?'主动达标':'未达标');
          status.className=passed?'f':'r';
          peak.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+'_pre_mm'].toFixed(1);
-         air.textContent=ev[rearKey()+'_command_air_ms'];
-         air.className=ev[rearKey()+'_active']?'f':'r';
+         if(pace)aux.textContent=ev.impulses[focusStep-1].front.reduce((sum,p)=>sum+p[1],0).toFixed(2);
+         else{
+           aux.textContent=ev[rearKey()+'_command_air_ms'];
+           aux.className=ev[rearKey()+'_active']?'f':'r';
+         }
          result.querySelector('button').textContent=stepName()+'慢放';
          result.querySelector('button').disabled=button.disabled;
        }
@@ -882,17 +992,18 @@ async function main(){
      if(fast||height)document.querySelector('.brand small').textContent='ATEC 连续台阶　/　速度指令 '+Math.max(...run.map(r=>r[3])).toFixed(3)+' m/s';
    }
    if(height){
-     for(const n of [2,3])$('riser'+n).setAttribute('aria-pressed',n===focusStep);
+     for(const n of risers)$('riser'+n).setAttribute('aria-pressed',n===focusStep);
      const events=keys.map(key=>meta.scenes[course].clips[key].event);
-     const values=events.map(ev=>ev[rearKey()+(clearance?'_edge_mm':'_pre_mm')]);
+     const values=events.map(ev=>ev[rearKey()+(pace?'_impulse_ns':clearance?'_edge_mm':'_pre_mm')]);
      const diff=values[0]-values[1];
-     if(clearance)$('peakChange').textContent=values.includes(null)?'缺少过沿记录':'净空变化 '+signedMm(diff)+' mm';
+     if(pace)$('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少过沿记录':'后轮过沿前冲量变化 '+signedValue(diff)+' N·s';
+     else if(clearance)$('peakChange').textContent=values.includes(null)?'缺少过沿记录':'净空变化 '+signedValue(diff)+' mm';
      else $('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少触阶记录':
        '峰值变化 '+(diff>0?'+':'')+diff.toFixed(1)+' mm';
    }
    $('mode').textContent=(d435||course==='stairs')?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
  }
- if(height)for(const n of [2,3])$('riser'+n).onclick=()=>{
+ if(height)for(const n of risers)$('riser'+n).onclick=()=>{
    focusStep=n;
    const ms=eventTime(activeClip().event);
    show(ms==null?time:ms/1000,active,'rearView');

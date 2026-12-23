@@ -57,7 +57,7 @@
 
 ## 本地复现
 
-按 [Mac 环境说明](README.md)配置 Python 和同级 ATEC 仓库。双击 `run_d435.command` 默认打开[第二、三级净空对比](CLEARANCE.md)。运行 `./run_d435.command fast` 可复现本页的高速第 764 号工况。暂停后切换“上版”和“高速优化后”可保持同一仿真时刻，也可以分别点“二级慢放”。相机和背板特写保留。完整 HTML、原厂网格和深度帧均在本地生成。
+按 [Mac 环境说明](README.md)配置 Python 和同级 ATEC 仓库。双击 `run_d435.command` 默认打开[车速和台沿受力对比](PACE.md)。运行 `./run_d435.command fast` 可复现本页的高速第 764 号工况。暂停后切换“上版”和“高速优化后”可保持同一仿真时刻，也可以分别点“二级慢放”。相机和背板特写保留。完整 HTML、原厂网格和深度帧均在本地生成。
 
 ```bash
 ./run_d435.command fast

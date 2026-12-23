@@ -75,6 +75,7 @@ class PaceMetricsTests(unittest.TestCase):
         row = audit.stairs[0].detail(0)
         self.assertAlmostEqual(row['rear_impulse_ns'], (10+20+40+40)*.002)
         self.assertEqual(row['front_impulse_ns'], 0.)
+        self.assertEqual(row['rear_precontact_ms'], 3.)  # 2 ms left, 4 ms right
         self.assertAlmostEqual(row['rear_margin_mm'], -18.)
         self.assertAlmostEqual(row['rear_edge_mm'], 5.)
         self.assertEqual(row['rear_free'], 0)

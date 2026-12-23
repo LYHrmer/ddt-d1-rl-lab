@@ -11,6 +11,8 @@ class _PaceRiser(_Riser):
         super().__init__(*args)
         self.impulse = [0.] * 4
         self.margin = [None] * 4
+        self.last_contact = [-1] * 4
+        self.loaded_time = [0] * 4
 
     def update(self, j, x, z, flex, ms=None):
         # Contacts in this physics step have already been marked. Keep the
@@ -31,6 +33,8 @@ class _PaceRiser(_Riser):
                        if self.touch[j] is not None or self.cross_ms[j] is not None]
             row[axle+'_free'] = int(free)
             row[axle+'_impulse_ns'] = sum(self.impulse[j] for j in pair)
+            # Mean of the two wheels, not the span from first touch to last crossing.
+            row[axle+'_precontact_ms'] = sum(self.loaded_time[j] for j in pair)/2.
             row[axle+'_margin_mm'] = min(margins) if len(margins)==2 and None not in margins else None
         return row
 
@@ -60,6 +64,9 @@ class PaceAudit(MixedAudit):
         # expressed in the contact frame, so geom order does not affect it.
         mj.mj_contactForce(p.m, p.d, i, self.force)
         step.impulse[j] += max(0., float(self.force[0])) * .002
+        if self.force[0] >= 1. and step.last_contact[j] != self.count:
+            step.loaded_time[j] += 2
+            step.last_contact[j] = self.count
 
     def record(self, p, action):
         if len(self.times) < len(self.marks):
