@@ -95,7 +95,7 @@ def advance(state, until):
     return False
 
 
-def finish(state, weight, stopped=False, refine=False):
+def finish(state, weight, stopped=False, refine=False, *, objective=score):
     p, driver, sensor = state
     audit = sensor.audit
     driver.lift.weight = weight
@@ -107,7 +107,7 @@ def finish(state, weight, stopped=False, refine=False):
     ranked = [(2.35-quality(s,a)+2.*(1-s[a+'_active']), s['step'], a,
                s[a+'_first_ms'] or s[a+'_edge_ms'] or p.tick*20) for s in steps for a in AXLES]
     loss, level, axle, at = max(ranked)
-    return dict(reward=score(row, steps, audit.command, refine), active=row['active_pass'],
+    return dict(reward=objective(row, steps, audit.command, refine), active=row['active_pass'],
                 parked=row['park_pass'], early=int(early), level=level, axle=axle, at_ms=at,
                 difficulty=loss, pitch=row['max_pitch_deg'], front_ns=impulse[0], rear_ns=impulse[1],
                 speed_mps=row['traverse_mps'], rmse=row['traverse_rmse_mps'])

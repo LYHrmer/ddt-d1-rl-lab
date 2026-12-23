@@ -33,6 +33,7 @@ class JointLift:
     def reset(self):
         self.last = np.zeros(6)
         self.plans = []
+        self.active_plan = [None, None]
 
     def step(self, body, wheel, edges):
         if body[0] <= 0.:
@@ -64,6 +65,7 @@ class JointLift:
         # Preserve the ATEC swing prior, P1 observation, order and wheel speeds.
         delta = np.zeros(6)
         used = [False, False]
+        self.active_plan = [None, None]
         for d, rise, trigger, gain in planned:
             phase = d-OFFSETS-trigger
             a = np.clip(.5+(SHAPE-phase[:,None])/.025, 0., 1.)
@@ -79,6 +81,7 @@ class JointLift:
                 if not used[axle] and np.any(ref[sl]):
                     delta[sl] = action[sl]
                     used[axle] = True
+                    self.active_plan[axle] = trigger
         self.last = delta
         return delta
 
