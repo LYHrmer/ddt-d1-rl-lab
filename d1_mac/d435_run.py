@@ -99,13 +99,16 @@ def images(world,frames):
     return np.stack(captures)
 
 
-def demo(out,weights):
-    stats = dict(after_sha256=digest(weights),before_sha256=digest(OLD),scenes={})
+def demo(out,weights,*,randomized=False):
+    baseline = NEW if randomized else OLD
+    stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
+    if randomized:
+        trace['randomized'] = stats['randomized'] = True
     for name,speed,offset in [('stairs',.60,-.17),('slow',.45,-.17),('third',.60,.19)]:
         world = course('stairs',offset=offset,d435=True)
         clips, rear, results, events = {},{},{},{}
-        for slot,label,w in [('auto','after',weights),('wheels','before',OLD)]:
+        for slot,label,w in [('auto','after',weights),('wheels','before',baseline)]:
             row,detail,frames = trial(world,w,43,speed,.083,label,True)
             frames16 = images(world,frames)
             np.savez_compressed(out/f'{name}-{slot}-depth.npz',depth_mm=frames16,
@@ -114,6 +117,12 @@ def demo(out,weights):
             rear[slot] = detail[1]['rear_flex_ms']
             events[slot] = dict(park=row['park_pass'],passed=row['steps_passed'],
                                 active=row['steps_active'],rear3_ms=detail[2]['rear_first_ms'])
+            if randomized:
+                # Score from the 500 Hz contact audit, not the 50 Hz render samples.
+                third = detail[2]
+                events[slot].update(step3_active=third['active'],rear3_active=third['rear_active'],
+                                    rear3_pre_mm=third['rear_pre_mm'],
+                                    rear3_command_air_ms=third['rear_command_air_ms'])
             results[label] = dict(seed=43,offset=offset,result=row,risers=detail,
                                   exposures=len(frames16),verified_pixels=len(frames16)*len(VS)*len(US))
             print(name,label,row['active_pass'],len(frames16),'exposures',flush=True)
@@ -127,11 +136,15 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode',choices=['audit','demo'])
     parser.add_argument('out',type=Path)
-    parser.add_argument('--weights',type=Path,default=NEW)
+    parser.add_argument('--weights',type=Path)
+    parser.add_argument('--randomized',action='store_true',
+                        help='Compare demo weights against the previous D435 timing policy')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
+    if a.randomized and (a.mode!='demo' or a.weights is None):
+        parser.error('--randomized requires demo and an explicit --weights file')
     a.out.mkdir(exist_ok=True,parents=True)
     if a.mode=='audit':
-        audit(a.out,a.weights,a.jobs)
+        audit(a.out,a.weights or NEW,a.jobs)
     else:
-        demo(a.out,a.weights)
+        demo(a.out,a.weights or NEW,randomized=a.randomized)

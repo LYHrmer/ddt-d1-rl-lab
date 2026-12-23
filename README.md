@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [D435 深度与连续台阶同步回放](d1_mac/D435.md) · 双击 `run_d435.command` 查看微调前后对比。63 组仿真均登顶停稳，其中 60 组每级都主动抬腿。
+> [D435 随机起距与速度训练](d1_mac/RANDOMIZED.md) · 双击 `run_d435.command` 对比第三级后轮动作和四级台阶全程，或直接[看慢放](d1_mac/results/randomized/third.gif)。
+
+> [上版 D435 深度与连续台阶同步回放](d1_mac/D435.md) · 运行 `./run_d435.command replay` 查看上版微调前后对比。
 
 > [PPO 学习收腿时机与第二级卡滞复盘](d1_mac/TIMING.md) · 在配置好的 Mac 上双击 `run_timing.command`，同步比较学习时机与原规则。
 

@@ -15,17 +15,28 @@ from .mixed import course
 from .mixed_eval import write_csv
 
 HOLDOUT_SEED = 74013
+CONSTANT_SEED = 80537
+CONFIRM_SEED = 88322
 METRICS = ('park_pass', 'active_pass', 'third_active', 'third_rear_active')
 
 
-def cases():
-    # Both earlier D435 splits are now public regression cases.
-    yield from tests()
-    rng = np.random.default_rng(HOLDOUT_SEED)
-    for i in range(180):
+def random_cases(seed, count, label):
+    rng = np.random.default_rng(seed)
+    for i in range(count):
         distance = float(rng.uniform(1.65, 2.35))
         speed = float(rng.uniform(.45, .80))
-        yield 'holdout', speed, 0., 41+i%3, 2.-distance
+        yield label, speed, 0., 41+i%3, 2.-distance
+
+
+def cases(confirm=False):
+    yield from tests()
+    # The first 180 cases were used to diagnose loss of rear support. After
+    # fitting the amplitude they can only be counted as regression tests.
+    yield from random_cases(HOLDOUT_SEED, 180, 'diagnostic' if confirm else 'holdout')
+    if confirm:
+        # The next 300 exposed speed-dependent failures with constant amplitude.
+        yield from random_cases(CONSTANT_SEED, 300, 'speed_check')
+        yield from random_cases(CONFIRM_SEED, 450, 'holdout')
 
 
 @lru_cache(maxsize=3)
@@ -35,7 +46,7 @@ def scene(offset):
 
 def paired(job):
     index, (source, speed, offset, seed, x), weights = job
-    split = 'holdout' if source == 'holdout' else 'regression'
+    split = 'regression' if source in ('published','random') else source
     case = dict(case=index, split=split, source=source, speed=speed, distance_m=2.+offset-x,
                 offset=offset, start=x, seed=seed)
     episodes, risers = [], []
@@ -67,10 +78,10 @@ def summarize(pairs):
     return result
 
 
-def audit(out, weights, jobs):
+def audit(out, weights, jobs, *, confirm=False):
     out.mkdir(parents=True, exist_ok=True)
     hashes = digest(NEW), digest(weights)
-    suite = list(cases())
+    suite = list(cases(confirm))
     pairs, episodes, risers = [], [], []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         tasks = ((i, case, weights) for i, case in enumerate(suite, 1))
@@ -91,9 +102,13 @@ def audit(out, weights, jobs):
         writer.writeheader()
         writer.writerows(row for row in episodes if not row['active_pass'])
 
-    stats = dict(before_sha256=hashes[0], after_sha256=hashes[1], holdout_seed=HOLDOUT_SEED,
+    stats = dict(before_sha256=hashes[0], after_sha256=hashes[1],
+                 holdout_seed=CONFIRM_SEED if confirm else HOLDOUT_SEED,
                  mujoco=mj.__version__, numpy=np.__version__)
-    for split in ('regression', 'holdout'):
+    if confirm:
+        stats['diagnostic_seed'] = HOLDOUT_SEED
+        stats['speed_check_seed'] = CONSTANT_SEED
+    for split in dict.fromkeys(p['split'] for p in pairs):
         subset = [p for p in pairs if p['split'] == split]
         stats[split] = summarize(subset)
         print(split, stats[split], flush=True)
@@ -109,5 +124,6 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     parser.add_argument('--weights', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=5)
+    parser.add_argument('--confirm', action='store_true', help='Reserve 450 fresh cases after amplitude fitting')
     args = parser.parse_args()
-    audit(args.out, args.weights, args.jobs)
+    audit(args.out, args.weights, args.jobs, confirm=args.confirm)

@@ -114,6 +114,8 @@ def build(trace, destination):
             scenes[name]["rear2"] = ticks
     payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera,
                    maxScan=max_scan, timing=bool(source.get("timing")))
+    if d435 and source.get("randomized"):
+        payload["randomized"] = True
     js, license_text = renderer_files()
     html = Path(__file__).with_name("mixed_viewer.html").read_text(encoding="utf-8")
     html = (html.replace("__THREE_LICENSE__", license_text.decode())

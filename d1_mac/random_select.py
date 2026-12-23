@@ -72,7 +72,7 @@ def select(out, jobs):
         s = stats[path.stem]
         return (s['probes']==3, s['park'], s['active'], s['third'], s['tail_margin'])
     best = max(candidates, key=rank)
-    dest = out/'timing.npz'
+    dest = out/'timing-only.npz'
     shutil.copyfile(best, dest)
     result = dict(seed=DEV_SEED, candidates=stats, selected=best.stem, sha256=digest(dest))
     (out/'selection.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')

@@ -11,8 +11,27 @@ fi
 out="mac_runs/d435-$(date +%Y%m%d-%H%M%S)-$$"
 jobs="${2:-4}"
 weights="d1_mac/results/d435/timing.npz"
+mode="${1:-random}"
+demo_args=()
 "$py" -m d1_mac.fetch_assets
-case "${1:-replay}" in
+case "$mode" in
+  random|train-random|audit-random)
+    demo_args=(--randomized)
+    if [[ "$mode" == train-random ]]; then
+      "$py" -m d1_mac.timing_train "$out/train" --random-from "$weights" \
+        --seed 6157 --updates 60 --batch 32 --jobs "$jobs"
+      "$py" -m d1_mac.random_select "$out" --jobs "$jobs"
+      "$py" -m d1_mac.random_gain "$out" --jobs "$jobs"
+      weights="$out/timing.npz"
+    else
+      weights="${3:-d1_mac/results/randomized/timing.npz}"
+    fi
+    if [[ "$mode" != random ]]; then
+      "$py" -m d1_mac.random_audit "$out" --weights "$weights" --jobs "$jobs" --confirm
+      echo "随机工况配对记录位于 $out"
+      if [[ "$mode" == audit-random ]]; then exit 0; fi
+    fi
+    ;;
   train)
     "$py" -m d1_mac.timing_train "$out/train" --slow-from d1_mac/results/timing/timing.npz \
       --d435 --seed 435 --updates 20 --batch 24 --jobs "$jobs"
@@ -26,10 +45,10 @@ case "${1:-replay}" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
-"$py" -m d1_mac.d435_run demo "$out" --weights "$weights"
+"$py" -m d1_mac.d435_run demo "$out" --weights "$weights" "${demo_args[@]}"
 "$py" -m d1_mac.mixed_view "$out/trace.json" "$out/D1-D435.html"
 echo "D435 深度与三维回放位于 $out/D1-D435.html"
 if [[ "${D1_NO_OPEN:-0}" != 1 ]]; then open "$out/D1-D435.html"; fi
