@@ -114,6 +114,46 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  aside small,aside button,#flag{font-size:10px}h2{font-size:13px}.commands{gap:5px}.commands b{font-size:14px}
  #terrainMap{min-height:84px}#mapLabel{flex-wrap:wrap;gap:0 8px}.readings div+div{padding-left:6px}
 }
+.timing .controls{border-top:0}
+.timing .key{gap:1px 9px}
+@media(min-width:901px){.timing #stage{min-height:clamp(423px,54vh,655px)}}
+.track{position:relative;background:#cfdee6;border-radius:4px;flex:1;min-width:62px;height:5px}
+.track i{display:block;background:#557688;border-radius:4px;height:100%}
+.active .track i{background:#128d83}
+.track b{position:absolute;width:2px;top:-5px;height:15px;background:#d7793c}
+#timing:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 20px 0}
+.compare{display:flex;gap:15px;align-items:center;border:1px solid var(--line);background:#f4f8fa;border-radius:10px;padding:9px 13px}
+.compare.active{border-color:#77b9b4;background:#ecf8f6}
+.compare strong{font-size:15px;white-space:nowrap}
+.compare.active strong{color:#00716d}
+.compare small{font-size:11px;display:block}
+.compare .travel{min-width:76px}
+.travel b{font-size:18px;font-weight:600}
+.onset{border-left:1px solid #c9dade;padding:0 4px 0 14px;line-height:1.4;border-radius:0;font-size:13px;text-align:left}
+.onset:hover:not(:disabled){text-decoration:underline;background:transparent}
+.onset:disabled{cursor:auto}
+.onset small{font-weight:normal}
+@media(max-width:1220px){
+ .compare{gap:9px;padding:8px}.onset{padding:0 0 0 8px}.track{min-width:36px}
+}
+@media(max-width:1080px){.track{display:none}.compare .travel{flex:1}}
+@media(max-width:930px){
+ #timing:not([hidden]){grid-template-columns:1fr;gap:6px;padding:9px 10px 0}
+ .compare{padding:6px 12px;gap:13px}.compare strong{width:19%;font-size:14px}
+ .compare .travel{min-width:62px;flex:1}.track{display:none}.travel b{font-size:15px}.onset{width:20%;min-width:70px}
+ .timing .brand{flex-basis:100%}
+}
+@media(max-width:460px){
+ .compare{padding:6px;gap:3px}.compare strong{min-width:46px;width:15%;font-size:11px}.compare .travel{min-width:47px;font-size:11px}
+ .compare small{font-size:10px}.travel b{font-size:14px}.onset{min-width:61px;padding:0 0 0 3px;font-size:11px}
+ .timing .tabs button{font-size:11px}
+}
+@media(max-width:365px){
+ .compare{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ .compare .travel{grid-column:2/span 2;text-align:right}
+ .compare .travel small{display:inline;margin-right:5px}
+ .compare .onset{width:auto}
+}
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
@@ -148,6 +188,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <div class="bar" id="cameraOpts"><small>RGB-D 深度 · 10 Hz</small><button id="rays" aria-pressed="true">视锥与采样</button></div>
 </aside>
 </div>
+<section id="timing" aria-label="同一时刻的前进距离与首次收腿指令" hidden></section>
 <div class="controls">
  <button id="play">Ⅱ 暂停</button>
  <button id="detail" style="background:#e6f3f1;color:#00645f" title="定位到台阶附近并慢放">越阶慢放</button>
@@ -172,7 +213,7 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C}=meta;
+const {dt,camera:C,timing}=meta;
 const keys=['auto','wheels'],courses=['mixed','stairs'];
 async function main(){
  const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
@@ -282,6 +323,56 @@ async function main(){
    const clip=meta.scenes[stage].clips[key];
    clip.poses=new Float32Array(buffer,clip.pose,clip.rows.length*objects.length*7);
    clip.first=clip.status.findIndex(a=>a[2].length>0);
+   // A timing trace pairs the learned controller (auto) with the previous
+   // rule-based one (wheels). Both can retract their legs.
+   if(timing)clip.onsets=[0,1].map(axle=>clip.status.flatMap((state,i)=>
+     state[axle]<-.05 && (!i||clip.status[i-1][axle]>=-.05)?[i]:[]));
+ }
+ if(timing){
+   document.body.classList.add('timing');
+   document.title=document.querySelector('h1').textContent='本末科技 D1 · 抬腿时机对比';
+   document.querySelector('.brand small').textContent='MuJoCo 仿真　/　同一地形与速度指令';
+   $('auto').textContent='PPO 学习时机';$('wheels').textContent='人工规则时机';
+   $('auto').title='查看采用 PPO 时机策略的仿真轨迹';
+   $('wheels').title='查看采用原人工时机规则的仿真轨迹';
+   $('timing').hidden=false;
+   document.querySelector('.key small').insertAdjacentHTML('afterend','<small>三角 · 收腿指令</small>');
+   $('cameraNote').insertAdjacentText('beforeend',' 三角标记每次收腿指令超过 0.05 rad 的时刻。点击时间可定位，橙色刻度标记台沿。');
+   if(meta.scenes.stairs.rear2){
+     $('cameraNote').insertAdjacentText('beforeend',' 楼梯模式下，圆圈标出触阶记录对应的第二级后腿收腿指令。');
+   }
+   for(const key of keys){
+     const row=document.createElement('div');
+     row.className='compare';row.id='compare-'+key;
+     row.innerHTML='<strong>'+(key==='auto'?'PPO 学习':'人工规则')+
+       '</strong><div class="travel"><small>机身前进</small><b id="x-'+key+'"></b> m</div>'+
+       '<div class="track" title="同一时刻的机身位置，橙色刻度表示台沿"><i id="bar-'+key+'"></i></div>';
+     for(const axle of [0,1]){
+       const btn=document.createElement('button');
+       btn.id='onset-'+key+axle;
+       btn.className='onset '+(axle?'r':'f');
+       btn.innerHTML='<small>'+(axle?'后腿':'前腿')+'首次收腿</small><span></span>';
+       btn.onclick=()=>show(meta.scenes[course].clips[key].onsets[axle][0]*dt,key);
+       row.appendChild(btn);
+     }
+     const jump=document.createElement('button');
+     jump.id='rear2-'+key;
+     jump.className='onset r';
+     jump.title='由触阶记录确认的第二级后腿收腿指令';
+     jump.innerHTML='<small>二级后腿</small><span></span>';
+     jump.onclick=()=>show(meta.scenes[course].rear2[key]*dt,key);
+     row.appendChild(jump);
+     $('timing').appendChild(row);
+   }
+ }
+ function timingState(tick){
+   for(const key of keys){
+     const clip=meta.scenes[course].clips[key];
+     const state=clip.rows[tick];
+     $('x-'+key).textContent=state?(state[0]-clip.rows[0][0]).toFixed(2):'—';
+     const pct=state?clamp((state[0]-clip.rows[0][0])/clip.range,0,1):0;
+     $('bar-'+key).style.width=(100*pct)+'%';
+   }
  }
  const VQ=THREE.Quaternion,A=new VQ(),B=new VQ(),point=V();
  const presets={side:[-Math.PI/2,.11,.99,.23],close:[-Math.PI/2,.035,.675,.175],iso:[-1.90,.275,1.155,.26]};
@@ -393,6 +484,20 @@ async function main(){
      line(c,fx,3,fx,h-20,'#2c8abc',1.6);
      c.fillStyle='#1a709c';c.textAlign=fx<w-90?'left':'right';c.fillText((activeClip().first*dt).toFixed(2)+' s',fx+(fx<w-90?4:-4),14);
    }
+   if(timing){
+     activeClip().onsets.forEach((events,axle)=>{
+       c.fillStyle=colors[axle];
+       for(const tick of events){
+         const fx=x(tick*dt),fy=2+axle*7;
+         c.beginPath();c.moveTo(fx-4,fy);c.lineTo(fx+4,fy);c.lineTo(fx,fy+6);c.fill();
+       }
+     });
+   }
+   const second=meta.scenes[course].rear2?.[active];
+   if(timing&&second!=null){
+     const fx=x(second*dt);
+     c.beginPath();c.arc(fx,12,5.7,0,2*Math.PI);c.strokeStyle=colors[1];c.lineWidth=1.5;c.stroke();
+   }
    line(c,x(time),4,x(time),h-19,'#203947');
    for(const index of [0,1]){
      dot(c,x(time),y(current[4+index]*1000),4.6,'white');
@@ -469,6 +574,7 @@ async function main(){
    z=focusZ+z/61;
    cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),y+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
    cam.lookAt(focus,y,z);
+   if(timing)timingState(sampleIndex);
    perception(activeClip(),sampleIndex,row);
    renderer.render(scene,cam);
    overlay(rows,i,row);plot(rows,row);
@@ -494,7 +600,28 @@ async function main(){
    }
    const edges=roads[course].userData.edges;
    H=Math.round((edges[0][2]-edges[0][1])*1000);
-   const rows=activeClip().rows;
+   const rows=timing?keys.flatMap(key=>meta.scenes[course].clips[key].rows):activeClip().rows;
+   if(timing)for(const key of keys){
+     $('compare-'+key).classList.toggle('active',key===active);
+     const clip=meta.scenes[course].clips[key];
+     const jump=$('rear2-'+key), second=meta.scenes[course].rear2?.[key];
+     jump.hidden=!meta.scenes[course].rear2;
+     jump.disabled=second==null;
+     jump.querySelector('span').textContent=second==null?'—':(second*dt).toFixed(2)+' s ↗';
+     const ruler=$('bar-'+key).parentNode;
+     for(const mark of ruler.querySelectorAll('b'))mark.remove();
+     clip.range=Math.max(...rows.map(r=>r[0]),edges.at(-1)[0]+.1)-clip.rows[0][0];
+     for(const edge of edges){
+       const mark=document.createElement('b');
+       mark.style.left=100*(edge[0]-clip.rows[0][0])/clip.range+'%';
+       ruler.appendChild(mark);
+     }
+     clip.onsets.forEach((events,axle)=>{
+       const button=$('onset-'+key+axle);
+       button.disabled=events.length===0;
+       button.querySelector('span').textContent=events.length?(events[0]*dt).toFixed(2)+' s ↗':'—';
+     });
+   }
    ylo=Math.floor(Math.min(-3,...rows.map(r=>Math.min(r[4],r[5])*1000))/10)*10;
    yhi=Math.ceil(Math.max(H+4,...rows.map(r=>Math.max(r[4],r[5])*1000))/10)*10;
    $('course').textContent=course==='stairs'?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';

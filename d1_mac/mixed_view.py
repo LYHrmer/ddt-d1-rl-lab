@@ -71,14 +71,32 @@ def build(trace, destination):
             clips[mode] = dict(rows=rows, status=status, pose=pose_offset, points=len(binary))
             binary.extend(scans)
         scenes[name] = dict(profile=profile.tolist(), clips=clips)
-    payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera, maxScan=max_scan)
+        # Only the contact audit can associate an onset with an actual riser.
+        # The second command need not correspond to the second stair.
+        if source.get("timing") and scene.get("rear2_ms"):
+            times = scene["rear2_ms"]
+            ticks = {}
+            for mode in clips:
+                ms = times.get(mode)
+                if ms is None:
+                    ticks[mode] = None
+                    continue
+                tick = round(ms / (1000 * dt))
+                states = clips[mode]["status"]
+                if (not 0 <= tick < len(states) or abs(tick*dt*1000-ms) > 1.e-5
+                        or states[tick][1] >= -.05 or (tick and states[tick-1][1] < -.05)):
+                    raise ValueError(f"Expected a rear retraction onset at {name}/{mode}/{ms} ms")
+                ticks[mode] = tick
+            scenes[name]["rear2"] = ticks
+    payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera,
+                   maxScan=max_scan, timing=bool(source.get("timing")))
     js, license_text = renderer_files()
     html = Path(__file__).with_name("mixed_viewer.html").read_text(encoding="utf-8")
     html = (html.replace("__THREE_LICENSE__", license_text.decode())
             .replace("__THREE_MODULE__", base64.b64encode(js).decode())
             .replace("__D1_META__", json.dumps(payload, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c"))
             .replace("__D1_GZIP__", base64.b64encode(gzip.compress(binary, 5, mtime=0)).decode()))
-    if source.get("stalled"):
+    if source.get("stalled") and not payload["timing"]:
         html = html.replace("本末科技 D1 · 感知运控","本末科技 D1 · 楼梯卡滞复盘")
     Path(destination).write_text(html, encoding="utf-8")
     print(f"{destination} · {len(meshes)} STL · {len(parts)} parts · {len(scenes)} scenes")

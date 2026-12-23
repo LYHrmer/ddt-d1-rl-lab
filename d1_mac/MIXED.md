@@ -1,5 +1,7 @@
 # D1 自主抬腿与连续台阶
 
+> [PPO 学习收腿时机与第二级卡滞复盘](TIMING.md) · 在配置好的 Mac 上双击 `run_timing.command`，同步比较学习时机与原规则。
+
 同一个控制器在一趟内完成起伏路、上下坡和 4 cm 单级上台。第二条测试路线是按 [ATEC Task A 地形参数](https://github.com/LYHrmer/atec-robotics-projects/blob/2a8bc79b9c75a0050e1d80be71a8c7ac1a9873c6/task_a/source/atec_rl_lab/atec_rl_lab/tasks/task_a/terrain.py) 单独构造的四级上行楼梯，级高 5 cm，踏面深 30 cm，累计上升 20 cm。两条路线使用同一套控制逻辑。结果来自 Mac 上的 CPU MuJoCo 本末科技 D1 直线仿真，未加载 G2，也未跑完整 Isaac Lab 赛道。
 
 ## 评测结果

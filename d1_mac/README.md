@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [PPO 学习收腿时机与第二级卡滞复盘](TIMING.md) · 在配置好的 Mac 上双击 `run_timing.command`，同步比较学习时机与原规则。
+
 > [D1 自主抬腿与 5 cm 连续台阶](MIXED.md) · 在已配置的 Mac 上双击 `run_mixed.command` 查看两条路线，运行 `./run_mixed.command stalled` 复盘卡滞。
 
 原平地任务用原生 CPU MuJoCo 模拟 D1 的 16 个执行器，训练平地直线起步、跟速和停车。PPO 学习一个四轮共用的轮速指令，腿部由固定控制器支撑。全部实验限于仿真。策略输入、动作、增益和权重格式都不同于原来的全身策略，不能直接接入实机或原项目的部署程序。
