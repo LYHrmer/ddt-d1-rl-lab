@@ -5,14 +5,19 @@ from .mixed import Driver
 from task_a.tools.d1g2_taska_timing import TimedLift, TimingPolicy
 
 
-def scaled_actor(actor, gain, slope=0.):
+def scaled_actor(actor, gain, slope=0., low_slope=None):
     # The P1 rear calf reference peaks at .32 rad. Keep its correction within .40 rad.
-    if not .8 <= gain <= 1.25 or not np.isfinite(slope):
+    if low_slope is None:
+        low_slope = slope
+    if not .8 <= gain <= 1.25 or not np.isfinite([slope, low_slope]).all():
         raise ValueError('Invalid rear calf gain')
 
     def predict(obs):
         # P1 encodes the forward command in float32. Anchor the gain at 0.60 m/s.
-        scale = gain + slope*float(obs[0]-np.float32(.60)) if slope else gain
+        scale = gain
+        if slope or low_slope:
+            dv = float(obs[0]-np.float32(.60))
+            scale += (slope if dv >= 0. else low_slope)*dv
         result = actor(obs).astype(float)
         result[4] *= min(1.25, max(.8, scale))
         return result
@@ -27,6 +32,8 @@ class TimingDriver(Driver):
         if d435:
             with np.load(weights, allow_pickle=False) as data:
                 if 'rear_calf_gain' in data:
+                    low = data.get('rear_calf_low_slope')
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
-                                         float(data.get('rear_calf_slope', 0.)))
+                                         float(data.get('rear_calf_slope', 0.)),
+                                         None if low is None else low.item())
         self.lift = TimedLift(actor, policy)

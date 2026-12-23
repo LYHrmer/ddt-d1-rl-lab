@@ -8,7 +8,8 @@ import numpy as np
 
 from .d435_run import digest
 from .height_audit import BASELINE, cases
-from .height_select import development, rank
+from .height_select import development, evaluate, rank
+from .timing import scaled_actor
 from .timing_train import BASE_HEIGHT_WEIGHT, rear_height_bonus, rollout
 
 
@@ -25,6 +26,32 @@ class HeightTrainingTests(unittest.TestCase):
             self.assertAlmostEqual(total, (.4 if step in (1, 4) else 1.2)*.7)
         r.update(step=2, rear_pre_mm=88.)
         self.assertAlmostEqual(rear_height_bonus(.79, r, 1), .8)
+
+    def test_continuous_gain_preserves_low_speed_correction(self):
+        with np.load(BASELINE) as base, np.load(RESULTS/'timing.npz') as updated:
+            constant = updated['rear_calf_gain'].item()
+            low = updated['rear_calf_low_slope'].item()
+            high = updated['rear_calf_slope'].item()
+            self.assertEqual(low, base['rear_calf_slope'].item())
+            self.assertEqual(constant, base['rear_calf_gain'].item())
+            self.assertNotEqual(low, high)
+            actor = lambda obs: np.ones(6)
+            fn = scaled_actor(actor, constant, high, low)
+            for speed in [.45, .48, .59999, .6, .60001, .75, .8]:
+                cmd = np.array([speed], dtype=np.float32)
+                expected = scaled_actor(actor, constant, low if speed < .6 else high)
+                np.testing.assert_array_equal(fn(cmd), expected(cmd))
+            self.assertEqual(fn(np.array([.6], dtype=np.float32))[4], constant)
+            with self.assertRaises(ValueError):
+                scaled_actor(actor, constant, high, np.nan)
+
+    def test_fast_and_low_speed_regressions(self):
+        suite = dict(cases('history'))
+        for i in [582, 951, 764, 1710]:
+            with self.subTest(case=i):
+                row = evaluate((RESULTS/'timing.npz', suite[i]))
+                self.assertTrue(row['active'])
+                self.assertTrue(row['parked'])
 
     def test_same_actions_before_ppo_update(self):
         with np.load(BASELINE) as policy:

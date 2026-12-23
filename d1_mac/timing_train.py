@@ -70,7 +70,8 @@ def rollout(task):
     d = Driver(base_seed,d435=d435)
     if gains:
         from .timing import scaled_actor
-        d.lift.actor = scaled_actor(d.lift.actor, gains['rear_calf_gain'], gains['rear_calf_slope'])
+        d.lift.actor = scaled_actor(d.lift.actor, gains['rear_calf_gain'], gains['rear_calf_slope'],
+                                    gains.get('rear_calf_low_slope'))
     records = []
     def sample(obs):
         mu = weight@obs+bias
@@ -128,6 +129,8 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False,
         # Keep the previous P1 amplitude correction during exploration AND replay.
         with np.load(resume, allow_pickle=False) as src:
             gains = {k:src[k].item() for k in ('rear_calf_gain','rear_calf_slope')}
+            if 'rear_calf_low_slope' in src:
+                gains['rear_calf_low_slope'] = src['rear_calf_low_slope'].item()
     import torch
     torch.set_num_threads(1)
     torch.manual_seed(seed)
