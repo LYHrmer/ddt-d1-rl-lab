@@ -283,11 +283,16 @@ def balance_approaches(specs):
 
 
 def drive_approaches(specs):
-    """Play the exact #5180 slowdown first and one representative low-speed pair."""
+    """Play an exact historical probe first and one representative low-speed pair."""
     low, mid = balance_approaches(specs)
-    prior = Path(__file__).parent/'results/balance/slowdown.json'
-    if specs['mid'] != json.loads(prior.read_text())['mid']:
-        raise ValueError('Expected the original #5180 approach')
+    from .drive_stall import PROBES
+    from .drive_audit import cases
+    i = specs['mid']['case']
+    if i not in (5180,*PROBES):
+        raise ValueError('Expected a historical drive probe')
+    _,speed,_,seed,x = dict(cases(True))[i]
+    if specs['mid'] != dict(case=i,seed=seed,speed=speed,x=x):
+        raise ValueError(f'Expected the original approach for #{i}')
     return [mid,low]
 
 
@@ -507,7 +512,7 @@ if __name__=='__main__':
     comparison.add_argument('--balance',type=Path,
                             help='Compare axle support, speed variation and pitch against advance')
     comparison.add_argument('--drive',type=Path,
-                            help='Replay #5180 and a low-speed pair against balance')
+                            help='Replay a drive probe and a low-speed pair against balance')
     comparison.add_argument('--ablation',type=Path,
                             help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)

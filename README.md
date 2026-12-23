@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 轮速补偿和第二级掉速复盘](d1_mac/DRIVE.md) · 双击 `run_drive.command` 对比 #5180 与低速 #5538。查看[双车 3D 回放](d1_mac/results/drive/drive.gif)、[第二级推进轨迹](d1_mac/results/drive/trace5180.png)、[低速瞬时车速和负载](d1_mac/results/drive/window.png)及[480 组独立测试](d1_mac/results/drive/drive.png)。
+
 > [D1 前后轮负载与瞬时车速](d1_mac/BALANCE.md) · 双击 `run_balance.command` 同步回放低速与中速，或查看[3D 对比](d1_mac/results/balance/balance.gif)、[480 组评测](d1_mac/results/balance/balance.png)和[第二级掉速复盘](d1_mac/results/balance/slowdown.png)。
 
 > [D1 第二级卡阶复盘与低速后轮支撑](d1_mac/ADVANCE.md) · 双击 `run_advance.command` 同步回放 #3353。查看[3D 对比](d1_mac/results/advance/advance.gif)、[推进轨迹](d1_mac/results/advance/trace3353.png)和[480 组测试结果](d1_mac/results/advance/advance.png)。

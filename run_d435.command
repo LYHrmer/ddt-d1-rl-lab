@@ -17,7 +17,7 @@ demo_args=()
 case "$mode" in
   drive|audit-drive|train-drive)
     weights="${3:-d1_mac/results/drive/drive.npz}"
-    cases="d1_mac/results/drive/cases.json"
+    cases="${4:-d1_mac/results/drive/cases.json}"
     if [[ "$mode" == train-drive ]]; then
       "$py" -m d1_mac.drive_train "$out/train" --jobs "$jobs"
       "$py" -m d1_mac.drive_select "$out" --jobs "$jobs"
@@ -31,6 +31,7 @@ case "$mode" in
       "$py" -m d1_mac.balance_load "$out" --drive --weights "$weights" --jobs "$jobs"
       "$py" -m d1_mac.drive_window "$out"
       "$py" -m d1_mac.drive_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.drive_stall "$out" --weights "$weights" --jobs "$jobs"
       cases="$out/cases.json"
       echo "轮速、承重、推进轨迹和历史回归位于 $out"
       if [[ "$mode" == audit-drive ]]; then exit 0; fi
