@@ -35,6 +35,10 @@ class TimingDriver(Driver):
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
                                          float(data.get('rear_calf_slope', 0.)),
                                          None if low is None else low.item())
+                if 'advance' in data:
+                    from .advance_policy import load_advance
+                    self.lift = load_advance(data, actor)
+                    return
                 if 'smooth' in data:
                     from .smooth_policy import load_smooth
                     self.lift = load_smooth(data, actor)

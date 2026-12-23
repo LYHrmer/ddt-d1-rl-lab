@@ -63,10 +63,13 @@ class SmoothLift:
             out[i:i+2] += gate[i]*LIMIT[i:i+2]*np.clip(cmd,-1.,1.)
         return out
 
+    def coefficients(self,cmd):
+        t = mix(cmd)
+        return (1.-t)*self.weight[0]+t*self.weight[1]
+
     def step(self,body,wheel,edges):
         cmd = float(body[0])
-        t = mix(cmd)
-        self.head = (1.-t)*self.weight[0]+t*self.weight[1]
+        self.head = self.coefficients(cmd)
         self.base.inertial = self.inertial
         out = self.base.step(body,wheel,edges)
         if cmd <= 0.:
