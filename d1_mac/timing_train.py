@@ -15,6 +15,15 @@ from .mixed import course, Driver, episode, START, DT
 from task_a.tools.d1g2_taska_timing import TimedLift, FEATURES, SCHEMA, TimingPolicy
 
 WORLDS = {}
+BASE_HEIGHT_WEIGHT = .4
+FAST_HEIGHT_WEIGHT = 1.2
+
+
+def rear_height_bonus(speed, step, active_pass):
+    """Extra training credit only for successful fast flights."""
+    if speed < .75 or step['step'] not in (2, 3) or not active_pass:
+        return 0.
+    return (FAST_HEIGHT_WEIGHT - BASE_HEIGHT_WEIGHT) * min(1., step['rear_pre_mm']/step['rise_mm'])
 
 
 def stair_case(rng, speed_range=(.45, .80)):
@@ -43,7 +52,7 @@ def margins(detail):
 
 
 def rollout(task):
-    key,weight,bias,std,focus,d435,randomized,speeds,gains = task
+    key,weight,bias,std,focus,d435,randomized,speeds,gains,height = task
     rng = np.random.default_rng(key)
     if randomized:
         kind = 'stairs'
@@ -81,25 +90,34 @@ def rollout(task):
         score += .8*min(reserve) + .4*row['active_pass']
     # Edge-local shaping is only used if all edges were observed in order.
     trajectory = []
+    extra = [0.]*len(detail)
     for i,(obs,u,mu) in enumerate(records):
         bonus = 0.
         if len(records)==len(detail):
             r = detail[i]
             for side in ('front','rear'):
-                bonus += .55*r[side+'_active']+.40*min(1.,r[side+'_pre_mm']/r['rise_mm'])
+                bonus += .55*r[side+'_active']+BASE_HEIGHT_WEIGHT*min(1.,r[side+'_pre_mm']/r['rise_mm'])
             if randomized:
                 bonus += 1.5*reserve[i]
+            if height:
+                extra[i] = rear_height_bonus(speed, r, row['active_pass'])
+                bonus += extra[i]
         trajectory.append((obs,u,mu,score+bonus))
-    return trajectory,(int(kind=='stairs'),row['park_pass'],row['active_pass'],good,score), (speed,x,base_seed)
+    approach = (speed, x, base_seed)
+    if height:
+        approach += tuple(detail[i]['rear_pre_mm'] for i in (1, 2)) + (extra[1], extra[2])
+    return trajectory, (int(kind=='stairs'),row['park_pass'],row['active_pass'],good,score), approach
 
 
 def save(path,w,b,**gains):
     np.savez(path,schema=SCHEMA,weight=w,bias=b,**gains)
 
 
-def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False,fast=False):
+def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False,fast=False,height=False):
     if updates<1 or batch<2 or jobs<1:
         raise ValueError('Expected positive updates and workers, batch size >=2')
+    if height:
+        fast = True
     if fast:
         d435 = randomized = True
     if randomized and (not d435 or resume is None):
@@ -146,13 +164,13 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False,
                 opt.param_groups[0]['lr'] = .00006+.00029*(1-progress)
             w,b = export()
             keys = rng.integers(1,2**31,size=batch)
-            tasks = [(k,w,b,std,resume is not None,d435,randomized,speeds,gains)
+            tasks = [(k,w,b,std,resume is not None,d435,randomized,speeds,gains,height)
                      for k,speeds in zip(keys,ranges)]
             results = list(pool.map(rollout,tasks))
             data = [x for trajectory,_,_ in results for x in trajectory]
             if randomized:
-                for key,(_,metrics,(speed,x,base_seed)) in zip(keys,results):
-                    sampled.append((update,key,speed,2.-x,base_seed,*metrics[1:3]))
+                for key,(_,metrics,(speed,x,base_seed,*lift)) in zip(keys,results):
+                    sampled.append((update,key,speed,2.-x,base_seed,*metrics[1:3],*lift))
             obs,actions,old_mu,returns = [np.stack(x) for x in zip(*data)]
             count += len(data)
             # Ridge baseline for the on-policy episodic returns. Each decision
@@ -203,9 +221,14 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False,
         if fast:
             stats.update(fast_min_m_s=.75, fast_episodes=sum(r[2]>=.75 for r in sampled),
                          frozen_gains=gains)
+        columns = ['update','key','speed','distance_m','seed','park_pass','active_pass']
+        if height:
+            stats['height_reward'] = dict(base=BASE_HEIGHT_WEIGHT, fast_rear=FAST_HEIGHT_WEIGHT,
+                                          steps=[2,3], cap='rise_mm', requires_active_pass=True)
+            columns += ['rear2_pre_mm', 'rear3_pre_mm', 'rear2_bonus', 'rear3_bonus']
         with (out/'sampled.csv').open('w',newline='') as f:
             log = csv.writer(f,lineterminator='\n')
-            log.writerow(['update','key','speed','distance_m','seed','park_pass','active_pass'])
+            log.writerow(columns)
             log.writerows(sampled)
     elif resume is not None:
         stats['slow_finetune_from'] = resume.name
@@ -223,8 +246,10 @@ if __name__=='__main__':
     warm = parser.add_mutually_exclusive_group()
     warm.add_argument('--slow-from',type=Path,help='Warm start a low-speed follow-up from an exported timing actor')
     warm.add_argument('--random-from',type=Path,help='Fine-tune D435 timing on randomized four-riser approaches')
+    warm.add_argument('--height-from',type=Path,help='Increase rear height rewards on fast risers two and three')
     warm.add_argument('--fast-from',type=Path,help='Fine-tune D435 timing with 60 percent fast approaches')
     parser.add_argument('--d435',action='store_true',help='Use the D435 payload and depth profile')
     a = parser.parse_args()
-    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.fast_from or a.random_from or a.slow_from,
-          d435=a.d435 or bool(a.random_from),randomized=bool(a.random_from),fast=bool(a.fast_from))
+    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.height_from or a.fast_from or a.random_from or a.slow_from,
+          d435=a.d435 or bool(a.random_from),randomized=bool(a.random_from),fast=bool(a.fast_from),
+          height=bool(a.height_from))
