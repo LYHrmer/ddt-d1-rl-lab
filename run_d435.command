@@ -29,6 +29,7 @@ case "$mode" in
       "$py" -m d1_mac.drive_plot "$out"
       "$py" -m d1_mac.drive_speed "$out" --weights "$weights" --jobs "$jobs"
       "$py" -m d1_mac.balance_load "$out" --drive --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.drive_window "$out"
       "$py" -m d1_mac.drive_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
       cases="$out/cases.json"
       echo "轮速、承重、推进轨迹和历史回归位于 $out"
