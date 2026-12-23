@@ -17,15 +17,34 @@ from task_a.tools.d1g2_taska_timing import TimedLift, FEATURES, SCHEMA, TimingPo
 WORLDS = {}
 
 
+def stair_case(rng):
+    """Sample the approach in body coordinates. The first riser is at x=2 m."""
+    distance = float(rng.uniform(1.65, 2.35))
+    speed = float(rng.uniform(.45, .80))
+    return speed, 2.-distance
+
+
+def margins(detail):
+    """Score the weaker axle at each edge. Reward headroom over the audit thresholds."""
+    def axle(r, side):
+        flight = min(1., r[side+'_command_air_ms']/50.)
+        height = min(1., r[side+'_pre_mm']/30.)
+        return .5*flight + .5*height
+    return [min(axle(r,'front'), axle(r,'rear')) for r in detail]
+
+
 def rollout(task):
-    key,weight,bias,std,focus,d435 = task
+    key,weight,bias,std,focus,d435,randomized = task
     rng = np.random.default_rng(key)
-    kind = 'stairs' if rng.random()<.77 else 'single'
-    speed = float(rng.uniform(.445,.815))
-    if focus and rng.random()<.65:
-        speed = float(rng.uniform(.425,.55))
-    # All starts and velocities are sampled, with no scored layout in the sampler.
-    x = float(rng.uniform(.33,.70))
+    if randomized:
+        kind = 'stairs'
+        speed, x = stair_case(rng)
+    else:
+        kind = 'stairs' if rng.random()<.77 else 'single'
+        speed = float(rng.uniform(.445,.815))
+        if focus and rng.random()<.65:
+            speed = float(rng.uniform(.425,.55))
+        x = float(rng.uniform(.33,.70))
     base_seed = int(rng.integers(41,44))
     if (kind,d435) not in WORLDS:
         WORLDS[kind,d435] = course(kind,d435=d435)
@@ -38,13 +57,16 @@ def rollout(task):
         records.append((obs,u,mu))
         return u
     d.lift = TimedLift(d.lift.actor,sample)
-    length = 3.70 if kind=='stairs' else 2.65
+    length = 5. if randomized else (3.70 if kind=='stairs' else 2.65)
     row,detail,_ = episode(world,d,speed,START+round(length/speed/DT),start=x)
     # Whole-episode credit includes landing, not just initiation of swing.
     passed = row['steps_passed']/len(detail)
     good = row['steps_active']/len(detail)
     costs = max(0.,row['max_pitch_deg']-12.)*.025 + .4*(1-row['clean'])
     score = 2.*passed + 1.5*row['park_pass'] + good + .9*row['active_pass'] - costs
+    if randomized:
+        reserve = margins(detail)
+        score += .8*min(reserve) + .4*row['active_pass']
     # Edge-local shaping is only used if all edges were observed in order.
     trajectory = []
     for i,(obs,u,mu) in enumerate(records):
@@ -53,17 +75,21 @@ def rollout(task):
             r = detail[i]
             for side in ('front','rear'):
                 bonus += .55*r[side+'_active']+.40*min(1.,r[side+'_pre_mm']/r['rise_mm'])
+            if randomized:
+                bonus += 1.5*reserve[i]
         trajectory.append((obs,u,mu,score+bonus))
-    return trajectory,(int(kind=='stairs'),row['park_pass'],row['active_pass'],good,score)
+    return trajectory,(int(kind=='stairs'),row['park_pass'],row['active_pass'],good,score), (speed,x,base_seed)
 
 
 def save(path,w,b):
     np.savez(path,schema=SCHEMA,weight=w,bias=b)
 
 
-def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
+def train(out,jobs,seed,updates,batch,resume=None,*,d435=False,randomized=False):
     if updates<1 or batch<2 or jobs<1:
         raise ValueError('Expected positive updates and workers, batch size >=2')
+    if randomized and (not d435 or resume is None):
+        raise ValueError('Random stairs require a D435 warm start')
     import torch
     torch.set_num_threads(1)
     torch.manual_seed(seed)
@@ -83,6 +109,7 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
     save(out/'initial.npz',*export())
     start = time.monotonic()
     count = 0
+    sampled = []
     with ProcessPoolExecutor(max_workers=jobs) as pool, (out/'learning.csv').open('w',newline='') as f:
         log = csv.writer(f,lineterminator='\n')
         log.writerow(['update','rollouts','decisions','std','stair_park','stair_active',
@@ -96,8 +123,11 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
                 opt.param_groups[0]['lr'] = .00015+.00085*(1-progress)
             w,b = export()
             keys = rng.integers(1,2**31,size=batch)
-            results = list(pool.map(rollout,[(k,w,b,std,resume is not None,d435) for k in keys]))
-            data = [x for trajectory,_ in results for x in trajectory]
+            results = list(pool.map(rollout,[(k,w,b,std,resume is not None,d435,randomized) for k in keys]))
+            data = [x for trajectory,_,_ in results for x in trajectory]
+            if randomized:
+                for key,(_,metrics,(speed,x,base_seed)) in zip(keys,results):
+                    sampled.append((update,key,speed,2.-x,base_seed,*metrics[1:3]))
             obs,actions,old_mu,returns = [np.stack(x) for x in zip(*data)]
             count += len(data)
             # Ridge baseline for the on-policy episodic returns. Each decision
@@ -127,7 +157,7 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(actor.parameters(),.7)
                 opt.step()
-            vals = np.array([r for _,r in results])
+            vals = np.array([r for _,r,_ in results])
             rates = [float(vals[vals[:,0]==k,j].mean()) if np.any(vals[:,0]==k) else ''
                      for k in (1,0) for j in (1,2)]
             log.writerow([update,update*batch,count,std,*rates,*vals[:,3:].mean(0)])
@@ -141,7 +171,15 @@ def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
                  seconds=round(time.monotonic()-start,2),workers=jobs,device='cpu')
     if d435:
         stats['camera'] = 'D435 640x480 Z16'
-    if resume is not None:
+    if randomized:
+        import hashlib
+        stats.update(randomized_from_sha256=hashlib.sha256(resume.read_bytes()).hexdigest(),
+                     distance_m=[1.65,2.35],speed_m_s=[.45,.8])
+        with (out/'sampled.csv').open('w',newline='') as f:
+            log = csv.writer(f,lineterminator='\n')
+            log.writerow(['update','key','speed','distance_m','seed','park_pass','active_pass'])
+            log.writerows(sampled)
+    elif resume is not None:
         stats['slow_finetune_from'] = resume.name
     (out/'training.json').write_text(json.dumps(stats,indent=2)+'\n')
     print(stats)
@@ -154,7 +192,10 @@ if __name__=='__main__':
     parser.add_argument('--updates',type=int,default=70)
     parser.add_argument('--batch',type=int,default=40)
     parser.add_argument('--jobs',type=int,default=6)
-    parser.add_argument('--slow-from',type=Path,help='Warm start a low-speed follow-up from an exported timing actor')
+    warm = parser.add_mutually_exclusive_group()
+    warm.add_argument('--slow-from',type=Path,help='Warm start a low-speed follow-up from an exported timing actor')
+    warm.add_argument('--random-from',type=Path,help='Fine-tune D435 timing on randomized four-riser approaches')
     parser.add_argument('--d435',action='store_true',help='Use the D435 payload and depth profile')
     a = parser.parse_args()
-    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.slow_from,d435=a.d435)
+    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.random_from or a.slow_from,
+          d435=a.d435 or bool(a.random_from),randomized=bool(a.random_from))
