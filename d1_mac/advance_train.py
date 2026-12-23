@@ -65,13 +65,13 @@ def score(r,steps,cmd):
     return total
 
 
-def initiate(v,x,seed,w):
+def initiate(v,x,seed,w, *, audit_type=MotionAudit):
     world = pt.scene(0.)
     p = pt.Plant(world.model)
     p.reset(x)
     d = pt.TimingDriver(seed,BASELINE,d435=True)
     d.lift = AdvanceLift(d.lift,w)
-    audit = MotionAudit(p,world.edges,pt.START+round(5./v/pt.DT))
+    audit = audit_type(p,world.edges,pt.START+round(5./v/pt.DT))
     audit.command,audit.start_x = v,x
     return p,Recorder(d,'auto'),pt.Sensors(audit,True)
 
@@ -88,13 +88,13 @@ def finish(state,w, *, observe=motion, objective=score):
     return dict(early=int(early),reward=objective(data,audit.detail,audit.command),**data)
 
 
-def paired(task, *, observe=motion, objective=score):
+def paired(task, *, observe=motion, objective=score, audit_type=MotionAudit):
     (v,x,seed,source),band,w,noise = task
-    state = initiate(v,x,seed,w)
+    state = initiate(v,x,seed,w,audit_type=audit_type)
     driver = state[1].driver
     until = pt.START+int((2.-x-.97)/v/pt.DT)
     if pt.advance(state,until) or driver.lift.base.prior.plans or driver.map.travel>2.-x-.72:
-        state = initiate(v,x,seed,w)
+        state = initiate(v,x,seed,w,audit_type=audit_type)
     start = dict(speed=v,x=x,seed=seed,source=source,band=band)
     return [dict(**start,sign=sign,**finish(branch,w+sign*noise,observe=observe,objective=objective))
             for sign,branch in ((1,pt.fork(state)),(-1,state))]
