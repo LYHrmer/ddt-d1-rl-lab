@@ -31,7 +31,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #clock{font:600 14px ui-monospace,monospace;white-space:nowrap;min-width:129px;text-align:center}
 footer{padding:11px 1px 2px}
 details{padding:5px 2px}details p{max-width:99ch;line-height:1.85;margin:5px 0}
-summary{cursor:pointer}#loading{display:grid;place-items:center;min-height:44vh}
+summary{cursor:pointer}
+#plans{margin-top:7px;background:white;border:1px solid #d3e0e6;border-radius:10px;padding:9px 14px}
+#plans summary{color:var(--sea);font-size:14px;font-weight:650}
+#plans p{max-width:none}
+#planRows{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+#planRows button{text-align:left;font-variant-numeric:tabular-nums;line-height:1.7}
+#planRows b{display:block}#planRows span{display:block;font-size:12px}
+#planRows button.pending *{display:none}#planRows button.pending:before{content:"尚未规划"}
+#planRows button.current{background:#e8f6f3;border-color:var(--sea);color:#00514d}
+#loading{display:grid;place-items:center;min-height:44vh}
 [hidden]{display:none!important}
 @media(min-width:1021px) and (max-height:880px){main{max-width:min(1510px,calc((100vh - 135px)*1.97));min-width:1050px;padding-top:8px}}
 @media(max-width:1070px){main{padding:9px;min-width:0}header{align-items:flex-start;flex-direction:column}.tabs{width:100%;justify-content:space-between}h1{font-size:19px}button,select{padding:4px 8px}footer{flex-wrap:wrap}}
@@ -58,11 +67,15 @@ summary{cursor:pointer}#loading{display:grid;place-items:center;min-height:44vh}
     </div>
   </div>
   <footer><span id="condition"></span><span>拖动旋转　滚轮缩放　← → 逐帧　空格播放</span></footer>
+  <details id="plans" hidden><summary>本轮感知与动作调整　·　记录随回放出现，点击可定位</summary>
+    <p>相机连续观测同一台沿后，策略根据位置和高度的变化、观测数量及更新时间估计不确定度。数值越接近 1，观测越不确定。它不代表失败概率。下列为每次规划相对本轮修正前的增量。触发距离为正意味着提前收腿，为负意味着延后。增益修正发生在执行器限幅之前。</p>
+    <div id="planRows"></div>
+  </details>
   <details><summary>如何核对这组 MuJoCo 仿真</summary>
     <p>两个模型由同一初始位置、速度指令、楼梯几何与扰动种子独立运行。原厂 D1 网格、D435、支架与固定螺钉按各自 50 Hz 姿态回放。相机支架视角可查看安装关系。若一路提前终止，该侧只保留最后一帧。</p>
-    <p>上栏为整趟统计。主动越过计数只包含满足主动抬腿判据且实际通过的台阶。连续四级主动通过还需完成停车。测速段从第一级前 25 cm 到第四级后 25 cm，未跑完时均速留空。推进量取第二级后轮首个有效收腿指令生效后 180 ms 的机身水平位移。后轮过沿指两后轮轮心都越过第二级台沿。</p>
-    <p>收腿标记对应当前膝角指令小于 −0.05 rad，电机执行延迟 20 ms。下栏为当前帧。曲线显示各自水平车速，虚线是指令，色带为二级推进时间窗，红短线标出控制器实际缺失的深度帧。点击曲线可跳转。<span id="jumpInfo">两版收腿不同步时，收腿和推进按钮优先定位本轮的有效指令。若只有上轮发出指令则定位上轮。</span></p>
-    <p id="impulseInfo" hidden>冲量从首次接触对应台阶累计到各轮首次过沿，未过沿则累计到仿真结束。三级前轮的水平冲量带符号，负值代表阻碍前进。二级后轮的向上冲量只计竖直分力的正值。每 2 ms 按求解器接触力积分。画面下方给出当前累计值。绿色带标出二级推进窗。该窗内前后轴均未在踏面承重的累计时长不排除台沿受力。承重图只计轮心首次越过台沿后，在踏面上符合承重判据的竖直正向力，按 500 Hz 实测绘制。窗内前后轴承重为各自踏面力在该时间窗内的积分。自动模式在 5.1 至 6.0 s 间显示承重图，其他时段显示车速。</p>
+    <p>上栏为整趟统计。主动越过计数只包含满足主动抬腿判据且实际通过的台阶。连续四级主动通过还需完成停车。测速段从第一级前 25 cm 到第四级后 25 cm，未跑完时均速留空。推进量取第<span class="targetStep">二级</span>后轮收腿生效后 180 ms 的机身水平位移。后轮过沿指两后轮轮心都越过第<span class="targetStep">二级</span>台沿。<span id="windowNote"></span></p>
+    <p>收腿标记对应当前膝角指令小于 −0.05 rad，电机执行延迟 20 ms。下栏为当前帧。曲线显示各自水平车速，虚线是指令，色带为<span class="targetStep">二级</span>推进时间窗，红短线标出控制器实际缺失的深度帧。点击曲线可跳转。<span id="jumpInfo">两版收腿不同步时，收腿和推进按钮优先定位本轮的有效指令。若只有上轮发出指令则定位上轮。</span></p>
+    <p id="impulseInfo" hidden>冲量从首次接触对应台阶累计到各轮首次过沿，未过沿则累计到仿真结束。<span id="frontStep">三级</span>前轮的水平冲量带符号，负值代表阻碍前进。<span class="targetStep">二级</span>后轮的向上冲量只计竖直分力的正值。每 2 ms 按求解器接触力积分。画面下方给出当前累计值。绿色带标出<span class="targetStep">二级</span>推进窗。该窗内前后轴均未在踏面承重的累计时长不排除台沿受力。承重图只计轮心首次越过台沿后，在踏面上符合承重判据的竖直正向力，按 500 Hz 实测绘制。窗内前后轴承重为各自踏面力在该时间窗内的积分。自动模式在 <span id="loadInterval"></span> 间显示承重图，其他时段显示车速。</p>
     <p id="conditions"></p>
   </details>
 </main>
@@ -85,6 +98,8 @@ const duration=()=>dt*Math.max(...arms.map(id=>clips()[id].rows.length-1));
 const textValue=(v,n=2)=>v==null?'—':v.toFixed(n);
 const fixed=(v,n=2)=>Math.abs(v)<.5*10**(-n)?(0).toFixed(n):v.toFixed(n);
 const stepName=i=>'一二三四'[i-1]+'级';
+const targetStep=transfer?.rear_step??2, target=stepName(targetStep), front=stepName(targetStep+1);
+const displacement='rear'+targetStep+'_dx180_mm';
 function outcome(s){
   if(s.term)return '提前终止';
   if(s.uncrossed!=null)return stepName(s.uncrossed)+'未通过';
@@ -99,6 +114,7 @@ function chosenTime(){
 }
 function focus(){
   const event=chosenTime();
+  if(targetStep===3&&event!=null)return Math.min(duration(),event+.18);
   return Math.min(duration(),event==null?(.5+(2-spec().x)/spec().speed):event+.40);
 }
 async function main(){
@@ -248,8 +264,11 @@ async function main(){
  }
  const frontColor='#125bb5',rearColor='#b63d72';
  function showLoads(){
-   return transfer&&($('metric').value==='force'||($('metric').value==='auto'&&
+   return transfer&&(['force','target'].includes($('metric').value)||($('metric').value==='auto'&&
      time*1000>=transfer.lo_ms&&time*1000<=transfer.hi_ms));
+ }
+ function targetLoads(){
+   return targetStep===3&&$('metric').value!=='force';
  }
  function loadGraph(e){
    const x0=66,y0=535,H=66,W=w-92;
@@ -270,9 +289,11 @@ async function main(){
      text(fixed(ms/1000,1),X(ms),y0+H+15,15,muted);
    }
    text('s',x0-9,y0+H+15,15,muted,500,'right');
+   if(targetStep===3)for(const ms of e.dropped_ms)
+     if(ms>=lo&&ms<=hi)rect(X(ms)-1.7,y0-4,3.4,11,'#db5444');
    for(const [axle,color] of [frontColor,rearColor].entries()){
      ctx.lineWidth=2.3;ctx.strokeStyle=color;ctx.beginPath();
-     e.tread.forEach((pair,i)=>ctx.lineTo(X(lo+i*step),Y(pair[axle])));ctx.stroke();
+     (targetLoads()?e.target_tread:e.tread).forEach((pair,i)=>ctx.lineTo(X(lo+i*step),Y(pair[axle])));ctx.stroke();
    }
    if(time*1000>=lo&&time*1000<=hi)line(X(time*1000),y0-4,X(time*1000),y0+H+4,ink,2);
  }
@@ -284,7 +305,7 @@ async function main(){
    const Y=v=>y0+H*(ymax-v)/(ymax-ymin);
    const e=c.result;
    rect(x0,y0,W,H,'#eef4f6');
-   if(e.start_ms!=null&&e.rear2_dx180_mm!=null)
+   if(e.start_ms!=null&&e[displacement]!=null)
       rect(X(e.start_ms/1000),y0,W*.180/duration(),H,'#bcdfdc');
    for(const n of [ymax,0,ymin]){
      if(n===ymin&&Math.abs(Y(n)-Y(0))<18)continue;
@@ -303,7 +324,7 @@ async function main(){
    }
  }
  function lane(id){
-   const c=clips()[id],e=c.result,r=drive(c),s=c.risers[1];
+   const c=clips()[id],e=c.result,r=drive(c),s=c.risers[targetStep-1];
    const color=id==='after'?teal:rust;
    const ms=1000*time+1.e-6,ended=time>(c.rows.length-1)*dt+1.e-8;
    const count=c.risers.filter(a=>a.cross_ms!=null&&a.cross_ms<=ms).length;
@@ -316,8 +337,8 @@ async function main(){
      text(label,x,26,17,muted,530,'center');text(value,x,65,25,ink,680,'center');
    };
    metric(277,'测速段 · m/s',textValue(e.traverse_mps,3));
-   metric(443,'二级推进 · mm',textValue(e.rear2_dx180_mm,1));
-   metric(618,'二级后轮过沿 · s',s.rear_cross_ms==null?'未过沿':fixed(s.rear_cross_ms/1000,3));
+   metric(443,target+'推进 · mm',textValue(e[displacement],1));
+   metric(618,target+'后轮过沿 · s',s.rear_cross_ms==null?'未过沿':fixed(s.rear_cross_ms/1000,3));
    ctx.save();ctx.translate(0,96);
    const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#eff5f8');bg.addColorStop(1,'#e4eef3');
    rect(0,0,w,h,bg);ctx.drawImage(view,0,0,w,h);
@@ -331,8 +352,14 @@ async function main(){
    if(transfer&&e.start_ms!=null){
      const active=ms>=e.start_ms&&ms<e.end_ms;
      rect(w-375,h-51,357,35,active?teal:'#ffffffeb',9);
-     const noLoad=e.no_tread180_ms==null?'—':e.no_tread180_ms+' ms';
-     text(fixed(e.start_ms/1000)+' – '+fixed(e.end_ms/1000)+' s　踏面无承重 '+noLoad,w-196,h-34,18,active?'white':ink,620,'center');
+     const gap=targetLoads()?e.no_target_tread180_ms:e.no_tread180_ms;
+     const noLoad=(targetLoads()?'目标无承重 ':'踏面无承重 ')+(gap==null?'—':gap+' ms');
+     text(fixed(e.start_ms/1000)+' – '+fixed(e.end_ms/1000)+' s　'+noLoad,w-196,h-34,18,active?'white':ink,620,'center');
+   }
+   const plan=e.decisions?.findLast(p=>p.ms<=ms);
+   if(plan&&ms-plan.ms<900&&(mode==='follow'||mode==='side')){
+     rect(206,6,282,30,'#e3f7f4ef',9);
+     text('规划 '+fixed(plan.ms/1000)+' s　不确定度 '+fixed(plan.uncertainty),347,22,18,teal,650,'center');
    }
    const lost=e.dropped_ms.some(t=>t<=ms&&t+100>ms);
    if(!ended&&lost){
@@ -347,8 +374,13 @@ async function main(){
      const support=(x,label,value,tint)=>{
        text(label,x,480,17,tint,600);text(textValue(value)+' N·s',x+114,480,20,tint,650);
      };
-     support(223,'窗内前轴承重',e.front_tread180_ns,frontColor);
-     support(470,'窗内后轴承重',e.rear_tread180_ns,rearColor);
+     if(targetLoads()){
+       support(223,'窗内前轴四级',e.front4_tread180_ns,frontColor);
+       support(470,'窗内后轴三级',e.rear3_tread180_ns,rearColor);
+     }else{
+       support(223,'窗内前轴承重',e.front_tread180_ns,frontColor);
+       support(470,'窗内后轴承重',e.rear_tread180_ns,rearColor);
+     }
    }else{
      rowInfo(260,'俯仰',fixed(r[5],1)+'°');
      rowInfo(467,'前进',fixed(r[0]-c.rows[0][0],3)+' m');
@@ -359,8 +391,9 @@ async function main(){
        text(label,x,514,17,muted,550);
        text(fixed(impulse,2)+' N·s',x+181,514,20,color,650);
      };
-     cumulative(23,'三级前轮水平冲量累计',e.impulses.front3);
-     cumulative(382,'二级后轮向上冲量累计',e.impulses.rear2);
+     cumulative(23,front+'前轮水平冲量累计',e.impulses['front'+(targetStep+1)]);
+     const label=s.rear_first_ms==null&&targetStep===3?'第三级后轮始终未触沿':target+'后轮向上冲量累计';
+     cumulative(382,label,e.impulses['rear'+targetStep]);
    }
    graph(c,color,r);
  }
@@ -392,10 +425,18 @@ async function main(){
    text('D435 丢帧 '+frames,v?W-22:485,H-(v?70:30),19,ink,580,v?'right':'left');
    if(showLoads()){
      const x=v?23:W-595;
-     text('━ 前轴踏面力',x,H-30,18,frontColor,680);
-     text('━ 后轴踏面力',x+146,H-30,18,rearColor,680);
+     text(targetLoads()?'━ 前轴第四级':'━ 前轴踏面力',x,H-30,18,frontColor,680);
+     text(targetLoads()?'━ 后轴第三级':'━ 后轴踏面力',x+146,H-30,18,rearColor,680);
      text('色带为收腿生效后 180 ms',W-23,H-30,18,muted,510,'right');
    }else text('虚线为指令　色带为收腿后 180 ms　红标为丢帧',v?23:W-23,H-30,18,muted,510,v?'left':'right');
+   if(e.decisions){
+     const index=e.decisions.findLastIndex(p=>p.ms<=1000*time+1.e-6);
+     [...$('planRows').children].forEach((button,i)=>{
+       button.disabled=i>index;
+       button.classList.toggle('pending',button.disabled);
+       button.classList.toggle('current',i===index);
+     });
+   }
    $('seek').value=time;$('clock').value=stamp;
    $('play').textContent=playing?'Ⅱ 暂停':time>=duration()?'↻ 重播':'▶ 播放';
  }
@@ -436,6 +477,22 @@ async function main(){
      const loads=arms.flatMap(id=>clips()[id].result.tread.flat());
      current().forceMax=100*Math.ceil(Math.max(1,...loads)/100);
    }
+   const decisions=clips().after.result.decisions??[];
+   $('plans').hidden=!decisions.length;
+   const signed=n=>(n>=.005?'+':'')+fixed(n,2);
+   $('planRows').replaceChildren(...decisions.map(p=>{
+     const button=document.createElement('button');
+     const header=document.createElement('b');
+     header.textContent=fixed(p.ms/1000)+' s　不确定度 '+fixed(p.uncertainty,2);
+     button.append(header);
+     ['前轴','后轴'].forEach((label,i)=>{
+       const span=document.createElement('span');
+       span.textContent=label+'　触发 '+signed(p.trigger_mm[i])+' mm　增益 '+signed(p.gain_pct[i])+'%';
+       button.append(span);
+     });
+     button.onclick=()=>seek(p.ms/1000);
+     return button;
+   }));
    const sorted=arms.flatMap(id=>clips()[id].result.dropped_ms).sort((a,b)=>a-b);
    $('gap').disabled=!sorted.length;
    $('gap').onclick=()=>seek((sorted.find(ms=>ms>time*1000+1.e-6)??sorted[0])/1000);
@@ -458,14 +515,26 @@ async function main(){
    $('noise').textContent='仅台阶尺寸变化';
  }
  if(transfer){
-   document.title='本末科技 D1 · 二级推进与支撑';
-   document.querySelector('h1 span').textContent='二级推进与支撑 · 3D 同步对照';
+   const title=targetStep===3?'第三级承重切换':'二级推进与支撑';
+   document.title='本末科技 D1 · '+title;
+   document.querySelector('h1 span').textContent=title+' · 3D 同步对照';
+   document.querySelectorAll('.targetStep').forEach(el=>el.textContent=target);
+   $('frontStep').textContent=front;
+   $('onset').textContent=target+'收腿';
+   $('loadInterval').textContent=fixed(transfer.lo_ms/1000,1)+' 至 '+fixed(transfer.hi_ms/1000,1)+' s';
+   if(targetStep===3){
+     const menu=$('metric');
+     menu.options[1].textContent='所有踏面';
+     menu.add(new Option('目标踏面','target'),1);
+     $('windowNote').textContent='综合扰动时上轮后轮未触及第三级，取第二级落轮承重后首次后腿收腿指令，加上执行延迟定位。后轮冲量为零也可能表示尚未触及台沿。自动切图默认只显示前轴在第四级和后轴在第三级的踏面承重。「目标无承重」表示这两处同时无承重的累计时长，切换至「所有踏面」可查看退回原踏面时的载荷。';
+   }
    $('reference').hidden=$('impulseInfo').hidden=$('metric').hidden=false;
    $('metric').onchange=draw;
    $('reference').onchange=jumpState;
-   $('jumpInfo').textContent='选择按本轮或按上轮定位，跳转至对应的二级收腿生效时刻或 180 ms 后。';
+   $('jumpInfo').textContent='选择按本轮或按上轮定位，跳转至对应的'+target+'收腿生效时刻或 180 ms 后。';
    const group=$('local').parentElement;
-   group.append($('noise'),$('clean'),$('local'));
+   if(transfer.first==='local')group.append($('local'),$('noise'),$('clean'));
+   else group.append($('noise'),$('clean'),$('local'));
  }
  for(const id of courses)$(id).onclick=()=>choose(id);
  for(const id of Object.keys(poses))$(id).onclick=()=>camera(id);

@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 第三级承重切换与车速跟踪](CONFIDENCE.md) · 双击 `run_confidence.command` 回放 #6350。查看[双车 3D 动图](results/confidence/D1-Confidence.gif)、[第三次后轮抬腿时的承重](results/confidence/trace/trace6350.png)、[480 组独立测试](results/confidence/holdout/confidence.png)和[1,014 组回归对比](results/confidence/audit/confidence.png)。
+
 > [D1 台阶进深变化下的推进与承重切换](TRANSFER.md) · 双击 `run_transfer.command` 对比回放 #6082。查看[双车 3D 动图](results/transfer/D1-Transfer.gif)、[承重与推进曲线](results/transfer/trace/trace6082.png)和[968 组配对评测](results/transfer/audit/transfer.png)。
 
 > [D1 感知抗干扰训练](ROBUST.md) · 双击 `run_robust.command` 对比回放 #6193 和 #6101。查看[双车 3D 动图](results/robust/D1-Robust.gif)、[580 组配对评测](results/robust/audit/robust.png)和[不规则台阶失败案例](results/robust/terrain.png)。

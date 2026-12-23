@@ -50,7 +50,12 @@ class TimingDriver(Driver):
                             configure(self)
                             if 'transfer' in data:
                                 from .transfer_policy import TransferLift
-                                self.lift = TransferLift(self.lift,data)
+                                if 'confidence' in data:
+                                    from .confidence_policy import ConfidenceLift, ConfidenceMap
+                                    self.map = self.lift.terrain = ConfidenceMap()
+                                    self.lift = ConfidenceLift(self.lift,data)
+                                else:
+                                    self.lift = TransferLift(self.lift,data)
                     return
                 if 'smooth' in data:
                     from .smooth_policy import load_smooth

@@ -15,6 +15,28 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  confidence|audit-confidence|train-confidence)
+    weights="${3:-d1_mac/results/confidence/fit/final.npz}"
+    if [[ "$mode" == train-confidence ]]; then
+      "$py" -W error::RuntimeWarning -m d1_mac.confidence_train "$out/fit" --jobs "$jobs"
+      "$py" -m d1_mac.confidence_select "$out/fit" --jobs "$jobs"
+      weights="$out/fit/final.npz"
+    fi
+    if [[ "$mode" != confidence ]]; then
+      "$py" -m d1_mac.confidence_holdout "$out/holdout" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.confidence_audit "$out/audit" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.confidence_plot "$out/audit"
+      "$py" -m d1_mac.confidence_plot "$out/holdout"
+      "$py" -m d1_mac.confidence_trace "$out/trace" --weights "$weights"
+      "$py" -m d1_mac.confidence_controls "$out/trace" --weights "$weights" --jobs "$jobs"
+      echo "前后轴承重、净空和推进测量位于 $out"
+      if [[ "$mode" == audit-confidence ]]; then exit 0; fi
+    fi
+    "$py" -m d1_mac.fetch_meshes
+    "$py" -m d1_mac.confidence_replay "$out/replay" --weights "$weights"
+    echo "D1 新旧策略 #6350 双车回放位于 $out/replay/D1-Confidence.html"
+    if [[ "${D1_NO_OPEN:-0}" != 1 ]]; then open "$out/replay/D1-Confidence.html"; fi
+    exit 0 ;;
   transfer|audit-transfer|train-transfer)
     weights="${3:-d1_mac/results/transfer/fit/final.npz}"
     if [[ "$mode" == train-transfer ]]; then
@@ -303,7 +325,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 transfer、train-transfer、audit-transfer、robust、robust-regression、train-robust、audit-robust、elevation、train-elevation、audit-elevation、drive、train-drive、audit-drive、balance、balance-slowdown、train-balance、audit-balance、advance、train-advance、audit-advance、smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 confidence、train-confidence、audit-confidence、transfer、train-transfer、audit-transfer、robust、robust-regression、train-robust、audit-robust、elevation、train-elevation、audit-elevation、drive、train-drive、audit-drive、balance、balance-slowdown、train-balance、audit-balance、advance、train-advance、audit-advance、smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then

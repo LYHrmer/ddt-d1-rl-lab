@@ -62,6 +62,8 @@ class JointLift:
                 gain = 1.+change[2:]
                 if hasattr(self,'adapt'):
                     trigger,gain = self.adapt(obs,trigger,gain)
+                if hasattr(self,'refine'):
+                    trigger,gain = self.refine(d,obs,trigger,gain)
             else:
                 trigger, gain = match[2:]
             planned.append((d, rise, trigger, gain))

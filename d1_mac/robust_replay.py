@@ -42,6 +42,7 @@ class Exposures:
 
     def attach(self, driver):
         original = driver.step
+        self.decisions = getattr(driver.lift, 'decisions', None)
 
         def record(tick, body, speed, gravity, depth, base):
             if tick % 5 == 0:
@@ -101,7 +102,9 @@ def summarize(row, steps, frames):
     if len(steps) != 4 or not np.isclose(row['x_end'], frames[-1]['q'][0], atol=1.e-8, rtol=0):
         raise ValueError('Unexpected riser count or terminal pose')
     np.testing.assert_allclose(row.pop('xs'), [f['q'][0] for f in frames], atol=1.e-8, rtol=0)
-    row.update(progress(row.pop('positions'), steps[1]))
+    positions = row.pop('positions')
+    if 'start_ms' not in row:  # Detailed traces can supply a different analysis window.
+        row.update(progress(positions, steps[1]))
     row['active_crossings'] = sum(int(s['passed'] and s['active']) for s in steps)
     row['uncrossed'] = next((s['step'] for s in steps if not s['passed']), None)
     if row['active_pass'] and (not row['park_pass'] or row['active_crossings'] != len(steps)):
@@ -185,6 +188,8 @@ def collect(weights, baseline, specs, audit_type=ReplayAudit, analyze=None):
             if sensor.count != row['camera_frames'] or len(sensor.dropped_ms) != row['dropped_frames']:
                 raise ValueError('D435 packet log disagrees with simulator')
             row.update(mode=arm, dropped_ms=sensor.dropped_ms)
+            if sensor.decisions is not None:
+                row['decisions'] = sensor.decisions
             verify_approach(s, [frames])
             if not np.allclose(world.edges, [(r['edge_m'], sum(t['rise_mm'] for t in steps[:i+1])/1000)
                                              for i, r in enumerate(steps)], atol=1.e-8, rtol=0):

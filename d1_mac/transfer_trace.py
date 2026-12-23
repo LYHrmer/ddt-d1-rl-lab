@@ -17,6 +17,7 @@ from .robust_audit import get_case, validate_geometry
 from .robust_env import run_episode
 from .split_audit import vertical_force
 from .step_env import R
+from .timing_eval import DELAY_MS
 from .transfer_policy import BASELINE
 
 CASE = 6082
@@ -26,6 +27,10 @@ EDGES = ('front3', 'rear2')
 
 
 class TransferAudit(DriveAudit):
+    """Measure front axle on edge n+1 and rear axle on edge n (one-based)."""
+    rear_step = 2
+    targets = EDGES
+
     def __init__(self, p, *args):
         super().__init__(p, *args)
         self.trace = []
@@ -34,11 +39,11 @@ class TransferAudit(DriveAudit):
     def pre_contact(self, p, i, step, j):
         super().pre_contact(p, i, step, j)
         axle = j//2
-        if step is self.stairs[2-axle]:
+        if step is self.stairs[self.rear_step-axle]:
             c = p.d.contact[i]
             sign = 1. if c.geom2 == p.w[j] else -1.
             force = sign*(c.frame.reshape(3,3).T @ self.force[:3])
-            key = EDGES[axle]
+            key = self.targets[axle]
             self.sample[key+'_fx_n'] += float(force[0])
             self.sample[key+'_fz_n'] += max(0., float(force[2]))
 
@@ -50,14 +55,15 @@ class TransferAudit(DriveAudit):
         # geom_xpos and contacts refer to t, qpos refers to t + dt.
         tick, x = self.count, float(p.d.qpos[0])
         self.sample = dict(time_ms=2*tick, base_x_m=self.x, vx_mps=(x-self.x)/DT,
-                           front_tread_n=0., rear_tread_n=0.,
-                           front3_fx_n=0., front3_fz_n=0., rear2_fx_n=0., rear2_fz_n=0.)
+                           front_tread_n=0., rear_tread_n=0.)
+        for key in self.targets:
+            self.sample[key+'_fx_n'] = self.sample[key+'_fz_n'] = 0.
         self.x = x
         super().record(p, action)
         d = p.d
-        for a, edge in enumerate(EDGES):
+        for a, edge in enumerate(self.targets):
             pair = d.geom_xpos[p.w[2*a:2*a+2]]
-            step = self.stairs[2-a]
+            step = self.stairs[self.rear_step-a]
             self.sample[edge+'_x_mm'] = float(1000.*(np.mean(pair[:,0])-step.x))
             self.sample[edge+'_clear_mm'] = float(1000.*(np.min(pair[:,2])-R-step.top))
         self.trace.append(self.sample)
@@ -74,19 +80,25 @@ def longest_ms(mask):
 
 
 def stats(row, steps, trace):
-    front, rear = steps[2], steps[1]
-    issue = rear['rear_flex_ms']
-    start = issue + 20 if issue is not None else None
+    return handover(row, steps, trace, TransferAudit, steps[1]['rear_flex_ms'])
+
+
+def handover(row, steps, trace, audit_type, issue):
+    """Check 500 Hz contact integrals and displacement from the command event."""
+    index = audit_type.rear_step
+    front, rear = steps[index], steps[index-1]
+    front_key, rear_key = audit_type.targets
+    start = issue + DELAY_MS if issue is not None else None
     end = start + 180 if start is not None else None
     result = {k:row[k] for k in ('active_pass', 'park_pass', 'steps_passed', 'traverse_mps',
                                   'max_pitch_deg', 'most_edges')}
-    result.update(front3_edge_ms=front['front_edge_ms'], front3_edge_mm=front['front_edge_mm'],
-                  front3_loaded_ms=front['front_loaded_ms'], rear2_flex_ms=issue,
-                  rear2_edge_ms=rear['rear_edge_ms'], rear2_edge_mm=rear['rear_edge_mm'],
-                  rear2_loaded_ms=rear['rear_loaded_ms'], rear2_air_ms=rear['rear_command_air_ms'],
-                  start_ms=start, end_ms=end)
+    result[rear_key+'_flex_ms'] = issue
+    result[rear_key+'_air_ms'] = rear['rear_command_air_ms']
+    result.update(start_ms=start, end_ms=end)
     # Integrate the full episode, including contact after the plotted time range.
-    for edge, step, axle in (('front3', front, 'front'), ('rear2', rear, 'rear')):
+    for edge, step, axle in ((front_key, front, 'front'), (rear_key, rear, 'rear')):
+        for field in ('edge_ms', 'edge_mm', 'loaded_ms'):
+            result[edge+'_'+field] = step[axle+'_'+field]
         fx, fz = [np.array([t[edge+'_'+k+'_n'] for t in trace]) for k in ('fx','fz')]
         at = np.flatnonzero((fx!=0.) | (fz!=0.))
         result.update({edge+'_jx_ns':float(fx.sum()*DT),
@@ -96,24 +108,24 @@ def stats(row, steps, trace):
                        edge+'_force_start_ms':int(at[0])*2 if len(at) else None})
         np.testing.assert_allclose(result[edge+'_upward_impulse_ns'],
                                    step[axle+'_upward_impulse_ns'], atol=1.e-8, rtol=0.)
-    np.testing.assert_allclose(result['front3_jx_ns'], row['front3_jx_ns'], atol=1.e-8, rtol=0.)
+    np.testing.assert_allclose(result[front_key+'_jx_ns'], row[front_key+'_jx_ns'], atol=1.e-8, rtol=0.)
     if end is None or end//2 >= len(trace):
-        raise ValueError('The second rear lift has no complete measurement window')
+        raise ValueError(f'No complete measurement window for {rear_key}')
     a, b = trace[start//2], trace[end//2]
     window = trace[start//2:end//2]
     no_tread = [r['front_tread_n']+r['rear_tread_n']==0. for r in window]
-    result.update(rear2_dx180_mm=1000.*(b['base_x_m']-a['base_x_m']),
-                  rear2_wheel_dx180_mm=b['rear2_x_mm']-a['rear2_x_mm'],
-                  front_tread180_ns=DT*sum(r['front_tread_n'] for r in window),
+    result[rear_key+'_dx180_mm'] = 1000.*(b['base_x_m']-a['base_x_m'])
+    result[rear_key+'_wheel_dx180_mm'] = b[rear_key+'_x_mm']-a[rear_key+'_x_mm']
+    result.update(front_tread180_ns=DT*sum(r['front_tread_n'] for r in window),
                   rear_tread180_ns=DT*sum(r['rear_tread_n'] for r in window),
                   no_tread180_ms=2*sum(no_tread), longest_no_tread180_ms=longest_ms(no_tread),
                   start_speed_mps=a['vx_mps'], end_speed_mps=b['vx_mps'],
                   min_speed180_mps=min(r['vx_mps'] for r in window),
-                  max_clear180_mm=max(r['rear2_clear_mm'] for r in window))
+                  max_clear180_mm=max(t[rear_key+'_clear_mm'] for t in window))
     # The control-boundary audit samples wheel centres independently at 50 Hz.
     positions = row['positions']
     np.testing.assert_allclose(
-        [result['rear2_dx180_mm'], result['rear2_wheel_dx180_mm']],
+        [result[rear_key+'_dx180_mm'], result[rear_key+'_wheel_dx180_mm']],
         [1000.*(positions[end][i]-positions[start][i]) for i in (0,1)], atol=1.e-8, rtol=0.)
     return result
 
@@ -164,7 +176,9 @@ def diagnose(out, weights):
     return report
 
 
-def plot(out, report, rows):
+def plot(out, report, rows, *, targets=EDGES, tread_keys=('front_tread_n','rear_tread_n'),
+         tread_note='各级踏面合计', gap_key='no_tread180_ms', gap_note='双轴均无踏面承重',
+         course='不规则四级台阶', names=('本轮协同策略', '上轮抗扰策略')):
     """One common time axis and identical limits for each policy pair."""
     import matplotlib as mpl
     mpl.use('Agg')
@@ -173,6 +187,9 @@ def plot(out, report, rows):
     from .split_plot import DIM, FONT, GRID, INK
 
     width, height = 1600, 1360
+    front_key, rear_key = targets
+    lo, hi = report['view_ms']
+    front_step, rear_step = ('一二三四'[int(k[-1])-1] for k in targets)
     front, rear = '#1768ab', '#be5c18'
     shade = '#e1f3ee'
     font = next(f for f in FONT if f in {name.name for name in mpl.font_manager.fontManager.ttflist})
@@ -189,37 +206,37 @@ def plot(out, report, rows):
         page.plot([x1,x2],[y,y],lw=lw,color=color)
 
     meta = report['meta']
-    text(40, 40, 'D1   /   #6082     后轮越第二级时的承重与推进', 30, INK, True)
-    text(40, 84, f'不规则四级台阶    ·    起距 {meta["distance_m"]:.4f} m    ·    指令 {meta["speed"]:.5f} m/s    ·    采样间隔 2 ms', 18, DIM)
-    for x, label, color in [(1020,'前轴  /  目标第三级',front),(1292,'后轴  /  目标第二级',rear)]:
+    text(40, 40, f'D1   /   #{report["case"]}     后轮越第{rear_step}级时的承重与推进', 30, INK, True)
+    text(40, 84, f'{course}    ·    起距 {meta["distance_m"]:.4f} m    ·    指令 {meta["speed"]:.5f} m/s    ·    采样间隔 2 ms', 18, DIM)
+    for x, label, color in [(1020,f'前轴  /  目标第{front_step}级',front),(1292,f'后轴  /  目标第{rear_step}级',rear)]:
         line(x, 42, x+34, color, 3.2)
         text(x+46, 42, label, 18, color, True)
     page.fill_between([1020,1054],76,92,color=shade)
-    text(1066,84,'色带为第二级后腿收腿生效后的 180 ms',17,DIM)
+    text(1066,84,f'色带为第{rear_step}级后腿收腿生效后的 180 ms',17,DIM)
     line(40,117,width-40)
-    sides = [('after','本轮协同策略',210),('before','上轮抗扰策略',922)]
+    sides = [('after',names[0],210),('before',names[1],922)]
     charts = [
         ('机身前进速度','m/s',('vx_mps',),'虚线为指令速度'),
-        ('踏面承重','向上力  /  N',('front_tread_n','rear_tread_n'),'各级踏面合计'),
-        ('台沿水平力','N',('front3_fx_n','rear2_fx_n'),'负值为向后'),
-        ('台沿向上力','N',('front3_fz_n','rear2_fz_n'),'仅计向上分量'),
-        ('轮心水平位置','mm',('front3_x_mm','rear2_x_mm'),'正值为越过台沿'),
-        ('轮底相对高度','mm',('front3_clear_mm','rear2_clear_mm'),'正值为高于踏面')]
+        ('踏面承重','向上力  /  N',tread_keys,tread_note),
+        ('台沿水平力','N',(front_key+'_fx_n',rear_key+'_fx_n'),'负值为向后'),
+        ('台沿向上力','N',(front_key+'_fz_n',rear_key+'_fz_n'),'仅计向上分量'),
+        ('轮心水平位置','mm',(front_key+'_x_mm',rear_key+'_x_mm'),'正值为越过台沿'),
+        ('轮底相对高度','mm',(front_key+'_clear_mm',rear_key+'_clear_mm'),'正值为高于踏面')]
     data = {}
     for mode, label, x in sides:
         result = report[mode]
         clip = [r for r in rows if r['mode']==mode]
         data[mode] = {k:np.array([r[k] for r in clip]) for k in clip[0]}
         text(x, 151, label, 24, INK, True)
-        stop = result['rear2_edge_ms']
-        status, color = '第二级后轮未过沿', '#a74626'
+        stop = result[rear_key+'_edge_ms']
+        status, color = f'第{rear_step}级后轮未过沿', '#a74626'
         if stop is not None:
-            clearance = result['rear2_edge_mm']
-            status = f'第二级后轮 {stop/1000.:.3f} s 过沿    ·    净空 {clearance:+.2f} mm'
+            clearance = result[rear_key+'_edge_mm']
+            status = f'第{rear_step}级后轮 {stop/1000.:.3f} s 过沿    ·    净空 {clearance:+.2f} mm'
             color = '#00796f' if clearance > 0. else rear
         text(x+638, 151, status, 20, color, True, 'right')
-        text(x, 191, f'机身前移 {result["rear2_dx180_mm"]:.1f} mm     ·     双轴均无踏面承重 {result["no_tread180_ms"]} ms', 18, INK)
-        text(x, 225, f'前轮水平冲量 {result["front3_jx_ns"]:.2f} N·s     ·     后轮向上冲量 {result["rear2_upward_impulse_ns"]:.2f} N·s', 17, DIM)
+        text(x, 191, f'机身前移 {result[rear_key+"_dx180_mm"]:.1f} mm     ·     {gap_note} {result[gap_key]} ms', 18, INK)
+        text(x, 225, f'前轮水平冲量 {result[front_key+"_jx_ns"]:.2f} N·s     ·     后轮向上冲量 {result[rear_key+"_upward_impulse_ns"]:.2f} N·s', 17, DIM)
     for i, (title, unit, keys, detail) in enumerate(charts):
         top = 260+i*151
         text(37, top+30, title, 20, INK, True)
@@ -231,8 +248,8 @@ def plot(out, report, rows):
         for mode, _, x in sides:
             result, series = report[mode], data[mode]
             ax = fig.add_axes([x/width,(height-top-128)/height,638/width,128/height])
-            ax.set(xlim=(LO/1000.,HI/1000.),ylim=(low-pad,high+pad))
-            ax.set_xticks(np.arange(LO,HI+1,100)/1000.)
+            ax.set(xlim=(lo/1000.,hi/1000.),ylim=(low-pad,high+pad))
+            ax.set_xticks(np.arange(lo,hi+1,100)/1000.)
             ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
             ax.tick_params(axis='both',length=0,labelsize=10.5,pad=6,colors=DIM)
             ax.tick_params(axis='x',labelbottom=i==len(charts)-1)
@@ -251,15 +268,18 @@ def plot(out, report, rows):
                 if i>=4:
                     axle = k.split('_')[0]
                     when = result[axle+'_edge_ms']
-                    if when is not None and LO<=when<=HI:
-                        ax.scatter(when/1000.,v[(when-LO)//2],s=49,color=color,
+                    if when is not None and lo<=when<=hi:
+                        ax.scatter(when/1000.,v[(when-lo)//2],s=49,color=color,
                                    edgecolor='white',lw=1.,zorder=4)
     for _, _, x in sides:
         text(x+319,1219,'仿真时间  (s)',16,DIM,ha='center')
     line(40,1254,width-40)
-    text(40,1283,'上方的机身前移和无踏面承重时间均在色带内计算。无踏面承重期间仍可能受到台沿支撑。台沿冲量从首次接触累计到轮心首次过沿或仿真结束。',16,DIM)
+    caption = ('上方的机身前移和无踏面承重时间均在色带内计算。无踏面承重期间仍可能受到台沿支撑。台沿冲量从首次接触累计到轮心首次过沿或仿真结束。'
+               if gap_key == 'no_tread180_ms' else
+               f'机身前移和{gap_note}时间均在色带内计算。踏面承重仅计{tread_note}，不含台沿和前一级支撑。台沿冲量累计至轮心首次过沿或仿真结束。')
+    text(40,1283,caption,16,DIM)
     text(40,1319,'每条位置曲线以对应台沿为零，水平位置取左右轮心的均值，相对高度取左右轮底较低值。圆点标记按逐轮净空判据确定的过沿时刻。',16,DIM)
-    fig.savefig(out/'trace6082.png',dpi=145)
+    fig.savefig(out/f'trace{report["case"]}.png',dpi=145)
     plt.close(fig)
 
 
