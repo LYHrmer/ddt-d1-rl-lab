@@ -154,10 +154,37 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  .compare .travel small{display:inline;margin-right:5px}
  .compare .onset{width:auto}
 }
+.d435 #rig{grid-template-columns:minmax(0,1fr) clamp(328px,29%,396px)}
+.d435 aside{gap:10px;padding:16px 18px}
+.d435 #mapLabel,.d435 #terrainMap,.d435 #mixed{display:none}
+.d435 .commands{padding-top:9px}
+.d435 #imagePanel{order:-1}
+.d435 #depth{border-radius:8px;background:#030e16;cursor:crosshair;width:100%;aspect-ratio:4/3;height:auto}
+.d435 #imagePanel .bar{margin:0 0 8px}
+#probe{font-size:12px;color:#bbd1dc;min-height:18px}
+#palette{height:6px;border-radius:5px;background:linear-gradient(90deg,#fff2a2,#ff9149,#da425c,#823887,#3544a5,#087dac,#16b0a2)}
+.d435 .scale{font-size:11px;color:#bed7e3;display:flex;justify-content:space-between;margin:5px 0}
+.d435 .compare strong{font-size:14px}
+.d435 .compare strong small{font-weight:500}
+.d435 .compare .travel{min-width:64px}
+.d435 .angles button{padding:5px 8px}
+@media(max-width:1100px){.d435 header{gap:9px}.d435 header button{font-size:12px;padding:6px 8px}.d435 .track{display:none}.d435 .readings{gap:8px;padding:8px}.d435 .readings div+div{padding-left:8px}.d435 .readings b{font-size:17px}.d435 #notice{right:9px}.d435 #notice b{font-size:14px}.d435 .angles{top:86px;right:12px}}
+@media(max-width:900px){.d435 #rig{display:block}.d435 aside{grid-template-columns:1.15fr 1fr;gap:8px 15px}.d435 #imagePanel{grid-row:1/span 5;grid-column:1}.d435 #cameraOpts{grid-column:2;grid-row:4}.d435 .commands{gap:5px}.d435 .pair{align-items:flex-start}.d435 .pair b{font-size:17px}.d435 #stage{min-height:350px;height:48vh}}
+@media(max-width:620px){.d435 aside{display:flex;padding:14px}.d435 .angles{top:68px;right:auto}.d435 .readings{gap:5px}.d435 .readings b{font-size:15px}.d435 .angles button{font-size:11px;padding:5px}.d435 .compare strong{min-width:74px;font-size:12px}.d435 .compare small{font-size:10px}.d435 #stamp small{font-size:10px}.d435 #notice{top:9px;bottom:auto}.d435 header .tabs{flex-basis:100%}.d435 #imagePanel{width:100%}.d435 aside small{font-size:12px}}
+.d435 .compare{gap:10px;padding:9px 10px}
+.d435 .compare .onset{padding:0 2px 0 9px}
+.d435 [id^="onset-"][id$="1"]{display:none}
+.d435 .compare strong{min-width:84px}
+.d435 .compare .onset small{font-size:11px}
+.d435 .compare .track{min-width:38px}
+.d435 #probe{margin-top:5px}
+@media(max-width:1300px){.d435 .track{display:none}.d435 .compare .travel{flex:1}}
+@media(max-width:1160px){.d435 [id^="onset-"]{display:none}.d435 .compare{gap:7px}.d435 .compare .onset{padding-left:7px}}
+@media(max-width:620px){.d435 .compare{display:grid;grid-template-columns:1.1fr .95fr .88fr 1fr;gap:4px;padding:7px 5px}.d435 .compare strong{width:auto;min-width:0}.d435 .compare .travel,.d435 .compare .onset{min-width:0;width:auto;grid-column:auto;text-align:left;font-size:11px;padding:0 0 0 4px}.d435 .compare .onset small,.d435 .compare small{display:block;font-size:10px}.d435 .travel b{font-size:13px}.d435 .compare strong small{white-space:normal}}
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
- <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="stairs">连续台阶</button></div>
+ <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
  <div class="tabs" aria-label="控制"><button id="auto">自主抬腿</button><button id="wheels" title="仅使用基础跟速网络，关闭全部 P1 腿部和轮速修正">仅跟速</button></div>
 </header>
 <article><div id="rig">
@@ -165,7 +192,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <canvas id="view" aria-label="D1 三维回放，拖动旋转，滚动缩放"></canvas>
  <canvas id="overlay" aria-hidden="true"></canvas>
  <div id="stamp"><small id="course"></small><b id="mode"></b></div>
- <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="trail" aria-pressed="true">轮迹</button></div>
+ <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="mount" hidden>相机</button><button id="trail" aria-pressed="true">轮迹</button></div>
  <div class="readings">
   <div><small>实际速度</small><b id="velocity"></b> <span>m/s</span></div>
   <div><small>指令速度</small><b id="target"></b> <span>m/s</span></div>
@@ -177,6 +204,13 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 </div>
 
 <aside>
+ <div id="imagePanel" hidden>
+  <div class="bar"><h2>D435 · 仿真深度</h2><button id="contrast" aria-pressed="true" title="按深度图竖直方向的局部变化，标出可能的立面。点击关闭。">立面增强</button><small id="capture"></small></div>
+  <canvas id="depth" width="640" height="480" aria-label="相机光轴深度图，移动鼠标读取毫米值"></canvas>
+  <div class="scale"><span>近　0.35 m</span><span>光轴深度</span><span>3.0 m　远</span></div>
+  <div id="palette"></div>
+  <div id="probe"></div>
+ </div>
  <div class="bar"><h2>台沿跟踪</h2><span id="flag"></span></div>
  <div class="pair"><div><small>台沿高度</small><b id="rise"></b> mm</div><div><small>最近台沿距机身</small><b id="distance"></b> cm</div></div>
  <div id="mapLabel" class="bar"><h2>前视点云剖面</h2><small id="sample"></small></div>
@@ -214,7 +248,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
 const {dt,camera:C,timing}=meta;
-const keys=['auto','wheels'],courses=['mixed','stairs'];
+const d435=C.name==='D435',keys=['auto','wheels'],courses=Object.keys(meta.scenes);
 async function main(){
  const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
  const compressed=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
@@ -316,7 +350,9 @@ async function main(){
    const wheel=name.endsWith('foot');
    const tint=wheel?0x28343e:name.endsWith('calf')?0x405262:name.endsWith('hip')?0x607280:
        name==='docking_Link'?0x344957:name==='funtion_Link'?0x718999:0xd3dce1;
-   mat.color.set(tint);return {mesh,contact:wheel?occlusion(.21,.133,.64):null};
+   if(p.body.startsWith('d435'))mat.color.setRGB(...p.color,THREE.SRGBColorSpace);
+   else mat.color.set(tint);
+   return {mesh,contact:wheel?occlusion(.21,.133,.64):null};
  });
 
  for(const stage of courses)for(const key of keys){
@@ -328,6 +364,12 @@ async function main(){
    if(timing)clip.onsets=[0,1].map(axle=>clip.status.flatMap((state,i)=>
      state[axle]<-.05 && (!i||clip.status[i-1][axle]>=-.05)?[i]:[]));
  }
+ if(d435){
+   document.body.classList.add('d435');
+   for(const id of ['slow','third','imagePanel','mount'])$(id).hidden=false;
+   $('stairs').textContent='原工况';
+   $('cameraNote').textContent='深度图取最近一次曝光。立面增强按中央列深度变化标出疑似台沿，点击可关闭。颜色在 0.35–3 m 之间映射，悬停读取原始毫米值。10 Hz 采样，台沿跟踪延迟 40 ms。';
+ }
  if(timing){
    document.body.classList.add('timing');
    document.title=document.querySelector('h1').textContent='本末科技 D1 · 抬腿时机对比';
@@ -335,6 +377,13 @@ async function main(){
    $('auto').textContent='PPO 学习时机';$('wheels').textContent='人工规则时机';
    $('auto').title='查看采用 PPO 时机策略的仿真轨迹';
    $('wheels').title='查看采用原人工时机规则的仿真轨迹';
+   if(d435){
+     document.title=document.querySelector('h1').textContent='本末科技 D1 × RealSense D435';
+     document.querySelector('.brand small').textContent='ATEC 连续台阶　/　640 × 480　·　'+C.fov_deg.map(n=>n.toFixed(1)+'°').join(' × ');
+     $('auto').textContent='微调后';$('wheels').textContent='微调前';
+     $('auto').title='D435 负载与深度下微调的 PPO';
+     $('wheels').title='同一 D435 仿真环境中的原 PPO';
+   }
    $('timing').hidden=false;
    document.querySelector('.key small').insertAdjacentHTML('afterend','<small>三角 · 收腿指令</small>');
    $('cameraNote').insertAdjacentText('beforeend',' 三角标记每次收腿指令超过 0.05 rad 的时刻。点击时间可定位，橙色刻度标记台沿。');
@@ -362,6 +411,13 @@ async function main(){
      jump.innerHTML='<small>二级后腿</small><span></span>';
      jump.onclick=()=>show(meta.scenes[course].rear2[key]*dt,key);
      row.appendChild(jump);
+     if(d435){
+       const third=document.createElement('button');
+       third.className='onset r';third.id='rear3-'+key;
+       third.innerHTML='<small>三级后轮触阶</small><span></span>';
+       third.onclick=()=>show(meta.scenes[course].clips[key].event.rear3_ms/1000,key,'close');
+       row.appendChild(third);
+     }
      $('timing').appendChild(row);
    }
  }
@@ -376,6 +432,7 @@ async function main(){
  }
  const VQ=THREE.Quaternion,A=new VQ(),B=new VQ(),point=V();
  const presets={side:[-Math.PI/2,.11,.99,.23],close:[-Math.PI/2,.035,.675,.175],iso:[-1.90,.275,1.155,.26]};
+ if(d435){presets.mount=[-.85,.19,.245,0];presets.iso=[-1.16,.255,1.08,.275]}
  let [az,alt,scale,focusZ]=presets.iso,zoom=1;
  const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
  let H,ylo,yhi;
@@ -405,6 +462,61 @@ async function main(){
    vertexColors:true,transparent:true,depthWrite:false,depthFunc:THREE.LessEqualDepth}));
  dots.renderOrder=5;dots.frustumCulled=false;scene.add(dots);
 
+ // Each exposure is stored as lossless runs of equal optical depth.
+ const pixels=new Uint16Array(640*480),image=new ImageData(640,480);
+ const rgba=new Uint32Array(image.data.buffer),lut=new Uint32Array(5001);
+ const stops=[0xfff2a2,0xff9149,0xda425c,0x823887,0x3544a5,0x087dac,0x16b0a2];
+ for(let z=0;z<lut.length;z++){
+   const t=clamp((z-350)/2650,0,1)*6,j=Math.min(5,Math.floor(t)),a=t-j;
+   const channel=k=>Math.round(((stops[j]>>k)&255)*(1-a)+((stops[j+1]>>k)&255)*a);
+   lut[z]=z?(0xff000000|channel(0)<<16|channel(8)<<8|channel(16)):0xff160e03;
+ }
+ let lastImage=-1,probe=null,enhance=true;
+ $('contrast').onclick=()=>{
+   enhance=!enhance;lastImage=-1;$('contrast').setAttribute('aria-pressed',enhance);draw();
+ };
+ function readDepth(){
+   $('probe').textContent=probe==null?'悬停读数　·　黑色为无效深度':
+     '像素 ('+(probe%640)+', '+Math.floor(probe/640)+')　'+(pixels[probe]?pixels[probe]+' mm':'无有效深度');
+ }
+ $('depth').onpointermove=e=>{
+   const r=e.currentTarget.getBoundingClientRect();
+   probe=clamp(Math.floor(480*(e.clientY-r.top)/r.height),0,479)*640+
+         clamp(Math.floor(640*(e.clientX-r.left)/r.width),0,639);
+   readDepth();
+ };
+ $('depth').onpointerleave=()=>{probe=null;readDepth()};
+ function exposure(clip,packet){
+   const [tick,addr,n]=clip.depth[Math.floor(packet[0]/5)];
+   if(tick!==packet[0])throw Error('Depth timestamp mismatch');
+   if(lastImage===addr)return;
+   const runs=new Uint32Array(buffer,addr,2*n);
+   let prev=0;
+   for(let j=0;j<runs.length;j+=2){
+     const end=runs[j],z=runs[j+1];
+     pixels.fill(z,prev,end);rgba.fill(lut[z],prev,end);prev=end;
+   }
+   if(prev!==pixels.length)throw Error('Incomplete depth frame');
+   const ctx=$('depth').getContext('2d');
+   ctx.putImageData(image,0,0);
+   // Mark local Z minima on the central column, as a display aid only.
+   // No course data, contact events or controller labels are used here.
+   if(enhance){
+     const at=y=>pixels[y*640+320];
+     for(let y=4;y<476;y++){
+       const z=at(y);
+       if(!z||at(y-1)<=z||at(y+1)<z||at(y+4)<z+3||at(y-4)<z+3)continue;
+       ctx.fillStyle='#122e3fce';ctx.fillRect(10,y-14,121,28);
+       ctx.font='600 18px system-ui';ctx.fillStyle='white';
+       ctx.fillText((z/1000).toFixed(3)+' m',29,y+6);
+       ctx.setLineDash([8,7]);ctx.strokeStyle='#ffffffde';ctx.lineWidth=2;
+       ctx.beginPath();ctx.moveTo(131,y);ctx.lineTo(630,y);ctx.stroke();
+       y+=14;
+     }
+   }
+   $('capture').textContent='采样 '+(tick*dt).toFixed(2)+' s';
+   lastImage=addr;readDepth();
+ }
  let previous=null;
  const blue=new THREE.Color(0x1271a3),green=new THREE.Color(0x00c193),shade=new THREE.Color();
  function perception(clip,i,row){
@@ -413,8 +525,25 @@ async function main(){
    const p=valid?clip.rows[packet[0]]:null;
    quat.fromArray(row,21).normalize();
    center.fromArray(C.origin_body).applyQuaternion(quat).add(mark.set(row[0],row[1],row[20]));
-   frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled;
+   frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled&&!(d435&&scale===presets.mount[2]);
    dots.visible=enabled&&!!valid;
+   if(d435&&packet)exposure(clip,packet);
+   if(!d435)drawProfile(clip,p,packet);
+   else if(p)loadPoints(clip,p,packet);
+   updateSensors(front,rear,edges,row);
+ }
+ function loadPoints(clip,p,packet){
+   const offset=clip.points+packet[1],count=packet[2];
+   if(previous!==offset){
+     previous=offset;
+     xyz.set(new Float32Array(buffer,offset,count*3));
+     for(let j=0;j<count;j++){xyz[3*j+2]+=.001;shade.copy(green).lerp(blue,clamp((xyz[3*j]-p[0]-.8)/1.25,0,1)).toArray(rgb,j*3)}
+     geometry.setDrawRange(0,count);
+     geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;
+   }
+   return count;
+ }
+ function drawProfile(clip,p,packet){
    const [c,w,h]=canvas('terrainMap');
    c.textAlign='right';c.font='10px system-ui';
    const x=s=>28+(w-41)*s/2,y=z=>h-21-(h-35)*(z+.02)/.25;
@@ -424,14 +553,7 @@ async function main(){
    }
    c.fillText('mm',24,11);c.fillText('2 m',w-6,h-6);c.textAlign='center';c.fillText('1',x(1),h-6);c.fillText('0',x(0),h-6);
    if(p){
-     const offset=clip.points+packet[1],count=packet[2];
-     if(previous!==offset){
-       previous=offset;
-       xyz.set(new Float32Array(buffer,offset,count*3));
-       for(let j=0;j<count;j++){xyz[3*j+2]+=.001;shade.copy(green).lerp(blue,clamp((xyz[3*j]-p[0]-.8)/1.25,0,1)).toArray(rgb,j*3)}
-       geometry.setDrawRange(0,count);
-       geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;
-     }
+     const count=loadPoints(clip,p,packet);
      for(let j=0;j<count;j++){
        const dx=xyz[j*3]-p[0],z=xyz[j*3+2]-.001;
        if(dx<0||dx>2||z<-.02||z>.23)continue;
@@ -439,6 +561,8 @@ async function main(){
      }
    }
    $('sample').textContent=p?'采样 '+(packet[0]*dt).toFixed(2)+' s':'无新采样';
+ }
+ function updateSensors(front,rear,edges,row){
    const nearest=edges.slice().sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0];
    $('flag').textContent=nearest?'已确认 '+edges.length+' 道':'暂无台沿';
    $('flag').classList.toggle('on',!!nearest);
@@ -512,7 +636,7 @@ async function main(){
    }
 
    const side=Math.sign(Math.sin(az))||-1;
-   if(enabled){
+   if(enabled&&!(d435&&scale===presets.mount[2])){
      const [px,py]=project(center.x,center.y,center.z);
      dot(c,px,py,6,'#fff');dot(c,px,py,4,'#d25a1a');
    }
@@ -564,16 +688,21 @@ async function main(){
    AO.visible=roads[course].userData.edges.every(a=>Math.abs(a[0]-x)>.3);
    key.target.position.set(x,y,.15+terrain);key.position.set(x+2,y-2.6,4.4+terrain);
    const aspect=view.clientWidth/view.clientHeight;
-   const extent=Math.max(scale,(scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
+   const inspect=d435&&scale===presets.mount[2];
+   const extent=Math.max(scale,(inspect ? .34:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
    Object.assign(cam,{top:extent/2,bottom:-extent/2,left:-extent*aspect/2,right:extent*aspect/2});
    cam.updateProjectionMatrix();
-   const focus=x+(scale>.8 ? .22 : .015);
+   let focus=x+(scale>.8 ? .22 : .015),focusY=y;
    // Convolve with a spatial window so tracking does not jump at a riser.
    let z=0;
    for(let j=-30;j<=30;j++)z+=ground(x+j*.01);
    z=focusZ+z/61;
-   cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),y+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
-   cam.lookAt(focus,y,z);
+   if(inspect){
+     const target=V(.343,-.020,.085).applyQuaternion(A.fromArray(row,21).normalize());
+     focus=x+target.x;focusY=y+target.y;z=row[20]+target.z;
+   }
+   cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),focusY+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
+   cam.lookAt(focus,focusY,z);
    if(timing)timingState(sampleIndex);
    perception(activeClip(),sampleIndex,row);
    renderer.render(scene,cam);
@@ -608,6 +737,13 @@ async function main(){
      jump.hidden=!meta.scenes[course].rear2;
      jump.disabled=second==null;
      jump.querySelector('span').textContent=second==null?'—':(second*dt).toFixed(2)+' s ↗';
+     if(d435){
+       const ev=clip.event,button=$('rear3-'+key);
+       button.disabled=ev.rear3_ms==null;
+       button.querySelector('span').textContent=button.disabled?'—':(ev.rear3_ms/1000).toFixed(3)+' s ↗';
+       $('compare-'+key).querySelector('strong').innerHTML=(key==='auto'?'微调后':'微调前')+
+         '<small>'+(ev.park?'已停稳':'通过 '+ev.passed+' 级')+' · 主动 '+ev.active+'/4</small>';
+     }
      const ruler=$('bar-'+key).parentNode;
      for(const mark of ruler.querySelectorAll('b'))mark.remove();
      clip.range=Math.max(...rows.map(r=>r[0]),edges.at(-1)[0]+.1)-clip.rows[0][0];
@@ -624,8 +760,8 @@ async function main(){
    }
    ylo=Math.floor(Math.min(-3,...rows.map(r=>Math.min(r[4],r[5])*1000))/10)*10;
    yhi=Math.ceil(Math.max(H+4,...rows.map(r=>Math.max(r[4],r[5])*1000))/10)*10;
-   $('course').textContent=course==='stairs'?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';
-   $('mode').textContent=course==='stairs'?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
+   $('course').textContent=(d435||course==='stairs')?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';
+   $('mode').textContent=(d435||course==='stairs')?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
  }
  for(const c of courses)$(c).onclick=()=>{
    stop();time=0;chooseClip(active,c);choosePose('iso');draw();toggle();

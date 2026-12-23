@@ -18,7 +18,7 @@ WORLDS = {}
 
 
 def rollout(task):
-    key,weight,bias,std,focus = task
+    key,weight,bias,std,focus,d435 = task
     rng = np.random.default_rng(key)
     kind = 'stairs' if rng.random()<.77 else 'single'
     speed = float(rng.uniform(.445,.815))
@@ -27,10 +27,10 @@ def rollout(task):
     # All starts and velocities are sampled, with no scored layout in the sampler.
     x = float(rng.uniform(.33,.70))
     base_seed = int(rng.integers(41,44))
-    if kind not in WORLDS:
-        WORLDS[kind] = course(kind)
-    world = WORLDS[kind]
-    d = Driver(base_seed)
+    if (kind,d435) not in WORLDS:
+        WORLDS[kind,d435] = course(kind,d435=d435)
+    world = WORLDS[kind,d435]
+    d = Driver(base_seed,d435=d435)
     records = []
     def sample(obs):
         mu = weight@obs+bias
@@ -61,7 +61,7 @@ def save(path,w,b):
     np.savez(path,schema=SCHEMA,weight=w,bias=b)
 
 
-def train(out,jobs,seed,updates,batch,resume=None):
+def train(out,jobs,seed,updates,batch,resume=None,*,d435=False):
     if updates<1 or batch<2 or jobs<1:
         raise ValueError('Expected positive updates and workers, batch size >=2')
     import torch
@@ -96,7 +96,7 @@ def train(out,jobs,seed,updates,batch,resume=None):
                 opt.param_groups[0]['lr'] = .00015+.00085*(1-progress)
             w,b = export()
             keys = rng.integers(1,2**31,size=batch)
-            results = list(pool.map(rollout,[(k,w,b,std,resume is not None) for k in keys]))
+            results = list(pool.map(rollout,[(k,w,b,std,resume is not None,d435) for k in keys]))
             data = [x for trajectory,_ in results for x in trajectory]
             obs,actions,old_mu,returns = [np.stack(x) for x in zip(*data)]
             count += len(data)
@@ -139,6 +139,8 @@ def train(out,jobs,seed,updates,batch,resume=None):
     save(out/'timing.npz',*export())
     stats = dict(seed=seed,updates=updates,batch=batch,episodes=batch*updates,decisions=count,
                  seconds=round(time.monotonic()-start,2),workers=jobs,device='cpu')
+    if d435:
+        stats['camera'] = 'D435 640x480 Z16'
     if resume is not None:
         stats['slow_finetune_from'] = resume.name
     (out/'training.json').write_text(json.dumps(stats,indent=2)+'\n')
@@ -153,5 +155,6 @@ if __name__=='__main__':
     parser.add_argument('--batch',type=int,default=40)
     parser.add_argument('--jobs',type=int,default=6)
     parser.add_argument('--slow-from',type=Path,help='Warm start a low-speed follow-up from an exported timing actor')
+    parser.add_argument('--d435',action='store_true',help='Use the D435 payload and depth profile')
     a = parser.parse_args()
-    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.slow_from)
+    train(a.out,a.jobs,a.seed,a.updates,a.batch,a.slow_from,d435=a.d435)

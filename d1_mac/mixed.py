@@ -13,13 +13,19 @@ from task_a.tools.d1g2_taska_sequence import SequenceLift
 
 
 class Driver:
-    def __init__(self, seed=42, mode='auto'):
+    def __init__(self, seed=42, mode='auto', *, d435=False):
         if mode not in ('auto','wheels','blind'):
             raise ValueError(mode)
         self.mode = mode
         self.follow = load(PUBLISHED/'basic/basic.npz')
         self.preview = Preview()
-        self.map = EdgeMap()
+        if d435:
+            from .d435 import K, R
+            from .atec_bridge import pixels
+            self.preview.rays = pixels(K) @ R.T
+            self.map = EdgeMap(K)
+        else:
+            self.map = EdgeMap()
         self.lift = SequenceLift(Actor(PUBLISHED/f'p1-{seed}.npz'))
 
     def step(self, tick, body, speed, gravity, depth, base):
@@ -39,7 +45,7 @@ def episode(world, driver, speed, brake, start=0., trace=False):
     p = Plant(world.model)
     p.reset(start)
     audit = MixedAudit(p,world.edges,brake)
-    sensor = Sensors(audit)
+    sensor = Sensors(audit, world.d435)
     frames = []
     max_seen = pulses = 0
     first = first_action = None
@@ -60,6 +66,8 @@ def episode(world, driver, speed, brake, start=0., trace=False):
         lifting = active
         if trace:
             frames.append(sample(p,world,cmd,delta,edges,points))
+            if world.d435 and packet is not None:
+                frames[-1]['z_mm'] = np.rint(packet*1000).astype(int).tolist()
         term = p.advance(wheel,delta,sensor)
         if term:
             break

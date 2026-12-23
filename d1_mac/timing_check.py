@@ -20,9 +20,9 @@ def validation(slow=False):
 
 
 def check(task):
-    weights,(split,kind,speed,seed,x,offset) = task
-    world = course(kind,offset=offset)
-    driver = TimingDriver(seed,weights)
+    weights,(split,kind,speed,seed,x,offset),d435 = task
+    world = course(kind,offset=offset,d435=d435)
+    driver = TimingDriver(seed,weights,d435=d435)
     row,detail,_ = episode(world,driver,speed,START+round((5. if kind=='stairs' else 3.8)/speed/DT),x)
     return dict(checkpoint=weights.stem,split=split,kind=kind,seed=seed,**row,
                 min_lift_mm=min(r[k+'_pre_mm'] for k in ('front','rear') for r in detail))
@@ -50,7 +50,7 @@ def average(weights,destination):
              bias=np.mean([a.bias for a in actors],axis=0))
 
 
-def validate(weights,out,jobs,chosen=None,slow=False):
+def validate(weights,out,jobs,chosen=None,slow=False,*,d435=False):
     weights = list(weights)
     if slow:
         # Reproduce both candidate averages evaluated during low-speed development.
@@ -65,7 +65,7 @@ def validate(weights,out,jobs,chosen=None,slow=False):
     data = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         for w in weights:
-            batch = list(pool.map(check,[(w,c) for c in validation(slow)]))
+            batch = list(pool.map(check,[(w,c,d435) for c in validation(slow)]))
             data.extend(batch)
             hard = batch[0]
             batch = [r for r in batch if r["split"]!="slow-probe"]
@@ -88,5 +88,6 @@ if __name__=='__main__':
     parser.add_argument('--jobs',type=int,default=4)
     parser.add_argument('--chosen',type=Path)
     parser.add_argument('--slow',action='store_true',help='Also require the slow regression to pass')
+    parser.add_argument('--d435',action='store_true')
     args = parser.parse_args()
-    validate(args.weights,args.out,args.jobs,args.chosen,args.slow)
+    validate(args.weights,args.out,args.jobs,args.chosen,args.slow,d435=args.d435)

@@ -13,12 +13,13 @@ class Course:
     model: mj.MjModel
     profile: list
     edges: list
+    d435: bool = False
 
     def ground(self,x):
         return np.interp(x,*zip(*self.profile))
 
 
-def course(kind, seed=100, grade=4., offset=0., count=4):
+def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False):
     """Physical geometry and reference data for rendering and scoring only."""
     if kind not in ('mixed','stairs','plain','single','flat'):
         raise ValueError(kind)
@@ -50,15 +51,23 @@ def course(kind, seed=100, grade=4., offset=0., count=4):
             ET.SubElement(world,'geom',type='box',name=f'platform_{i}',group='0',
                           pos=f'{(x+end)/2} 0 {z/2}',size=f'{(end-x)/2} 1.65 {z/2}')
         profile.append((20.,z))
-    return Course(mj.MjModel.from_xml_string(ET.tostring(root,encoding='unicode')),profile,edges)
+    if d435:
+        from .d435 import install
+        install(root)
+    return Course(mj.MjModel.from_xml_string(ET.tostring(root,encoding='unicode')),profile,edges,d435)
 
 
 class Sensors:
     """Ideal, initially stationary, horizontal inertial speed for short blind intervals."""
-    def __init__(self, audit=None):
+    def __init__(self, audit=None, d435=False):
         self.audit = audit
         self.speed = 0.
-        self.camera = Camera()
+        self.d435 = d435
+        if d435:
+            from .d435 import Depth
+            self.camera = Depth()
+        else:
+            self.camera = Camera()
 
     def record(self, p, action):
         # mj_step leaves these two readings at the same pre-integration time.
@@ -73,7 +82,13 @@ class Sensors:
         origin = p.d.xpos[p.b]+rot@T_BODY_CAMERA
         packet,dirs = self.camera.capture(p,origin,rot)
         points = None
-        if save:
+        if save and self.d435:
+            from .d435 import K, R
+            from .atec_bridge import pixels
+            valid = packet > 0
+            rays = np.einsum("ij,kj->ik",pixels(K)[valid],rot @ R)
+            points = (origin+rays*packet[valid,None]).round(5).tolist()
+        elif save:
             valid = self.camera.dist>0.
             points = (origin+dirs[valid]*self.camera.dist[valid,None]).round(5).tolist()
         return packet,points

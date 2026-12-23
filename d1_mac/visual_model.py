@@ -8,7 +8,7 @@ from d1_gpu_lab import assets
 from .fetch_meshes import mesh_dir, verify_meshes
 
 
-def make_visual_model() -> mj.MjModel:
+def make_visual_model(*, d435=False) -> mj.MjModel:
     """Add the vendor's mesh mounts to the flat D1 model.
 
     For MuJoCo rendering, set opt.geomgroup[:] = (1, 0, 1, 0, 0, 0) on an
@@ -33,6 +33,11 @@ def make_visual_model() -> mj.MjModel:
                                contype="0", conaffinity="0")
             bodies[name].append(geom)
 
+    if d435:
+        from .d435 import install
+        from .d435_visual import visuals
+        install(scene)
+        visuals(scene)
     model = mj.MjModel.from_xml_string(ET.tostring(scene, encoding="unicode"))
     assets.model_ids(model)
     return model

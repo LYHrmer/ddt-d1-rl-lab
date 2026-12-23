@@ -13,16 +13,36 @@ from .view3d import geometry, renderer_files
 from .visual_model import make_visual_model
 
 
+def pack_depth(path, samples, camera, binary):
+    """Lossless RLE of the original 16-bit pixels. Offsets point to (end, mm) pairs."""
+    with np.load(path,allow_pickle=False) as archive:
+        frames, ticks = archive['depth_mm'], archive['ticks']
+        np.testing.assert_array_equal(archive['K'],camera['K'])
+    if (frames.dtype!=np.uint16 or frames.shape!=(len(ticks),480,640)
+            or ticks.tolist()!=[i for i,s in enumerate(samples) if s['scan'] is not None]):
+        raise ValueError(f'Invalid or mistimed D435 frames in {path}')
+    offsets = []
+    for tick,frame in zip(ticks,frames):
+        np.testing.assert_array_equal(frame[np.ix_(camera['vs'],camera['us'])],samples[tick]['z_mm'])
+        flat = frame.ravel()
+        last = np.r_[np.flatnonzero(flat[1:]!=flat[:-1]),len(flat)-1]
+        runs = np.column_stack([last+1,flat[last]]).astype('<u4')
+        offsets.append([int(tick),len(binary),len(runs)])
+        binary.extend(runs.tobytes())
+    return offsets
+
+
 def build(trace, destination):
     source = json.loads(Path(trace).read_text(encoding="utf-8"))
     dt, camera = float(source["dt"]), source["camera"]
-    model = make_visual_model()
+    d435 = camera.get('name')=='D435'
+    model = make_visual_model(d435=d435)
     data = mj.MjData(model)
     meshes, parts, ids, binary = geometry(model)
     wheels = list(model_ids(model).wheel_geoms)
     scenes = {}
     max_scan = 1
-    for name in ("mixed", "stairs"):
+    for name in source["scenes"]:
         scene = source["scenes"][name]
         profile = np.asarray(scene["profile"], dtype=float)
         if (dt <= 0 or profile.ndim != 2 or profile.shape[1] != 2 or len(profile) < 2
@@ -70,6 +90,10 @@ def build(trace, destination):
                 status.append([sample["delta"][1], sample["delta"][4], sample["edges"], latest])
             clips[mode] = dict(rows=rows, status=status, pose=pose_offset, points=len(binary))
             binary.extend(scans)
+            if d435:
+                path = Path(trace).parent/f'{name}-{mode}-depth.npz'
+                clips[mode]['depth'] = pack_depth(path,samples,camera,binary)
+                clips[mode]['event'] = scene['events'][mode]
         scenes[name] = dict(profile=profile.tolist(), clips=clips)
         # Only the contact audit can associate an onset with an actual riser.
         # The second command need not correspond to the second stair.

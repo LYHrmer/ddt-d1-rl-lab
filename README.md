@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D435 深度与连续台阶同步回放](d1_mac/D435.md) · 双击 `run_d435.command` 查看微调前后对比。63 组仿真均登顶停稳，其中 60 组每级都主动抬腿。
+
 > [PPO 学习收腿时机与第二级卡滞复盘](d1_mac/TIMING.md) · 在配置好的 Mac 上双击 `run_timing.command`，同步比较学习时机与原规则。
 
 > [D1 自主抬腿与 5 cm 连续台阶](d1_mac/MIXED.md) · 在已配置的 Mac 上双击 `run_mixed.command` 查看两条路线，运行 `./run_mixed.command stalled` 复盘卡滞。

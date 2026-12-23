@@ -55,7 +55,8 @@ def geometry(model):
     ids = np.where((model.geom_group == 2) & (model.geom_type == mj.mjtGeom.mjGEOM_MESH))[0]
     parts = [dict(mesh=int(model.geom_dataid[i]), body=model.body(model.geom_bodyid[i]).name,
                   color=model.geom_rgba[i, :3].tolist()) for i in ids]
-    if len(ids) != 22 or len(set(p["mesh"] for p in parts)) != 11:
+    vendor = [p for p in parts if p["body"] not in ("d435", "d435_adapter")]
+    if len(vendor) != 22 or len(set(p["mesh"] for p in vendor)) != 11:
         raise ValueError("Expected all 22 D1 visual instances from 11 factory meshes")
     return meshes, parts, ids, binary
 
