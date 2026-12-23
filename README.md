@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [D435 随机起距与速度训练](d1_mac/RANDOMIZED.md) · 双击 `run_d435.command` 对比第三级后轮动作和四级台阶全程，或直接[看慢放](d1_mac/results/randomized/third.gif)。
+> [D435 高速第二级抬腿训练](d1_mac/FAST.md) · 双击 `run_d435.command` 对比高速第 764 号工况，或直接看[第二级触阶慢放](d1_mac/results/fast/second.gif)。
+
+> [D435 随机起距与速度训练](d1_mac/RANDOMIZED.md) · 运行 `./run_d435.command random` 查看[第三级回放](d1_mac/results/randomized/third.gif)。
 
 > [上版 D435 深度与连续台阶同步回放](d1_mac/D435.md) · 运行 `./run_d435.command replay` 查看上版微调前后对比。
 

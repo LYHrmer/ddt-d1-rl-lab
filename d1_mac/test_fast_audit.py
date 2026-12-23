@@ -19,6 +19,15 @@ class FastAuditTests(unittest.TestCase):
                 self.assertTrue(lo <= speed < hi)
                 self.assertTrue(1.65 <= 2.+offset-x <= 2.35)
 
+    def test_confirm_holds_out_only_new_cases(self):
+        diagnostic = list(cases())[993:]
+        suite = list(cases(confirm=True))
+        self.assertEqual(len(suite), 2193)
+        self.assertEqual(suite[:993], list(history(True)))
+        self.assertEqual(suite[993:1593], [('dev_'+name, *args) for name, *args in diagnostic])
+        self.assertEqual(Counter(row[0] for row in suite[1593:]), {'fast': 360, 'standard': 240})
+        self.assertEqual(len(set((v, 2.+o-x) for _, v, o, _, x in suite)), len(suite))
+
     def test_second_riser_probe(self):
         cache = archived()
         self.assertNotIn(PROBE, cache)

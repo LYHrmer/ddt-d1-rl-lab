@@ -11,10 +11,27 @@ fi
 out="mac_runs/d435-$(date +%Y%m%d-%H%M%S)-$$"
 jobs="${2:-4}"
 weights="d1_mac/results/d435/timing.npz"
-mode="${1:-random}"
+mode="${1:-fast}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  fast|train-fast|audit-fast)
+    demo_args=(--fast)
+    weights="${3:-d1_mac/results/fast/timing.npz}"
+    if [[ "$mode" == train-fast ]]; then
+      "$py" -m d1_mac.timing_train "$out/train" --fast-from d1_mac/results/randomized/timing.npz \
+        --seed 76421 --updates 40 --batch 30 --jobs "$jobs"
+      "$py" -m d1_mac.fast_select "$out" --jobs "$jobs"
+      "$py" -m d1_mac.fast_audit "$out/timing-stage" --weights "$out/ppo.npz" --jobs "$jobs"
+      "$py" -m d1_mac.fast_gain "$out" --jobs "$jobs"
+      weights="$out/timing.npz"
+    fi
+    if [[ "$mode" != fast ]]; then
+      "$py" -m d1_mac.fast_audit "$out" --weights "$weights" --jobs "$jobs" --confirm
+      echo "高速及中低速配对记录位于 $out"
+      if [[ "$mode" == audit-fast ]]; then exit 0; fi
+    fi
+    ;;
   random|train-random|audit-random)
     demo_args=(--randomized)
     if [[ "$mode" == train-random ]]; then
@@ -45,7 +62,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 "$py" -m d1_mac.d435_run demo "$out" --weights "$weights" "${demo_args[@]}"

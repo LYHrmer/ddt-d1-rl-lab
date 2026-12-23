@@ -14,6 +14,7 @@ from .random_audit import cases as history, scene
 
 BASELINE = Path(__file__).parent/'results/randomized/timing.npz'
 SEED = 76453
+CONFIRM_SEED = 76497
 PROBE = 764
 STRATA = (('fast', 360, .75, .80), ('standard', 240, .45, .75))
 FLAGS = ('park_pass', 'active_pass', 'second_active', 'second_rear_active',
@@ -21,9 +22,16 @@ FLAGS = ('park_pass', 'active_pass', 'second_active', 'second_rear_active',
 MEASURES = ('rear2_command_air_ms', 'rear2_pre_mm', 'rear3_command_air_ms', 'rear3_pre_mm')
 
 
-def cases():
+def cases(confirm=False):
     yield from history(True)
-    rng = np.random.default_rng(SEED)
+    if confirm:
+        for label, *params in sampled(SEED):
+            yield ('dev_'+label, *params)
+    yield from sampled(CONFIRM_SEED if confirm else SEED)
+
+
+def sampled(seed):
+    rng = np.random.default_rng(seed)
     for label, count, low, high in STRATA:
         for i in range(count):
             speed = float(rng.uniform(low, high))
@@ -71,6 +79,8 @@ def archived():
 def paired(job):
     index, (source, speed, offset, seed, x), weights, baseline = job
     split = source if source in ('fast', 'standard') else 'history'
+    if source.startswith('dev_'):
+        split = 'diagnostic'
     case = dict(case=index, split=split, source=source, speed=speed, distance_m=2.+offset-x,
                 offset=offset, start=x, seed=seed)
     pair = dict(case, archived_before=int(baseline is not None))
@@ -110,11 +120,11 @@ def summarize(pairs):
     return stats
 
 
-def audit(out, weights, jobs):
+def audit(out, weights, jobs, confirm=False):
     out.mkdir(parents=True, exist_ok=True)
     hashes = digest(BASELINE), digest(weights)
     cache = archived()
-    suite = list(cases())
+    suite = list(cases(confirm))
     pairs, episodes, risers = [], [], []
     print(f'{len(suite)} pairs, {len(cache)} archived baselines', flush=True)
     with ProcessPoolExecutor(max_workers=jobs) as pool:
@@ -139,10 +149,13 @@ def audit(out, weights, jobs):
         writer.writeheader()
         writer.writerows(row for row in episodes if not row['active_pass'])
 
-    stats = dict(before_sha256=hashes[0], after_sha256=hashes[1], holdout_seed=SEED,
+    stats = dict(before_sha256=hashes[0], after_sha256=hashes[1], holdout_seed=CONFIRM_SEED if confirm else SEED,
                  archived_before=len(cache), mujoco=mj.__version__, numpy=np.__version__,
                  strata={name: dict(count=n, speed_m_s=[lo, hi]) for name, n, lo, hi in STRATA})
     groups = {s: [p for p in pairs if p['split'] == s] for s in ('history', 'fast', 'standard')}
+    if confirm:
+        stats['diagnostic_seed'] = SEED
+        groups['diagnostic'] = [p for p in pairs if p['split'] == 'diagnostic']
     # The 60% fast mixture is a stress test, not a uniform-speed success rate.
     groups['fresh_mix'] = groups['fast'] + groups['standard']
     stats['fresh_mix_fast_fraction'] = len(groups['fast'])/len(groups['fresh_mix'])
@@ -158,5 +171,6 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     parser.add_argument('--weights', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=6)
+    parser.add_argument('--confirm', action='store_true', help='Separate the slope fitting suite and test a new holdout')
     args = parser.parse_args()
-    audit(args.out, args.weights, args.jobs)
+    audit(args.out, args.weights, args.jobs, args.confirm)

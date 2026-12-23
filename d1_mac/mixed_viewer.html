@@ -191,7 +191,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
- <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
+ <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="fast" hidden>高速 #764</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
  <div class="tabs" aria-label="控制"><button id="auto">自主抬腿</button><button id="wheels" title="仅使用基础跟速网络，关闭全部 P1 腿部和轮速修正">仅跟速</button></div>
 </header>
 <article><div id="rig">
@@ -256,7 +256,9 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized}=meta;
+const {dt,camera:C,timing,randomized,fast}=meta;
+const focusStep=fast?2:3,stepName=fast?'二级':'三级',rearKey='rear'+focusStep;
+const touchId=fast?'touch2-':'rear3-';
 const d435=C.name==='D435',keys=['auto','wheels'],courses=Object.keys(meta.scenes);
 async function main(){
  const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
@@ -374,8 +376,9 @@ async function main(){
  }
  if(d435){
    document.body.classList.add('d435');
-   for(const id of ['slow','third','imagePanel','mount','backplate'])$(id).hidden=false;
+   for(const id of [fast?'fast':'slow','third','imagePanel','mount','backplate'])$(id).hidden=false;
    $('stairs').textContent='原工况';
+   if(fast)$('third').textContent='远距复测';
    $('cameraNote').textContent='深度图取最近一次曝光。立面增强按中央列深度变化标出疑似台沿，点击可关闭。颜色在 0.35–3 m 之间映射，悬停读取原始毫米值。10 Hz 采样，台沿跟踪延迟 40 ms。';
  }
  if(timing){
@@ -388,14 +391,15 @@ async function main(){
    if(d435){
      document.title=document.querySelector('h1').textContent='本末科技 D1 × RealSense D435';
      document.querySelector('.brand small').textContent='ATEC 连续台阶　/　640 × 480　·　'+C.fov_deg.map(n=>n.toFixed(1)+'°').join(' × ');
-     $('auto').textContent=randomized?'随机训练后':'微调后';
-     $('wheels').textContent=randomized?'上版':'微调前';
-     $('auto').title=randomized?'起始距离与行驶速度随机化训练后的 PPO':'D435 负载与深度下微调的 PPO';
-     $('wheels').title=randomized?'上版 D435 微调策略':'同一 D435 仿真环境中的原 PPO';
-     if(randomized){
+     $('auto').textContent=fast?'高速优化后':randomized?'随机训练后':'微调后';
+     $('wheels').textContent=(fast||randomized)?'上版':'微调前';
+     $('auto').title=fast?'高速工况优化后的策略':randomized?'起始距离与行驶速度随机化训练后的 PPO':'D435 负载与深度下微调的 PPO';
+     $('wheels').title=fast?'上版起距与速度随机训练策略':randomized?'上版 D435 微调策略':'同一 D435 仿真环境中的原 PPO';
+     if(fast||randomized){
        document.body.classList.add('randomized');
-       $('timing').setAttribute('aria-label','两版策略的全程结果和第三级抬腿对比');
-       $('cameraNote').insertAdjacentText('beforeend',' 第三级数据来自 500 Hz 接触记录。后轮峰值取左右轮触阶前各自最大离地高度的较小值。有效离地要求发出收腿指令且连续离地超过 10 mm，四轮均达到 20 ms 才算该级主动达标。');
+       $('timing').setAttribute('aria-label','两版策略的全程结果和第'+stepName+'抬腿对比');
+       $('cameraNote').insertAdjacentText('beforeend',' 第'+stepName+'数据来自 500 Hz 接触记录。后轮峰值取左右轮触阶前各自最大离地高度的较小值。有效离地要求发出收腿指令且连续离地超过 10 mm，四轮均达到 20 ms 才算该级主动达标。');
+       if(fast)$('cameraNote').insertAdjacentText('beforeend',' 暂停后切换策略，可对比同一时刻的姿态。二级后腿时间显示“—”表示未确认触阶前有效收腿。');
      }
    }
    $('timing').hidden=false;
@@ -426,17 +430,18 @@ async function main(){
      jump.onclick=()=>show(meta.scenes[course].rear2[key]*dt,key);
      row.appendChild(jump);
      if(d435){
-       const third=document.createElement('button');
-       third.className='onset r';third.id='rear3-'+key;
-       third.innerHTML='<small>三级后轮触阶</small><span></span>';
-       third.onclick=()=>show(meta.scenes[course].clips[key].event.rear3_ms/1000,key,'close');
-       row.appendChild(third);
-       if(randomized){
+       const contact=document.createElement('button');
+       const touchTime=()=>meta.scenes[course].clips[key].event[rearKey+'_ms']/1000;
+       contact.className='onset r';contact.id=touchId+key;
+       contact.innerHTML='<small>'+stepName+'后轮触阶</small><span></span>';
+       contact.onclick=()=>show(touchTime(),key,'close');
+       row.appendChild(contact);
+       if(fast||randomized){
          const result=document.createElement('div');
          result.id='result-'+key;result.className='third-summary';
-         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>有效离地 <b></b> ms</span><button>三级慢放</button>';
+         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>有效离地 <b></b> ms</span><button>'+stepName+'慢放</button>';
          result.querySelector('button').onclick=()=>{
-           const touch=meta.scenes[course].clips[key].event.rear3_ms/1000;
+           const touch=touchTime();
            $('rate').value='.125';
            show(touch-.32,key,'close');clipEnd=touch+.24;toggle();
          };
@@ -768,19 +773,20 @@ async function main(){
      jump.disabled=second==null;
      jump.querySelector('span').textContent=second==null?'—':(second*dt).toFixed(2)+' s ↗';
      if(d435){
-       const ev=clip.event,button=$('rear3-'+key);
-       button.disabled=ev.rear3_ms==null;
-       button.querySelector('span').textContent=button.disabled?'—':(ev.rear3_ms/1000).toFixed(3)+' s ↗';
+       const ev=clip.event,button=$(touchId+key),ms=ev[rearKey+'_ms'];
+       button.disabled=ms==null;
+       button.querySelector('span').textContent=button.disabled?'—':(ms/1000).toFixed(3)+' s ↗';
        const end=ev.park?'已停稳':ev.passed===4?'未停稳':'通过 '+ev.passed+' 级';
        $('compare-'+key).querySelector('strong').innerHTML=$(key).textContent+
          '<small>'+end+' · 主动 '+ev.active+'/4</small>';
-       if(randomized){
+       if(fast||randomized){
          const result=$('result-'+key),[status,peak,air]=result.querySelectorAll('b');
-         status.textContent=ev.step3_active?'第三级主动达标':'第三级未达标';
-         status.className=ev.step3_active?'f':'r';
-         peak.textContent=button.disabled?'—':ev.rear3_pre_mm.toFixed(1);
-         air.textContent=ev.rear3_command_air_ms;
-         air.className=ev.rear3_active?'f':'r';
+         const passed=ev['step'+focusStep+'_active'];
+         status.textContent='第'+stepName+(passed?'主动达标':'未达标');
+         status.className=passed?'f':'r';
+         peak.textContent=button.disabled?'—':ev[rearKey+'_pre_mm'].toFixed(1);
+         air.textContent=ev[rearKey+'_command_air_ms'];
+         air.className=ev[rearKey+'_active']?'f':'r';
          result.querySelector('button').disabled=button.disabled;
        }
      }
@@ -801,7 +807,11 @@ async function main(){
    ylo=Math.floor(Math.min(-3,...rows.map(r=>Math.min(r[4],r[5])*1000))/10)*10;
    yhi=Math.ceil(Math.max(H+4,...rows.map(r=>Math.max(r[4],r[5])*1000))/10)*10;
    $('course').textContent=(d435||course==='stairs')?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';
-   if(randomized)$('course').textContent='4 级上行 · 起距 '+(edges[0][0]-activeClip().rows[0][0]).toFixed(3)+' m';
+   if(fast||randomized){
+     const run=activeClip().rows;
+     $('course').textContent='4 级上行 · 起距 '+(edges[0][0]-run[0][0]).toFixed(3)+' m';
+     if(fast)document.querySelector('.brand small').textContent='ATEC 连续台阶　/　速度指令 '+Math.max(...run.map(r=>r[3])).toFixed(3)+' m/s';
+   }
    $('mode').textContent=(d435||course==='stairs')?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
  }
  for(const c of courses)$(c).onclick=()=>{
@@ -867,7 +877,7 @@ async function main(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    renderer.setSize(w,h,false);draw();
  }
- chooseClip('auto',randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
+ chooseClip('auto',fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
  $('hint').hidden=true;
  window.d1={show,get course(){return course},get duration(){return duration()},get time(){return time},get clip(){return active}};
  toggle();
