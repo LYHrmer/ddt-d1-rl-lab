@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 感知抗干扰训练](ROBUST.md) · 双击 `run_robust.command` 对比回放 #6193 和 #6101。查看[双车 3D 动图](results/robust/D1-Robust.gif)、[580 组配对评测](results/robust/audit/robust.png)和[不规则台阶失败案例](results/robust/terrain.png)。
+
 > [D1 局部高程地图与强化学习](ELEVATION.md) · 双击 `run_elevation.command` 回放 #5180，查看[相机和动作回放](results/elevation/preview.png)、[单帧地形重建](results/elevation/check/scenes.png)和[三组策略对照](results/elevation/audit/summary.json)。
 
 > [D1 轮速补偿和第二级掉速复盘](DRIVE.md) · 双击 `run_drive.command` 对比 #5180 与低速 #5538。查看[双车 3D 回放](results/drive/drive.gif)、[第二级推进轨迹](results/drive/trace5180.png)、[低速瞬时车速和负载](results/drive/window.png)及[480 组独立测试](results/drive/drive.png)。

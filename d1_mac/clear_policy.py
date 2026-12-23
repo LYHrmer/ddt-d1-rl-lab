@@ -25,6 +25,8 @@ def residual(obs, action):
 
 class JointLift:
     """Execute both axles' trigger and gain decisions from one Gaussian action."""
+    max_rise = .055
+
     def __init__(self, actor, timing, predict):
         self.actor, self.timing, self.predict = actor, timing, predict
         self.action_log = None
@@ -41,7 +43,7 @@ class JointLift:
             return self.last
         planned = []
         for i, (d, rise) in enumerate(edges):
-            if d > .62 or not .034 <= rise <= .055:
+            if d > .62 or not .034 <= rise <= self.max_rise:
                 continue
             match = next((p for p in self.plans if abs(p[0]-d) < .085), None)
             if match is None:

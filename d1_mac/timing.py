@@ -43,6 +43,11 @@ class TimingDriver(Driver):
                         self.uses_grid = True
                         self.map = ElevationMap()
                         self.lift = ElevationLift(self.lift,self.map,data)
+                        if 'robust_version' in data:
+                            from .robust_policy import configure, VERSION
+                            if str(data['robust_version'])!=VERSION:
+                                raise ValueError('Unsupported robust policy version')
+                            configure(self)
                     return
                 if 'smooth' in data:
                     from .smooth_policy import load_smooth

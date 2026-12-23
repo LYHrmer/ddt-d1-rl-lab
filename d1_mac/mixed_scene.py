@@ -19,10 +19,16 @@ class Course:
         return np.interp(x,*zip(*self.profile))
 
 
-def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False):
+def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_geometry=None):
     """Physical geometry and reference data for rendering and scoring only."""
     if kind not in ('mixed','stairs','plain','single','flat'):
         raise ValueError(kind)
+    if stair_geometry is not None:
+        rises, treads = stair_geometry
+        if (kind!='stairs' or count<1 or len(rises)!=count or len(treads)!=count-1 or
+                any(not np.isfinite(v) or v<=0. for v in (*rises,*treads)) or
+                2.+offset+sum(treads)>=20.):
+            raise ValueError('Expected positive risers with one fewer intervening treads')
     root = ET.fromstring(assets.scene_xml('flat'))
     world = root.find('worldbody')
     world.find("geom[@name='floor']").set('pos', '0 0 -1')
@@ -46,8 +52,13 @@ def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False):
         for i in range(num):
             x,z = base_x+.30*i,(i+1)*rise
             end = x+.30 if i+1<num else 20.
+            base = i*rise
+            if stair_geometry is not None:
+                x = base_x+sum(treads[:i])
+                end = base_x+sum(treads[:i+1]) if i+1<num else 20.
+                base,z = sum(rises[:i]),sum(rises[:i+1])
             edges.append((x,z))
-            profile.extend([(x,i*rise),(x,z)])
+            profile.extend([(x,base),(x,z)])
             ET.SubElement(world,'geom',type='box',name=f'platform_{i}',group='0',
                           pos=f'{(x+end)/2} 0 {z/2}',size=f'{(end-x)/2} 1.65 {z/2}')
         profile.append((20.,z))

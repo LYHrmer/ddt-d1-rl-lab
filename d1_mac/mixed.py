@@ -45,7 +45,8 @@ class Driver:
         return wheel,delta,edges
 
 
-def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None, audit_type=MixedAudit):
+def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None, audit_type=MixedAudit,
+            perturb=None, trace_depth=True):
     p = Plant(world.model)
     p.reset(start)
     audit = audit_type(p,world.edges,brake)
@@ -59,8 +60,11 @@ def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=
     lifting = False
     for i in range(brake+60):
         cmd = speed if START<=i<brake else 0.
-        packet,points = sensor.depth(p,trace)
-        wheel,delta,edges = driver.step(i,p.base_obs(cmd),sensor.speed,-p.d.xmat[p.b].reshape(3,3)[2],
+        packet,points = sensor.depth(p,trace and trace_depth)
+        body,gravity = p.base_obs(cmd),-p.d.xmat[p.b].reshape(3,3)[2]
+        if perturb is not None:
+            body,gravity,packet = perturb(i,body,gravity,packet)
+        wheel,delta,edges = driver.step(i,body,sensor.speed,gravity,
                                         packet,p.base_action(cmd,0.))
         if observe_plan is not None:
             observe_plan(float(p.d.qpos[0]))
@@ -75,7 +79,7 @@ def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=
         lifting = active
         if trace:
             frames.append(sample(p,world,cmd,delta,edges,points))
-            if world.d435 and packet is not None:
+            if trace_depth and world.d435 and packet is not None:
                 frames[-1]['z_mm'] = np.rint(packet*1000).astype(int).tolist()
         term = p.advance(wheel,delta,sensor)
         if term:

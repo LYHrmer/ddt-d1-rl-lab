@@ -35,6 +35,8 @@ def unpack(weight):
 
 class SplitLift(PaceLift):
     """Actuators share measurements and dynamics, but neither head writes the other."""
+    max_rise = .055
+
     def __init__(self, prior, weight):
         self.prior, self.weight = prior, weight
         self.base_timing = prior.timing
@@ -71,7 +73,7 @@ class SplitLift(PaceLift):
         self.ema += .15*(err-self.ema)
         change = self.previous_error-err
         self.previous_error = err
-        visible = [d for d,h in edges if -.38 <= d <= .44 and .034 <= h <= .055]
+        visible = [d for d,h in edges if -.38 <= d <= .44 and .034 <= h <= self.max_rise]
         if not visible:
             return 0.
         near, far = min(visible), max(visible)

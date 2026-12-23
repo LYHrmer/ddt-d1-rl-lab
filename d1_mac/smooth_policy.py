@@ -29,6 +29,8 @@ def initial():
 
 
 class SmoothLift:
+    max_rise = .055
+
     def __init__(self, base, weight):
         self.base = base
         self.weight = weight
@@ -75,7 +77,7 @@ class SmoothLift:
         if cmd <= 0.:
             self.inertial = 0.
             return out
-        local = [d for d,h in edges if -.245 < d < .42 and .034 <= h <= .055]
+        local = [d for d,h in edges if -.245 < d < .42 and .034 <= h <= self.max_rise]
         if not local:
             return out
         # Wheel features do not read a leg command or phase.

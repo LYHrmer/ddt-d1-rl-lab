@@ -88,6 +88,8 @@ def cells(cloud,offset):
 
 
 class ElevationMap:
+    detect = staticmethod(faces)
+
     def __init__(self):
         self.last_tick = -1
         self.travel = self.last_v = 0.
@@ -136,7 +138,7 @@ class ElevationMap:
         z[ids] = (np.where(consistent,old,0.)*n+incoming)/(n+1)
         count[ids] = n+1
         stamp[ids] = at
-        for distance,rise in faces(x,y,h,valid):
+        for distance,rise in self.detect(x,y,h,valid):
             pos = travel+distance
             matches = [t for t in self.tracks if t[2]!=at and abs(t[0]-pos)<.085 and abs(t[1]-rise)<.01]
             if matches:
