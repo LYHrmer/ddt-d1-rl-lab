@@ -76,7 +76,7 @@ def initiate(v,x,seed,w):
     return p,Recorder(d,'auto'),pt.Sensors(audit,True)
 
 
-def finish(state,w):
+def finish(state,w, *, observe=motion, objective=score):
     p,recorder,sensors = state
     recorder.driver.lift.weight = w
     audit = sensors.audit
@@ -84,11 +84,11 @@ def finish(state,w):
     row = audit.metrics(p,early)
     row['speed'] = audit.command
     recorder.annotate(row,audit.detail)
-    data = motion(row,audit.detail,audit.xs)
-    return dict(early=int(early),reward=score(data,audit.detail,audit.command),**data)
+    data = observe(row,audit.detail,audit.xs)
+    return dict(early=int(early),reward=objective(data,audit.detail,audit.command),**data)
 
 
-def paired(task):
+def paired(task, *, observe=motion, objective=score):
     (v,x,seed,source),band,w,noise = task
     state = initiate(v,x,seed,w)
     driver = state[1].driver
@@ -96,7 +96,7 @@ def paired(task):
     if pt.advance(state,until) or driver.lift.base.prior.plans or driver.map.travel>2.-x-.72:
         state = initiate(v,x,seed,w)
     start = dict(speed=v,x=x,seed=seed,source=source,band=band)
-    return [dict(**start,sign=sign,**finish(branch,w+sign*noise))
+    return [dict(**start,sign=sign,**finish(branch,w+sign*noise,observe=observe,objective=objective))
             for sign,branch in ((1,pt.fork(state)),(-1,state))]
 
 
