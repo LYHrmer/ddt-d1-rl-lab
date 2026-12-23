@@ -27,7 +27,6 @@ def scaled_actor(actor, gain, slope=0., low_slope=None):
 class TimingDriver(Driver):
     def __init__(self, seed, weights, *, d435=False):
         super().__init__(seed, d435=d435)
-        policy = TimingPolicy(weights)
         actor = self.lift.actor
         if d435:
             with np.load(weights, allow_pickle=False) as data:
@@ -36,4 +35,8 @@ class TimingDriver(Driver):
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
                                          float(data.get('rear_calf_slope', 0.)),
                                          None if low is None else low.item())
-        self.lift = TimedLift(actor, policy)
+                if 'residual' in data:
+                    from .clear_policy import load_joint
+                    self.lift = load_joint(data, actor)
+                    return
+        self.lift = TimedLift(actor, TimingPolicy(weights))

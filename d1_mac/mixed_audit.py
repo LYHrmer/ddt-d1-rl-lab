@@ -16,6 +16,10 @@ class _Riser:
         self.touch = [None]*4
         self.loaded = [None]*4
         self.clearance = [None]*4
+        self.cross_ms = [None]*4
+        self.support = [0, 0]
+        self.longest = [0, 0]
+        self.last_support = [-4, -4]
         self.flex = [0.]*4
         self.air = [0]*4
         self.peak_air = [0]*4
@@ -23,10 +27,20 @@ class _Riser:
         self.peak_command_air = [0]*4
         self.peak = [0.]*4
 
-    def update(self, j, x, z, flex):
+    def support_sample(self, mask, ms):
+        # Both wheels on the same tread in the same physics step. Multiple
+        # contact points on one wheel still count as a single 2 ms sample.
+        for axle, pair in enumerate((3, 12)):
+            if mask & pair == pair:
+                self.support[axle] = (self.support[axle]+2 if ms == self.last_support[axle]+2 else 2)
+                self.last_support[axle] = ms
+                self.longest[axle] = max(self.longest[axle], self.support[axle])
+
+    def update(self, j, x, z, flex, ms=None):
         if self.clearance[j] is not None:
             return
         if x >= self.x:
+            self.cross_ms[j] = ms
             self.clearance[j] = float((z-self.top)*1000.)
             return
         # On subsequent stairs, first require actual support on the previous
@@ -58,6 +72,8 @@ class _Riser:
             result[prefix+'flex_rad'] = min(self.flex[idx])
             result[prefix+'commanded'] = int(min(self.flex[idx]) > .05)
             result[prefix+'edge_mm'] = min(clear) if None not in clear else None
+            result[prefix+'edge_ms'] = self.cross_ms[idx][clear.index(min(clear))] if None not in clear else None
+            result[prefix+'support_ms'] = self.longest[idx.start//2]
             result[prefix+'active'] = int(min(self.peak_command_air[idx]) >= 20)
         result['active'] = int(min(self.peak_command_air) >= 20)
         result['crossed'] = int(None not in self.clearance)
@@ -87,7 +103,7 @@ class MixedAudit:
         self.force = np.empty(6)
         self.count = self.run = self.longest = 0
         self.bad = False
-        self.pitch = 0.
+        self.pitch = self.roll = 0.
         self.brake_tick = brake_tick
         self.park, self.detail = [], []
 
@@ -97,7 +113,9 @@ class MixedAudit:
         ms = self.count*2
         self.count += 1
         on = [False]*4
+        support = {}
         self.pitch = max(self.pitch, abs(p.pitch()))
+        self.roll = max(self.roll, abs(math.atan2(d.xmat[p.b,7], d.xmat[p.b,8])))
         for i,c in enumerate(d.contact):
             if c.efc_address < 0:
                 continue
@@ -122,18 +140,21 @@ class MixedAudit:
             mj.mj_contactForce(p.m,d,i,self.force)
             if self.force[0] < 1.:
                 continue
+            support[k] = support.get(k, 0) | (1 << j)
             if step.loaded[j] is None:
                 step.loaded[j] = ms
             if k+1 == len(self.stairs):
                 on[j] = True
             else:
                 self.stairs[k+1].armed[j] = True
+        for k,mask in support.items():
+            self.stairs[k].support_sample(mask, ms)
         self.run = self.run+2 if all(on) else 0
         self.longest = max(self.longest,self.run)
         for j,w in enumerate(p.w):
             x,z = d.geom_xpos[w,0], d.geom_xpos[w,2]-R
             for step in self.stairs:
-                step.update(j,x,z,-action[4*j+2])
+                step.update(j,x,z,-action[4*j+2],ms)
         if p.tick >= self.brake_tick:
             self.park.append((d.qpos[0],d.qvel[0],d.qvel[1]))
 
@@ -155,7 +176,7 @@ class MixedAudit:
             peak = float(np.hypot(v[-250:],y[-250:]).max())
         park = complete and roll is not None and roll<=10. and peak<=.05
         return dict(clean=int(clean),term=int(term),nonwheel=int(self.bad),
-                    max_pitch_deg=math.degrees(self.pitch),x_end=float(p.d.qpos[0]),
+                    max_pitch_deg=math.degrees(self.pitch),max_roll_deg=math.degrees(self.roll),x_end=float(p.d.qpos[0]),
                     rollback_mm=roll,stop_peak=peak,sustained_ms=self.longest,
                     complete=int(complete),park_pass=int(park),steps_passed=passed,
                     steps_active=active,active_pass=int(park and 0<active==len(self.stairs)))

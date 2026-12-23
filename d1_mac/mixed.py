@@ -41,7 +41,7 @@ class Driver:
         return wheel,delta,edges
 
 
-def episode(world, driver, speed, brake, start=0., trace=False):
+def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=None):
     p = Plant(world.model)
     p.reset(start)
     audit = MixedAudit(p,world.edges,brake)
@@ -55,6 +55,8 @@ def episode(world, driver, speed, brake, start=0., trace=False):
         packet,points = sensor.depth(p,trace)
         wheel,delta,edges = driver.step(i,p.base_obs(cmd),sensor.speed,-p.d.xmat[p.b].reshape(3,3)[2],
                                         packet,p.base_action(cmd,0.))
+        if observe_plan is not None:
+            observe_plan(float(p.d.qpos[0]))
         if edges and first is None:
             first = i*20
         max_seen = max(max_seen,len(edges))

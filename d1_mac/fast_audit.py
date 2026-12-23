@@ -88,6 +88,12 @@ def paired(job):
     for mode, path in [('before', BASELINE), ('after', weights)]:
         if mode == 'before' and baseline is not None:
             result, steps = baseline
+            # Older CSVs predate synchronized support, edge timestamps and roll.
+            # Preserve missing values explicitly when mixed with new rollouts.
+            result = {'max_roll_deg': None, **result}
+            empty = {side+'_'+key: None for side in ('front', 'rear')
+                     for key in ('edge_ms', 'support_ms')}
+            steps = [{**empty, **s} for s in steps]
         else:
             result, steps, _ = trial(scene(offset), path, seed, speed, x, mode)
         row = {**result, **case, 'mode': mode}
