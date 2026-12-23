@@ -34,7 +34,13 @@ def pack_depth(path, samples, camera, binary):
 
 def validate_split(source):
     """Paired views share one clock, approach, and commanded speed trace."""
-    if "advance" in source:
+    if "balance" in source:
+        from .d435_run import balance_approaches
+        specs = source["balance"]
+        balance_approaches(specs)
+        if set(source["scenes"]) != set(specs):
+            raise ValueError("Mismatched balance scenes")
+    elif "advance" in source:
         from .d435_run import advance_approach
         specs = source["advance"]
         if specs != advance_approach()[1] or set(source["scenes"]) != {"mid"}:
@@ -57,7 +63,8 @@ def validate_split(source):
 
 def build(trace, destination):
     source = json.loads(Path(trace).read_text(encoding="utf-8"))
-    if "split" in source or "smooth" in source or "advance" in source:
+    comparisons = ("split", "smooth", "advance", "balance")
+    if any(k in source for k in comparisons):
         validate_split(source)
     dt, camera = float(source["dt"]), source["camera"]
     d435 = camera.get('name')=='D435'
@@ -106,7 +113,7 @@ def build(trace, destination):
                 axle_x = wheel_xyz[:, 0].reshape(2, 2).mean(axis=1)
                 row = [q[0], q[1], *(sample[k] for k in ("v", "target", "front", "rear")),
                        *axle_x, *wheel_xyz.ravel(), q[2], *q[[4, 5, 6, 3]]]
-                if source.get("smooth") or source.get("advance"):
+                if source.get("smooth") or source.get("advance") or source.get("balance"):
                     # Signed body pitch at the pose sample. Peak tilt is the separate 500 Hz audit.
                     rot = data.xmat[body.base_body]
                     row.append(np.rad2deg(np.arctan2(-rot[6], rot[0])))
@@ -155,7 +162,7 @@ def build(trace, destination):
                    maxScan=max_scan, timing=bool(source.get("timing")))
     if source.get("ablation"):
         payload["ablation"] = source["ablation"]
-    for mode in ("split", "smooth", "advance"):
+    for mode in comparisons:
         if source.get(mode):
             payload[mode] = source[mode]
     if d435:
