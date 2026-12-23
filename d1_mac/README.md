@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 第二级卡阶复盘与低速后轮支撑](ADVANCE.md) · 双击 `run_advance.command` 同步回放 #3353。查看[3D 对比](results/advance/advance.gif)、[推进轨迹](results/advance/trace3353.png)和[480 组测试结果](results/advance/advance.png)。
+
 > [D1 机身姿态、车速波动与过沿净空](SMOOTH.md) · 双击 `run_smooth.command` 同步比较本轮与上轮解耦策略，或查看[独立测试图](results/smooth/smooth.png)和[3D 慢放](results/smooth/smooth.gif)。
 
 > [D1 轮速与抬腿解耦](SPLIT.md) · 双击 `run_split.command` 同步回放低速与高速越阶。查看[360 组车速与支撑受力](results/split/split.png)和[双画面对比](results/split/split.gif)。
