@@ -15,6 +15,24 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  advance|audit-advance|train-advance)
+    weights="${3:-d1_mac/results/advance/advance.npz}"
+    if [[ "$mode" == train-advance ]]; then
+      "$py" -m d1_mac.advance_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.advance_select "$out" --jobs "$jobs"
+      weights="$out/advance.npz"
+    fi
+    if [[ "$mode" != advance ]]; then
+      "$py" -m d1_mac.advance_diagnose "$out/neighborhood.csv" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.advance_diagnose "$out/exact.csv" --exact --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.advance_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.advance_plot "$out"
+      "$py" -m d1_mac.advance_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      echo "水平位移、低速支撑、独立测速与历史回归位于 $out"
+      if [[ "$mode" == audit-advance ]]; then exit 0; fi
+    fi
+    demo_args=(--advance)
+    ;;
   smooth|audit-smooth|train-smooth)
     weights="${3:-d1_mac/results/smooth/smooth.npz}"
     cases="d1_mac/results/smooth/cases.json"
@@ -178,7 +196,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 advance、train-advance、audit-advance、smooth、train-smooth、audit-smooth、split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then
