@@ -15,6 +15,25 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  split|audit-split|train-split)
+    weights="${3:-d1_mac/results/split/guard/split.npz}"
+    cases="d1_mac/results/split/cases.json"
+    if [[ "$mode" == train-split ]]; then
+      "$py" -m d1_mac.split_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.split_select "$out" --jobs "$jobs"
+      "$py" -m d1_mac.split_guard "$out" --jobs "$jobs"
+      weights="$out/guard/split.npz"
+    fi
+    if [[ "$mode" != split ]]; then
+      "$py" -m d1_mac.split_audit "$out" --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.split_audit "$out/regression" --regression --weights "$weights" --jobs "$jobs"
+      "$py" -m d1_mac.split_plot "$out"
+      cases="$out/cases.json"
+      echo "分速段评测、竖直支撑冲量和历史回归位于 $out"
+      if [[ "$mode" == audit-split ]]; then exit 0; fi
+    fi
+    demo_args=(--split "$cases")
+    ;;
   ablation|audit-ablation|train-ablation)
     source_dir="${3:-d1_mac/results/ablation}"
     if [[ "$mode" == train-ablation ]]; then
@@ -141,7 +160,7 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 split、train-split、audit-split、ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
 if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then
