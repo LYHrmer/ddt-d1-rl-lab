@@ -88,6 +88,7 @@ class MixedAudit:
     """
     riser_type = _Riser
     pre_contact = None
+    tread_contact = None
 
     def __init__(self, p, edges, brake_tick):
         if not math.isclose(p.m.opt.timestep,.002):
@@ -145,6 +146,8 @@ class MixedAudit:
             mj.mj_contactForce(p.m,d,i,self.force)
             if self.force[0] < 1.:
                 continue
+            if self.tread_contact is not None:
+                self.tread_contact(ms,c,a,j)
             support[k] = support.get(k, 0) | (1 << j)
             if step.loaded[j] is None:
                 step.loaded[j] = ms

@@ -53,7 +53,7 @@ summary{cursor:pointer}#loading{display:grid;place-items:center;min-height:44vh}
       <button id="play">▶ 播放</button><button id="start">回起点</button><output id="clock"></output>
       <input id="seek" type="range" min="0" step="0.02" value="0" aria-label="回放时间">
       <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option></select>
-      <div class="group"><button id="onset">二级收腿</button><button id="push">推进 180 ms</button>
+      <div class="group"><select id="metric" hidden aria-label="曲线"><option value="auto">自动切图</option><option value="force">踏面承重</option><option value="speed">全程车速</option></select><select id="reference" hidden aria-label="时间定位参考"><option value="after">按本轮</option><option value="before">按上轮</option></select><button id="onset">二级收腿</button><button id="push">推进 180 ms</button>
         <button id="gap">下次丢帧</button><button id="end">看终点</button></div>
     </div>
   </div>
@@ -61,7 +61,8 @@ summary{cursor:pointer}#loading{display:grid;place-items:center;min-height:44vh}
   <details><summary>如何核对这组 MuJoCo 仿真</summary>
     <p>两个模型由同一初始位置、速度指令、楼梯几何与扰动种子独立运行。原厂 D1 网格、D435、支架与固定螺钉按各自 50 Hz 姿态回放。相机支架视角可查看安装关系。若一路提前终止，该侧只保留最后一帧。</p>
     <p>上栏为整趟统计。主动越过计数只包含满足主动抬腿判据且实际通过的台阶。连续四级主动通过还需完成停车。测速段从第一级前 25 cm 到第四级后 25 cm，未跑完时均速留空。推进量取第二级后轮首个有效收腿指令生效后 180 ms 的机身水平位移。后轮过沿指两后轮轮心都越过第二级台沿。</p>
-    <p>收腿标记对应当前膝角指令小于 −0.05 rad，电机执行延迟 20 ms。下栏为当前帧。曲线显示各自水平车速，虚线是指令，色带为二级推进时间窗，红短线标出控制器实际缺失的深度帧。点击曲线可跳转。两版收腿不同步时，收腿和推进按钮优先定位本轮的有效指令。若只有上轮发出指令则定位上轮。</p>
+    <p>收腿标记对应当前膝角指令小于 −0.05 rad，电机执行延迟 20 ms。下栏为当前帧。曲线显示各自水平车速，虚线是指令，色带为二级推进时间窗，红短线标出控制器实际缺失的深度帧。点击曲线可跳转。<span id="jumpInfo">两版收腿不同步时，收腿和推进按钮优先定位本轮的有效指令。若只有上轮发出指令则定位上轮。</span></p>
+    <p id="impulseInfo" hidden>冲量从首次接触对应台阶累计到各轮首次过沿，未过沿则累计到仿真结束。三级前轮的水平冲量带符号，负值代表阻碍前进。二级后轮的向上冲量只计竖直分力的正值。每 2 ms 按求解器接触力积分。画面下方给出当前累计值。绿色带标出二级推进窗。该窗内前后轴均未在踏面承重的累计时长不排除台沿受力。承重图只计轮心首次越过台沿后，在踏面上符合承重判据的竖直正向力，按 500 Hz 实测绘制。窗内前后轴承重为各自踏面力在该时间窗内的积分。自动模式在 5.1 至 6.0 s 间显示承重图，其他时段显示车速。</p>
     <p id="conditions"></p>
   </details>
 </main>
@@ -75,7 +76,8 @@ const names={clean:'起点与速度微扰',sensor:'相机与姿态扰动',terrai
 const ink='#122c41',muted='#51697a',teal='#00776e',rust='#b64d23';
 const poses={follow:[-1.86,.15,.97],side:[-Math.PI/2,.025,.89],rear:[-1.68,.08,.55],mount:[-2.27,.48,.245]};
 const board=$('board'),ctx=board.getContext('2d',{alpha:false});
-const dt=meta.dt,w=720,h=360,bodyHeight=594;
+const transfer=meta.transfer,band=transfer?36:0;
+const dt=meta.dt,w=720,h=360,bodyHeight=594+band;
 let stage='local',mode='follow',time=0,playing=false,raf,stamp,az,alt,scale,zoom;
 const current=()=>meta.scenes[stage], clips=()=>current().clips;
 const spec=()=>meta.cases[stage];
@@ -91,7 +93,8 @@ function outcome(s){
   return s.active_pass?'主动通过并停稳':'通过并停稳';
 }
 function chosenTime(){
-  const action=clips().after.result.start_ms??clips().before.result.start_ms;
+  const action=transfer?clips()[$('reference').value].result.start_ms:
+    clips().after.result.start_ms??clips().before.result.start_ms;
   return action==null?null:action/1000;
 }
 function focus(){
@@ -243,8 +246,39 @@ async function main(){
    ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=width;
    ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
  }
+ const frontColor='#125bb5',rearColor='#b63d72';
+ function showLoads(){
+   return transfer&&($('metric').value==='force'||($('metric').value==='auto'&&
+     time*1000>=transfer.lo_ms&&time*1000<=transfer.hi_ms));
+ }
+ function loadGraph(e){
+   const x0=66,y0=535,H=66,W=w-92;
+   const {lo_ms:lo,hi_ms:hi,sample_ms:step}=transfer;
+   const X=ms=>x0+W*(ms-lo)/(hi-lo),Y=n=>y0+H*(1-n/current().forceMax);
+   rect(x0,y0,W,H,'#eef4f6');
+   if(e.no_tread180_ms!=null){
+     const a=clamp(e.start_ms,lo,hi),b=clamp(e.end_ms,lo,hi);
+     rect(X(a),y0,X(b)-X(a),H,'#bcdfdc');
+   }
+   for(const n of [0,current().forceMax]){
+     text(n,x0-8,Y(n),16,muted,500,'right');
+     line(x0,Y(n),x0+W,Y(n),'#cddce1');
+   }
+   text('N',x0-10,y0+H/2,16,muted,500,'right');
+   for(let ms=lo;ms<=hi;ms+=100){
+     line(X(ms),y0,X(ms),y0+H,'#92a9ba60',1,[3,3]);
+     text(fixed(ms/1000,1),X(ms),y0+H+15,15,muted);
+   }
+   text('s',x0-9,y0+H+15,15,muted,500,'right');
+   for(const [axle,color] of [frontColor,rearColor].entries()){
+     ctx.lineWidth=2.3;ctx.strokeStyle=color;ctx.beginPath();
+     e.tread.forEach((pair,i)=>ctx.lineTo(X(lo+i*step),Y(pair[axle])));ctx.stroke();
+   }
+   if(time*1000>=lo&&time*1000<=hi)line(X(time*1000),y0-4,X(time*1000),y0+H+4,ink,2);
+ }
  function graph(c,color,row){
-   const x0=66,y0=505,H=70,W=w-92;
+   if(showLoads())return loadGraph(c.result);
+   const x0=66,y0=505+band,H=70,W=w-92;
    const X=t=>x0+W*t/duration();
    const ymax=current().maxV,ymin=current().minV;
    const Y=v=>y0+H*(ymax-v)/(ymax-ymin);
@@ -274,7 +308,7 @@ async function main(){
    const ms=1000*time+1.e-6,ended=time>(c.rows.length-1)*dt+1.e-8;
    const count=c.risers.filter(a=>a.cross_ms!=null&&a.cross_ms<=ms).length;
    rect(0,0,w,bodyHeight,'white');
-   text(id==='after'?'本轮策略':'上轮高程策略',24,29,25,color,750);
+   text(transfer?transfer[id]:id==='after'?'本轮策略':'上轮高程策略',24,29,25,color,750);
    const ok=!!e.active_pass;
    rect(22,52,164,32,ok?'#def2ed':'#fce7da',7);
    text(outcome(e),104,68,18,ok?teal:'#a44313',680,'center');
@@ -294,6 +328,12 @@ async function main(){
      rect(18,h-51,162,35,'#112c41dd',9);
      text(legs+'收腿指令',99,h-34,17,'white',650,'center');
    }
+   if(transfer&&e.start_ms!=null){
+     const active=ms>=e.start_ms&&ms<e.end_ms;
+     rect(w-375,h-51,357,35,active?teal:'#ffffffeb',9);
+     const noLoad=e.no_tread180_ms==null?'—':e.no_tread180_ms+' ms';
+     text(fixed(e.start_ms/1000)+' – '+fixed(e.end_ms/1000)+' s　踏面无承重 '+noLoad,w-196,h-34,18,active?'white':ink,620,'center');
+   }
    const lost=e.dropped_ms.some(t=>t<=ms&&t+100>ms);
    if(!ended&&lost){
      rect(w-165,15,146,36,'#ffe8de',9);text('深度帧缺失',w-92,34,18,'#af311c',700,'center');
@@ -303,15 +343,32 @@ async function main(){
      text(label,x,480,17,muted,550);text(value,x+70,480,21,color,650);
    };
    rowInfo(23,'车速',fixed(r[3],3)+' m/s');
-   rowInfo(260,'俯仰',fixed(r[5],1)+'°');
-   rowInfo(467,'前进',fixed(r[0]-c.rows[0][0],3)+' m');
+   if(showLoads()){
+     const support=(x,label,value,tint)=>{
+       text(label,x,480,17,tint,600);text(textValue(value)+' N·s',x+114,480,20,tint,650);
+     };
+     support(223,'窗内前轴承重',e.front_tread180_ns,frontColor);
+     support(470,'窗内后轴承重',e.rear_tread180_ns,rearColor);
+   }else{
+     rowInfo(260,'俯仰',fixed(r[5],1)+'°');
+     rowInfo(467,'前进',fixed(r[0]-c.rows[0][0],3)+' m');
+   }
+   if(transfer){
+     const cumulative=(x,label,series)=>{
+       const impulse=series.findLast(([t])=>t<=ms)?.[1]??0;
+       text(label,x,514,17,muted,550);
+       text(fixed(impulse,2)+' N·s',x+181,514,20,color,650);
+     };
+     cumulative(23,'三级前轮水平冲量累计',e.impulses.front3);
+     cumulative(382,'二级后轮向上冲量累计',e.impulses.rear2);
+   }
    graph(c,color,r);
  }
  let vertical=false;
  function draw(){
    const s=spec(),v=vertical,W=board.width,H=board.height;
    const stamp=fixed(time,2)+' / '+fixed(duration(),2)+' s';
-   const goal=(stage==='clean'?'标准对照':names[s.scenario])+'　#'+s.case;
+   const goal=(stage==='clean'?'标准对照':transfer&&stage==='noise'?'仅台阶尺寸变化':names[s.scenario])+'　#'+s.case;
    const cond='指令 '+fixed(s.speed,4)+' m/s　起距 '+fixed(2-s.x,4)+' m';
    rect(0,0,W,H,ink);
    text('D1',24,33,32,'#7ee2cf',800);
@@ -329,14 +386,21 @@ async function main(){
    const lost=r=>r.dropped_frames+' / '+r.camera_frames;
    const frames=lost(e)===lost(before)?lost(e):'本轮 '+lost(e)+' · 上轮 '+lost(before);
    rect(0,H-(v?98:60),W,v?98:60,'#f3f7f9');
-   text('级高 '+rises+' mm',23,H-(v?70:30),19,ink,580);
+   const heightY=H-(v?70:30);
+   text('级高 '+rises+' mm',23,heightY-(transfer?13:0),19,ink,580);
+   if(transfer)text('进深 '+current().gaps+' mm',23,heightY+13,19,ink,580);
    text('D435 丢帧 '+frames,v?W-22:485,H-(v?70:30),19,ink,580,v?'right':'left');
-   text('虚线为指令　色带为收腿后 180 ms　红标为丢帧',v?23:W-23,H-30,18,muted,510,v?'left':'right');
+   if(showLoads()){
+     const x=v?23:W-595;
+     text('━ 前轴踏面力',x,H-30,18,frontColor,680);
+     text('━ 后轴踏面力',x+146,H-30,18,rearColor,680);
+     text('色带为收腿生效后 180 ms',W-23,H-30,18,muted,510,'right');
+   }else text('虚线为指令　色带为收腿后 180 ms　红标为丢帧',v?23:W-23,H-30,18,muted,510,v?'left':'right');
    $('seek').value=time;$('clock').value=stamp;
    $('play').textContent=playing?'Ⅱ 暂停':time>=duration()?'↻ 重播':'▶ 播放';
  }
  function resize(){
-   vertical=innerWidth<800;board.width=vertical?w:2*w;board.height=vertical?1394:720;draw();
+   vertical=innerWidth<800;board.width=vertical?w:2*w;board.height=vertical?1394+2*band:720+band;draw();
  }
  function pause(){
    playing=false;cancelAnimationFrame(raf);
@@ -358,19 +422,28 @@ async function main(){
    for(const name of Object.keys(poses))$(name).setAttribute('aria-pressed',id===name);
    if(render)draw();
  }
+ function jumpState(){
+   const t=chosenTime();
+   $('onset').disabled=t==null;$('push').disabled=t==null||t+.18>duration();
+ }
  function choose(name){
    pause();stage=name;
    for(const other of courses){roads[other].visible=other===stage;$(other).setAttribute('aria-pressed',other===stage)}
    const s=spec(),vs=arms.flatMap(id=>clips()[id].rows.map(r=>r[3]));
    current().minV=Math.floor(Math.min(0,...vs)*10)/10;
    current().maxV=Math.ceil(Math.max(...vs,s.speed)*10)/10;
+   if(transfer){
+     const loads=arms.flatMap(id=>clips()[id].result.tread.flat());
+     current().forceMax=100*Math.ceil(Math.max(1,...loads)/100);
+   }
    const sorted=arms.flatMap(id=>clips()[id].result.dropped_ms).sort((a,b)=>a-b);
    $('gap').disabled=!sorted.length;
    $('gap').onclick=()=>seek((sorted.find(ms=>ms>time*1000+1.e-6)??sorted[0])/1000);
    $('seek').max=duration();
-   $('onset').disabled=chosenTime()==null;$('push').disabled=chosenTime()==null||chosenTime()+.18>duration();
+   jumpState();
    const steps=clips().after.risers;
    const lens=steps.slice(1).map((r,i)=>fixed((r.edge_m-steps[i].edge_m)*1000,1));
+   current().gaps=lens.join(' / ');
    $('condition').textContent='MuJoCo 仿真　·　相邻台沿间距 '+lens.join(' / ')+' mm　·　策略种子 '+s.seed;
    $('conditions').textContent='工况 #'+s.case+'　'+(stage==='clean'?'标准对照':names[s.scenario])+'。起点 '+s.x.toFixed(7)+' m，速度指令 '+s.speed.toFixed(7)+' m/s。'+
      (['sensor','combined'].includes(s.scenario)?'扰动种子 '+s.noise_seed+'。深度噪声标准差 3 mm，随机丢帧概率 15%，IMU 姿态含偏差与抖动。':'本例无传感器扰动。');
@@ -384,14 +457,26 @@ async function main(){
    $('local').textContent='综合扰动';
    $('noise').textContent='仅台阶尺寸变化';
  }
+ if(transfer){
+   document.title='本末科技 D1 · 二级推进与支撑';
+   document.querySelector('h1 span').textContent='二级推进与支撑 · 3D 同步对照';
+   $('reference').hidden=$('impulseInfo').hidden=$('metric').hidden=false;
+   $('metric').onchange=draw;
+   $('reference').onchange=jumpState;
+   $('jumpInfo').textContent='选择按本轮或按上轮定位，跳转至对应的二级收腿生效时刻或 180 ms 后。';
+   const group=$('local').parentElement;
+   group.append($('noise'),$('clean'),$('local'));
+ }
  for(const id of courses)$(id).onclick=()=>choose(id);
  for(const id of Object.keys(poses))$(id).onclick=()=>camera(id);
  let drag=null;
  board.onpointerdown=e=>{
    const b=board.getBoundingClientRect();
    const x=(e.clientX-b.left)*board.width/b.width%w,y=(e.clientY-b.top)*board.height/b.height-(vertical?108:66);
-   if(y>0&&y%bodyHeight>488&&y%bodyHeight<bodyHeight){
-     seek(dt*Math.round(clamp((x-66)/(w-92),0,1)*duration()/dt));return;
+   if(y>0&&y%bodyHeight>488+band&&y%bodyHeight<bodyHeight){
+     const u=clamp((x-66)/(w-92),0,1);
+     const t=showLoads()?(transfer.lo_ms+u*(transfer.hi_ms-transfer.lo_ms))/1000:u*duration();
+     seek(dt*Math.round(t/dt));return;
    }
    board.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,az,alt];
  };
@@ -408,7 +493,7 @@ async function main(){
    if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play()}
  });
  addEventListener('resize',resize);
- $('loading').hidden=true;board.hidden=false;choose('local');
+ $('loading').hidden=true;board.hidden=false;choose(transfer?.first??'local');
  window.d1={seek,choose,camera,pause,focus,get stage(){return stage},get duration(){return duration()},get time(){return time}};
 }
 main().catch(e=>{$('loading').hidden=false;$('loading').textContent='回放加载失败。请确认浏览器支持 WebGL 2 和 gzip 解码。'+e.message;throw e});

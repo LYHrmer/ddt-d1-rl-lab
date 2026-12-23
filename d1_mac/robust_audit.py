@@ -26,8 +26,10 @@ MODES = ('before', 'after')
 BANDS = previous.BANDS
 
 
-def _case(suite, i, band, speed, seed, start, noise_seed=0, center=None, grid_index=None):
-    scenario = suite if suite in SCENARIOS else 'clean'
+def _case(suite, i, band, speed, seed, start, noise_seed=0, center=None, grid_index=None,
+          *, scenario=None):
+    if scenario is None:
+        scenario = suite if suite in SCENARIOS else 'clean'
     rises, treads = geometry(scenario, noise_seed)
     if len(rises) != 4 or len(treads) != 3:
         raise ValueError('Expected four risers and three inter-edge distances')
@@ -39,17 +41,17 @@ def _case(suite, i, band, speed, seed, start, noise_seed=0, center=None, grid_in
                 window_m=.50+sum(float(t) for t in treads))
 
 
-def _independent():
-    """Identical command, distance, P1 and environmental seed across the four scenarios."""
-    rng = np.random.default_rng(SEED)
-    i, n = 6070, 8
+def _independent(seed_base=SEED, first_id=6070):
+    """Identical command, distance, P1 and environmental seed across scenarios."""
+    rng = np.random.default_rng(seed_base)
+    i, n = first_id, 8
     for band, lo, hi in BANDS:
         near, far = (1.86, 1.92) if band == 'focus' else (1.65, 2.35)
         for seed in (41, 42, 43):
             speeds = lo+(hi-lo)*(np.arange(n)+rng.random(n))/n
             distances = near+(far-near)*(rng.permutation(n)+rng.random(n))/n
             for v, distance in zip(speeds, distances):
-                yield i, band, v, seed, 2.-distance, SEED*1000+i-6070
+                yield i, band, v, seed, 2.-distance, seed_base*1000+i-first_id
                 i += 1
 
 
@@ -102,7 +104,7 @@ def measure(task):
     weights, mode, meta = task
     row, steps, _ = run_episode(weights, meta['seed'], meta['speed'], meta['start'],
                                 audit_type=previous.StairAudit, scenario=meta['scenario'],
-                                noise_seed=meta['noise_seed'])
+                                noise_seed=meta['noise_seed'], sensor_seed=meta.get('sensor_seed'))
     validate_geometry(meta, steps)
     if row['traverse_s'] is not None and not math.isclose(
             row['traverse_s']*row['traverse_mps'], meta['window_m'], abs_tol=1.e-10):

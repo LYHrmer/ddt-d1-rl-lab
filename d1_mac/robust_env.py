@@ -16,13 +16,15 @@ RISE_MM, TREAD_MM = 4., 15.
 
 
 def geometry(scenario,noise_seed):
-    if scenario not in MODES:
+    if scenario not in (*MODES,'depth'):
         raise ValueError(scenario)
     if scenario in ('clean','sensor'):
         return (.05,)*4,(.30,)*3
     rng = np.random.default_rng([noise_seed,1])
-    return (tuple(map(float,rng.uniform(50.-RISE_MM,50.+RISE_MM,4)*.001)),
-            tuple(map(float,rng.uniform(300.-TREAD_MM,300.+TREAD_MM,3)*.001)))
+    rises = tuple(map(float,rng.uniform(50.-RISE_MM,50.+RISE_MM,4)*.001))
+    # Draw the same gaps as terrain/combined for a one-factor control.
+    gaps = tuple(map(float,rng.uniform(300.-TREAD_MM,300.+TREAD_MM,3)*.001))
+    return ((.05,)*4 if scenario=='depth' else rises),gaps
 
 
 def build_world(scenario,noise_seed):
@@ -35,7 +37,7 @@ def build_world(scenario,noise_seed):
 class Perturb:
     """One bias per run. Draw at each scheduled tick regardless of vehicle state."""
     def __init__(self,scenario,noise_seed):
-        if scenario not in MODES:
+        if scenario not in (*MODES,'depth'):
             raise ValueError(scenario)
         self.enabled = scenario in ('sensor','combined')
         self.imu,self.depth,self.loss = [np.random.default_rng([noise_seed,i]) for i in (2,3,4)]
@@ -64,9 +66,9 @@ class Perturb:
 
 
 def run_episode(weights,seed,speed,x,record=False,*,audit_type=DriveAudit,
-                scenario='clean',noise_seed=0,configure=None):
+                scenario='clean',noise_seed=0,configure=None,sensor_seed=None):
     world = build_world(scenario,noise_seed)
-    sensor = Perturb(scenario,noise_seed)
+    sensor = Perturb(scenario,noise_seed if sensor_seed is None else sensor_seed)
     control = TimingDriver(seed,weights,d435=True)
     if configure is not None:
         configure(control)

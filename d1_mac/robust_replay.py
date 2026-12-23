@@ -148,9 +148,11 @@ class Encoder:
             samples.append([round(float(n), 8) for n in values])
         return dict(pose=offset, rows=samples)
 
-    def write(self, out, report, scenes):
+    def write(self, out, report, scenes, filename='D1-Robust.html'):
         meta = dict(dt=DT, meshes=self.meshes, parts=self.parts, wheel_radius=WHEEL_RADIUS,
                     cases=report['cases'], scenes=scenes)
+        if 'transfer' in report:
+            meta['transfer'] = report['transfer']
         js, license_text = renderer_files()
         text = (HERE/'robust_replay.html').read_text()
         text = (text.replace('__THREE_LICENSE__', license_text.decode())
@@ -158,16 +160,16 @@ class Encoder:
                 .replace('__D1_META__', json.dumps(meta, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c'))
                 .replace('__D1_GZIP__', base64.b64encode(gzip.compress(self.binary, 5, mtime=0)).decode()))
         out.mkdir(exist_ok=True, parents=True)
-        (out/'D1-Robust.html').write_text(text)
+        (out/filename).write_text(text)
         (out/'demo.json').write_text(json.dumps(report, allow_nan=False, indent=2)+'\n')
         print(f"{len(self.meshes)} STL · {len(self.parts)} parts · {len(text.encode())/1e6:.2f} MB", flush=True)
 
 
-def demo(out, weights, manifest=None):
-    from .robust_env import BASELINE, build_world, run_episode
-    specs = cases(manifest)
+def collect(weights, baseline, specs, audit_type=ReplayAudit, analyze=None):
+    """Roll out matched approaches and encode only measured frames from each arm."""
+    from .robust_env import build_world, run_episode
     encoder = Encoder()
-    report = dict(cases=specs, before_sha256=hashlib.sha256(BASELINE.read_bytes()).hexdigest(),
+    report = dict(cases=specs, before_sha256=hashlib.sha256(baseline.read_bytes()).hexdigest(),
                   after_sha256=hashlib.sha256(weights.read_bytes()).hexdigest(), scenes={})
     scenes = {}
     for name, s in specs.items():
@@ -175,10 +177,10 @@ def demo(out, weights, manifest=None):
         profile = world.profile
         scene = scenes[name] = dict(profile=profile, clips={})
         records = report['scenes'][name] = dict(profile=profile)
-        for arm, path in zip(ARMS, (weights, BASELINE)):
+        for arm, path in zip(ARMS, (weights, baseline)):
             sensor = Exposures()
             row, steps, frames = run_episode(path, s['seed'], s['speed'], s['x'], record=True,
-                                             audit_type=ReplayAudit, scenario=s['scenario'],
+                                             audit_type=audit_type, scenario=s['scenario'],
                                              noise_seed=s['noise_seed'], configure=sensor.attach)
             if sensor.count != row['camera_frames'] or len(sensor.dropped_ms) != row['dropped_frames']:
                 raise ValueError('D435 packet log disagrees with simulator')
@@ -187,6 +189,8 @@ def demo(out, weights, manifest=None):
             if not np.allclose(world.edges, [(r['edge_m'], sum(t['rise_mm'] for t in steps[:i+1])/1000)
                                              for i, r in enumerate(steps)], atol=1.e-8, rtol=0):
                 raise ValueError(f'Terrain mismatch in {name}/{arm}')
+            if analyze is not None:
+                analyze(row, steps)
             records[arm] = summarize(row, steps, frames)
             if arm == 'before':
                 after = records['after']['result']
@@ -197,6 +201,12 @@ def demo(out, weights, manifest=None):
             scene['clips'][arm] = encoder.clip(frames, profile) | records[arm]
             print(name, arm, 'passed', row['steps_passed'], 'active crossings', row['active_crossings'],
                   'parked', row['park_pass'], 'window speed', row['traverse_mps'], flush=True)
+    return encoder, report, scenes
+
+
+def demo(out, weights, manifest=None):
+    from .robust_env import BASELINE
+    encoder, report, scenes = collect(weights, BASELINE, cases(manifest))
     encoder.write(out, report, scenes)
 
 

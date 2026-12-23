@@ -48,6 +48,9 @@ class TimingDriver(Driver):
                             if str(data['robust_version'])!=VERSION:
                                 raise ValueError('Unsupported robust policy version')
                             configure(self)
+                            if 'transfer' in data:
+                                from .transfer_policy import TransferLift
+                                self.lift = TransferLift(self.lift,data)
                     return
                 if 'smooth' in data:
                     from .smooth_policy import load_smooth

@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 台阶进深变化下的推进与承重切换](d1_mac/TRANSFER.md) · 双击 `run_transfer.command` 对比回放 #6082。查看[双车 3D 动图](d1_mac/results/transfer/D1-Transfer.gif)、[承重与推进曲线](d1_mac/results/transfer/trace/trace6082.png)和[968 组配对评测](d1_mac/results/transfer/audit/transfer.png)。
+
 > [D1 感知抗干扰训练](d1_mac/ROBUST.md) · 双击 `run_robust.command` 对比回放 #6193 和 #6101。查看[双车 3D 动图](d1_mac/results/robust/D1-Robust.gif)、[580 组配对评测](d1_mac/results/robust/audit/robust.png)和[不规则台阶失败案例](d1_mac/results/robust/terrain.png)。
 
 > [D1 局部高程地图与强化学习](d1_mac/ELEVATION.md) · 双击 `run_elevation.command` 回放 #5180，查看[相机和动作回放](d1_mac/results/elevation/preview.png)、[单帧地形重建](d1_mac/results/elevation/check/scenes.png)和[三组策略对照](d1_mac/results/elevation/audit/summary.json)。

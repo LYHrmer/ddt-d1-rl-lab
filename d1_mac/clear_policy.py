@@ -60,6 +60,8 @@ class JointLift:
                         row[axle+'_gain_correction_pct'] = float(100*change[2+j])
                     self.action_log.append(row)
                 gain = 1.+change[2:]
+                if hasattr(self,'adapt'):
+                    trigger,gain = self.adapt(obs,trigger,gain)
             else:
                 trigger, gain = match[2:]
             planned.append((d, rise, trigger, gain))
