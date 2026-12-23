@@ -49,7 +49,8 @@ def build(trace, destination):
                 or not np.all(np.diff(profile[:, 0]) >= -1e-8)):
             raise ValueError(f"Expected a forward terrain profile in {name}")
         clips = {}
-        for mode in ("auto", "wheels"):
+        modes = scene["clips"] if source.get("ablation") else ("auto", "wheels")
+        for mode in modes:
             samples = scene["clips"][mode]
             if len(samples) < 2:
                 raise ValueError(f"Insufficient frames in {name}/{mode}")
@@ -122,6 +123,8 @@ def build(trace, destination):
             scenes[name][axle] = ticks
     payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera,
                    maxScan=max_scan, timing=bool(source.get("timing")))
+    if source.get("ablation"):
+        payload["ablation"] = source["ablation"]
     if d435:
         for flag in ("randomized", "fast", "height", "clearance", "pace"):
             if source.get(flag):

@@ -1,0 +1,40 @@
+{
+  "case": 3730,
+  "speed": 0.7785149248177686,
+  "x": -0.14108917623635753,
+  "seed": 42,
+  "train_seed": 130402,
+  "full": "weights/130402-full.npz",
+  "variants": [
+    {
+      "id": "old_reward",
+      "label": "旧奖励",
+      "weights": "weights/130402-old_reward.npz"
+    },
+    {
+      "id": "no_feedback",
+      "label": "单次修正",
+      "weights": "weights/130402-no_feedback.npz"
+    },
+    {
+      "id": "no_residual",
+      "label": "直接动作",
+      "weights": "weights/130402-no_residual.npz"
+    },
+    {
+      "id": "no_hard",
+      "label": "无困难采样",
+      "weights": "weights/130402-no_hard.npz"
+    },
+    {
+      "id": "no_curriculum",
+      "label": "打散课程",
+      "weights": "weights/130402-no_curriculum.npz"
+    },
+    {
+      "id": "no_dev",
+      "label": "训练集选模",
+      "weights": "weights/130402-no_dev.npz"
+    }
+  ]
+}

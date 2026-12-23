@@ -15,6 +15,21 @@ mode="${1:-pace}"
 demo_args=()
 "$py" -m d1_mac.fetch_assets
 case "$mode" in
+  ablation|audit-ablation|train-ablation)
+    source_dir="${3:-d1_mac/results/ablation}"
+    if [[ "$mode" == train-ablation ]]; then
+      "$py" -m d1_mac.ablation_train "$out/train" --jobs "$jobs"
+      "$py" -m d1_mac.ablation_eval "$out" --jobs "$jobs"
+      source_dir="$out"
+    elif [[ "$mode" == audit-ablation ]]; then
+      mkdir -p "$out"
+      cp -R "$source_dir/weights" "$source_dir/selection.json" "$out/"
+      "$py" -m d1_mac.ablation_eval "$out" --jobs "$jobs" --mode audit
+      echo "六项消融的独立评测位于 $out"
+      exit 0
+    fi
+    demo_args=(--ablation "$source_dir/replay.json")
+    ;;
   pace|audit-pace|train-pace)
     demo_args=(--pace)
     weights="${3:-d1_mac/results/pace/pace.npz}"
@@ -126,10 +141,13 @@ case "$mode" in
     echo "配对记录位于 $out"
     exit 0 ;;
   replay) ;;
-  *) echo '可选参数为 pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
+  *) echo '可选参数为 ablation、train-ablation、audit-ablation、pace、train-pace、audit-pace、clearance、train-clearance、audit-clearance、height、train-height、audit-height、control-height、fast、train-fast、audit-fast、random、train-random、audit-random、replay、train 或 audit。'; exit 2 ;;
 esac
 "$py" -m d1_mac.fetch_meshes
-"$py" -m d1_mac.d435_run demo "$out" --weights "$weights" "${demo_args[@]}"
+if [[ "$mode" != ablation && "$mode" != train-ablation ]]; then
+  demo_args+=(--weights "$weights")
+fi
+"$py" -m d1_mac.d435_run demo "$out" "${demo_args[@]}"
 "$py" -m d1_mac.mixed_view "$out/trace.json" "$out/D1-D435.html"
 echo "D435 深度与三维回放位于 $out/D1-D435.html"
 if [[ "${D1_NO_OPEN:-0}" != 1 ]]; then open "$out/D1-D435.html"; fi

@@ -145,25 +145,59 @@ def demo_cases(fast=False, height=False, clearance=False, pace=False):
     yield 'third', .60, .19, 43, .083
 
 
-def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False):
+def ablation_plan(path):
+    """Only anonymous clip slots become filenames. Resolve weights beside the manifest."""
+    manifest = json.loads(path.read_text())
+    config = {key: manifest[key] for key in ('case','speed','seed','x')}
+    if 'train_seed' in manifest:
+        config['train_seed'] = manifest['train_seed']
+    if not (.0 < config['speed'] <= 1 and np.isfinite(config['x'])):
+        raise ValueError('Expected a finite start and valid speed command')
+    config['variants'] = []
+    arms = [('auto','full',path.parent/manifest['full'])]
+    if len(manifest['variants'])!=6:
+        raise ValueError('Expected six ablation comparisons')
+    for i,variant in enumerate(manifest['variants']):
+        key = variant['id']
+        if (not key or key in {arm[1] for arm in arms} or not variant['label'].strip()):
+            raise ValueError('Each comparison needs a unique id and a label')
+        slot = f'v{i+1}'
+        config['variants'].append(dict(slot=slot,id=key,label=variant['label']))
+        arms.append((slot,key,path.parent/variant['weights']))
+    config['sha256'] = {key:digest(w) for _,key,w in arms}
+    return config,arms
+
+
+def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False,
+         ablation=None):
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
             baseline = Path(__file__).parent/'results'/previous/'timing.npz'
+    if ablation:
+        pace = True
     if pace:
         from .pace_run import BASE, run_episode
         baseline = BASE
-    stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
+    if ablation:
+        config, arms = ablation_plan(ablation)
+        trace['ablation'] = config
+        stats = dict(ablation=config, scenes={})
+        cases = [('typical',config['speed'],0.,config['seed'],config['x'])]
+    else:
+        stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
+        cases = demo_cases(fast,height,clearance,pace)
+        arms = [('auto','after',weights),('wheels','before',baseline)]
     for mode, enabled in [('pace',pace), ('clearance',clearance), ('height',height),
                           ('fast',fast), ('randomized',randomized)]:
         if enabled:
             trace[mode] = stats[mode] = True
     decisions = []
-    for name,speed,offset,seed,x in demo_cases(fast,height,clearance,pace):
+    for name,speed,offset,seed,x in cases:
         world = course('stairs',offset=offset,d435=True)
         clips, rear, results, events = {},{},{},{}
-        for slot,label,w in [('auto','after',weights),('wheels','before',baseline)]:
+        for slot,label,w in arms:
             log = [] if clearance and label=='after' else None
             if pace:
                 row,detail,frames = run_episode(w,seed,speed,x,record=True,audit_type=ReplayPaceAudit)
@@ -183,6 +217,10 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             if pace:
                 events[slot].update(stair_mps=row['stair_mps'], traverse_s=row['traverse_s'],
                                     impulses=row.pop('impulses'))
+            if ablation:
+                events[slot].update(complete=row['complete'],
+                                    traverse_mps=row['traverse_mps'] if row['complete'] else None,
+                                    rmse=row['traverse_rmse_mps'] if row['complete'] else None)
             if clearance:
                 events[slot]['max_pitch_deg'] = row['max_pitch_deg']
                 events[slot]['min_command_air_ms'] = min(
@@ -198,6 +236,8 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
                 if pace:
                     for field in ('impulse_ns','free','margin_mm'):
                         events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
+                if ablation:
+                    events[slot][f'front{step}_edge_ms'] = riser['front_edge_ms']
                 if clearance or pace:
                     for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
                         events[slot][f'rear{step}_{field}'] = riser.get('rear_'+field)
@@ -208,6 +248,8 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             print(name,label,row['active_pass'],len(frames16),'exposures',flush=True)
         trace['scenes'][name] = dict(profile=world.profile,clips=clips,rear2_ms=rear,events=events)
         stats['scenes'][name] = results
+    if ablation and config['sha256']!={key:digest(w) for _,key,w in arms}:
+        raise RuntimeError('Weights changed during replay')
     if decisions:
         write_csv(out/'actions.csv', decisions)
     (out/'demo.json').write_text(json.dumps(stats,indent=2,allow_nan=False)+'\n')
@@ -230,13 +272,17 @@ if __name__=='__main__':
                             help='Compare rear-wheel edge clearance against the height policy')
     comparison.add_argument('--pace',action='store_true',
                             help='Compare speed and pre-crossing wheel contact against the clearance policy')
+    comparison.add_argument('--ablation',type=Path,
+                            help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
     if (a.randomized or a.fast or a.height or a.clearance or a.pace) and (a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
+    if a.ablation and (a.mode!='demo' or a.weights is not None):
+        parser.error('Use demo --ablation MANIFEST without --weights')
     a.out.mkdir(exist_ok=True,parents=True)
     if a.mode=='audit':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
-             clearance=a.clearance,pace=a.pace)
+             clearance=a.clearance,pace=a.pace,ablation=a.ablation)
