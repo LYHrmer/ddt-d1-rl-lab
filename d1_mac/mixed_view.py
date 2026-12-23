@@ -34,10 +34,11 @@ def pack_depth(path, samples, camera, binary):
 
 def validate_split(source):
     """Paired views share one clock, approach, and commanded speed trace."""
-    if set(source["scenes"]) != {"low", "fast"} or set(source["split"]) != {"low", "fast"}:
+    specs = source["smooth"] if "smooth" in source else source["split"]
+    if set(source["scenes"]) != {"low", "fast"} or set(specs) != {"low", "fast"}:
         raise ValueError("Expected one low and one fast split replay")
     for name, scene in source["scenes"].items():
-        case = source["split"][name]
+        case = specs[name]
         commands = []
         for key in ("auto", "wheels"):
             frames = scene["clips"][key]
@@ -50,14 +51,15 @@ def validate_split(source):
 
 def build(trace, destination):
     source = json.loads(Path(trace).read_text(encoding="utf-8"))
-    if "split" in source:
+    if "split" in source or "smooth" in source:
         validate_split(source)
     dt, camera = float(source["dt"]), source["camera"]
     d435 = camera.get('name')=='D435'
     model = make_visual_model(d435=d435)
     data = mj.MjData(model)
     meshes, parts, ids, binary = geometry(model)
-    wheels = list(model_ids(model).wheel_geoms)
+    body = model_ids(model)
+    wheels = list(body.wheel_geoms)
     scenes = {}
     max_scan = 1
     for name in source["scenes"]:
@@ -98,6 +100,10 @@ def build(trace, destination):
                 axle_x = wheel_xyz[:, 0].reshape(2, 2).mean(axis=1)
                 row = [q[0], q[1], *(sample[k] for k in ("v", "target", "front", "rear")),
                        *axle_x, *wheel_xyz.ravel(), q[2], *q[[4, 5, 6, 3]]]
+                if source.get("smooth"):
+                    # Signed body pitch at the pose sample. Peak tilt is the separate 500 Hz audit.
+                    rot = data.xmat[body.base_body]
+                    row.append(np.rad2deg(np.arctan2(-rot[6], rot[0])))
                 rows.append([round(float(v), 7) for v in row])
                 if sample.get("scan") is not None:
                     xyz = np.asarray(sample["scan"], dtype="<f4").reshape(-1, 3)
@@ -143,8 +149,9 @@ def build(trace, destination):
                    maxScan=max_scan, timing=bool(source.get("timing")))
     if source.get("ablation"):
         payload["ablation"] = source["ablation"]
-    if source.get("split"):
-        payload["split"] = source["split"]
+    for mode in ("split", "smooth"):
+        if source.get(mode):
+            payload[mode] = source[mode]
     if d435:
         for flag in ("randomized", "fast", "height", "clearance", "pace"):
             if source.get(flag):

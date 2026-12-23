@@ -168,25 +168,39 @@ def ablation_plan(path):
     return config,arms
 
 
+def smooth_metrics(row):
+    """Use audited values, preserving missing data on incomplete timelines."""
+    event = dict(max_pitch_deg=row['max_pitch_deg'],
+                 speed_std_mps=row['speed_std_mps'] if row['complete'] else None)
+    for n in range(1,5):
+        key = f'rear{n}_upward_impulse_ns'
+        event[key] = row[key]
+    return event
+
+
 def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False,
-         ablation=None, split=None):
+         ablation=None, split=None, smooth=None):
+    manifest = smooth or split
+    comparison = 'smooth' if smooth else 'split'
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
             baseline = Path(__file__).parent/'results'/previous/'timing.npz'
-    if ablation or split:
+    if ablation or manifest:
         pace = True
     if pace:
         from .pace_run import BASE, run_episode
         baseline = BASE
     audit_type = ReplayPaceAudit
-    if split:
+    if manifest:
         from .split_audit import BASELINE, SupportAudit
+        if smooth:
+            from . import smooth_audit
 
         class SplitReplayAudit(ReplayPaceAudit, SupportAudit):
             pass
 
-        baseline = BASELINE
+        baseline = smooth_audit.BASELINE if smooth else BASELINE
         audit_type = SplitReplayAudit
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
     if ablation:
@@ -198,16 +212,16 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
         stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
         cases = demo_cases(fast,height,clearance,pace)
         arms = [('auto','after',weights),('wheels','before',baseline)]
-        if split:
-            config = json.loads(split.read_text())
+        if manifest:
+            config = json.loads(manifest.read_text())
             cases = []
             for key,lo,hi in [('low',.45,.55),('fast',.75,.80)]:
                 record = config[key]
                 if not (lo <= record['speed'] <= hi and -.35 <= record['x'] <= .35
                         and record['seed'] in (41,42,43)):
-                    raise ValueError('Invalid split replay approach')
+                    raise ValueError(f'Invalid {comparison} replay approach')
                 cases.append((key,record['speed'],0.,record['seed'],record['x']))
-            trace['split'] = stats['split'] = config
+            trace[comparison] = stats[comparison] = config
     for mode, enabled in [('pace',pace), ('clearance',clearance), ('height',height),
                           ('fast',fast), ('randomized',randomized)]:
         if enabled:
@@ -236,13 +250,16 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             if pace:
                 events[slot].update(stair_mps=row['stair_mps'], traverse_s=row['traverse_s'],
                                     impulses=row.pop('impulses'))
-            if split:
+            if manifest:
                 events[slot]['upward_ns'] = sum(r[a+'_upward_impulse_ns'] for r in detail
                                                 for a in ('front','rear'))
-            if ablation or split:
+            if ablation or manifest:
                 events[slot].update(complete=row['complete'],
                                     traverse_mps=row['traverse_mps'] if row['complete'] else None,
                                     rmse=row['traverse_rmse_mps'] if row['complete'] else None)
+            if smooth:
+                smooth_audit.annotate(row,detail)
+                events[slot].update(smooth_metrics(row))
             if clearance:
                 events[slot]['max_pitch_deg'] = row['max_pitch_deg']
                 events[slot]['min_command_air_ms'] = min(
@@ -258,7 +275,7 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
                 if pace:
                     for field in ('impulse_ns','free','margin_mm'):
                         events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
-                if ablation or split:
+                if ablation or manifest:
                     events[slot][f'front{step}_edge_ms'] = riser['front_edge_ms']
                 if clearance or pace:
                     for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
@@ -296,11 +313,14 @@ if __name__=='__main__':
                             help='Compare speed and pre-crossing wheel contact against the clearance policy')
     comparison.add_argument('--split',type=Path,
                             help='Replay the low and fast split-policy cases against published pace')
+    comparison.add_argument('--smooth',type=Path,
+                            help='Compare pitch, velocity variation and rear support against split')
     comparison.add_argument('--ablation',type=Path,
                             help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast or a.height or a.clearance or a.pace or a.split) and (a.mode!='demo' or a.weights is None):
+    if (a.randomized or a.fast or a.height or a.clearance or a.pace or a.split or a.smooth) and (
+            a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     if a.ablation and (a.mode!='demo' or a.weights is not None):
         parser.error('Use demo --ablation MANIFEST without --weights')
@@ -309,4 +329,4 @@ if __name__=='__main__':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
-             clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split)
+             clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split,smooth=a.smooth)

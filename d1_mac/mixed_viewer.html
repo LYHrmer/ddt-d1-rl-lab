@@ -346,7 +346,8 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized,fast,pace,ablation,split}=meta;
+const {dt,camera:C,timing,randomized,fast,pace,ablation,smooth}=meta;
+const split=smooth||meta.split;
 const wholeRun=ablation||split;
 const clearance=meta.clearance||pace;
 const height=meta.height||clearance;
@@ -472,6 +473,7 @@ async function main(){
    if(pace){
      const impulses=clip.event.impulses.flatMap(s=>[...s.front,...s.rear]).sort((a,b)=>a[0]-b[0]);
      clip.speed=clip.rows.map((r,i)=>[i*dt,r[2]]);
+     if(smooth)clip.pitch=clip.rows.map((r,i)=>[i*dt,r[25]]);
      clip.impact=[[0,0]];
      let sum=0;
      for(const [ms,value] of impulses)clip.impact.push([ms/1000,sum+=value]);
@@ -538,9 +540,11 @@ async function main(){
            };
          }else if(split){
            document.body.classList.add('split','paired');
-           document.title=document.querySelector('h1').textContent='本末科技 D1 · 轮速与抬腿解耦';
+           document.title=document.querySelector('h1').textContent=smooth?'本末科技 D1 · 姿态与后轮净空':'本末科技 D1 · 轮速与抬腿解耦';
            for(const c of courses)$(c).textContent=(c==='low'?'低速':'高速')+' #'+split[c].case;
-           $('auto').textContent='解耦策略';$('wheels').textContent='上轮正式策略';
+           $('auto').textContent=smooth?'本轮策略':'解耦策略';
+           $('wheels').textContent=smooth?'上轮解耦策略':'上轮正式策略';
+           if(smooth)$('impactPlot').setAttribute('aria-label','两版机身俯仰角，点击定位');
            $('auto').title='查看本轮策略的 D435 深度、抬腿指令和轮迹';
            $('wheels').title='查看上一轮正式策略的 D435 深度、抬腿指令和轮迹';
            $('dual').hidden=false;
@@ -554,7 +558,7 @@ async function main(){
              const lane=document.createElement('div');
              lane.id='lane-'+key;lane.className=key==='auto'?'f':'r';
              lane.innerHTML='<b>'+$(key).textContent+'<small></small></b><div class="run-state">'+
-               ['车速 m/s','指令 m/s','冲量 N·s','主动越阶'].map(label=>
+               ['车速 m/s','指令 m/s',smooth?'俯仰角 °':'冲量 N·s','主动越阶'].map(label=>
                  '<div><small>'+label+'</small><strong></strong></div>').join('')+'</div>';
              $('paired').appendChild(lane);
            }
@@ -568,6 +572,7 @@ async function main(){
            ' 本页对比同一起距、速度指令和台阶下的一组仿真。'+
            (ablation.train_seed==null?'':'训练种子 '+ablation.train_seed+'，仿真种子 '+ablation.seed+'。')+
            '整段均速与速度均方根误差按首级前 25 cm 至末级后 25 cm 的 1.40 m 计算。冲量差按完整策略减去所选对照。切换消融项时保持仿真时间。未完成时整段指标不计，曲线保留已记录的过程。':
+           smooth?' 双画面共用仿真时钟。车速与俯仰曲线每 20 ms 采样，俯仰负值表示车头抬起，全程最大俯仰取 500 Hz 实测绝对值。速度波动是首级前 25 cm 到末级后 25 cm 之间的时间加权速度标准差。均速容差为指令的 ±10%。后轮向上冲量按该级两轮各自过沿前的每个接触点累计向上的力，含摩擦。':
            split?' 双画面共用仿真时钟，各自跟随机身。上方策略按钮可切换深度图、收腿指令与离地曲线。车速曲线使用 50 Hz 轨迹。主动越阶在该级后轮承重后计入。画面冲量从起步起累加，向上冲量单独积分各轮过沿前接触力的竖直正分量，包含摩擦。整段均速与速度均方根误差按首级前 25 cm 至末级后 25 cm 的 1.40 m 计算，均速容差为指令的 ±10%。':
            ' 楼梯均速按机身越过第一至第四级台沿计算。');
          $('cameraNote').insertAdjacentText('beforeend',' 触阶前余量取首次触阶或过沿两者中较早时刻的前一帧，比较轮底与新踏面的高度，取两后轮较小值。冲量按各轮首次过沿前与该级接触的法向力积分，分轴求和。点击接触状态可查看该级首次触阶，图表色带表示首次触阶至过沿的时间窗，中间可能短暂离开。');
@@ -631,12 +636,17 @@ async function main(){
            '<div><small>双后轮连续承重</small><b></b><span> ms</span></div>'+
            '<div><small>全程最短有效离地</small><b></b><span> ms</span></div>'+
            '<div><small>全程最大俯仰</small><b></b><span> °</span></div>';
+         if(smooth){
+           const labels=metrics.querySelectorAll('div small');
+           labels[1].textContent='后轮过沿净空';
+           labels[2].textContent='后轮向上冲量';
+         }
          row.appendChild(metrics);
        }
        if(detailed){
          const result=document.createElement('div');
          result.id='result-'+key;result.className='third-summary';
-         const aux=pace?'前轮过沿前冲量 <b></b> N·s':'有效离地 <b></b> ms';
+         const aux=smooth?'后轮法向冲量 <b></b> N·s':pace?'前轮过沿前冲量 <b></b> N·s':'有效离地 <b></b> ms';
          result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>'+aux+'</span><button></button>';
          result.querySelector('button').onclick=()=>{
            const instant=jumpTime();
@@ -650,7 +660,9 @@ async function main(){
        const totals=document.createElement('div');
        totals.className='trial-summary';totals.id='totals-'+key;
        totals.innerHTML='<span>速度均方根误差 <b></b> m/s</span><span>过沿前总冲量 <b></b> N·s</span>';
-       if(split)totals.insertAdjacentHTML('beforeend','<span>过沿前向上冲量 <b></b> N·s</span><b></b>');
+       if(smooth)totals.innerHTML='<span>速度波动 <b></b> m/s</span><span>最大俯仰 <b></b> °</span>'+
+         '<span>四轮向上冲量 <b></b> N·s</span><b></b>';
+       else if(split)totals.insertAdjacentHTML('beforeend','<span>过沿前向上冲量 <b></b> N·s</span><b></b>');
        row.appendChild(totals);
      }
      $('timing').appendChild(row);
@@ -844,7 +856,8 @@ async function main(){
  }
  function pacePlot(field,title){
    const [c,w,h]=canvas(field+'Plot'),speed=field==='speed';
-   const series=keys.map(k=>meta.scenes[course].clips[k][field]);
+   const tilt=smooth&&!speed;
+   const series=keys.map(k=>meta.scenes[course].clips[k][tilt?'pitch':field]);
    const target=Math.max(...activeClip().rows.map(r=>r[3]));
    const span=Math.max(...series.map(s=>s.at(-1)[0]));
    const levels=series.flatMap(s=>s.map(v=>v[1]));
@@ -852,10 +865,11 @@ async function main(){
    const x=t=>32+(w-53)*t/span,y=v=>h-21-(h-47)*(v-lo)/(hi-lo);
    c.fillStyle='#152f3c';c.font='600 12px system-ui';c.textAlign='left';c.fillText(title,3,13);
    c.fillStyle='#526975';c.font='11px system-ui';c.textAlign='right';
-   for(const value of [hi,0]){
+   for(const value of tilt?[hi,lo]:[hi,0]){
      line(c,32,y(value),w-21,y(value),'#d9e3e8');
      c.fillText(value.toFixed(speed?1:0),28,y(value)+3);
    }
+   if(tilt)line(c,32,y(0),w-21,y(0),'#90a9b5');
    c.textAlign='center';
    for(let i=0,n=w<500?4:8;i<=n;i++){
      const t=i*span/n;c.fillText(t.toFixed(1)+' s',x(t),h-4);
@@ -870,7 +884,7 @@ async function main(){
      let level=0;
      c.beginPath();
      for(const [t,v] of series[i]){
-       if(!speed)c.lineTo(x(t),y(level));
+       if(!speed&&!tilt)c.lineTo(x(t),y(level));
        c.lineTo(x(t),y(v));level=v;
      }
      c.lineWidth=1.8;c.strokeStyle=colors[i];c.stroke();
@@ -888,7 +902,7 @@ async function main(){
    c.font='11px system-ui';c.textAlign='right';c.fillStyle='#526975';
    if(pace){
      pacePlot('speed','机身前进速度 · m/s');
-     pacePlot('impact','四轮过沿前累计冲量 · N·s');
+     pacePlot('impact',smooth?'机身俯仰 · °':'四轮过沿前累计冲量 · N·s');
      const ev=activeClip().event,touch=ev[rearKey()+'_ms'],end=eventTime(ev);
      if(touch!=null && end!=null && touch<end){
        c.save();c.fillStyle='#f6a25242';c.fillRect(x(touch/1000),0,x(end/1000)-x(touch/1000),h-20);c.restore();
@@ -1029,7 +1043,7 @@ async function main(){
    if(paired){
      const lane=$('lane-'+id),[velocity,target,total,passed]=lane.querySelectorAll('strong');
      velocity.textContent=fmt(v);target.textContent=fmt(row[3]);
-     total.textContent=clip.impact.findLast(([t])=>t<=time+1.e-9)[1].toFixed(1);
+     total.textContent=smooth?rows[sampleIndex][25].toFixed(1):clip.impact.findLast(([t])=>t<=time+1.e-9)[1].toFixed(1);
      const done=risers.filter(n=>clip.event['step'+n+'_active']&&clip.event['rear'+n+'_loaded_ms']!=null&&
        clip.event['rear'+n+'_loaded_ms']<=time*1000+1.e-6);
      passed.textContent=done.length+' / 4';
@@ -1100,13 +1114,13 @@ async function main(){
              relative.textContent=bias==null?'均速缺测':(ratio>1.10?'超速':ratio<.90?'欠速':'均速达标')+
                ' '+(bias>0?'+':'')+(100*bias).toFixed(1)+'%';
            }
-           rmse.textContent=ev.rmse?.toFixed(3)??'—';
-           total.textContent=ev.complete?clip.impact.at(-1)[1].toFixed(2):'未完成';
+           rmse.textContent=(smooth?ev.speed_std_mps:ev.rmse)?.toFixed(3)??'—';
+           total.textContent=smooth?ev.max_pitch_deg.toFixed(2):ev.complete?clip.impact.at(-1)[1].toFixed(2):'未完成';
          }
          speed.textContent=(wholeRun?ev.traverse_mps:ev.stair_mps)?.toFixed(3)??'—';
          speed.parentElement.title=ev.traverse_s==null?'缺少完整记录':'从首级前 25 cm 到末级后 25 cm 用时 '+ev.traverse_s.toFixed(3)+' s';
-         margin.textContent=signedValue(rear('margin_mm'));
-         impulse.textContent=ms==null?'—':rear('impulse_ns')?.toFixed(2)??'—';
+         margin.textContent=signedValue(rear(smooth?'edge_mm':'margin_mm'));
+         impulse.textContent=ms==null?'—':rear(smooth?'upward_impulse_ns':'impulse_ns')?.toFixed(2)??'—';
          state.textContent=ms==null?'未过沿':rear('free')?'无提前接触':'提前接触';
          state.className=ms==null?'':rear('free')?'f':'r';
          metrics.querySelector('button').disabled=hit==null;
@@ -1127,7 +1141,8 @@ async function main(){
          status.textContent='第'+stepName()+(passed?'主动达标':'未达标');
          status.className=passed?'f':'r';
          peak.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+'_pre_mm'].toFixed(1);
-         if(pace)aux.textContent=wholeRun&&ev['front'+focusStep+'_edge_ms']==null?'—':
+         if(smooth)aux.textContent=ev[rearKey()+'_edge_ms']==null?'—':ev[rearKey()+'_impulse_ns'].toFixed(2);
+         else if(pace)aux.textContent=wholeRun&&ev['front'+focusStep+'_edge_ms']==null?'—':
            ev.impulses[focusStep-1].front.reduce((sum,p)=>sum+p[1],0).toFixed(2);
          else{
            aux.textContent=ev[rearKey()+'_command_air_ms'];
@@ -1169,7 +1184,12 @@ async function main(){
      const events=keys.map(key=>meta.scenes[course].clips[key].event);
      const values=events.map(ev=>ev[rearKey()+(pace?'_impulse_ns':clearance?'_edge_mm':'_pre_mm')]);
      const diff=values[0]-values[1];
-     if(pace)$('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少过沿记录':(ablation?'后轮冲量差（完整 − 对照） ':'后轮过沿前冲量变化 ')+signedValue(diff)+' N·s';
+     if(smooth){
+       const delta=key=>events[0][rearKey()+key]-events[1][rearKey()+key];
+       $('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少过沿记录':
+         '净空变化 '+signedValue(delta('_edge_mm'))+' mm　向上冲量变化 '+signedValue(delta('_upward_impulse_ns'))+' N·s';
+     }
+     else if(pace)$('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少过沿记录':(ablation?'后轮冲量差（完整 − 对照） ':'后轮过沿前冲量变化 ')+signedValue(diff)+' N·s';
      else if(clearance)$('peakChange').textContent=values.includes(null)?'缺少过沿记录':'净空变化 '+signedValue(diff)+' mm';
      else $('peakChange').textContent=events.some(e=>eventTime(e)==null)?'缺少触阶记录':
        '峰值变化 '+(diff>0?'+':'')+diff.toFixed(1)+' mm';
