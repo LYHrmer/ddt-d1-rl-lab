@@ -35,8 +35,17 @@ class TimingDriver(Driver):
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
                                          float(data.get('rear_calf_slope', 0.)),
                                          None if low is None else low.item())
+                if 'pace' in data:
+                    from .pace_policy import load_pace
+                    self.lift = load_pace(data, actor)
+                    return
                 if 'residual' in data:
                     from .clear_policy import load_joint
                     self.lift = load_joint(data, actor)
                     return
         self.lift = TimedLift(actor, TimingPolicy(weights))
+
+    def step(self, tick, body, speed, gravity, depth, base):
+        if hasattr(self.lift, 'inertial'):
+            self.lift.inertial = speed
+        return super().step(tick, body, speed, gravity, depth, base)
