@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 机身姿态、车速波动与过沿净空](d1_mac/SMOOTH.md) · 双击 `run_smooth.command` 同步比较本轮与上轮解耦策略，或查看[独立测试图](d1_mac/results/smooth/smooth.png)和[3D 慢放](d1_mac/results/smooth/smooth.gif)。
+
 > [D1 轮速与抬腿解耦](d1_mac/SPLIT.md) · 双击 `run_split.command` 同步回放低速与高速越阶。查看[360 组车速与支撑受力](d1_mac/results/split/split.png)和[双画面对比](d1_mac/results/split/split.gif)。
 
 > [D1 四级台阶六项消融实验](d1_mac/ABLATION.md) · 双击 `run_ablation.command` 在同一工况切换六组对照，或查看[贡献图](d1_mac/results/ablation/contributions.png)与[三栏 3D 回放](d1_mac/results/ablation/ablation.gif)。
