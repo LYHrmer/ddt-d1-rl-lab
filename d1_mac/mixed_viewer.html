@@ -192,7 +192,9 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <canvas id="view" aria-label="D1 三维回放，拖动旋转，滚动缩放"></canvas>
  <canvas id="overlay" aria-hidden="true"></canvas>
  <div id="stamp"><small id="course"></small><b id="mode"></b></div>
- <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="mount" hidden>相机</button><button id="trail" aria-pressed="true">轮迹</button></div>
+ <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button>
+  <button id="mount" hidden title="查看相机和顶盖四处固定螺钉">相机</button><button id="backplate" hidden title="查看相机背面的两颗 M3 螺钉">背板</button>
+  <button id="trail" aria-pressed="true">轮迹</button></div>
  <div class="readings">
   <div><small>实际速度</small><b id="velocity"></b> <span>m/s</span></div>
   <div><small>指令速度</small><b id="target"></b> <span>m/s</span></div>
@@ -366,7 +368,7 @@ async function main(){
  }
  if(d435){
    document.body.classList.add('d435');
-   for(const id of ['slow','third','imagePanel','mount'])$(id).hidden=false;
+   for(const id of ['slow','third','imagePanel','mount','backplate'])$(id).hidden=false;
    $('stairs').textContent='原工况';
    $('cameraNote').textContent='深度图取最近一次曝光。立面增强按中央列深度变化标出疑似台沿，点击可关闭。颜色在 0.35–3 m 之间映射，悬停读取原始毫米值。10 Hz 采样，台沿跟踪延迟 40 ms。';
  }
@@ -432,8 +434,14 @@ async function main(){
  }
  const VQ=THREE.Quaternion,A=new VQ(),B=new VQ(),point=V();
  const presets={side:[-Math.PI/2,.11,.99,.23],close:[-Math.PI/2,.035,.675,.175],iso:[-1.90,.275,1.155,.26]};
- if(d435){presets.mount=[-.85,.19,.245,0];presets.iso=[-1.16,.255,1.08,.275]}
- let [az,alt,scale,focusZ]=presets.iso,zoom=1;
+ if(d435){
+   presets.mount=[.82,.48,.195,0];
+   presets.backplate=[-2.75,.56,.1,0];
+   presets.iso=[-1.16,.255,1.08,.275];
+ }
+ // Keep the inspection target attached to the robot during playback and orbiting.
+ const targets={mount:V(.33,-.023,.096),backplate:V(.384,-.0175,.111)};
+ let [az,alt,scale,focusZ]=presets.iso,zoom=1,inspect=null;
  const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
  let H,ylo,yhi;
  const n=meta.maxScan;
@@ -525,8 +533,8 @@ async function main(){
    const p=valid?clip.rows[packet[0]]:null;
    quat.fromArray(row,21).normalize();
    center.fromArray(C.origin_body).applyQuaternion(quat).add(mark.set(row[0],row[1],row[20]));
-   frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled&&!(d435&&scale===presets.mount[2]);
-   dots.visible=enabled&&!!valid;
+   frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled&&!inspect;
+   dots.visible=enabled&&!inspect&&!!valid;
    if(d435&&packet)exposure(clip,packet);
    if(!d435)drawProfile(clip,p,packet);
    else if(p)loadPoints(clip,p,packet);
@@ -636,7 +644,7 @@ async function main(){
    }
 
    const side=Math.sign(Math.sin(az))||-1;
-   if(enabled&&!(d435&&scale===presets.mount[2])){
+   if(enabled&&!inspect){
      const [px,py]=project(center.x,center.y,center.z);
      dot(c,px,py,6,'#fff');dot(c,px,py,4,'#d25a1a');
    }
@@ -688,8 +696,7 @@ async function main(){
    AO.visible=roads[course].userData.edges.every(a=>Math.abs(a[0]-x)>.3);
    key.target.position.set(x,y,.15+terrain);key.position.set(x+2,y-2.6,4.4+terrain);
    const aspect=view.clientWidth/view.clientHeight;
-   const inspect=d435&&scale===presets.mount[2];
-   const extent=Math.max(scale,(inspect ? .34:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
+   const extent=Math.max(scale,(inspect ? scale*1.48:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
    Object.assign(cam,{top:extent/2,bottom:-extent/2,left:-extent*aspect/2,right:extent*aspect/2});
    cam.updateProjectionMatrix();
    let focus=x+(scale>.8 ? .22 : .015),focusY=y;
@@ -698,7 +705,7 @@ async function main(){
    for(let j=-30;j<=30;j++)z+=ground(x+j*.01);
    z=focusZ+z/61;
    if(inspect){
-     const target=V(.343,-.020,.085).applyQuaternion(A.fromArray(row,21).normalize());
+     const target=inspect.clone().applyQuaternion(A.fromArray(row,21).normalize());
      focus=x+target.x;focusY=y+target.y;z=row[20]+target.z;
    }
    cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),focusY+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
@@ -715,7 +722,7 @@ async function main(){
    $('play').textContent=playing?'Ⅱ 暂停':time>=duration()?'↻ 重播':'▶ 播放';
  }
  function choosePose(id){
-   if(id){[az,alt,scale,focusZ]=presets[id];zoom=1}
+   if(id){[az,alt,scale,focusZ]=presets[id];zoom=1;inspect=targets[id]||null}
    for(const key in presets)$(key).setAttribute('aria-pressed',key===id);
  }
 

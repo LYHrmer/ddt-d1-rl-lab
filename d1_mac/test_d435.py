@@ -8,12 +8,36 @@ import numpy as np
 
 from .d435 import Depth, K, NEW, OPTICAL, R, fov
 from .d435_run import profile, trial
+from .d435_visual import fasteners
 from .mixed import Plant, US, VS, T_BODY_CAMERA, course
 from .mixed_scene import Sensors
 from .mixed_view import pack_depth
 
 
 class D435Tests(unittest.TestCase):
+    def test_replay_fasteners(self):
+        # Check the actual vertex rings in mm without fetching any vendor STL.
+        parts = {name: triangles*1000 for name, triangles, _ in fasteners()}
+        top = np.array([[x, y, 94.] for x in (242.5, 297.5) for y in (-55., 0.)])
+        rear = np.array([[386.9232364, y, 111.88] for y in (-40., 5.)])
+
+        def check(name, seats, axis, radius, bottom, height, sides):
+            vertices = parts[name].reshape(len(seats), -1, 3)
+            for seat, mesh in zip(seats, vertices):
+                offsets = np.unique(mesh, axis=0) - seat
+                axial = offsets @ axis
+                radial = offsets - axial[:, None]*axis
+                np.testing.assert_allclose(np.linalg.norm(radial, axis=1), radius, atol=1e-6)
+                np.testing.assert_allclose(np.sort(axial), np.repeat([bottom, bottom+height], sides),
+                                           atol=1e-6)
+
+        up = np.array([0., 0., 1.])
+        check('washers', top, up, 4.55, 0, .72, 40)
+        check('caps', top, up, 3.55, .72, 2.1, 40)
+        check('sockets', top, up, 1.65, 2.82, .05, 6)
+        check('m3_heads', rear, -R[:, 2], 2.9, 0, 2.45, 40)
+        check('m3_sockets', rear, -R[:, 2], 1.38, 2.45, .02, 6)
+
     def test_mount(self):
         world = course('stairs',d435=True)
         m = world.model

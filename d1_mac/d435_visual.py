@@ -1,4 +1,4 @@
-"""Local-only D435 housing and USB plug from RealSense ROS, in the fixed sensor body."""
+"""D435 housing, USB plug and visual-only mounting hardware for offline replay."""
 from hashlib import sha256
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
@@ -37,6 +37,11 @@ def plate(x, y, radius, span=0., thickness=.00005):
     yz[:,0] += y
     start = np.column_stack((np.full(len(yz),x),yz))
     end = start + [thickness,0,0]
+    return prism(start, end)
+
+
+def prism(start, end):
+    """Triangulate a convex extrusion with matching end rings."""
     faces = []
     for i in range(len(start)):
         j = (i+1)%len(start)
@@ -46,18 +51,51 @@ def plate(x, y, radius, span=0., thickness=.00005):
     return np.array(faces)
 
 
+def fasteners():
+    """Build the assembly's fasteners in adapter axes. Dimensions in mm, output in m."""
+    from .d435 import R, T_BODY_CAMERA
+
+    def discs(seats, axis, offset, radius, height, sides=40):
+        theta = np.arange(sides)[:, None] * (2*np.pi/sides)
+        left = np.array([0., 1., 0.])
+        ring = radius*(np.cos(theta)*left + np.sin(theta)*np.cross(axis, left))
+        start = ring + offset*axis
+        # Batch repeated parts into one mesh per layer for the offline viewer.
+        shape = prism(start, start + height*axis)
+        return (seats[:, None, None, :] + shape).reshape(-1, 3, 3) / 1000
+
+    steel, cap, socket = (' '.join(str(c/255) for c in bytes.fromhex(rgb))
+                          for rgb in ('a9b8c0', '526673', '0c1823'))
+    up = np.array([0., 0., 1.])
+    top = np.array([[x, y, 94.] for x in (242.5, 297.5) for y in (-55., 0.)])
+    yield 'washers', discs(top, up, 0, 4.55, .72), steel
+    yield 'caps', discs(top, up, .72, 3.55, 2.1), cap
+    yield 'sockets', discs(top, up, 2.82, 1.65, .05, 6), socket
+
+    # The assembly places the depth origin 4.30 mm behind the front bezel.
+    # The rear M3 heads sit on the outer face of the 3 mm inclined seat.
+    back = -R[:, 2]
+    rear = T_BODY_CAMERA*1000 + (25.06 - 4.30 + 3)*back + [[0, -40., 0], [0, 5., 0]]
+    yield 'm3_heads', discs(rear, back, 0, 2.9, 2.45), steel
+    yield 'm3_sockets', discs(rear, back, 2.45, 1.38, .02, 6), socket
+
+
 def visuals(root):
     CACHE.mkdir(parents=True,exist_ok=True)
     body = root.find(".//body[@name='d435']")
-    def add(name,triangles,color):
+    def add(name,triangles,color,parent=body):
         name = 'd435_'+name
         path = CACHE/(name+'.stl')
         stl = np.zeros(len(triangles),dtype='3<f4,(3,3)<f4,<u2')
         stl['f1'] = triangles
         path.write_bytes(bytes(80)+len(stl).to_bytes(4,'little')+stl.tobytes())
         ET.SubElement(root.find('asset'),'mesh',name=name,file=str(path.resolve()),inertia='shell')
-        ET.SubElement(body,'geom',type='mesh',name=name,mesh=name,group='2',density='0',
+        ET.SubElement(parent,'geom',type='mesh',name=name,mesh=name,group='2',density='0',
                       contype='0',conaffinity='0',rgba=color+' 1')
+
+    adapter = root.find(".//body[@name='d435_adapter']")
+    for name, triangles, color in fasteners():
+        add(name, triangles, color, adapter)
 
     dae = ET.fromstring(fetch('d435.dae'))
     for e in dae.iter():
