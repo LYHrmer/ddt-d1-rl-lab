@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 跨速度协同与复杂地形](d1_mac/CONTINUOUS.md) · 双击 `run_continuous.command` 查看 [#6758](d1_mac/results/continuous/replay/6758/D1-6758.gif) 和 [#6698](d1_mac/results/continuous/replay/6698/D1-6698.gif) 双车对比及[五条地形回放](d1_mac/results/continuous/replay/terrain/preview.png)。新权重作为仿真候选保留。
+
 > [D1 不规则台阶难例训练与承重切换](d1_mac/HARD.md) · 双击 `run_hard.command` 回放 #6570。查看[双车 3D 动图](d1_mac/results/hard/D1-Hard.gif)和[推进与承重曲线](d1_mac/results/hard/trace/trace6570.png)。
 
 > [Mac 训练提速与四级台阶复测](d1_mac/EFFICIENT.md) · 运行 `./run_efficient.command train 8` 继续训练轮速反馈，查看[耗时与效果对比](d1_mac/results/efficient/efficient.png)。

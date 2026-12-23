@@ -184,7 +184,8 @@ def collect(weights, baseline, specs, audit_type=ReplayAudit, analyze=None):
             sensor = Exposures()
             row, steps, frames = run_episode(path, s['seed'], s['speed'], s['x'], record=True,
                                              audit_type=audit_type, scenario=s['scenario'],
-                                             noise_seed=s['noise_seed'], configure=sensor.attach)
+                                             noise_seed=s['noise_seed'], sensor_seed=s.get('sensor_seed'),
+                                             configure=sensor.attach)
             if sensor.count != row['camera_frames'] or len(sensor.dropped_ms) != row['dropped_frames']:
                 raise ValueError('D435 packet log disagrees with simulator')
             row.update(mode=arm, dropped_ms=sensor.dropped_ms)

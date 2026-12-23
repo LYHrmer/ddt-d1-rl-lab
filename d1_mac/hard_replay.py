@@ -27,7 +27,7 @@ LO, HI = 4500, 5600
 HTML = 'D1-Hard.html'
 
 
-class WheelAudit(ReplayLoads):
+class WheelRates:
     """Record actual wheel joint velocities on the 50 Hz pose clock."""
     def __init__(self, p, *args):
         super().__init__(p, *args)
@@ -45,6 +45,10 @@ class WheelAudit(ReplayLoads):
 
     def metrics(self, p, term):
         return dict(super().metrics(p, term), wheel_rad_s=self.rates)
+
+
+class WheelAudit(WheelRates, ReplayLoads):
+    """Front-fourth and rear-third load analysis with 50 Hz wheel rates."""
 
 
 def approaches():
@@ -166,11 +170,11 @@ def demo(out, weights):
     return report
 
 
-def timeline(ticks):
+def timeline(ticks, lo=LO, hi=HI):
     """Full trajectory, 1× climbing, 0.2× during transfer, faster on the flat."""
     keyframes = set()
-    for start, stop, stride in ((0, 2500, 10), (2500, LO, 5), (LO, HI, 1),
-                                (HI, 6600, 5), (6600, ticks*STEP_MS, 20)):
+    for start, stop, stride in ((0, 2500, 10), (2500, lo, 5), (lo, hi, 1),
+                                (hi, 6600, 5), (6600, ticks*STEP_MS, 20)):
         keyframes.update(range(start//STEP_MS, min(ticks, stop//STEP_MS), stride))
     ticks_ms = [i*STEP_MS for i in sorted(keyframes | {ticks-1})]
     return [dict(ms=t, rate=(u-t)/100., duration=100)
@@ -193,7 +197,7 @@ const {timeline,preview}=JSON.parse(readFileSync(join(dir,'times.json')));
    await p.goto(pathToFileURL(html).href);
    await p.waitForFunction(()=>!!window.d1,null,{timeout:20000});
    const end=await p.evaluate(()=>{
-     for(const name of ['clean','noise','local'])d1.choose(name);
+     for(const name of Object.keys(meta.scenes).reverse())d1.choose(name);
      return Math.round(d1.duration*1000);
    });
    if(end!==timeline.at(-1).ms)throw Error('Inconsistent episode duration');
@@ -223,16 +227,21 @@ const {timeline,preview}=JSON.parse(readFileSync(join(dir,'times.json')));
 
 
 def capture(out, report):
-    from PIL import Image
-
     local = report['scenes']['local']
     frames = timeline(max(local[a]['ticks'] for a in ('before','after')))
     onset = local['before']['risers'][2]['rear_first_ms']
     preview = STEP_MS*round((onset+60)/STEP_MS)
+    export(out, HTML, 'D1-Hard.gif', frames, preview)
+
+
+def export(out, html, animation, frames, preview):
+    """Render synchronized clips offline. Every animation frame uses an original pose."""
+    from PIL import Image
+
     with tempfile.TemporaryDirectory(dir=out) as folder:
         tmp = Path(folder)
         (tmp/'times.json').write_text(json.dumps(dict(timeline=frames, preview=preview)))
-        subprocess.run(['node', '-e', CAPTURE, str(out/HTML), str(tmp)], check=True)
+        subprocess.run(['node', '-e', CAPTURE, str(out/html), str(tmp)], check=True)
         for image in ('preview.png', 'rear.png'):
             (tmp/image).replace(out/image)
 
@@ -246,7 +255,7 @@ def capture(out, report):
             samples.paste(frame(frames[i]), (0, j*504))
         palette = samples.quantize(128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         tiles = [frame(r).quantize(palette=palette, dither=Image.Dither.NONE) for r in frames]
-        gif = out/'D1-Hard.gif'
+        gif = out/animation
         tiles[0].save(gif, save_all=True, append_images=tiles[1:], loop=0, disposal=1,
                       optimize=True, duration=[r['duration'] for r in frames])
         with Image.open(gif) as result:

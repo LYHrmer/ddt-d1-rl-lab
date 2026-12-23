@@ -19,15 +19,15 @@ class Course:
         return np.interp(x,*zip(*self.profile))
 
 
-def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_geometry=None):
+def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_geometry=None, approach=None):
     """Physical geometry and reference data for rendering and scoring only."""
     if kind not in ('mixed','stairs','plain','single','flat'):
         raise ValueError(kind)
     if stair_geometry is not None:
         rises, treads = stair_geometry
-        if (kind!='stairs' or count<1 or len(rises)!=count or len(treads)!=count-1 or
+        if (kind not in ('stairs','mixed') or count<1 or len(rises)!=count or len(treads)!=count-1 or
                 any(not np.isfinite(v) or v<=0. for v in (*rises,*treads)) or
-                2.+offset+sum(treads)>=20.):
+                (6.30 if kind=='mixed' else 2.)+offset+sum(treads)>=20.):
             raise ValueError('Expected positive risers with one fewer intervening treads')
     root = ET.fromstring(assets.scene_xml('flat'))
     world = root.find('worldbody')
@@ -35,7 +35,17 @@ def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_ge
     # Restore just the trunk accelerometer removed by the lightweight model.
     ET.SubElement(ET.SubElement(root,'sensor'),'accelerometer',name='trunk_accel',site='trunk_imu')
     profile = [(-3.,0.)]
-    if kind in ('mixed','plain'):
+    if approach is not None:
+        # Optional measured or generated longitudinal profile before the stairs.
+        points = np.asarray(approach,dtype=float)
+        if (kind not in ('plain','mixed') or points.ndim!=2 or points.shape[1]!=2
+                or len(points)<2 or not np.isfinite(points).all()
+                or np.any(np.diff(points[:,0])<=0.) or points[0,0]<=0.
+                or points[-1,0]>=min(20.,6.30+offset)
+                or points[0,1]!=0. or points[-1,1]!=0.):
+            raise ValueError('Expected ordered, finite approach panels returning to level')
+        profile.extend(map(tuple,points))
+    elif kind in ('mixed','plain'):
         rng = np.random.default_rng(seed)
         profile.extend(zip(np.linspace(.95,1.95,11),np.r_[0.,rng.uniform(.002,.018,9),0.]))
         h = float(np.tan(np.deg2rad(grade)))
@@ -46,7 +56,7 @@ def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_ge
     edges = []
     if kind not in ('plain','flat'):
         base_x = (6.30 if kind=='mixed' else 2.0)+offset
-        num = count if kind=='stairs' else 1
+        num = count if kind=='stairs' or stair_geometry is not None else 1
         rise = .05 if kind=='stairs' else .04
         profile.pop()
         for i in range(num):

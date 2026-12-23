@@ -87,7 +87,10 @@ class ConfidenceLift(TransferLift):
         self.pending_speed = None
         self.decisions = []
         self.handover = None
-        if 'handover' in data:
+        if 'continuous' in data:
+            from .continuous_policy import Continuous
+            self.handover = Continuous(data['continuous'],str(data['continuous_version']))
+        elif 'handover' in data:
             from .hard_policy import Handover
             self.handover = Handover(data['handover'],str(data['handover_version']))
 
@@ -119,6 +122,8 @@ class ConfidenceLift(TransferLift):
     def step(self,body,wheel,edges):
         if self.handover is not None:
             self.visible = edges
+            if hasattr(self.handover,'project'):
+                edges = self.handover.project(edges,self.inertial)
         action = super().step(body,wheel,edges)
         cmd = float(body[0])
         if cmd<=0. or not edges:

@@ -68,14 +68,15 @@ class ScheduledSensors(Sensors):
         return super().depth(p,save)
 
 
-def begin(meta,audit_type,*,template=None):
+def begin(meta,audit_type,*,template=None,world=None,drive_m=5.):
     noise = meta['noise_seed']
     scenario = meta['scenario']
-    world = _standard() if scenario in ('clean','sensor') else build_world(scenario,noise)
+    if world is None:
+        world = _standard() if scenario in ('clean','sensor') else build_world(scenario,noise)
     sensor = Perturb(scenario,meta.get('sensor_seed',noise))
     driver = Recorder(deepcopy((template or _template)(meta['seed'])),'auto')
     speed = meta['speed']
-    brake = START+round(5./speed/DT)
+    brake = START+round(drive_m/speed/DT)
     run = Episode(world,driver,speed,brake,meta['start'],fast_audit(audit_type),sensor,
                   sensor_type=ScheduledSensors)
     # Look at the link's independent random stream, never at terrain, depth or

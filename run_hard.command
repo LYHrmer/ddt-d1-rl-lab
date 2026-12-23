@@ -33,8 +33,8 @@ if [[ "$mode" == train || "$mode" == audit || "$mode" == audit-full ]]; then
   if [[ "$mode" != train ]]; then exit 0; fi
 fi
 "$py" -m d1_mac.fetch_meshes
-options=()
-if [[ "$mode" != gif ]]; then options+=(--html-only); fi
-"$py" -m d1_mac.hard_replay "$out/replay" --weights "$weights" "${options[@]}"
+replay_args=()
+if [[ "$mode" != gif ]]; then replay_args+=(--html-only); fi
+"$py" -m d1_mac.hard_replay "$out/replay" --weights "$weights" "${replay_args[@]}"
 echo "双车 3D 回放保存在 $out/replay/D1-Hard.html"
 if [[ "${D1_NO_OPEN:-0}" != 1 ]]; then open "$out/replay/D1-Hard.html"; fi

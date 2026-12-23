@@ -21,7 +21,12 @@ def group(meta,variants,audit_type):
         validate(w)
     run = begin(meta,audit_type,template=_template)
     lift = run.driver.driver.lift
-    head = lift.handover = Handover(variants[0])
+    lift.handover = Handover(variants[0])
+    return branch_group(run,variants)
+
+
+def branch_group(run,variants):
+    head = run.driver.driver.lift.handover
     if len(variants)==1:
         return [finish(run)],0
     snapshot = None
