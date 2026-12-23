@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> [D1 自主抬腿与 5 cm 连续台阶](d1_mac/MIXED.md) · 在已配置的 Mac 上双击 `run_mixed.command` 查看两条路线，运行 `./run_mixed.command stalled` 复盘卡滞。
+
 > **Apple 芯片 Mac** · [ATEC 前视深度、基础地形训练与 4 cm 越障](d1_mac/TERRAIN.md) · [轻量 CPU 训练和结果说明](d1_mac/README.md) · 在已配置的本地副本运行 `./run_mac.command` 训练，双击 `view_3d.command` 查看原厂三维外观。双击 `run_step4.command` 可训练 P0 与 P1 并回放单级 4 cm 上台。以下为原 GPU 版说明。
 
 DDT D1 是一台 16-DoF 四轮足机器人，50 Hz 全身策略输出 12 路腿关节位置目标和 4 路轮速目标，底层以 250 Hz 更新 PD 与轮速伺服，仿真以 500 Hz 积分。

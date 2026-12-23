@@ -1,5 +1,7 @@
 # D1 基础地形与 ATEC 前视深度
 
+> [D1 自主抬腿与 5 cm 连续台阶](MIXED.md) · 在已配置的 Mac 上双击 `run_mixed.command` 查看两条路线，运行 `./run_mixed.command stalled` 复盘卡滞。
+
 在 Apple 芯片 Mac 上用 CPU MuJoCo 跑了两套独立策略。第一套在平地、起伏路和上下坡共用一个跟速网络。第二套正对 4 cm 单级台阶，在 P0 轮速控制上用 P1 调整前后腿动作。测试按任务分别加载策略，尚未实现混合赛道自动切换。
 
 ## 基础地形

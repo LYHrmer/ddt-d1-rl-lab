@@ -69,23 +69,29 @@ class Preview:
         return float(mid), float(grade), float(rough)
 
     def update(self, p):
-        if p.tick:
-            self.travel += .5*DT*(self.last_v+p.v)
-        self.last_v = p.v
+        z,gravity = None,None
         if p.tick%5 == 0:
             rot = p.d.xmat[p.b].reshape(3,3)
-            # Only the synthetic camera uses the true position.
-            z, _ = self.camera.capture(p, p.d.xpos[p.b]+rot@T_BODY_CAMERA, rot)
-            fit = self.measure(z, -rot[2])
+            z,_ = self.camera.capture(p, p.d.xpos[p.b]+rot@T_BODY_CAMERA, rot)
+            gravity = -rot[2]
+        return self.consume(p.tick,p.v,gravity,z)
+
+    def consume(self,tick,speed,gravity,z):
+        """Can share the 10 Hz frame and odometry with the step detector."""
+        if tick:
+            self.travel += .5*DT*(self.last_v+speed)
+        self.last_v = speed
+        if z is not None:
+            fit = self.measure(z,gravity)
             if fit is not None:
                 x,g,r = fit
-                self.history.append((p.tick+2, self.travel+x, g, r))
+                self.history.append((tick+2, self.travel+x, g, r))
         # Discard measurements outside the local strip or younger than 40 ms.
         def nearest(offset):
             d, grad, rough = .11, 0., 0.
             for ready, x, g, r in self.history:
                 dx = abs(x-self.travel-offset)
-                if ready<=p.tick and dx < d:
+                if ready<=tick and dx < d:
                     d, grad, rough = dx, g, r
             return grad, rough
         front, f = nearest(.20)

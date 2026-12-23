@@ -1,0 +1,86 @@
+"""Straight test courses, ideal IMU and camera packets for the D1 CPU model."""
+from dataclasses import dataclass
+import xml.etree.ElementTree as ET
+import numpy as np
+import mujoco as mj
+from d1_gpu_lab import assets
+from .step_env import Plant, R
+from .atec_bridge import T_BODY_CAMERA, Camera
+
+
+@dataclass
+class Course:
+    model: mj.MjModel
+    profile: list
+    edges: list
+
+    def ground(self,x):
+        return np.interp(x,*zip(*self.profile))
+
+
+def course(kind, seed=100, grade=4., offset=0., count=4):
+    """Physical geometry and reference data for rendering and scoring only."""
+    if kind not in ('mixed','stairs','plain','single','flat'):
+        raise ValueError(kind)
+    root = ET.fromstring(assets.scene_xml('flat'))
+    world = root.find('worldbody')
+    world.find("geom[@name='floor']").set('pos', '0 0 -1')
+    # Restore just the trunk accelerometer removed by the lightweight model.
+    ET.SubElement(ET.SubElement(root,'sensor'),'accelerometer',name='trunk_accel',site='trunk_imu')
+    profile = [(-3.,0.)]
+    if kind in ('mixed','plain'):
+        rng = np.random.default_rng(seed)
+        profile.extend(zip(np.linspace(.95,1.95,11),np.r_[0.,rng.uniform(.002,.018,9),0.]))
+        h = float(np.tan(np.deg2rad(grade)))
+        profile.extend([(2.35,0.),(3.35,h),(3.75,h),(4.75,0.)])
+    profile.append((20.,0.))
+    for i,((x,z),(x1,z1)) in enumerate(zip(profile,profile[1:])):
+        assets._panel(world,f'ground_{i}',0.,x,x1,z,z1)
+    edges = []
+    if kind not in ('plain','flat'):
+        base_x = (6.30 if kind=='mixed' else 2.0)+offset
+        num = count if kind=='stairs' else 1
+        rise = .05 if kind=='stairs' else .04
+        profile.pop()
+        for i in range(num):
+            x,z = base_x+.30*i,(i+1)*rise
+            end = x+.30 if i+1<num else 20.
+            edges.append((x,z))
+            profile.extend([(x,i*rise),(x,z)])
+            ET.SubElement(world,'geom',type='box',name=f'platform_{i}',group='0',
+                          pos=f'{(x+end)/2} 0 {z/2}',size=f'{(end-x)/2} 1.65 {z/2}')
+        profile.append((20.,z))
+    return Course(mj.MjModel.from_xml_string(ET.tostring(root,encoding='unicode')),profile,edges)
+
+
+class Sensors:
+    """Ideal, initially stationary, horizontal inertial speed for short blind intervals."""
+    def __init__(self, audit=None):
+        self.audit = audit
+        self.speed = 0.
+        self.camera = Camera()
+
+    def record(self, p, action):
+        # mj_step leaves these two readings at the same pre-integration time.
+        self.speed += (p.d.xmat[p.b,:3] @ p.d.sensordata[:3])*.002
+        if self.audit is not None:
+            self.audit.record(p,action)
+
+    def depth(self,p,save=False):
+        if p.tick%5:
+            return None,None
+        rot = p.d.xmat[p.b].reshape(3,3)
+        origin = p.d.xpos[p.b]+rot@T_BODY_CAMERA
+        packet,dirs = self.camera.capture(p,origin,rot)
+        points = None
+        if save:
+            valid = self.camera.dist>0.
+            points = (origin+dirs[valid]*self.camera.dist[valid,None]).round(5).tolist()
+        return packet,points
+
+
+def sample(p,world,cmd,delta,edges,scan):
+    wheels = p.d.geom_xpos[p.w]
+    z = (wheels[:,2]-R-world.ground(wheels[:,0])).reshape(2,2).min(axis=1)
+    return dict(q=p.d.qpos.tolist(),v=p.d.qvel[0],target=cmd,front=z[0],rear=z[1],
+                delta=delta.tolist(),edges=edges,scan=scan)

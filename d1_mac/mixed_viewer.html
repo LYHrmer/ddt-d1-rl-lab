@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D1 · 混合地形感知运控</title>
+<style>
+:root{--ink:#152f3c;--muted:#4d6774;--line:#d9e3e8;--teal:#00756f;--amber:#ba4a18}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f8;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{padding:0 clamp(10px,3vw,50px) 14px;margin:auto;max-width:1460px}
+header,.brand,.tabs,.angles,.controls,.readings,.status,footer,.info,.key{display:flex;align-items:center;gap:14px}
+header,footer{justify-content:space-between;flex-wrap:wrap}
+header{padding:18px 0 16px}
+.logo{font-size:35px;font-weight:900;letter-spacing:-2px;font-style:italic;line-height:1;color:var(--teal);border-right:1px solid #b9cbd4;padding-right:18px}
+h1{font-size:19px;margin:0}small,footer{font-size:12px;color:var(--muted)}
+small{letter-spacing:.03em}
+button,select{cursor:pointer;background:none;border:none;color:var(--ink);white-space:nowrap;border-radius:7px;font:inherit;font-weight:550;padding:7px 12px}
+button:hover,select:hover{background:#e6eff3}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:white}
+.tabs,.angles{padding:3px;background:#ffffffef;gap:2px;border-radius:11px;border:1px solid var(--line)}
+article{overflow:hidden;border-radius:16px;box-shadow:0 8px 26px #3756690b;background:white;border:1px solid var(--line)}
+#stage{min-height:clamp(440px,58vh,720px);position:relative;overflow:hidden;background:linear-gradient(#f0f6f9,#d4e3e9)}
+canvas{display:block;width:100%}
+#stage canvas{position:absolute;inset:0;height:100%}
+#view{touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+#overlay,#stamp,.readings,#notice{pointer-events:none}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;max-width:80%;border-radius:8px;background:white;padding:10px}
+#stamp,.angles,.readings,#notice{position:absolute}
+#stamp{left:20px;top:16px;background:#f7fbfdeb;border:1px solid #dbe7ec;border-radius:10px;padding:6px 12px}
+#stamp b{display:block;font-size:19px;letter-spacing:.005em}
+#stamp small{font-weight:600;color:#34566a}
+.angles{right:16px;top:16px;font-size:13px}
+.angles button{padding:6px 10px}
+.readings{bottom:16px;left:17px;gap:18px;background:#ffffffeb;border:1px solid #d1dde4;padding:10px 16px;border-radius:10px}
+.readings div+div{border-left:1px solid var(--line);padding-left:18px}
+.readings small{display:block;white-space:nowrap}
+.readings b{font-size:22px;font-weight:650;line-height:1.15;letter-spacing:-.025em}
+.readings span{font-size:12px;color:var(--muted)}
+#front,.f{color:var(--teal)}
+#rear,.r{color:var(--amber)}
+#notice{right:20px;bottom:22px;text-align:right;color:#294c5c}
+#notice b{display:block;font-size:17px}
+#notice small{font-size:13px}
+.controls{padding:14px 20px;gap:15px;border-top:1px solid var(--line)}
+#play{background:var(--teal);color:white;min-width:90px}
+#play:hover{background:#005d57}
+#seek{flex:1;min-width:30px;cursor:pointer;accent-color:var(--teal)}
+select{border:1px solid var(--line)}
+output{font-weight:550;white-space:nowrap}
+.info{padding:0 20px 15px;gap:16px}
+.key{min-width:140px;flex-direction:column;align-items:flex-start;gap:4px}
+.key b{font-size:13px}
+.key span{font-size:12px;font-weight:600}
+.key span:before{content:"";display:inline-block;width:18px;vertical-align:middle;margin-right:6px;border-top:3px solid currentColor}
+#plot{height:84px;min-width:0;cursor:crosshair}
+footer{gap:6px;padding:11px 2px 0}
+@media(max-width:810px){
+ header{gap:8px;padding:12px 0}.brand{gap:11px}.logo{font-size:28px;padding-right:13px}
+ h1{font-size:17px}.tabs button{padding:6px 8px;font-size:13px}
+ #stamp{left:12px;top:10px}#stamp b{font-size:16px}.angles{top:10px;right:10px}
+ .angles button{padding:5px 7px;font-size:12px}
+ .readings{bottom:10px;left:10px;padding:8px 11px;gap:12px}.readings b{font-size:18px}
+ .readings div+div{padding-left:12px}.readings small,.readings span{font-size:11px}
+ #notice{right:12px;bottom:14px}#notice b{font-size:15px}#notice small{font-size:11px}
+ .controls{gap:9px;padding:12px}.info{padding:0 12px 12px}
+}
+@media(max-width:600px){
+ main{padding:0 7px 10px}.tabs{width:100%}.tabs button{flex:auto;font-size:12px;padding:6px 4px}
+ .angles{left:8px;right:auto;top:78px}#notice{top:15px;right:10px;bottom:auto}#stamp{padding:4px 6px;left:8px}
+ .angles button{padding:5px 7px}#stamp small{font-size:11px}
+ #stage{height:clamp(385px,56svh,530px)}.readings{right:10px;justify-content:space-around;gap:5px;padding:8px 5px}
+ .readings div+div{padding-left:7px}.readings b{font-size:17px}
+ .controls{flex-wrap:wrap}output{margin-left:auto}#seek{order:4;flex-basis:100%}
+ .info{display:block}.key{flex-direction:row;gap:12px;align-items:center;flex-wrap:wrap}
+ #plot{height:86px}footer{font-size:11px}
+}
+
+#rig{display:grid;grid-template-columns:minmax(0,1fr) clamp(275px,24%,318px)}
+aside{background:#102e3d;color:#f7fcff;padding:20px;display:flex;flex-direction:column;gap:14px}
+aside small{color:#bbd1dc;display:block}aside b{font-size:20px;letter-spacing:-.03em}
+h2{font-size:15px;letter-spacing:.04em;margin:0}
+.bar,.pair{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pair>div{min-width:44%}
+aside button{font-size:12px;background:#294859;color:#e7f4fd;padding:5px 9px}
+aside button:hover{background:#315d74}aside button[aria-pressed=true]{background:#14675f;color:#affff0}
+#flag{font-size:12px;border-radius:5px;padding:4px 8px;background:#295061;color:#cae8f5}
+#flag.on{background:#196557;color:#9cffe6}
+#terrainMap{min-height:92px;flex:1;height:0;background:#0a2130;border-radius:8px}
+.commands{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:13px;border-top:1px solid #315063}
+.commands>div{min-width:0}
+.commands>div:last-child{color:#ffae72}.commands>div:first-child{color:#61e2cf}
+.commands b{font-size:18px}.commands small{margin-bottom:2px}
+.rail{height:4px;width:100%;background:#29495c;border-radius:3px;margin-top:7px;overflow:hidden}
+.rail i{display:block;background:currentColor;height:4px}
+#notice{background:#f8fcffcb;padding:7px 10px;border-radius:9px}
+#cameraNote{font-size:12px;color:var(--muted);margin:3px 2px}
+#stamp small{font-size:12px}
+#stamp b{font-size:17px}
+@media(max-width:1000px){.angles button{font-size:12px;padding:5px 7px}.angles{right:9px}#stamp{left:9px}aside{padding:14px;gap:12px}.tabs button{padding:6px 8px;font-size:13px}header{gap:6px}h1{font-size:17px}.angles{top:12px}#stamp{top:12px}}
+@media(max-width:900px){
+ #rig{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding:12px}
+ #terrainMap{grid-column:2;grid-row:2/span 2;height:100%}
+ #mapLabel{grid-column:2;grid-row:1}#cameraOpts{grid-row:4;grid-column:1/span 2}
+ .commands{padding-top:9px}
+}
+@media(max-width:620px){
+ .tabs{width:100%;flex:1 1 46%}.tabs button{flex:1;font-size:12px;padding:6px 2px}
+ #play{min-width:65px;padding:6px 8px}.controls{gap:6px}.controls select{padding:5px;font-size:12px}output{font-size:12px}#detail{padding:6px;font-size:12px}
+ .brand{flex-basis:100%}.angles{top:72px;right:auto}#stamp b{font-size:15px}#notice{top:12px;right:9px}
+ #stage{min-height:clamp(325px,48svh,460px)}aside{padding:9px;gap:7px 10px}aside b{font-size:15px}
+ aside small,aside button,#flag{font-size:10px}h2{font-size:13px}.commands{gap:5px}.commands b{font-size:14px}
+ #terrainMap{min-height:84px}#mapLabel{flex-wrap:wrap;gap:0 8px}.readings div+div{padding-left:6px}
+}
+</style></head><body><main>
+<header>
+ <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
+ <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="stairs">连续台阶</button></div>
+ <div class="tabs" aria-label="控制"><button id="auto">自主抬腿</button><button id="wheels" title="仅使用基础跟速网络，关闭全部 P1 腿部和轮速修正">仅跟速</button></div>
+</header>
+<article><div id="rig">
+<div id="stage">
+ <canvas id="view" aria-label="D1 三维回放，拖动旋转，滚动缩放"></canvas>
+ <canvas id="overlay" aria-hidden="true"></canvas>
+ <div id="stamp"><small id="course"></small><b id="mode"></b></div>
+ <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="trail" aria-pressed="true">轮迹</button></div>
+ <div class="readings">
+  <div><small>实际速度</small><b id="velocity"></b> <span>m/s</span></div>
+  <div><small>指令速度</small><b id="target"></b> <span>m/s</span></div>
+  <div><small>前轮离地</small><b id="front"></b> <span>mm</span></div>
+  <div><small>后轮离地</small><b id="rear"></b> <span>mm</span></div>
+ </div>
+ <div id="notice"><b id="phase"></b><small id="clock"></small></div>
+ <div id="hint" role="status">正在加载 D1 网格与仿真轨迹…</div>
+</div>
+
+<aside>
+ <div class="bar"><h2>台沿跟踪</h2><span id="flag"></span></div>
+ <div class="pair"><div><small>台沿高度</small><b id="rise"></b> mm</div><div><small>最近台沿距机身</small><b id="distance"></b> cm</div></div>
+ <div id="mapLabel" class="bar"><h2>前视点云剖面</h2><small id="sample"></small></div>
+ <canvas id="terrainMap" aria-label="前方两米内的深度采样点"></canvas>
+ <div class="commands">
+  <div><small>前腿收腿指令 · rad</small><b id="fCmd"></b><div class="rail"><i id="fBar"></i></div></div>
+  <div><small>后腿收腿指令 · rad</small><b id="rCmd"></b><div class="rail"><i id="rBar"></i></div></div>
+ </div>
+ <div class="bar" id="cameraOpts"><small>RGB-D 深度 · 10 Hz</small><button id="rays" aria-pressed="true">视锥与采样</button></div>
+</aside>
+</div>
+<div class="controls">
+ <button id="play">Ⅱ 暂停</button>
+ <button id="detail" style="background:#e6f3f1;color:#00645f" title="定位到台阶附近并慢放">越阶慢放</button>
+ <input id="seek" type="range" min="0" value="0" step=".001" aria-label="仿真时间">
+ <output id="time"></output>
+ <select id="rate" aria-label="播放倍速"><option value=".125">0.125×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="2">2.0×</option></select>
+</div>
+<div class="info">
+ <div class="key"><b>离地高度 · mm</b><span class="f">前轮</span><span class="r">后轮</span><small>蓝线 · 首次识别</small></div>
+ <canvas id="plot" aria-label="前后离地高度随时间变化，点击定位"></canvas>
+</div>
+</article>
+
+<footer><span>拖动旋转 · 滚轮缩放 · 空格播放 · 方向键逐帧</span><span>离地高度取同轴两轮相对各自轮下地面的较小值。轮胎外观比碰撞半径约大 6 mm。</span></footer>
+<div id="cameraNote">橙点标记虚拟光心。点云横轴为机身前向距离，纵轴为相对起点地面高度。台沿距离为负表示在机身原点后方。收腿指令取小腿负向角度修正幅值，执行延迟 20 ms。</div>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script type="module">
+const $=id=>document.getElementById(id);
+const meta=__D1_META__;
+const data='__D1_GZIP__';
+const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
+const colors=['#007e77','#c05320'];
+
+const {dt,camera:C}=meta;
+const keys=['auto','wheels'],courses=['mixed','stairs'];
+async function main(){
+ const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
+ const compressed=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+ const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const buffer=await new Response(stream).arrayBuffer();
+ const view=$('view'), renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:true});
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const scene=new THREE.Scene(), cam=new THREE.OrthographicCamera(-1,1,1,-1,.01,60);
+ cam.up.set(0,0,1);
+ const V=(...a)=>new THREE.Vector3(...a);
+ scene.add(new THREE.HemisphereLight(0xf5faff,0xb5c4cc,1.32));
+ scene.children[0].position.set(0,0,1);
+ const key=new THREE.DirectionalLight(0xfffaf0,2.02);
+ key.castShadow=true;
+ key.shadow.mapSize.set(1536,1536);
+ Object.assign(key.shadow.camera,{near:.1,far:9,top:1.03,bottom:-1.03,left:-1.03,right:1.03});
+ key.shadow.bias=-.00013; key.shadow.normalBias=.00075;
+ scene.add(key,key.target);
+ const rim=new THREE.DirectionalLight(0xd3ebff,2.05);
+ rim.position.set(-2,1,2);scene.add(rim);
+ const fill=new THREE.DirectionalLight(0xf0f9ff,.62);
+ fill.position.set(-1,-2,.8);scene.add(fill);
+ const tile=document.createElement('canvas');tile.width=tile.height=1024;
+ const g=tile.getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,1024,1024);
+ for(let j=0;j<10;j++){
+   const v=j*102.4;
+   g.fillStyle=j%5?'#eaf0f3':'#c7d8e1';
+   g.fillRect(v,0,j%5?1.8:2.5,1024);g.fillRect(0,v,1024,j%5?1.8:2.5);
+ }
+
+ let active='auto',course='mixed',time=0,playing=false,last=0,handle,trails=true,enabled=true;
+ const activeClip=()=>meta.scenes[course].clips[active];
+ const duration=()=>dt*(activeClip().rows.length-1);
+ const roads={};
+ function segment(x){
+   const p=meta.scenes[course].profile;
+   let i=1;while(i<p.length-1&&x>=p[i][0])i++;
+   return [p[i-1],p[i]];
+ }
+ function ground(x){
+   const [[a,z],[b,h]]=segment(x);return z+clamp((x-a)/(b-a||1),0,1)*(h-z);
+ }
+ for(const stage of courses){
+   const road=roads[stage]=new THREE.Group();scene.add(road);
+   const points=meta.scenes[stage].profile;
+   const plane=(geom,mat,x,y,z,tilt)=>{
+     const m=new THREE.Mesh(geom,mat);m.position.set(x,y,z);m.rotation.y=tilt;road.add(m);return m;
+   };
+   const edges=[];
+   for(let i=1;i<points.length;i++){
+     const [a,z]=points[i-1],[b,h]=points[i],len=Math.hypot(b-a,h-z);
+     if(len<.000001)continue;
+     const X=(a+b)/2,Z=(h+z)/2,tilt=-Math.atan2(h-z,b-a);
+     const grid=new THREE.CanvasTexture(tile);grid.wrapS=grid.wrapT=THREE.RepeatWrapping;
+     grid.repeat.set(len,3.30);grid.offset.x=a;grid.colorSpace=THREE.SRGBColorSpace;grid.anisotropy=8;
+     const vertical=Math.abs(b-a)<1e-6;
+     const tint=vertical?0xde712c:edges.length?0xc7dce2:Math.abs(z-h)>.0001?0xcfe3df:0xe1ebef;
+     const patch=new THREE.PlaneGeometry(len,3.30);
+     plane(patch,new THREE.MeshBasicMaterial({map:grid,color:tint,side:THREE.DoubleSide}),X,0,Z-.0001,tilt);
+     plane(patch,new THREE.ShadowMaterial({color:0x1a3449,opacity:.24}),X,0,Z,tilt).receiveShadow=true;
+     if(vertical){
+       edges.push([a,z,h]);
+       plane(new THREE.PlaneGeometry(.014,3.30),new THREE.MeshBasicMaterial({color:0xffa648}),a+.007,0,h+.0003,0);
+     }else{
+       const wall=new THREE.BufferGeometry().setFromPoints([V(a,-1.65,z),V(b,-1.65,h),V(b,-1.65,-1),V(a,-1.65,-1)]);
+       wall.setIndex([0,1,2,0,2,3]);
+       plane(wall,new THREE.MeshBasicMaterial({color:edges.length?0x9fbbc7:0xc6d8df,side:THREE.DoubleSide}),0,0,0,0);
+     }
+   }
+   road.userData.edges=edges;
+ }
+ scene.fog=new THREE.Fog(0xeff5f7,4.65,8.5);
+ const blur=document.createElement('canvas');blur.width=blur.height=128;
+ const b=blur.getContext('2d'), grad=b.createRadialGradient(64,64,0,64,64,64);
+ grad.addColorStop(0,'#0b1926');grad.addColorStop(.5,'rgba(11,25,38,.46)');grad.addColorStop(1,'rgba(11,25,38,0)');
+ b.fillStyle=grad;b.fillRect(0,0,128,128);
+ const soft=new THREE.CanvasTexture(blur);
+ function occlusion(w,h,opacity){
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:soft,transparent:true,opacity,depthWrite:false}));
+   m.renderOrder=2;scene.add(m);return m;
+ }
+ const AO=occlusion(1.08,.78,.21);
+ let offset=0;
+ const shapes=meta.meshes.map(m=>{
+   const shape=new THREE.BufferGeometry();
+   shape.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buffer,offset,3*m.vertices),3));offset+=12*m.vertices;
+   shape.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer,offset,3*m.triangles),1));offset+=12*m.triangles;
+   shape.computeVertexNormals();return shape;
+ });
+ const objects=meta.parts.map(p=>{
+   const name=meta.meshes[p.mesh].name;
+   const mat=new THREE.MeshStandardMaterial({metalness:.28,roughness:.43,flatShading:true,side:THREE.DoubleSide});
+   const mesh=new THREE.Mesh(shapes[p.mesh],mat);
+   mesh.castShadow=mesh.receiveShadow=true;
+   mesh.name=p.body;scene.add(mesh);
+   const wheel=name.endsWith('foot');
+   const tint=wheel?0x28343e:name.endsWith('calf')?0x405262:name.endsWith('hip')?0x607280:
+       name==='docking_Link'?0x344957:name==='funtion_Link'?0x718999:0xd3dce1;
+   mat.color.set(tint);return {mesh,contact:wheel?occlusion(.21,.133,.64):null};
+ });
+
+ for(const stage of courses)for(const key of keys){
+   const clip=meta.scenes[stage].clips[key];
+   clip.poses=new Float32Array(buffer,clip.pose,clip.rows.length*objects.length*7);
+   clip.first=clip.status.findIndex(a=>a[2].length>0);
+ }
+ const VQ=THREE.Quaternion,A=new VQ(),B=new VQ(),point=V();
+ const presets={side:[-Math.PI/2,.11,.99,.23],close:[-Math.PI/2,.035,.675,.175],iso:[-1.90,.275,1.155,.26]};
+ let [az,alt,scale,focusZ]=presets.iso,zoom=1;
+ const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
+ let H,ylo,yhi;
+ const n=meta.maxScan;
+ const center=V(),quat=new THREE.Quaternion(),finalQuat=new THREE.Quaternion(),mark=V();
+ // OpenCV x right, y down, z forward. The body axes are forward, left, up.
+ const pitch=C.pitch_deg*Math.PI/180,cs=Math.cos(pitch),sn=Math.sin(pitch);
+ function ray(u,v){
+   const right=(u-C.K[0][2])/C.K[0][0],down=(v-C.K[1][2])/C.K[1][1];
+   return V(cs-down*sn,-right,-sn-down*cs).multiplyScalar(.77);
+ }
+ const corners=[[0,0],[639,0],[639,479],[0,479]].map(uv=>ray(...uv));
+ const frustum=new THREE.Group(),borders=[],faces=[];
+ corners.forEach((a,i)=>{
+   const b=corners[(i+1)%4];
+   borders.push(V(),a,a,b);faces.push(V(),a,b);
+ });
+ const wire=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(borders),
+   new THREE.LineBasicMaterial({color:0x1672a7,transparent:true,opacity:.75,depthWrite:false}));
+ const skin=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(faces),
+   new THREE.MeshBasicMaterial({color:0x36c0eb,transparent:true,opacity:.085,side:THREE.DoubleSide,depthWrite:false}));
+ frustum.add(skin,wire);scene.add(frustum);
+ const geometry=new THREE.BufferGeometry(),xyz=new Float32Array(n*3),rgb=new Float32Array(n*3);
+ geometry.setAttribute('position',new THREE.BufferAttribute(xyz,3));
+ geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+ const dots=new THREE.Points(geometry,new THREE.PointsMaterial({size:3,sizeAttenuation:false,
+   vertexColors:true,transparent:true,depthWrite:false,depthFunc:THREE.LessEqualDepth}));
+ dots.renderOrder=5;dots.frustumCulled=false;scene.add(dots);
+
+ let previous=null;
+ const blue=new THREE.Color(0x1271a3),green=new THREE.Color(0x00c193),shade=new THREE.Color();
+ function perception(clip,i,row){
+   const [front,rear,edges,packet]=clip.status[i];
+   const valid=packet&&(i-packet[0])*dt<.1;
+   const p=valid?clip.rows[packet[0]]:null;
+   quat.fromArray(row,21).normalize();
+   center.fromArray(C.origin_body).applyQuaternion(quat).add(mark.set(row[0],row[1],row[20]));
+   frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled;
+   dots.visible=enabled&&!!valid;
+   const [c,w,h]=canvas('terrainMap');
+   c.textAlign='right';c.font='10px system-ui';
+   const x=s=>28+(w-41)*s/2,y=z=>h-21-(h-35)*(z+.02)/.25;
+   for(const mm of [0,100,200]){
+     line(c,28,y(mm/1000),w-9,y(mm/1000),'#305060');
+     c.fillStyle='#a9c2ce';c.fillText(mm,24,y(mm/1000)+3)
+   }
+   c.fillText('mm',24,11);c.fillText('2 m',w-6,h-6);c.textAlign='center';c.fillText('1',x(1),h-6);c.fillText('0',x(0),h-6);
+   if(p){
+     const offset=clip.points+packet[1],count=packet[2];
+     if(previous!==offset){
+       previous=offset;
+       xyz.set(new Float32Array(buffer,offset,count*3));
+       for(let j=0;j<count;j++){xyz[3*j+2]+=.001;shade.copy(green).lerp(blue,clamp((xyz[3*j]-p[0]-.8)/1.25,0,1)).toArray(rgb,j*3)}
+       geometry.setDrawRange(0,count);
+       geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;
+     }
+     for(let j=0;j<count;j++){
+       const dx=xyz[j*3]-p[0],z=xyz[j*3+2]-.001;
+       if(dx<0||dx>2||z<-.02||z>.23)continue;
+       c.fillStyle=dx<1.4?'#58e4cc':'#6dbbff';c.fillRect(x(dx)-1,y(z)-1,2,2);
+     }
+   }
+   $('sample').textContent=p?'采样 '+(packet[0]*dt).toFixed(2)+' s':'无新采样';
+   const nearest=edges.slice().sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0];
+   $('flag').textContent=nearest?'已确认 '+edges.length+' 道':'暂无台沿';
+   $('flag').classList.toggle('on',!!nearest);
+   $('rise').textContent=nearest?(nearest[1]*1000).toFixed(1):'—';
+   $('distance').textContent=nearest?(nearest[0]*100).toFixed(1):'—';
+   for(const [id,value] of [['f',front],['r',rear]]){
+     $(id+'Cmd').textContent=Math.max(0,-value).toFixed(3);
+     $(id+'Bar').style.width=100*clamp(-value/.4,0,1)+'%';
+   }
+   $('phase').textContent=front<-.05&&rear<-.05?'前后腿收腿指令':front<-.05?'前腿收腿指令':rear<-.05?'后腿收腿指令':
+     row[3]===0?time<.25?'起步准备':Math.abs(row[2])<.05?'停车':'制动中':nearest?'跟踪台沿':'跟速行驶';
+ }
+ function canvas(id){
+   const el=$(id),w=el.clientWidth,h=el.clientHeight,d=Math.min(2,devicePixelRatio);
+   if(el.width!==Math.round(w*d)||el.height!==Math.round(h*d)){el.width=Math.round(w*d);el.height=Math.round(h*d)}
+   const c=el.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);return [c,w,h];
+ }
+ function line(c,x,y,u,v,color,width=1){
+   c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+ }
+ function dot(c,x,y,r,color){
+   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+ }
+ function plot(rows,current){
+   const [c,w,h]=canvas('plot'),x=t=>33+(w-57)*t/duration(),y=mm=>h-22-(mm-ylo)*(h-31)/(yhi-ylo);
+   c.font='11px system-ui';c.textAlign='right';c.fillStyle='#526975';
+   for(const value of [0,H]){
+     c.setLineDash(value?[4,3]:[]);line(c,33,y(value),w-24,y(value),value?'#dc9b62':'#cfdae1');
+     c.fillText(value,26,y(value)+4);
+   }
+   c.setLineDash([]);c.textAlign='center';
+   for(let i=0,n=w<500?4:8;i<=n;i++){
+     const s=+((duration()*i/n).toFixed(2));
+     c.fillText(s+' s',x(s),h-4);
+   }
+   for(const index of [0,1]){
+     c.lineWidth=2;c.strokeStyle=colors[index];c.beginPath();
+     rows.forEach((r,i)=>c.lineTo(x(dt*i),y(r[index+4]*1000)));c.stroke();
+   }
+
+   if(activeClip().first>=0){
+     const fx=x(activeClip().first*dt);
+     line(c,fx,3,fx,h-20,'#2c8abc',1.6);
+     c.fillStyle='#1a709c';c.textAlign=fx<w-90?'left':'right';c.fillText((activeClip().first*dt).toFixed(2)+' s',fx+(fx<w-90?4:-4),14);
+   }
+   line(c,x(time),4,x(time),h-19,'#203947');
+   for(const index of [0,1]){
+     dot(c,x(time),y(current[4+index]*1000),4.6,'white');
+     dot(c,x(time),y(current[4+index]*1000),3.3,colors[index]);
+   }
+ }
+ function overlay(rows,i,current){
+   const [c,w,h]=canvas('overlay');
+   function project(x,y,z){
+     const p=point.set(x,y,z).project(cam);
+     return [(1+p.x)*w/2,(1-p.y)*h/2];
+   }
+
+   const side=Math.sign(Math.sin(az))||-1;
+   if(enabled){
+     const [px,py]=project(center.x,center.y,center.z);
+     dot(c,px,py,6,'#fff');dot(c,px,py,4,'#d25a1a');
+   }
+   if(Math.abs(Math.sin(az))>.50){
+    let annotation=-100;
+    for(const [edge,low,top] of roads[course].userData.edges){
+      const [ex,ey]=project(edge,side*.51,low),[tx,ty]=project(edge,side*.51,top);
+      if(ex>13&&ex<w-66&&ey<h-84&&ty>75&&Math.abs(annotation-ex)>65){
+       annotation=ex;
+       line(c,ex,ey,tx,ty,'#9c4311',2);line(c,ex-4,ey,ex+4,ey,'#9c4311',2);line(c,tx-4,ty,tx+4,ty,'#9c4311',2);
+       c.font='bold 12px system-ui';c.textAlign='left';c.fillStyle='#8c370a';c.fillText(Math.round((top-low)*1000)+' mm',ex+7,(ey+ty)/2+4);
+      }
+    }
+   }
+   if(!trails)return;
+   for(const wheel of [0,1]){
+     const k=8+wheel*6+(side<0?3:0);
+     const location=r=>project(r[k],r[k+1],r[k+2]);
+     const [x,y]=location(current);
+     c.lineCap='round';c.lineJoin='round';
+     for(const b of [true,false]){
+       c.strokeStyle=b?'#ffffffc9':colors[wheel];c.lineWidth=b?5:2.5;c.beginPath();
+       for(let j=Math.max(0,i-Math.round(.28/dt));j<=i;j++)c.lineTo(...location(rows[j]));
+       c.lineTo(x,y);c.stroke();
+     }
+     dot(c,x,y,5,'white');dot(c,x,y,3.6,colors[wheel]);
+   }
+ }
+ function draw(){
+   const rows=activeClip().rows,f=clamp(time/dt,0,rows.length-1),i=Math.floor(f),j=Math.ceil(f),w=f-i;
+   const poses=activeClip().poses,row=rows[i].map((v,k)=>v*(1-w)+rows[j][k]*w);
+   const sampleIndex=Math.min(rows.length-1,Math.floor(f+1e-8));
+   // Actuator requests and samples stay at the last recorded tick.
+   for(const k of [2,3,4,5])row[k]=rows[sampleIndex][k];
+   const [x,y,v,,front,rear]=row;
+   objects.forEach(({mesh,contact},k)=>{
+     const a=7*(i*objects.length+k),b=7*(j*objects.length+k);
+     mesh.position.fromArray(poses,a).lerp(point.fromArray(poses,b),w);
+     mesh.quaternion.copy(A.fromArray(poses,a+3)).slerp(B.fromArray(poses,b+3),w);
+     if(contact){
+       const z=ground(mesh.position.x);
+       contact.position.set(mesh.position.x,mesh.position.y,z+.00045);
+       contact.material.opacity=.58*clamp(1-(mesh.position.z-.087-z)/.08,0,1);
+     }
+   });
+
+   const terrain=ground(x);
+   AO.position.set(x,y,terrain+.0003);
+   AO.visible=roads[course].userData.edges.every(a=>Math.abs(a[0]-x)>.3);
+   key.target.position.set(x,y,.15+terrain);key.position.set(x+2,y-2.6,4.4+terrain);
+   const aspect=view.clientWidth/view.clientHeight;
+   const extent=Math.max(scale,(scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
+   Object.assign(cam,{top:extent/2,bottom:-extent/2,left:-extent*aspect/2,right:extent*aspect/2});
+   cam.updateProjectionMatrix();
+   const focus=x+(scale>.8 ? .22 : .015);
+   // Convolve with a spatial window so tracking does not jump at a riser.
+   let z=0;
+   for(let j=-30;j<=30;j++)z+=ground(x+j*.01);
+   z=focusZ+z/61;
+   cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),y+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
+   cam.lookAt(focus,y,z);
+   perception(activeClip(),sampleIndex,row);
+   renderer.render(scene,cam);
+   overlay(rows,i,row);plot(rows,row);
+   const mm=d=>Math.abs(d)<.00005?'0.0':(d*1000).toFixed(1);
+   $('front').textContent=mm(front);$('rear').textContent=mm(rear);
+   $('target').textContent=fmt(row[3]);$('velocity').textContent=fmt(v);
+   $('clock').textContent=time.toFixed(2)+' s　·　'+Number($('rate').value)+'×';
+   $('seek').value=time;$('time').textContent=time.toFixed(2)+' / '+duration().toFixed(2)+' s';
+   $('play').textContent=playing?'Ⅱ 暂停':time>=duration()?'↻ 重播':'▶ 播放';
+ }
+ function choosePose(id){
+   if(id){[az,alt,scale,focusZ]=presets[id];zoom=1}
+   for(const key in presets)$(key).setAttribute('aria-pressed',key===id);
+ }
+
+ function chooseClip(id,stage=course){
+   if(!keys.includes(id)||!courses.includes(stage))throw Error('Unknown clip');
+   course=stage;active=id;time=Math.min(time,duration());$('seek').max=duration();
+   for(const key of keys)$(key).setAttribute('aria-pressed',key===id);
+   for(const c of courses){
+     $(c).setAttribute('aria-pressed',course===c);
+     roads[c].visible=c===course;
+   }
+   const edges=roads[course].userData.edges;
+   H=Math.round((edges[0][2]-edges[0][1])*1000);
+   const rows=activeClip().rows;
+   ylo=Math.floor(Math.min(-3,...rows.map(r=>Math.min(r[4],r[5])*1000))/10)*10;
+   yhi=Math.ceil(Math.max(H+4,...rows.map(r=>Math.max(r[4],r[5])*1000))/10)*10;
+   $('course').textContent=course==='stairs'?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';
+   $('mode').textContent=course==='stairs'?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
+ }
+ for(const c of courses)$(c).onclick=()=>{
+   stop();time=0;chooseClip(active,c);choosePose('iso');draw();toggle();
+ };
+ $('rays').onclick=()=>{enabled=!enabled;$('rays').setAttribute('aria-pressed',enabled);draw()};
+ for(const key of keys)$(key).onclick=()=>{
+   chooseClip(key);if(time>=duration())stop();draw();
+ };
+ for(const key in presets)$(key).onclick=()=>{choosePose(key);draw()};
+ $('trail').onclick=()=>{trails=!trails;$('trail').setAttribute('aria-pressed',trails);draw()};
+ let clipEnd=Infinity;
+ function stop(){playing=false;clipEnd=Infinity;cancelAnimationFrame(handle)}
+ function update(now){
+   time=Math.min(clipEnd,duration(),time+Math.max(0,now-last)*Number($('rate').value)/1000);last=now;
+   if(time>=duration()||time>=clipEnd)stop();draw();if(playing)handle=requestAnimationFrame(update);
+ }
+ function toggle(){
+   if(playing){stop();draw();return}
+   if(time>=duration())time=0;
+   playing=true;last=performance.now();handle=requestAnimationFrame(update);
+ }
+ function show(seconds,clip=active,pose,stage=course){
+   stop();chooseClip(clip,stage);if(pose)choosePose(pose);
+   time=clamp(seconds,0,duration());draw();
+ }
+ $('play').onclick=toggle;$('rate').onchange=draw;
+ $('detail').onclick=()=>{
+
+   const anchors=roads[course].userData.edges;
+   const rows=activeClip().rows;
+   const a=rows.findIndex(r=>r[6]>anchors[0][0]-.25),b=rows.findIndex(r=>r[7]>anchors.at(-1)[0]+.145);
+   $('rate').value='.25';
+   show(Math.max(0,(a-5)*dt),active,'close');
+   clipEnd=b>a?b*dt:Math.min(duration(),time+2.5);
+   toggle();
+ };
+ $('seek').oninput=()=>show(+$('seek').value);
+ $('plot').onclick=e=>show((e.offsetX-33)*duration()/($('plot').clientWidth-57));
+ window.addEventListener('keydown',e=>{
+   if(e.target.tagName==='SELECT')return;
+   if(e.code==='Space'){e.preventDefault();toggle()}
+   if(['ArrowLeft','ArrowRight'].includes(e.code)){
+     e.preventDefault();show((Math.round(time/dt)+(e.code==='ArrowLeft'?-1:1))*dt);
+   }
+ });
+ const ptr=new Map();
+ function span(){
+   const a=[...ptr.values()];return Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y));
+ }
+ view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e)};
+ view.onpointermove=e=>{
+   const p=ptr.get(e.pointerId);if(!p)return;
+   const prior=ptr.size===2?span():0;ptr.set(e.pointerId,e);
+   if(ptr.size===2)zoom=clamp(zoom*prior/span(),.45,2.3);
+   else{az-=(e.x-p.x)*.009;alt=clamp(alt+(e.y-p.y)*.009,.025,1.5707);choosePose(null)}
+   draw();
+ };
+ view.onlostpointercapture=e=>ptr.delete(e.pointerId);
+ view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(.0015*e.deltaY),.45,2.3);draw()};
+
+ function size(){
+   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
+   renderer.setSize(w,h,false);draw();
+ }
+ chooseClip('auto','stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
+ $('hint').hidden=true;
+ window.d1={show,get course(){return course},get duration(){return duration()},get time(){return time},get clip(){return active}};
+ toggle();
+}
+main().catch(error=>{console.error(error);$('hint').textContent='无法显示三维场景。请使用支持 WebGL 2 的新版 Chrome 或 Safari。'});
+</script>
+</body>
+</html>
