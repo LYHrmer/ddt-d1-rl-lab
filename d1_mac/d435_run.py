@@ -178,29 +178,88 @@ def smooth_metrics(row):
     return event
 
 
+def advance_approach():
+    """The unchanged failed approach and the exact frozen smooth controller."""
+    from .smooth_audit import cases
+    folder = Path(__file__).parent/'results/smooth'
+    old = folder/'smooth.npz'
+    archive = json.loads((folder/'regression/summary.json').read_text())
+    if digest(old) != archive['after_sha256']:
+        raise ValueError('Smooth weights no longer match historical regression')
+    _, speed, offset, seed, x = dict(cases(True))[3353]
+    if offset != 0.:
+        raise ValueError('Unexpected offset for #3353')
+    return old, dict(mid=dict(case=3353, speed=speed, seed=seed, x=x))
+
+
+def rear_progress(model, frames, flex_ms):
+    """Displacement from second rear command application to 180 ms later.
+
+    Frames precede Plant.advance and its single-action FIFO. Reconstruct
+    wheel centres at those two poses without reading stale geom_xpos.
+    """
+    from d1_gpu_lab.assets import model_ids
+    from .timing_eval import DELAY_MS
+    values = dict(rear2_dx180_mm=None, rear2_wheel_dx180_mm=None)
+    if flex_ms is None:
+        return values
+    period = round(1000*DT)
+    start, remainder = divmod(flex_ms + DELAY_MS, period)
+    if flex_ms < 0 or remainder or 180 % period:
+        raise ValueError('Rear progress must use exact recorded ticks')
+    end = start + 180//period
+    if end >= len(frames):
+        return values
+    rear = list(model_ids(model).wheel_geoms)[2:]
+    data = mj.MjData(model)
+
+    def position(tick):
+        data.qpos[:] = frames[tick]['q']
+        mj.mj_fwdPosition(model, data)
+        return np.array([data.qpos[0], data.geom_xpos[rear, 0].mean()])
+
+    body, wheels = 1000 * (position(end) - position(start))
+    return dict(rear2_dx180_mm=float(body), rear2_wheel_dx180_mm=float(wheels))
+
+
+def advance_metrics(steps):
+    """Report lift and crossing separately, retaining forces up to a stall."""
+    event = {}
+    for step in steps:
+        n = step['step']
+        event[f'step{n}_passed'] = step['passed']
+        # Episode aggregates omit partial metrics. The per-riser contact
+        # integral remains meaningful up to the end of a stalled trajectory.
+        event[f'rear{n}_observed_ns'] = step['rear_upward_impulse_ns']
+    return event
+
+
 def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False,
-         ablation=None, split=None, smooth=None):
+         ablation=None, split=None, smooth=None, advance=False):
     manifest = smooth or split
-    comparison = 'smooth' if smooth else 'split'
+    paired = bool(manifest or advance)
+    comparison = 'advance' if advance else 'smooth' if smooth else 'split'
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
             baseline = Path(__file__).parent/'results'/previous/'timing.npz'
-    if ablation or manifest:
+    if ablation or paired:
         pace = True
     if pace:
         from .pace_run import BASE, run_episode
         baseline = BASE
     audit_type = ReplayPaceAudit
-    if manifest:
+    if paired:
         from .split_audit import BASELINE, SupportAudit
-        if smooth:
+        if smooth or advance:
             from . import smooth_audit
 
         class SplitReplayAudit(ReplayPaceAudit, SupportAudit):
             pass
 
         baseline = smooth_audit.BASELINE if smooth else BASELINE
+        if advance:
+            baseline, config = advance_approach()
         audit_type = SplitReplayAudit
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
     if ablation:
@@ -212,7 +271,11 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
         stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
         cases = demo_cases(fast,height,clearance,pace)
         arms = [('auto','after',weights),('wheels','before',baseline)]
-        if manifest:
+        if advance:
+            spec = config['mid']
+            cases = [('mid',spec['speed'],0.,spec['seed'],spec['x'])]
+            trace[comparison] = stats[comparison] = config
+        elif manifest:
             config = json.loads(manifest.read_text())
             cases = []
             for key,lo,hi in [('low',.45,.55),('fast',.75,.80)]:
@@ -250,16 +313,21 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             if pace:
                 events[slot].update(stair_mps=row['stair_mps'], traverse_s=row['traverse_s'],
                                     impulses=row.pop('impulses'))
-            if manifest:
+            if paired:
                 events[slot]['upward_ns'] = sum(r[a+'_upward_impulse_ns'] for r in detail
                                                 for a in ('front','rear'))
-            if ablation or manifest:
+            if ablation or paired:
                 events[slot].update(complete=row['complete'],
                                     traverse_mps=row['traverse_mps'] if row['complete'] else None,
                                     rmse=row['traverse_rmse_mps'] if row['complete'] else None)
-            if smooth:
+            if smooth or advance:
                 smooth_audit.annotate(row,detail)
                 events[slot].update(smooth_metrics(row))
+                if advance:
+                    progress = rear_progress(world.model, frames, rear[slot])
+                    row.update(progress)
+                    events[slot].update(progress)
+                    events[slot].update(advance_metrics(detail))
             if clearance:
                 events[slot]['max_pitch_deg'] = row['max_pitch_deg']
                 events[slot]['min_command_air_ms'] = min(
@@ -275,7 +343,7 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
                 if pace:
                     for field in ('impulse_ns','free','margin_mm'):
                         events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
-                if ablation or manifest:
+                if ablation or paired:
                     events[slot][f'front{step}_edge_ms'] = riser['front_edge_ms']
                 if clearance or pace:
                     for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
@@ -315,11 +383,13 @@ if __name__=='__main__':
                             help='Replay the low and fast split-policy cases against published pace')
     comparison.add_argument('--smooth',type=Path,
                             help='Compare pitch, velocity variation and rear support against split')
+    comparison.add_argument('--advance',action='store_true',
+                            help='Reproduce historical stall #3353 against the frozen smooth policy')
     comparison.add_argument('--ablation',type=Path,
                             help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast or a.height or a.clearance or a.pace or a.split or a.smooth) and (
+    if (a.randomized or a.fast or a.height or a.clearance or a.pace or a.split or a.smooth or a.advance) and (
             a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     if a.ablation and (a.mode!='demo' or a.weights is not None):
@@ -329,4 +399,5 @@ if __name__=='__main__':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
-             clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split,smooth=a.smooth)
+             clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split,smooth=a.smooth,
+             advance=a.advance)
