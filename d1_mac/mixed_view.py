@@ -97,8 +97,12 @@ def build(trace, destination):
         scenes[name] = dict(profile=profile.tolist(), clips=clips)
         # Only the contact audit can associate an onset with an actual riser.
         # The second command need not correspond to the second stair.
+        onset_times = {}
         if source.get("timing") and scene.get("rear2_ms"):
-            times = scene["rear2_ms"]
+            onset_times["rear2"] = scene["rear2_ms"]
+        if d435 and source.get("height"):
+            onset_times["rear3"] = {mode:c["event"]["rear3_flex_ms"] for mode,c in clips.items()}
+        for axle, times in onset_times.items():
             ticks = {}
             for mode in clips:
                 ms = times.get(mode)
@@ -109,13 +113,13 @@ def build(trace, destination):
                 states = clips[mode]["status"]
                 if (not 0 <= tick < len(states) or abs(tick*dt*1000-ms) > 1.e-5
                         or states[tick][1] >= -.05 or (tick and states[tick-1][1] < -.05)):
-                    raise ValueError(f"Expected a rear retraction onset at {name}/{mode}/{ms} ms")
+                    raise ValueError(f"Expected {axle} retraction onset at {name}/{mode}/{ms} ms")
                 ticks[mode] = tick
-            scenes[name]["rear2"] = ticks
+            scenes[name][axle] = ticks
     payload = dict(meshes=meshes, parts=parts, dt=dt, scenes=scenes, camera=camera,
                    maxScan=max_scan, timing=bool(source.get("timing")))
     if d435:
-        for flag in ("randomized", "fast"):
+        for flag in ("randomized", "fast", "height"):
             if source.get(flag):
                 payload[flag] = True
     js, license_text = renderer_files()

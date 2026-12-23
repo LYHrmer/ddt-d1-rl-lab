@@ -1,0 +1,623 @@
+{
+  "scope": "fresh",
+  "before_sha256": "0baae2aa09bc622bd96d61457ff88233f712e39940ced3104c09c817f31c904a",
+  "after_sha256": "c23febe07eb4b1f2be92c9db94d6555aea889ec7ef1dfa86b6824e18bf86ee26",
+  "archived_before": 0,
+  "mujoco": "3.12.0",
+  "numpy": "2.2.6",
+  "holdout_seed": 83591,
+  "strata": {
+    "fast": {
+      "count": 360,
+      "speed_m_s": [
+        0.75,
+        0.8
+      ]
+    },
+    "standard": {
+      "count": 240,
+      "speed_m_s": [
+        0.45,
+        0.75
+      ]
+    }
+  },
+  "fresh_mix_fast_fraction": 0.6,
+  "fast": {
+    "trials": 360,
+    "before": {
+      "park_pass": 360,
+      "active_pass": 360,
+      "second_active": 360,
+      "second_rear_active": 360,
+      "third_active": 360,
+      "third_rear_active": 360,
+      "steps_active": 1440,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 40.0,
+        "p05": 46.0,
+        "p25": 52.0,
+        "median": 54.0,
+        "p75": 60.0,
+        "p95": 66.0,
+        "max": 76.0,
+        "mean": 55.077777777777776
+      },
+      "rear2_pre_mm": {
+        "min": 28.380456170635853,
+        "p05": 31.3415109852466,
+        "p25": 33.6832716091907,
+        "median": 35.87409257892254,
+        "p75": 38.41814190640395,
+        "p95": 40.927887708048,
+        "max": 47.49003203878934,
+        "mean": 36.08965168643827
+      },
+      "rear3_command_air_ms": {
+        "min": 50.0,
+        "p05": 54.0,
+        "p25": 58.0,
+        "median": 64.0,
+        "p75": 66.0,
+        "p95": 72.0,
+        "max": 74.0,
+        "mean": 62.73888888888889
+      },
+      "rear3_pre_mm": {
+        "min": 22.0001215844865,
+        "p05": 28.414327921002858,
+        "p25": 32.02634823216064,
+        "median": 35.42933816309154,
+        "p75": 38.657438981707536,
+        "p95": 48.11930906125662,
+        "max": 52.169258075580345,
+        "mean": 36.25464461040409
+      }
+    },
+    "after": {
+      "park_pass": 360,
+      "active_pass": 360,
+      "second_active": 360,
+      "second_rear_active": 360,
+      "third_active": 360,
+      "third_rear_active": 360,
+      "steps_active": 1440,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 50.0,
+        "p05": 52.0,
+        "p25": 58.0,
+        "median": 61.0,
+        "p75": 64.0,
+        "p95": 68.0,
+        "max": 70.0,
+        "mean": 60.833333333333336
+      },
+      "rear2_pre_mm": {
+        "min": 35.52882758035279,
+        "p05": 37.146788194682884,
+        "p25": 40.09379847538126,
+        "median": 42.03595686777686,
+        "p75": 44.230692068397985,
+        "p95": 47.63741163767859,
+        "max": 51.28858717216968,
+        "mean": 42.167101255767356
+      },
+      "rear3_command_air_ms": {
+        "min": 58.0,
+        "p05": 62.0,
+        "p25": 66.0,
+        "median": 70.0,
+        "p75": 74.0,
+        "p95": 82.0,
+        "max": 88.0,
+        "mean": 70.22222222222223
+      },
+      "rear3_pre_mm": {
+        "min": 33.58137115519777,
+        "p05": 37.485523980045386,
+        "p25": 41.95483150708102,
+        "median": 47.39995609507859,
+        "p75": 51.50741751347731,
+        "p95": 64.57466997671841,
+        "max": 72.11263769291753,
+        "mean": 47.97427356515792
+      }
+    },
+    "park_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "active_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "delta": {
+      "rear2_command_air_ms": {
+        "min": -16.0,
+        "p05": -8.0,
+        "p25": 0.0,
+        "median": 8.0,
+        "p75": 12.0,
+        "p95": 16.0,
+        "max": 22.0,
+        "mean": 5.7555555555555555,
+        "raised": 264,
+        "unchanged": 11,
+        "lower": 85
+      },
+      "rear2_pre_mm": {
+        "min": -5.843202601438392,
+        "p05": -0.24462502546412182,
+        "p25": 2.675474881999115,
+        "median": 6.8390624929985115,
+        "p75": 8.799337392190134,
+        "p95": 12.110635700553708,
+        "max": 15.062045630079815,
+        "mean": 6.077449569329077,
+        "raised": 334,
+        "unchanged": 0,
+        "lower": 26
+      },
+      "rear3_command_air_ms": {
+        "min": -12.0,
+        "p05": -4.0,
+        "p25": 2.0,
+        "median": 6.0,
+        "p75": 12.0,
+        "p95": 20.0,
+        "max": 34.0,
+        "mean": 7.483333333333333,
+        "raised": 297,
+        "unchanged": 25,
+        "lower": 38
+      },
+      "rear3_pre_mm": {
+        "min": -4.572935244723105,
+        "p05": 0.33829924570086367,
+        "p25": 6.245230657079219,
+        "median": 11.558843852665746,
+        "p75": 15.555979238111993,
+        "p95": 25.685097696463334,
+        "max": 42.25355662748051,
+        "mean": 11.719628954753823,
+        "raised": 347,
+        "unchanged": 0,
+        "lower": 13
+      }
+    },
+    "both_higher": 326,
+    "both_higher_rate": 0.9055555555555556,
+    "both_longer": 222,
+    "both_longer_rate": 0.6166666666666667
+  },
+  "standard": {
+    "trials": 240,
+    "before": {
+      "park_pass": 240,
+      "active_pass": 240,
+      "second_active": 240,
+      "second_rear_active": 240,
+      "third_active": 240,
+      "third_rear_active": 240,
+      "steps_active": 960,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 44.0,
+        "p05": 52.0,
+        "p25": 64.0,
+        "median": 72.0,
+        "p75": 82.0,
+        "p95": 100.19999999999993,
+        "max": 112.0,
+        "mean": 73.08333333333333
+      },
+      "rear2_pre_mm": {
+        "min": 29.105831636427645,
+        "p05": 32.90959373675791,
+        "p25": 38.60273840310919,
+        "median": 42.69302225402474,
+        "p75": 46.697448096713224,
+        "p95": 56.66112861776586,
+        "max": 62.70910944680753,
+        "mean": 43.233215695169484
+      },
+      "rear3_command_air_ms": {
+        "min": 52.0,
+        "p05": 58.0,
+        "p25": 64.0,
+        "median": 70.0,
+        "p75": 78.0,
+        "p95": 92.19999999999993,
+        "max": 106.0,
+        "mean": 72.08333333333333
+      },
+      "rear3_pre_mm": {
+        "min": 25.471742341250796,
+        "p05": 29.864454430169815,
+        "p25": 35.18207933209612,
+        "median": 38.344908275313394,
+        "p75": 43.008006997989035,
+        "p95": 50.45403174632864,
+        "max": 61.45024553680775,
+        "mean": 39.29758264762432
+      }
+    },
+    "after": {
+      "park_pass": 240,
+      "active_pass": 240,
+      "second_active": 240,
+      "second_rear_active": 240,
+      "third_active": 240,
+      "third_rear_active": 240,
+      "steps_active": 960,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 48.0,
+        "p05": 56.0,
+        "p25": 62.0,
+        "median": 70.0,
+        "p75": 80.0,
+        "p95": 102.09999999999997,
+        "max": 124.0,
+        "mean": 73.60833333333333
+      },
+      "rear2_pre_mm": {
+        "min": 32.985178547641006,
+        "p05": 34.85478668699899,
+        "p25": 39.70383875577857,
+        "median": 43.5715129749103,
+        "p75": 48.03766654158056,
+        "p95": 58.89198364039726,
+        "max": 66.83735648836272,
+        "mean": 44.60469749412576
+      },
+      "rear3_command_air_ms": {
+        "min": 58.0,
+        "p05": 62.0,
+        "p25": 68.0,
+        "median": 74.0,
+        "p75": 80.0,
+        "p95": 96.0,
+        "max": 104.0,
+        "mean": 74.93333333333334
+      },
+      "rear3_pre_mm": {
+        "min": 30.519372968769304,
+        "p05": 33.61131425700584,
+        "p25": 37.04485751392526,
+        "median": 40.11667094795861,
+        "p75": 44.00448804631609,
+        "p95": 52.529972921365015,
+        "max": 60.33454828385515,
+        "mean": 40.85501404622822
+      }
+    },
+    "park_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "active_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "delta": {
+      "rear2_command_air_ms": {
+        "min": -38.0,
+        "p05": -18.0,
+        "p25": -6.5,
+        "median": 0.0,
+        "p75": 8.0,
+        "p95": 22.0,
+        "max": 46.0,
+        "mean": 0.525,
+        "raised": 113,
+        "unchanged": 19,
+        "lower": 108
+      },
+      "rear2_pre_mm": {
+        "min": -19.234611588102915,
+        "p05": -7.8327409075460865,
+        "p25": -2.095364784571583,
+        "median": 1.182082286546425,
+        "p75": 4.999619319334464,
+        "p95": 12.089136335409199,
+        "max": 21.924118953310064,
+        "mean": 1.3714817989562818,
+        "raised": 141,
+        "unchanged": 0,
+        "lower": 99
+      },
+      "rear3_command_air_ms": {
+        "min": -32.0,
+        "p05": -12.099999999999998,
+        "p25": -4.0,
+        "median": 4.0,
+        "p75": 10.0,
+        "p95": 18.0,
+        "max": 28.0,
+        "mean": 2.85,
+        "raised": 148,
+        "unchanged": 11,
+        "lower": 81
+      },
+      "rear3_pre_mm": {
+        "min": -19.581225346875698,
+        "p05": -7.53121287488697,
+        "p25": -1.7954410236094294,
+        "median": 1.4367077369384091,
+        "p75": 5.06625344557486,
+        "p95": 9.862343189505975,
+        "max": 24.74339746965093,
+        "mean": 1.557431398603899,
+        "raised": 147,
+        "unchanged": 0,
+        "lower": 93
+      }
+    },
+    "both_higher": 90,
+    "both_higher_rate": 0.375,
+    "both_longer": 62,
+    "both_longer_rate": 0.25833333333333336
+  },
+  "fresh_mix": {
+    "trials": 600,
+    "before": {
+      "park_pass": 600,
+      "active_pass": 600,
+      "second_active": 600,
+      "second_rear_active": 600,
+      "third_active": 600,
+      "third_rear_active": 600,
+      "steps_active": 2400,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 40.0,
+        "p05": 46.0,
+        "p25": 54.0,
+        "median": 58.0,
+        "p75": 68.0,
+        "p95": 90.0,
+        "max": 112.0,
+        "mean": 62.28
+      },
+      "rear2_pre_mm": {
+        "min": 28.380456170635853,
+        "p05": 31.710674532754823,
+        "p25": 34.80876195975334,
+        "median": 37.84458385249157,
+        "p75": 41.526066951349044,
+        "p95": 50.92474954216912,
+        "max": 62.70910944680753,
+        "mean": 38.94707728993076
+      },
+      "rear3_command_air_ms": {
+        "min": 50.0,
+        "p05": 54.0,
+        "p25": 60.0,
+        "median": 66.0,
+        "p75": 70.0,
+        "p95": 86.0,
+        "max": 106.0,
+        "mean": 66.47666666666667
+      },
+      "rear3_pre_mm": {
+        "min": 22.0001215844865,
+        "p05": 28.87263960701622,
+        "p25": 33.02085953558271,
+        "median": 36.720489162975895,
+        "p75": 40.7761094734095,
+        "p95": 49.17640635553627,
+        "max": 61.45024553680775,
+        "mean": 37.47181982529219
+      }
+    },
+    "after": {
+      "park_pass": 600,
+      "active_pass": 600,
+      "second_active": 600,
+      "second_rear_active": 600,
+      "third_active": 600,
+      "third_rear_active": 600,
+      "steps_active": 2400,
+      "rates": {
+        "park_pass": 1.0,
+        "active_pass": 1.0,
+        "second_active": 1.0,
+        "second_rear_active": 1.0,
+        "third_active": 1.0,
+        "third_rear_active": 1.0
+      },
+      "rear2_command_air_ms": {
+        "min": 48.0,
+        "p05": 54.0,
+        "p25": 58.0,
+        "median": 64.0,
+        "p75": 68.0,
+        "p95": 94.0,
+        "max": 124.0,
+        "mean": 65.94333333333333
+      },
+      "rear2_pre_mm": {
+        "min": 32.985178547641006,
+        "p05": 36.29778195989637,
+        "p25": 39.91044735907892,
+        "median": 42.342684260350126,
+        "p75": 45.40297844089426,
+        "p95": 53.725313087367866,
+        "max": 66.83735648836272,
+        "mean": 43.14213975111071
+      },
+      "rear3_command_air_ms": {
+        "min": 58.0,
+        "p05": 62.0,
+        "p25": 66.0,
+        "median": 70.0,
+        "p75": 76.0,
+        "p95": 86.0,
+        "max": 104.0,
+        "mean": 72.10666666666667
+      },
+      "rear3_pre_mm": {
+        "min": 30.519372968769304,
+        "p05": 35.02123281885996,
+        "p25": 39.15092256019876,
+        "median": 44.07355999236499,
+        "p75": 49.831266453850866,
+        "p95": 60.33470607809024,
+        "max": 72.11263769291753,
+        "mean": 45.12656975758604
+      }
+    },
+    "park_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "active_pass": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "second_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "third_rear_active": {
+      "gained": 0,
+      "lost": 0
+    },
+    "delta": {
+      "rear2_command_air_ms": {
+        "min": -38.0,
+        "p05": -14.0,
+        "p25": -4.0,
+        "median": 4.0,
+        "p75": 12.0,
+        "p95": 16.0,
+        "max": 46.0,
+        "mean": 3.6633333333333336,
+        "raised": 377,
+        "unchanged": 30,
+        "lower": 193
+      },
+      "rear2_pre_mm": {
+        "min": -19.234611588102915,
+        "p05": -5.458478846631424,
+        "p25": 0.5479694526628442,
+        "median": 4.798798895744973,
+        "p75": 8.257630183748475,
+        "p95": 12.110635700553702,
+        "max": 21.924118953310064,
+        "mean": 4.195062461179959,
+        "raised": 475,
+        "unchanged": 0,
+        "lower": 125
+      },
+      "rear3_command_air_ms": {
+        "min": -32.0,
+        "p05": -8.0,
+        "p25": 0.0,
+        "median": 6.0,
+        "p75": 12.0,
+        "p95": 18.09999999999991,
+        "max": 34.0,
+        "mean": 5.63,
+        "raised": 445,
+        "unchanged": 36,
+        "lower": 119
+      },
+      "rear3_pre_mm": {
+        "min": -19.581225346875698,
+        "p05": -4.7262859639977215,
+        "p25": 1.6042321810511924,
+        "median": 6.7915120645397185,
+        "p75": 12.933717702071005,
+        "p95": 22.484249434338057,
+        "max": 42.25355662748051,
+        "mean": 7.654749932293853,
+        "raised": 494,
+        "unchanged": 0,
+        "lower": 106
+      }
+    },
+    "both_higher": 416,
+    "both_higher_rate": 0.6933333333333334,
+    "both_longer": 284,
+    "both_longer_rate": 0.47333333333333333
+  }
+}

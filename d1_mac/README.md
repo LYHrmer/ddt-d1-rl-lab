@@ -1,6 +1,8 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> [D435 高速第二级抬腿训练](FAST.md) · 双击 `run_d435.command` 对比高速第 764 号工况，或直接看[第二级触阶慢放](results/fast/second.gif)。
+> [D435 高速第二、三级后轮抬升高度](HEIGHT.md) · 双击 `run_d435.command`，在同一工况对比两版轮腿动作，或直接看[两级慢放](results/height/lift.gif)。
+
+> [D435 高速第二级抬腿训练](FAST.md) · 运行 `./run_d435.command fast` 对比高速第 764 号工况，或直接看[第二级触阶慢放](results/fast/second.gif)。
 
 > [D435 随机起距与速度训练](RANDOMIZED.md) · 运行 `./run_d435.command random` 查看[第三级回放](results/randomized/third.gif)。
 

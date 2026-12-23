@@ -99,27 +99,29 @@ def images(world,frames):
     return np.stack(captures)
 
 
-def demo_cases(fast=False):
-    """Replay the exact #764 approach and both 0.60 m/s regressions in fast mode."""
-    if fast:
+def demo_cases(fast=False, height=False):
+    """Preserve the original approach parameters across policy comparisons."""
+    if height:
+        # #1710 represents the previous high-speed group's median heights.
+        yield 'typical', .7847431527035513, 0., 43, -.08015836202720727
+    if fast or height:
         yield 'fast', .7678785027630806, 0., 42, -.1974735888170014
     yield 'stairs', .60, -.17, 43, .083
-    if not fast:
+    if not (fast or height):
         yield 'slow', .45, -.17, 43, .083
     yield 'third', .60, .19, 43, .083
 
 
-def demo(out,weights,*,randomized=False,fast=False):
+def demo(out,weights,*,randomized=False,fast=False,height=False):
     baseline = NEW if randomized else OLD
-    if fast:
-        baseline = Path(__file__).parent/'results/randomized/timing.npz'
+    if fast or height:
+        baseline = Path(__file__).parent/'results'/('fast' if height else 'randomized')/'timing.npz'
     stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
-    if fast:
-        trace['fast'] = stats['fast'] = True
-    elif randomized:
-        trace['randomized'] = stats['randomized'] = True
-    for name,speed,offset,seed,x in demo_cases(fast):
+    for mode, enabled in [('height',height), ('fast',fast), ('randomized',randomized)]:
+        if enabled:
+            trace[mode] = stats[mode] = True
+    for name,speed,offset,seed,x in demo_cases(fast,height):
         world = course('stairs',offset=offset,d435=True)
         clips, rear, results, events = {},{},{},{}
         for slot,label,w in [('auto','after',weights),('wheels','before',baseline)]:
@@ -131,12 +133,15 @@ def demo(out,weights,*,randomized=False,fast=False):
             rear[slot] = detail[1]['rear_flex_ms']
             events[slot] = dict(park=row['park_pass'],passed=row['steps_passed'],
                                 active=row['steps_active'],rear3_ms=detail[2]['rear_first_ms'])
-            if fast or randomized:
-                # Score from the 500 Hz contact audit, not the 50 Hz render samples.
-                step = 2 if fast else 3
+            # Score from the 500 Hz contact audit, not the 50 Hz render samples.
+            for step in (2, 3):
+                if not (height or (fast and step==2) or (randomized and step==3)):
+                    continue
                 riser = detail[step-1]
                 events[slot][f'step{step}_active'] = riser['active']
                 events[slot][f'rear{step}_ms'] = riser['rear_first_ms']
+                if height:
+                    events[slot][f'rear{step}_flex_ms'] = riser['rear_flex_ms']
                 for field in ('active','pre_mm','command_air_ms'):
                     events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
             results[label] = dict(seed=seed,offset=offset,result=row,risers=detail,
@@ -158,12 +163,14 @@ if __name__=='__main__':
                             help='Compare demo weights against the previous D435 timing policy')
     comparison.add_argument('--fast',action='store_true',
                             help='Compare against the randomized policy on #764 and two regressions')
+    comparison.add_argument('--height',action='store_true',
+                            help='Compare rear lift on steps 2 and 3 against the fast policy')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast) and (a.mode!='demo' or a.weights is None):
+    if (a.randomized or a.fast or a.height) and (a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     a.out.mkdir(exist_ok=True,parents=True)
     if a.mode=='audit':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
-        demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast)
+        demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height)

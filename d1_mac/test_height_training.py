@@ -87,6 +87,33 @@ class HeightTrainingTests(unittest.TestCase):
         self.assertEqual(len(fresh), 600)
         self.assertTrue(seen.isdisjoint(fresh))
 
+    def test_published_replay_and_paired_results(self):
+        baseline, final = digest(BASELINE), digest(RESULTS/'timing.npz')
+        demo = json.loads((RESULTS/'demo.json').read_text())
+        summaries = [json.loads((folder/'summary.json').read_text())
+                     for folder in (RESULTS/'history', RESULTS)]
+        for info in [demo, *summaries]:
+            self.assertEqual(info['before_sha256'], baseline)
+            self.assertEqual(info['after_sha256'], final)
+        for i, name in [(1710, 'typical'), (764, 'fast')]:
+            probe = json.loads((RESULTS/f'history/case{i}.json').read_text())
+            self.assertEqual(probe['pair']['archived_before'], 0)
+            for mode, data in demo['scenes'][name].items():
+                steps = [r for r in probe['risers'] if r['mode'] == mode]
+                self.assertEqual(len(steps), 4)
+                for row, expected in zip(steps, data['risers']):
+                    self.assertEqual({k: row[k] for k in expected}, expected)
+        ablation = json.loads((RESULTS/'ablation.json').read_text())
+        self.assertEqual(ablation['holdout_seed'], summaries[1]['holdout_seed'])
+        self.assertEqual(ablation['weighted_sha256'], digest(RESULTS/'ppo.npz'))
+        chosen = ablation['training']['selected']
+        self.assertEqual(ablation['control_sha256'], digest(RESULTS/'control'/(chosen+'.npz')))
+        with (RESULTS/'pairs.csv').open() as f, (RESULTS/'ablation.csv').open() as g:
+            keys = ('case','speed','start','offset','seed')
+            expected = [tuple(r[k] for k in keys) for r in csv.DictReader(f) if r['split'] == 'fast']
+            self.assertEqual(len(expected), 360)
+            self.assertEqual([tuple(r[k] for k in keys) for r in csv.DictReader(g)], expected)
+
     def test_height_cannot_outweigh_a_missed_flight(self):
         base = dict(parked=10, active=10, median2=35., median3=35., p05_2=32., p05_3=31.)
         high = dict(base, active=9, median2=48., median3=49.)

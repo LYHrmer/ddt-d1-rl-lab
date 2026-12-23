@@ -182,6 +182,13 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 .third-summary{grid-column:1/-1;flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;border-top:1px solid #c9dade;padding-top:6px;font-size:12px}
 .third-summary button{font-size:inherit;padding:2px 6px;background:white;border:1px solid #c9dade;color:#00645f}
 .third-summary button:hover{background:#e2f3f0}
+#heightSwitch:not([hidden]){display:flex;align-items:center;gap:12px;padding:10px 20px 0;flex-wrap:wrap}
+#heightSwitch .tabs{background:#edf4f6}
+#heightSwitch button{padding:5px 12px;font-size:13px}
+#heightSwitch b{font-size:13px;margin-right:auto}
+.height-mode .angles button{padding:5px 6px}
+@media(max-width:930px){#heightSwitch:not([hidden]){padding:9px 10px 0;gap:6px}#heightSwitch small{display:none}}
+@media(max-width:620px){#heightSwitch button{padding:4px;font-size:11px}#heightSwitch b{font-size:11px}#heightSwitch .tabs{flex:0 1 auto;width:auto}.height-mode .angles button{padding:5px 4px}}
 @media(min-width:931px) and (max-width:1024px){.third-summary{font-size:11px}}
 @media(max-width:620px){.randomized .angles{top:74px}}
 @media(max-width:510px){.third-summary{display:grid;grid-template-columns:auto auto;font-size:11px}.third-summary button{grid-row:1;grid-column:2;justify-self:end}}
@@ -191,7 +198,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
- <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="fast" hidden>高速 #764</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
+ <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="typical" hidden>典型 #1710</button><button id="fast" hidden>高速 #764</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
  <div class="tabs" aria-label="控制"><button id="auto">自主抬腿</button><button id="wheels" title="仅使用基础跟速网络，关闭全部 P1 腿部和轮速修正">仅跟速</button></div>
 </header>
 <article><div id="rig">
@@ -199,7 +206,7 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <canvas id="view" aria-label="D1 三维回放，拖动旋转，滚动缩放"></canvas>
  <canvas id="overlay" aria-hidden="true"></canvas>
  <div id="stamp"><small id="course"></small><b id="mode"></b></div>
- <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button>
+ <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="rearView" hidden>后轮</button>
   <button id="mount" hidden title="查看相机和顶盖四处固定螺钉">相机</button><button id="backplate" hidden title="查看相机背面的两颗 M3 螺钉">背板</button>
   <button id="trail" aria-pressed="true">轮迹</button></div>
  <div class="readings">
@@ -231,6 +238,11 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <div class="bar" id="cameraOpts"><small>RGB-D 深度 · 10 Hz</small><button id="rays" aria-pressed="true">视锥与采样</button></div>
 </aside>
 </div>
+<div id="heightSwitch" hidden>
+ <div class="tabs" aria-label="后轮触阶定位"><button id="riser2">第二级后轮</button><button id="riser3">第三级后轮</button></div>
+ <b id="peakChange" aria-live="polite"></b>
+ <small>选台阶定位到触阶时刻，切换策略保持时间不变</small>
+</div>
 <section id="timing" aria-label="同一时刻的前进距离与首次收腿指令" hidden></section>
 <div class="controls">
  <button id="play">Ⅱ 暂停</button>
@@ -256,9 +268,12 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized,fast}=meta;
-const focusStep=fast?2:3,stepName=fast?'二级':'三级',rearKey='rear'+focusStep;
-const touchId=fast?'touch2-':'rear3-';
+const {dt,camera:C,timing,randomized,fast,height}=meta;
+const detailed=height||fast||randomized,focusPose=height?'rearView':'close';
+let focusStep=height||fast?2:3;
+const stepName=()=>focusStep===2?'二级':'三级';
+const rearKey=()=>'rear'+focusStep,flexKey=()=>height?rearKey():'rear2';
+const touchId=height?'contact-':fast?'touch2-':'rear3-';
 const d435=C.name==='D435',keys=['auto','wheels'],courses=Object.keys(meta.scenes);
 async function main(){
  const THREE=await import("data:text/javascript;base64,__THREE_MODULE__");
@@ -376,9 +391,13 @@ async function main(){
  }
  if(d435){
    document.body.classList.add('d435');
-   for(const id of [fast?'fast':'slow','third','imagePanel','mount','backplate'])$(id).hidden=false;
+   for(const id of [...courses,'imagePanel','mount','backplate'])$(id).hidden=false;
    $('stairs').textContent='原工况';
-   if(fast)$('third').textContent='远距复测';
+   if(fast||height)$('third').textContent='远距复测';
+   if(height){
+     document.body.classList.add('height-mode');
+     $('heightSwitch').hidden=$('rearView').hidden=false;
+   }
    $('cameraNote').textContent='深度图取最近一次曝光。立面增强按中央列深度变化标出疑似台沿，点击可关闭。颜色在 0.35–3 m 之间映射，悬停读取原始毫米值。10 Hz 采样，台沿跟踪延迟 40 ms。';
  }
  if(timing){
@@ -395,10 +414,15 @@ async function main(){
      $('wheels').textContent=(fast||randomized)?'上版':'微调前';
      $('auto').title=fast?'高速工况优化后的策略':randomized?'起始距离与行驶速度随机化训练后的 PPO':'D435 负载与深度下微调的 PPO';
      $('wheels').title=fast?'上版起距与速度随机训练策略':randomized?'上版 D435 微调策略':'同一 D435 仿真环境中的原 PPO';
-     if(fast||randomized){
+     if(height){
+       $('auto').textContent='高度优化后';$('wheels').textContent='上版策略';
+       $('auto').title='针对高速后轮离地高度优化的策略';$('wheels').title='上版高速策略';
+     }
+     if(detailed){
        document.body.classList.add('randomized');
-       $('timing').setAttribute('aria-label','两版策略的全程结果和第'+stepName+'抬腿对比');
-       $('cameraNote').insertAdjacentText('beforeend',' 第'+stepName+'数据来自 500 Hz 接触记录。后轮峰值取左右轮触阶前各自最大离地高度的较小值。有效离地要求发出收腿指令且连续离地超过 10 mm，四轮均达到 20 ms 才算该级主动达标。');
+       const label=height?'第二、三级':'第'+stepName();
+       $('timing').setAttribute('aria-label','两版策略的全程结果和'+label+'抬腿对比');
+       $('cameraNote').insertAdjacentText('beforeend',' '+label+'数据来自 500 Hz 接触记录。后轮峰值取左右轮触阶前各自最大离地高度的较小值。有效离地要求发出收腿指令且连续离地超过 10 mm，四轮均达到 20 ms 才算该级主动达标。');
        if(fast)$('cameraNote').insertAdjacentText('beforeend',' 暂停后切换策略，可对比同一时刻的姿态。二级后腿时间显示“—”表示未确认触阶前有效收腿。');
      }
    }
@@ -406,7 +430,7 @@ async function main(){
    document.querySelector('.key small').insertAdjacentHTML('afterend','<small>三角 · 收腿指令</small>');
    $('cameraNote').insertAdjacentText('beforeend',' 三角标记每次收腿指令超过 0.05 rad 的时刻。点击时间可定位，橙色刻度标记台沿。');
    if(meta.scenes.stairs.rear2){
-     $('cameraNote').insertAdjacentText('beforeend',' 楼梯模式下，圆圈标出触阶记录对应的第二级后腿收腿指令。');
+     $('cameraNote').insertAdjacentText('beforeend',' 圆圈标出触阶记录对应的'+(height?'所选台阶':'第二级')+'后腿收腿指令。');
    }
    for(const key of keys){
      const row=document.createElement('div');
@@ -425,25 +449,25 @@ async function main(){
      const jump=document.createElement('button');
      jump.id='rear2-'+key;
      jump.className='onset r';
-     jump.title='由触阶记录确认的第二级后腿收腿指令';
-     jump.innerHTML='<small>二级后腿</small><span></span>';
-     jump.onclick=()=>show(meta.scenes[course].rear2[key]*dt,key);
+     jump.title='由触阶记录确认的后腿收腿指令';
+     jump.innerHTML='<small></small><span></span>';
+     jump.onclick=()=>show(meta.scenes[course][flexKey()][key]*dt,key);
      row.appendChild(jump);
      if(d435){
        const contact=document.createElement('button');
-       const touchTime=()=>meta.scenes[course].clips[key].event[rearKey+'_ms']/1000;
+       const touchTime=()=>meta.scenes[course].clips[key].event[rearKey()+'_ms']/1000;
        contact.className='onset r';contact.id=touchId+key;
-       contact.innerHTML='<small>'+stepName+'后轮触阶</small><span></span>';
-       contact.onclick=()=>show(touchTime(),key,'close');
+       contact.innerHTML='<small></small><span></span>';
+       contact.onclick=()=>show(touchTime(),key,focusPose);
        row.appendChild(contact);
-       if(fast||randomized){
+       if(detailed){
          const result=document.createElement('div');
          result.id='result-'+key;result.className='third-summary';
-         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>有效离地 <b></b> ms</span><button>'+stepName+'慢放</button>';
+         result.innerHTML='<b></b><span>后轮触阶前峰值 <b></b> mm</span><span>有效离地 <b></b> ms</span><button></button>';
          result.querySelector('button').onclick=()=>{
            const touch=touchTime();
            $('rate').value='.125';
-           show(touch-.32,key,'close');clipEnd=touch+.24;toggle();
+           show(touch-.32,key,focusPose);clipEnd=touch+.24;toggle();
          };
          row.appendChild(result);
        }
@@ -462,6 +486,7 @@ async function main(){
  }
  const VQ=THREE.Quaternion,A=new VQ(),B=new VQ(),point=V();
  const presets={side:[-Math.PI/2,.11,.99,.23],close:[-Math.PI/2,.035,.675,.175],iso:[-1.90,.275,1.155,.26]};
+ if(height)presets.rearView=[-Math.PI/2,.025,.48,.135];
  if(d435){
    presets.mount=[.82,.48,.195,0];
    presets.backplate=[-2.75,.56,.1,0];
@@ -469,7 +494,7 @@ async function main(){
  }
  // Keep the inspection target attached to the robot during playback and orbiting.
  const targets={mount:V(.33,-.023,.096),backplate:V(.384,-.0175,.111)};
- let [az,alt,scale,focusZ]=presets.iso,zoom=1,inspect=null;
+ let [az,alt,scale,focusZ]=presets.iso,zoom=1,inspect=null,followRear=false;
  const fmt=v=>Math.abs(v)<.005?'0.00':v.toFixed(2);
  let H,ylo,yhi;
  const n=meta.maxScan;
@@ -653,9 +678,9 @@ async function main(){
        }
      });
    }
-   const second=meta.scenes[course].rear2?.[active];
-   if(timing&&second!=null){
-     const fx=x(second*dt);
+   const onset=meta.scenes[course][flexKey()]?.[active];
+   if(timing&&onset!=null){
+     const fx=x(onset*dt);
      c.beginPath();c.arc(fx,12,5.7,0,2*Math.PI);c.strokeStyle=colors[1];c.lineWidth=1.5;c.stroke();
    }
    line(c,x(time),4,x(time),h-19,'#203947');
@@ -724,13 +749,14 @@ async function main(){
    AO.visible=roads[course].userData.edges.every(a=>Math.abs(a[0]-x)>.3);
    key.target.position.set(x,y,.15+terrain);key.position.set(x+2,y-2.6,4.4+terrain);
    const aspect=view.clientWidth/view.clientHeight;
-   const extent=Math.max(scale,(inspect ? scale*1.48:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
+   const extent=Math.max(scale,(inspect ? scale*1.48:followRear ? .6:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
    Object.assign(cam,{top:extent/2,bottom:-extent/2,left:-extent*aspect/2,right:extent*aspect/2});
    cam.updateProjectionMatrix();
    let focus=x+(scale>.8 ? .22 : .015),focusY=y;
+   if(followRear)focus=row[7]+.06;
    // Convolve with a spatial window so tracking does not jump at a riser.
    let z=0;
-   for(let j=-30;j<=30;j++)z+=ground(x+j*.01);
+   for(let j=-30;j<=30;j++)z+=ground((followRear?row[7]:x)+j*.01);
    z=focusZ+z/61;
    if(inspect){
      const target=inspect.clone().applyQuaternion(A.fromArray(row,21).normalize());
@@ -750,7 +776,7 @@ async function main(){
    $('play').textContent=playing?'Ⅱ 暂停':time>=duration()?'↻ 重播':'▶ 播放';
  }
  function choosePose(id){
-   if(id){[az,alt,scale,focusZ]=presets[id];zoom=1;inspect=targets[id]||null}
+   if(id){[az,alt,scale,focusZ]=presets[id];zoom=1;inspect=targets[id]||null;followRear=id==='rearView'}
    for(const key in presets)$(key).setAttribute('aria-pressed',key===id);
  }
 
@@ -768,25 +794,28 @@ async function main(){
    if(timing)for(const key of keys){
      $('compare-'+key).classList.toggle('active',key===active);
      const clip=meta.scenes[course].clips[key];
-     const jump=$('rear2-'+key), second=meta.scenes[course].rear2?.[key];
-     jump.hidden=!meta.scenes[course].rear2;
-     jump.disabled=second==null;
-     jump.querySelector('span').textContent=second==null?'—':(second*dt).toFixed(2)+' s ↗';
+     const jump=$('rear2-'+key), onset=meta.scenes[course][flexKey()]?.[key];
+     jump.hidden=!meta.scenes[course][flexKey()];
+     jump.disabled=onset==null;
+     jump.querySelector('small').textContent=(height?stepName():'二级')+'后腿';
+     jump.querySelector('span').textContent=onset==null?'—':(onset*dt).toFixed(2)+' s ↗';
      if(d435){
-       const ev=clip.event,button=$(touchId+key),ms=ev[rearKey+'_ms'];
+       const ev=clip.event,button=$(touchId+key),ms=ev[rearKey()+'_ms'];
        button.disabled=ms==null;
+       button.querySelector('small').textContent=stepName()+'后轮触阶';
        button.querySelector('span').textContent=button.disabled?'—':(ms/1000).toFixed(3)+' s ↗';
        const end=ev.park?'已停稳':ev.passed===4?'未停稳':'通过 '+ev.passed+' 级';
        $('compare-'+key).querySelector('strong').innerHTML=$(key).textContent+
          '<small>'+end+' · 主动 '+ev.active+'/4</small>';
-       if(fast||randomized){
+       if(detailed){
          const result=$('result-'+key),[status,peak,air]=result.querySelectorAll('b');
          const passed=ev['step'+focusStep+'_active'];
-         status.textContent='第'+stepName+(passed?'主动达标':'未达标');
+         status.textContent='第'+stepName()+(passed?'主动达标':'未达标');
          status.className=passed?'f':'r';
-         peak.textContent=button.disabled?'—':ev[rearKey+'_pre_mm'].toFixed(1);
-         air.textContent=ev[rearKey+'_command_air_ms'];
-         air.className=ev[rearKey+'_active']?'f':'r';
+         peak.textContent=button.disabled?'—':ev[rearKey()+'_pre_mm'].toFixed(1);
+         air.textContent=ev[rearKey()+'_command_air_ms'];
+         air.className=ev[rearKey()+'_active']?'f':'r';
+         result.querySelector('button').textContent=stepName()+'慢放';
          result.querySelector('button').disabled=button.disabled;
        }
      }
@@ -807,13 +836,25 @@ async function main(){
    ylo=Math.floor(Math.min(-3,...rows.map(r=>Math.min(r[4],r[5])*1000))/10)*10;
    yhi=Math.ceil(Math.max(H+4,...rows.map(r=>Math.max(r[4],r[5])*1000))/10)*10;
    $('course').textContent=(d435||course==='stairs')?'ATEC 尺寸 · '+edges.length+' 级上行':'起伏路 · 上下坡 · 台阶';
-   if(fast||randomized){
+   if(detailed){
      const run=activeClip().rows;
      $('course').textContent='4 级上行 · 起距 '+(edges[0][0]-run[0][0]).toFixed(3)+' m';
-     if(fast)document.querySelector('.brand small').textContent='ATEC 连续台阶　/　速度指令 '+Math.max(...run.map(r=>r[3])).toFixed(3)+' m/s';
+     if(fast||height)document.querySelector('.brand small').textContent='ATEC 连续台阶　/　速度指令 '+Math.max(...run.map(r=>r[3])).toFixed(3)+' m/s';
+   }
+   if(height){
+     for(const n of [2,3])$('riser'+n).setAttribute('aria-pressed',n===focusStep);
+     const events=keys.map(key=>meta.scenes[course].clips[key].event);
+     const diff=events[0][rearKey()+'_pre_mm']-events[1][rearKey()+'_pre_mm'];
+     $('peakChange').textContent=events.some(e=>e[rearKey()+'_ms']==null)?'缺少触阶记录':
+       '峰值变化 '+(diff>0?'+':'')+diff.toFixed(1)+' mm';
    }
    $('mode').textContent=(d435||course==='stairs')?H+' mm × '+Math.round((edges[1][0]-edges[0][0])*1000)+' mm':'单级 '+H+' mm';
  }
+ if(height)for(const n of [2,3])$('riser'+n).onclick=()=>{
+   focusStep=n;
+   const ms=activeClip().event[rearKey()+'_ms'];
+   show(ms==null?time:ms/1000,active,'rearView');
+ };
  for(const c of courses)$(c).onclick=()=>{
    stop();time=0;chooseClip(active,c);choosePose('iso');draw();toggle();
  };
@@ -877,7 +918,7 @@ async function main(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    renderer.setSize(w,h,false);draw();
  }
- chooseClip('auto',fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
+ chooseClip('auto',height?'typical':fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
  $('hint').hidden=true;
  window.d1={show,get course(){return course},get duration(){return duration()},get time(){return time},get clip(){return active}};
  toggle();
