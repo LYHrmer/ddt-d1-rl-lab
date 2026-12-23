@@ -1,0 +1,219 @@
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ebf1f3;color:#122c41;font:15px/1.5 system-ui,"PingFang SC",sans-serif}
+main{margin:auto;max-width:1480px;padding:14px 20px}
+header,nav,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between;gap:5px}h1{font-size:22px;margin:0}
+nav,article{margin-top:11px}
+article{overflow:hidden;box-shadow:0 1px 5px #10374116;border-radius:14px;background:white}
+#board{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+#board[hidden]{display:none}
+button,select{border-radius:9px;padding:6px 12px;font:inherit;color:inherit;cursor:pointer;background:#fff;border:1px solid #c0cfd7}
+button[aria-pressed=true],#play{color:white;background:#006e69;border-color:#006e69}
+button:hover{border-color:#006e69}
+footer{padding:12px 16px;background:white}
+#seek{accent-color:#00776e;flex:1;min-width:100px}output{font-variant-numeric:tabular-nums}
+aside,details{color:#435f70;font-size:14px;margin-top:9px}
+p{margin:5px 0}#loading{padding:20px}summary{cursor:pointer;color:#0a635f}
+@media(max-width:799px){main{padding:8px}button,select{padding:5px 8px;font-size:14px}footer{padding:10px}nav,footer{gap:6px}}
+</style>
+<main>
+<header>
+<h1>本末科技 D1　多地形课程训练</h1>
+<nav id="views" aria-label="相机视角"></nav>
+</header>
+<nav id="courses" aria-label="地形选择"></nav>
+<article>
+<div id="loading">正在载入原厂外观模型、双车轨迹与相机高程网格…</div>
+<canvas id="board" width="1440" height="756" hidden aria-label="两版策略在同一工况的三维回放与局部高程图"></canvas>
+<footer>
+<button id="play">播放</button><button id="start">起点</button><button id="jump">看楼梯</button>
+<input type="range" id="seek" min="0" step="0.02" aria-label="回放时间">
+<output id="clock"></output>
+<select id="rate" aria-label="播放速度"><option value=".2">0.2×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<button id="end">末帧</button>
+</footer>
+</article>
+<aside>
+<p id="detail"></p>
+<p>两车共用起点、车速指令和地形，独立仿真。拖动旋转，滚轮缩放，方向键逐帧。画面只保留各车的实测轨迹，提前终止时停留在末帧。</p>
+</aside>
+<details>
+<summary>如何读图与理解通过率</summary>
+<p>MuJoCo 仿真采用原厂网格、模拟 D435 深度相机、支架与固定螺钉。本组未额外注入深度噪声或丢帧。相机 10 Hz，控制 50 Hz，物理仿真 500 Hz。</p>
+<p>每版的局部图来自该车当前可用的传感器融合结果。前进方向向右，车身左侧向上。网格覆盖车后 0.6 m 至车前 2.6 m、左右各 0.5 m，格长 2.5 cm、宽 5 cm。颜色以离车身原点最近的可见横截面的中位高度为零，灰色代表未知。图中数值仅为显示做 2 mm 量化，颜色在 −12 至 +38 cm 饱和。</p>
+<p>楼梯达标要求每级四轮均主动抬腿、通过并停稳，且楼梯段均速误差在 ±10% 内。单条回放优先选择本轮新增达标，其次选择主动抬腿级数改善的样本。10 cm 路线优先展示失败。卡片列出所有同路线测试的达标数。</p>
+</details>
+</main>
+<!-- ENGINE -->
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const chart=[[-120,[39,68,126]],[0,[42,147,166]],[95,[77,193,141]],[220,[245,210,92]],[380,[211,86,47]]];
+ const colors=Array.from({length:256},(_,i)=>{
+   if(i===255)return [201,212,218];
+   const v=clamp(2*i-120,-120,380);
+   const b=chart.findIndex(([n],j)=>j>0&&n>=v),[lo,A]=chart[b-1],[hi,B]=chart[b];
+   return A.map((x,j)=>Math.round(x+(B[j]-x)*(v-lo)/(hi-lo)));
+ });
+ function color(q){return 'rgb('+colors[q].join(',')+')'}
+ for(const s of Object.values(meta.scenes)){
+   for(const c of Object.values(s.clips)){
+     const m=c.map,[nx,ny]=m.shape;
+     m.raw=new Uint8Array(buffer,m.offset,nx*ny*m.ticks.length);
+     m.tile=document.createElement('canvas');m.tile.width=nx;m.tile.height=ny;
+     m.ctx=m.tile.getContext('2d');m.image=m.ctx.createImageData(nx,ny);
+   }
+ }
+ function mapView(c){
+   const m=c.map,[nx,ny]=m.shape;
+   const tick=Math.floor(time/dt+1.e-8);
+   const index=m.ticks.findLastIndex(t=>t<=tick);
+   if(index!==m.index){
+     const pixels=m.image.data;
+     for(let x=0;x<nx;x++)for(let y=0;y<ny;y++){
+       const k=(x+(ny-1-y)*nx)*4,q=m.raw[(index*nx+x)*ny+y];
+       const rgb=colors[q];
+       pixels[k]=rgb[0];pixels[k+1]=rgb[1];pixels[k+2]=rgb[2];pixels[k+3]=255;
+     }
+     m.ctx.putImageData(m.image,0,0);m.index=index;
+   }
+   text('D435 局部高程图',26,506,21,ink,660);
+   rect(244,498,16,16,color(255),3);text('未知',268,506,17,muted);
+   for(const [i,n] of [-10,0,10,20,30].entries()){
+     const x=328+62*i;
+     rect(x,498,16,16,color(60+5*n),3);text(String(n),x+21,506,17,muted,540);
+   }
+   text('cm',674,506,17,muted,550,'right');
+   ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(m.tile,40,533,640,100);
+   ctx.imageSmoothingEnabled=true;
+   for(const [x,label] of [[40,'−0.6'],[160,'车身 0'],[360,'+1 m'],[560,'+2 m'],[680,'+2.6']]){
+     if(x>40&&x<680)line(x,533,x,633,x===160?ink:'#ffffffaa',x===160?2:1,[5,4]);
+     text(label,x,655,17,x===160?ink:muted,x===160?680:500,'center');
+   }
+   ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(151,524);ctx.lineTo(169,524);ctx.lineTo(160,535);ctx.fill();
+ }
+ function status(r){
+   if(r.term)return '提前终止';
+   if(!r.clean)return '未满足姿态或接触要求';
+   if(r.uncrossed_step)return '第'+stepName(r.uncrossed_step)+'未越沿';
+   if(!r.reached)return '未到终点';
+   if(!r.park_pass)return '未满足停车要求';
+   if(spec().risers&&!r.active_pass)return '通过 · 抬腿不足';
+   if(!r.hit)return '通过 · 车速超差';
+   return spec().risers?'主动通过 · 达标':'通过 · 达标';
+ }
+ function lane(id){
+   const s=spec(),c=clips()[id],r=c.result,v=drive(c),newer=id==='after';
+   const accent=newer?teal:rust;
+   const finished=time>=(c.rows.length-1)*dt-1.e-8;
+   const ms=Math.min((c.rows.length-1)*dt,time)*1000+1.e-6;
+   const crossed=c.risers.filter(step=>step.cross_ms!=null&&step.cross_ms<=ms).length;
+   rect(0,0,w,694,'#fff');
+   rect(0,0,w,84,newer?'#e3f4ef':'#fbefe7');
+   text(newer?'本轮策略':'上一轮',24,26,24,accent,720);
+   text(status(r),179,26,22,r.hit?teal:rust,700);
+   const totals=s.counts?.[id];
+   text(totals?'本路线达标  '+totals.hit+' / '+totals.n:'单次短坡测试',w-24,26,20,ink,620,'right');
+   text((s.risers?'越阶':'坡段')+'均速  '+textValue(r.traverse_mps,3)+' m/s',24,61,19,ink,550);
+   text(s.risers?'主动过阶  '+r.steps_active+' / '+s.risers:
+        '最大俯仰  '+textValue(r.max_pitch_deg,1)+'°',365,61,19,ink,550,'center');
+   text('停稳通过  '+(r.park_pass?'是':'否'),w-24,61,19,ink,550,'right');
+   ctx.save();ctx.translate(0,84);
+   rect(0,0,w,h,'#ebf3f7');ctx.drawImage(view,0,0,w,h);
+   const badge=finished?(r.term?'已终止 · 末帧':'末帧'):s.risers?
+        '四轮越沿  '+crossed+' / '+s.risers:'坡道短版';
+   rect(16,14,167,36,'#ffffffea',8);text(badge,99,32,19,ink,640,'center');
+   if(!finished&&(v[13]||v[14])){
+     const which=v[13]?(v[14]?'前后腿':'前腿'):'后腿';
+     rect(w-181,14,165,36,'#0d2b3fdf',8);
+     text(which+'收腿指令',w-98,32,18,'white',620,'center');
+   }
+   ctx.restore();
+   rect(0,444,w,40,'#f0f6f8');
+   text('车速  '+fixed(v[3],3)+' m/s',24,465,20,accent,680);
+   text('俯仰  '+fixed(v[5],1)+'°',365,465,20,ink,550,'center');
+   text('位移  '+fixed(v[0]-s.start,2)+' m',w-24,465,20,ink,550,'right');
+   mapView(c);
+ }
+ let vertical=false;
+ function draw(){
+   const s=spec(),W=board.width,H=board.height;
+   const clk=fixed(time)+' / '+fixed(duration())+' s';
+   rect(0,0,W,H,ink);text('D1',23,31,32,'#86e2d2',750);
+   text(s.name+(s.short?' · 短版':'　#'+s.case),90,31,24,'white',640);
+   text('速度指令 '+fixed(s.speed,3)+' m/s',vertical?24:575,vertical?72:31,21,'#d7ebf3',550);
+   text(clk,W-24,31,22,'white',600,'right');
+   const top=vertical?98:62;
+   for(const [i,id] of arms.entries()){
+     ctx.save();ctx.translate(vertical?0:i*w,top+(vertical?i*694:0));lane(id);ctx.restore();
+   }
+   if(vertical)line(0,792,W,792,'#acc5d0',2);
+   else line(w,top,w,H,'#acc5d0',2);
+   $('seek').value=time;$('clock').value=clk;
+   $('play').textContent=playing?'暂停':time>=duration()?'重播':'播放';
+ }
+ function resize(){
+   vertical=innerWidth<800;board.width=vertical?w:2*w;board.height=vertical?1486:756;draw();
+ }
+ function pause(){playing=false;cancelAnimationFrame(raf)}
+ function seek(t){pause();time=clamp(t,0,duration());draw()}
+ function step(now){
+   if(!playing)return;
+   time=Math.min(duration(),time+Math.min(.18,(now-stamp)/1000)*Number($('rate').value));
+   stamp=now;if(time>=duration())pause();draw();if(playing)raf=requestAnimationFrame(step);
+ }
+ function play(){
+   if(playing){pause();draw();return}
+   if(time>=duration())time=0;
+   playing=true;stamp=performance.now();raf=requestAnimationFrame(step);
+ }
+ function camera(id,render=true){
+   mode=id;[az,alt,scale]=poses[id];zoom=1;
+   for(const key of Object.keys(poses))$(key).setAttribute('aria-pressed',key===id);
+   if(render)draw();
+ }
+ function choose(id){
+   pause();stage=id;
+   for(const name of courses){roads[name].visible=name===id;$(name).setAttribute('aria-pressed',name===id)}
+   const s=spec();
+   $('seek').max=duration();$('jump').textContent=s.short?'看坡道':'看楼梯';
+   $('detail').textContent=s.short?'ATEC 独立短版探测，坡段全长 5 m，高差 '+fixed(s.peak*100,1)+
+     ' cm，绘制横向等高的中心宽 2.6 m 路面。未计入全长 ATEC 成绩。':
+     '四级高度 '+clips().after.risers.map(step=>fixed(step.rise_mm/10,1)).join(' / ')+
+     ' cm。进深 '+clips().after.risers.slice(1).map((step,i)=>fixed((step.edge_m-clips().after.risers[i].edge_m)*1000,0)).join(' / ')+
+     ' mm。';
+   camera('follow',false);time=current().focus*dt;resize();
+ }
+ function button(container,name,label,handler){
+   const b=document.createElement('button');b.id=name;b.textContent=label;
+   b.onclick=()=>handler(name);$(container).append(b);
+ }
+ for(const id of courses)button('courses',id,meta.cases[id].name,id=>{choose(id);if(!reduced)play()});
+ for(const [id,label] of Object.entries({follow:'跟随',side:'侧视',rear:'后轮近景',mount:'相机支架'}))
+   button('views',id,label,camera);
+ $('seek').oninput=e=>seek(+e.target.value);
+ $('play').onclick=play;$('end').onclick=()=>seek(duration());
+ $('start').onclick=()=>{seek(0);if(!reduced)play()};
+ $('jump').onclick=()=>{seek(current().focus*dt);if(!reduced)play()};
+ document.addEventListener('keydown',e=>{
+   if(['SELECT','INPUT'].includes(e.target.tagName))return;
+   if(['ArrowRight','ArrowLeft'].includes(e.key)){
+     e.preventDefault();seek((Math.round(time/dt)+(e.key==='ArrowRight'?1:-1))*dt);
+   }
+   if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play()}
+ });
+ let drag=null;
+ board.onpointerdown=e=>{drag=[e.clientX,e.clientY,az,alt];board.setPointerCapture(e.pointerId)};
+ board.onpointermove=e=>{if(drag){
+   az=drag[2]-(e.clientX-drag[0])*.008;alt=clamp(drag[3]+(e.clientY-drag[1])*.007,-.04,1.47);draw();
+ }};
+ board.onlostpointercapture=()=>drag=null;
+ board.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0013),.36,2.2);draw()},{passive:false});
+ addEventListener('resize',resize);
+ $('loading').hidden=true;board.hidden=false;
+ choose(courses[0]);if(!reduced)play();
+ window.d1={seek,choose,camera,pause,play,get stage(){return stage},get duration(){return duration()},get time(){return time}};
+}
+main().catch(e=>{$('loading').hidden=false;$('loading').textContent='回放加载失败。请确认浏览器支持 WebGL 2 和 gzip 解码。'+e.message;throw e});
+</script>
+</html>

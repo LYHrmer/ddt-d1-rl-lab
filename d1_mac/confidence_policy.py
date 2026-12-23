@@ -87,7 +87,15 @@ class ConfidenceLift(TransferLift):
         self.pending_speed = None
         self.decisions = []
         self.handover = None
-        if 'continuous' in data:
+        if 'balance' in data:
+            from .curriculum_balance import Balance
+            self.handover = Balance(data['curriculum'],str(data['curriculum_version']),
+                                    data['balance'],str(data['balance_version']),embedded=data['continuous'])
+        elif 'curriculum' in data:
+            from .curriculum_policy import GridControl
+            self.handover = GridControl(data['curriculum'],str(data['curriculum_version']),
+                                        embedded=data['continuous'])
+        elif 'continuous' in data:
             from .continuous_policy import Continuous
             self.handover = Continuous(data['continuous'],str(data['continuous_version']))
         elif 'handover' in data:
@@ -121,6 +129,8 @@ class ConfidenceLift(TransferLift):
 
     def step(self,body,wheel,edges):
         if self.handover is not None:
+            if hasattr(self.handover,'sense'):
+                self.handover.sense(body)
             self.visible = edges
             if hasattr(self.handover,'project'):
                 edges = self.handover.project(edges,self.inertial)
@@ -128,6 +138,8 @@ class ConfidenceLift(TransferLift):
         cmd = float(body[0])
         if cmd<=0. or not edges:
             self.integral = 0.
+            if cmd>0. and getattr(self.handover,'road_enabled',False):
+                self.handover.drive(self.terrain,cmd,self.inertial,action)
             return action
         if edges[0][0]<.32:
             self.integral = min(.08,max(-.08,self.integral+.02*(cmd-self.inertial)))

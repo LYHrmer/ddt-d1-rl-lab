@@ -50,6 +50,9 @@ class Episode:
     def __init__(self,world,driver,speed,brake,start,audit_type,perturb,*,sensor_type=Sensors):
         p = self.p = Plant(world.model)
         p.reset(start)
+        if getattr(world,'ground_relative',False):
+            # Termination only. Never feed the collision profile to the actor.
+            p.reference_ground = np.asarray(world.profile,dtype=float).T
         audit = audit_type(p,world.edges,brake)
         if hasattr(audit, "command"):
             audit.command = speed

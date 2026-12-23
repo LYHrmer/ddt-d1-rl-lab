@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 局部高程图与多地形课程](CURRICULUM.md) · [四级 8 cm 双车动图](results/curriculum/replay/D1-Curriculum.gif) · [配对统计与 ATEC 全部 15 段](results/curriculum/summary.png)。双击 `run_curriculum.command` 查看 8 个场景。
+
 > [D1 跨速度协同与复杂地形](CONTINUOUS.md) · 双击 `run_continuous.command` 查看 [#6758](results/continuous/replay/6758/D1-6758.gif) 和 [#6698](results/continuous/replay/6698/D1-6698.gif) 双车对比及[五条地形回放](results/continuous/replay/terrain/preview.png)。新权重作为仿真候选保留。
 
 > [D1 不规则台阶难例训练与承重切换](HARD.md) · 双击 `run_hard.command` 回放 #6570。查看[双车 3D 动图](results/hard/D1-Hard.gif)和[推进与承重曲线](results/hard/trace/trace6570.png)。

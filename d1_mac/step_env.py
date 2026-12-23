@@ -90,13 +90,18 @@ class Plant:
         self.brake = max(0., self.brake - .052)
         return .69*self.brake
 
-    def advance(self, base, delta, audit=None):
+    def advance(self, base, delta, audit=None, *, steer=0.):
         """delta per axle in rad, rad, rad/s. Apply exactly one 20 ms FIFO."""
         d = self.d
         targets = np.zeros(16)
         f, r = delta[:3], delta[3:]
         targets[1:8:4], targets[2:8:4], targets[3:8:4] = f[0]*4, f[1]/SCALE[2], base + f[2]/20
         targets[9::4], targets[10::4], targets[11::4] = r[0]*4, r[1]/SCALE[2], base + r[2]/20
+        if steer:
+            # Differential wheel request in rad/s. Positive turns left.
+            # Use the same normalized clipping, motor FIFO and torque limits.
+            targets[3::8] -= steer/SCALE[3]
+            targets[7::8] += steer/SCALE[3]
         action = self.io.issue(targets)*SCALE
         dq = np.zeros(16)
         dq[3::4] = action[3::4]
@@ -116,7 +121,10 @@ class Plant:
         if not np.isfinite(d.qvel).all() or abs(d.time-self.tick*DT) > 1e-7:
             raise FloatingPointError("D1 integration error")
         self.estimate()
-        return bool(d.qpos[2]<.25 or d.xmat[self.b,8]<math.cos(.90)
+        floor = 0.
+        if hasattr(self,'reference_ground'):
+            floor = float(np.min(np.interp(d.geom_xpos[self.w,0],*self.reference_ground)))
+        return bool(d.qpos[2]-floor<.25 or d.xmat[self.b,8]<math.cos(.90)
                     or assets.cpu_contacts(self.m,d)[1])
 
 

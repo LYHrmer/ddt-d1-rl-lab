@@ -52,7 +52,11 @@ class TimingDriver(Driver):
                                 from .transfer_policy import TransferLift
                                 if 'confidence' in data:
                                     from .confidence_policy import ConfidenceLift, ConfidenceMap
-                                    self.map = self.lift.terrain = ConfidenceMap()
+                                    if 'curriculum' in data:
+                                        from .curriculum_policy import CorridorMap
+                                        self.map = self.lift.terrain = CorridorMap()
+                                    else:
+                                        self.map = self.lift.terrain = ConfidenceMap()
                                     self.lift = ConfidenceLift(self.lift,data)
                                 else:
                                     self.lift = TransferLift(self.lift,data)
