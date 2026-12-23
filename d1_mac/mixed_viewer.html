@@ -216,19 +216,60 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
 #ablationPanel{background:#fff;display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:11px;padding:3px}
 #ablationPanel small{padding-left:8px}
 #ablationSelect{border:0;color:var(--amber)}
-.ablation #auto[aria-pressed=true]{background:var(--teal)}
-.ablation #wheels[aria-pressed=true]{background:var(--amber)}
-.ablation #compare-wheels.active{background:#fff7ee;border-color:#db9563}
+:is(.ablation,.split) #auto[aria-pressed=true]{background:var(--teal)}
+:is(.ablation,.split) #wheels[aria-pressed=true]{background:var(--amber)}
+:is(.ablation,.split) #compare-wheels.active{background:#fff7ee;border-color:#db9563}
 .ablation .compare strong{white-space:normal;overflow-wrap:anywhere;max-width:112px}
-.ablation .compare strong,.ablation #pacePlots .f{color:var(--teal)}
-.ablation #compare-wheels strong,.ablation #pacePlots .r{color:var(--amber)}
-.ablation .trial-summary{grid-column:1/-1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0 1px;border-top:1px solid #c9dade;color:#4d6774;font-size:12px;justify-content:space-between}
-.ablation .trial-summary b{font-size:14px;color:var(--ink)}
-@media(max-width:620px){#ablationPanel{width:100%}#ablationSelect{flex:1}.ablation .trial-summary b,.ablation .trial-summary span{font-size:11px}}
+:is(.ablation,.split) .compare strong,:is(.ablation,.split) #pacePlots .f{color:var(--teal)}
+:is(.ablation,.split) #compare-wheels strong,:is(.ablation,.split) #pacePlots .r{color:var(--amber)}
+.trial-summary{grid-column:1/-1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0 1px;border-top:1px solid #c9dade;color:#4d6774;font-size:12px;justify-content:space-between}
+.trial-summary b{font-size:14px;color:var(--ink)}
+@media(max-width:620px){#ablationPanel{width:100%}#ablationSelect{flex:1}.trial-summary b,.trial-summary span{font-size:11px}}
+.split #stamp{top:10px;left:10px}
+.split #stamp b{font-size:14px}
+.split .angles{top:10px;right:10px;left:auto}
+.split #dual[aria-pressed=true]{background:var(--teal)}
+.split .trial-summary .r{color:#ad4112}
+.split .trial-summary .f{color:#00695d}
+.split.paired :is(#stamp,.readings,#notice){display:none}
+.split.paired .angles{left:50%;right:auto;transform:translateX(-50%);width:max-content}
+#paired{display:none}
+.paired #paired{display:grid;pointer-events:none;grid-template-columns:1fr 1fr;position:absolute;inset:54px 0 0}
+#paired>div{display:flex;flex-direction:column;justify-content:space-between;padding:6px 14px 14px}
+#paired>div+div{border-left:2px solid #fbfdff}
+#paired b{font-size:14px}
+#paired strong{font-size:17px;letter-spacing:-.025em}
+#paired small{font-size:11px;letter-spacing:0}
+#paired b,#paired .run-state{padding:7px 10px;border-radius:9px;display:flex;gap:6px;align-items:baseline;background:#fffefef2}
+#paired b{align-self:flex-start;gap:12px}
+#paired .run-state{justify-content:space-around;color:var(--ink)}
+#paired .run-state div{display:flex;flex-direction:column}
+#paired .run-state div+div{border-left:1px solid var(--line);padding-left:10px}
+@media(max-width:1120px){
+ #paired>div{padding:4px 7px 9px}#paired .run-state{padding:6px 5px}
+ #paired b{font-size:13px}#paired strong{font-size:15px}
+}
+@media(max-width:1060px){
+ .split:not(.paired) .angles{top:78px}
+ .split .angles button{font-size:12px;padding:5px}
+}
+@media(max-width:620px){
+ #paired>div{padding:4px}#paired .run-state div+div{border:0;padding:0}
+ #paired .run-state{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px}
+ #paired b{font-size:11px;gap:4px;padding:4px 6px}
+ #paired strong{font-size:13px}
+ #paired small{font-size:10px}
+ .split .angles button{padding:5px 4px;font-size:11px}
+ .split .angles{gap:0}
+ .split #heightSwitch b{max-width:100%}
+ .split #heightSwitch .tabs{flex-basis:100%}
+ .split .trial-summary{gap:3px 7px}
+}
+@media(max-width:1190px){.split .trial-summary{display:grid;grid-template-columns:auto auto}}
 </style></head><body><main>
 <header>
  <div class="brand"><div class="logo">D1</div><div><h1>本末科技 D1 · 感知运控</h1><small>MuJoCo 仿真　/　前视深度与轮足控制</small></div></div>
- <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="typical" hidden>典型 #1710</button><button id="fast" hidden>高速 #764</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
+ <div class="tabs" aria-label="地形"><button id="mixed">混合地形</button><button id="low" hidden>低速</button><button id="typical" hidden>典型 #1710</button><button id="fast" hidden>高速 #764</button><button id="stairs">连续台阶</button><button id="slow" hidden>低速复测</button><button id="third" hidden>第三级复盘</button></div>
  <label id="ablationPanel" hidden><small>消融对照</small><select id="ablationSelect"></select></label>
  <div class="tabs" aria-label="控制"><button id="auto">自主抬腿</button><button id="wheels" title="仅使用基础跟速网络，关闭全部 P1 腿部和轮速修正">仅跟速</button></div>
 </header>
@@ -237,7 +278,8 @@ aside button:hover{background:#315d74}aside button[aria-pressed=true]{background
  <canvas id="view" aria-label="D1 三维回放，拖动旋转，滚动缩放"></canvas>
  <canvas id="overlay" aria-hidden="true"></canvas>
  <div id="stamp"><small id="course"></small><b id="mode"></b></div>
- <div class="angles"><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="rearView" hidden>后轮</button>
+ <div id="paired"></div>
+ <div class="angles"><button id="dual" hidden aria-pressed="true" title="同时显示两版策略的三维轨迹">双画面</button><button id="iso">斜视</button><button id="side">侧视</button><button id="close">轮组</button><button id="rearView" hidden>后轮</button>
   <button id="mount" hidden title="查看相机和顶盖四处固定螺钉">相机</button><button id="backplate" hidden title="查看相机背面的两颗 M3 螺钉">背板</button>
   <button id="trail" aria-pressed="true">轮迹</button></div>
  <div class="readings">
@@ -304,7 +346,8 @@ const data='__D1_GZIP__';
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const colors=['#007e77','#c05320'];
 
-const {dt,camera:C,timing,randomized,fast,pace,ablation}=meta;
+const {dt,camera:C,timing,randomized,fast,pace,ablation,split}=meta;
+const wholeRun=ablation||split;
 const clearance=meta.clearance||pace;
 const height=meta.height||clearance;
 const detailed=height||fast||randomized,focusPose=height?'rearView':'close';
@@ -350,6 +393,7 @@ async function main(){
  }
 
  let active='auto',course='mixed',time=0,playing=false,last=0,handle,trails=true,enabled=true;
+ let paired=!!split;
  const activeClip=()=>meta.scenes[course].clips[active];
  const duration=()=>dt*(activeClip().rows.length-1);
  const roads={};
@@ -492,6 +536,30 @@ async function main(){
              setVariant($('ablationSelect').value);
              show(time,'wheels');
            };
+         }else if(split){
+           document.body.classList.add('split','paired');
+           document.title=document.querySelector('h1').textContent='本末科技 D1 · 轮速与抬腿解耦';
+           for(const c of courses)$(c).textContent=(c==='low'?'低速':'高速')+' #'+split[c].case;
+           $('auto').textContent='解耦策略';$('wheels').textContent='上轮正式策略';
+           $('auto').title='查看本轮策略的 D435 深度、抬腿指令和轮迹';
+           $('wheels').title='查看上一轮正式策略的 D435 深度、抬腿指令和轮迹';
+           $('dual').hidden=false;
+           $('dual').onclick=()=>{
+             paired=!paired;
+             document.body.classList.toggle('paired',paired);
+             $('dual').setAttribute('aria-pressed',paired);
+             draw();
+           };
+           for(const key of keys){
+             const lane=document.createElement('div');
+             lane.id='lane-'+key;lane.className=key==='auto'?'f':'r';
+             lane.innerHTML='<b>'+$(key).textContent+'<small></small></b><div class="run-state">'+
+               ['车速 m/s','指令 m/s','冲量 N·s','主动越阶'].map(label=>
+                 '<div><small>'+label+'</small><strong></strong></div>').join('')+'</div>';
+             $('paired').appendChild(lane);
+           }
+           document.querySelector('#pacePlots .key .f').textContent=$('auto').textContent;
+           document.querySelector('#pacePlots .key .r').textContent=$('wheels').textContent;
          }else $('typical').textContent='高速 #1710';
          $('pacePlots').hidden=false;
          $('riser1').hidden=$('riser4').hidden=false;
@@ -500,6 +568,7 @@ async function main(){
            ' 本页对比同一起距、速度指令和台阶下的一组仿真。'+
            (ablation.train_seed==null?'':'训练种子 '+ablation.train_seed+'，仿真种子 '+ablation.seed+'。')+
            '整段均速与速度均方根误差按首级前 25 cm 至末级后 25 cm 的 1.40 m 计算。冲量差按完整策略减去所选对照。切换消融项时保持仿真时间。未完成时整段指标不计，曲线保留已记录的过程。':
+           split?' 双画面共用仿真时钟，各自跟随机身。上方策略按钮可切换深度图、收腿指令与离地曲线。车速曲线使用 50 Hz 轨迹。主动越阶在该级后轮承重后计入。画面冲量从起步起累加，向上冲量单独积分各轮过沿前接触力的竖直正分量，包含摩擦。整段均速与速度均方根误差按首级前 25 cm 至末级后 25 cm 的 1.40 m 计算，均速容差为指令的 ±10%。':
            ' 楼梯均速按机身越过第一至第四级台沿计算。');
          $('cameraNote').insertAdjacentText('beforeend',' 触阶前余量取首次触阶或过沿两者中较早时刻的前一帧，比较轮底与新踏面的高度，取两后轮较小值。冲量按各轮首次过沿前与该级接触的法向力积分，分轴求和。点击接触状态可查看该级首次触阶，图表色带表示首次触阶至过沿的时间窗，中间可能短暂离开。');
        }else $('cameraNote').insertAdjacentText('beforeend',' 双后轮承重取在该踏面同时连续承重的最长时间。最短有效离地取全程四级、四轮中的最小值。');
@@ -577,10 +646,11 @@ async function main(){
          row.appendChild(result);
        }
      }
-     if(ablation){
+     if(wholeRun){
        const totals=document.createElement('div');
        totals.className='trial-summary';totals.id='totals-'+key;
        totals.innerHTML='<span>速度均方根误差 <b></b> m/s</span><span>过沿前总冲量 <b></b> N·s</span>';
+       if(split)totals.insertAdjacentHTML('beforeend','<span>过沿前向上冲量 <b></b> N·s</span><b></b>');
        row.appendChild(totals);
      }
      $('timing').appendChild(row);
@@ -705,7 +775,7 @@ async function main(){
  }
  let previous=null;
  const blue=new THREE.Color(0x1271a3),green=new THREE.Color(0x00c193),shade=new THREE.Color();
- function perception(clip,i,row){
+ function perception(clip,i,row,selected){
    const [front,rear,edges,packet]=clip.status[i];
    const valid=packet&&(i-packet[0])*dt<.1;
    const p=valid?clip.rows[packet[0]]:null;
@@ -713,10 +783,10 @@ async function main(){
    center.fromArray(C.origin_body).applyQuaternion(quat).add(mark.set(row[0],row[1],row[20]));
    frustum.position.copy(center);frustum.quaternion.copy(quat);frustum.visible=enabled&&!inspect;
    dots.visible=enabled&&!inspect&&!!valid;
-   if(d435&&packet)exposure(clip,packet);
+   if(d435&&packet&&selected)exposure(clip,packet);
    if(!d435)drawProfile(clip,p,packet);
    else if(p)loadPoints(clip,p,packet);
-   updateSensors(front,rear,edges,row);
+   if(selected)updateSensors(front,rear,edges,row);
  }
  function loadPoints(clip,p,packet){
    const offset=clip.points+packet[1],count=packet[2];
@@ -863,8 +933,7 @@ async function main(){
      dot(c,x(time),y(current[4+index]*1000),3.3,colors[index]);
    }
  }
- function overlay(rows,i,current){
-   const [c,w,h]=canvas('overlay');
+ function overlay(rows,i,current,c,w,h){
    function project(x,y,z){
      const p=point.set(x,y,z).project(cam);
      return [(1+p.x)*w/2,(1-p.y)*h/2];
@@ -900,9 +969,25 @@ async function main(){
      dot(c,x,y,5,'white');dot(c,x,y,3.6,colors[wheel]);
    }
  }
+ // Reuse the same meshes in two scissored views. Only the selected clip drives
+ // the depth readout and timeline. Sensor frames never cross between policies.
  function draw(){
-   const rows=activeClip().rows,f=clamp(time/dt,0,rows.length-1),i=Math.floor(f),j=Math.ceil(f),w=f-i;
-   const poses=activeClip().poses,row=rows[i].map((v,k)=>v*(1-w)+rows[j][k]*w);
+   const [ctx,width,h]=canvas('overlay');
+   const lanes=paired?keys:[active];
+   renderer.setScissorTest(paired);
+   for(const [index,id] of lanes.entries()){
+     const x0=index*Math.floor(width/2),w=paired&&!index?Math.floor(width/2):width-x0;
+     renderer.setViewport(x0,0,w,h);
+     if(paired)renderer.setScissor(x0,0,w,h);
+     ctx.save();ctx.translate(x0,0);ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+     drawLane(id,ctx,w,h);
+     ctx.restore();
+   }
+ }
+ function drawLane(id,ctx,width,h){
+   const clip=meta.scenes[course].clips[id],selected=id===active;
+   const rows=clip.rows,f=clamp(time/dt,0,rows.length-1),i=Math.floor(f),j=Math.ceil(f),w=f-i;
+   const poses=clip.poses,row=rows[i].map((v,k)=>v*(1-w)+rows[j][k]*w);
    const sampleIndex=Math.min(rows.length-1,Math.floor(f+1e-8));
    // Actuator requests and samples stay at the last recorded tick.
    for(const k of [2,3,4,5])row[k]=rows[sampleIndex][k];
@@ -922,7 +1007,7 @@ async function main(){
    AO.position.set(x,y,terrain+.0003);
    AO.visible=roads[course].userData.edges.every(a=>Math.abs(a[0]-x)>.3);
    key.target.position.set(x,y,.15+terrain);key.position.set(x+2,y-2.6,4.4+terrain);
-   const aspect=view.clientWidth/view.clientHeight;
+   const aspect=width/h;
    const extent=Math.max(scale,(inspect ? scale*1.48:followRear ? .6:scale<.8 ? 1.15 : 1.65)/aspect)*zoom;
    Object.assign(cam,{top:extent/2,bottom:-extent/2,left:-extent*aspect/2,right:extent*aspect/2});
    cam.updateProjectionMatrix();
@@ -938,10 +1023,21 @@ async function main(){
    }
    cam.position.set(focus+3*Math.cos(az)*Math.cos(alt),focusY+3*Math.sin(az)*Math.cos(alt),z+3*Math.sin(alt));
    cam.lookAt(focus,focusY,z);
-   if(timing)timingState(sampleIndex);
-   perception(activeClip(),sampleIndex,row);
+   perception(clip,sampleIndex,row,selected);
    renderer.render(scene,cam);
-   overlay(rows,i,row);plot(rows,row);
+   overlay(rows,i,row,ctx,width,h);
+   if(paired){
+     const lane=$('lane-'+id),[velocity,target,total,passed]=lane.querySelectorAll('strong');
+     velocity.textContent=fmt(v);target.textContent=fmt(row[3]);
+     total.textContent=clip.impact.findLast(([t])=>t<=time+1.e-9)[1].toFixed(1);
+     const done=risers.filter(n=>clip.event['step'+n+'_active']&&clip.event['rear'+n+'_loaded_ms']!=null&&
+       clip.event['rear'+n+'_loaded_ms']<=time*1000+1.e-6);
+     passed.textContent=done.length+' / 4';
+     lane.querySelector('b small').textContent='前进 '+(rows[sampleIndex][0]-rows[0][0]).toFixed(2)+' m';
+   }
+   if(!selected)return;
+   if(timing)timingState(sampleIndex);
+   plot(rows,row);
    const mm=d=>Math.abs(d)<.00005?'0.0':(d*1000).toFixed(1);
    $('front').textContent=mm(front);
    // The 50 Hz sample immediately before a crossing can still reference the lower tread.
@@ -993,13 +1089,21 @@ async function main(){
        if(pace){
          const metrics=$('edge-'+key),[speed,margin,impulse,state]=metrics.querySelectorAll('b');
          const rear=field=>ev[rearKey()+'_'+field],hit=rear('ms');
-         if(ablation){
+         if(wholeRun){
            speed.previousElementSibling.textContent='整段均速';
-           const [rmse, total]=$('totals-'+key).querySelectorAll('b');
+           const [rmse,total,upward,relative]=$('totals-'+key).querySelectorAll('b');
+           if(split){
+             upward.textContent=ev.complete?ev.upward_ns?.toFixed(2)??'—':'未完成';
+             const ratio=ev.traverse_mps==null?null:ev.traverse_mps/split[course].speed;
+             const bias=ratio==null?null:ratio-1;
+             relative.className=bias==null?'':ratio>1.10||ratio<.90?'r':'f';
+             relative.textContent=bias==null?'均速缺测':(ratio>1.10?'超速':ratio<.90?'欠速':'均速达标')+
+               ' '+(bias>0?'+':'')+(100*bias).toFixed(1)+'%';
+           }
            rmse.textContent=ev.rmse?.toFixed(3)??'—';
            total.textContent=ev.complete?clip.impact.at(-1)[1].toFixed(2):'未完成';
          }
-         speed.textContent=(ablation?ev.traverse_mps:ev.stair_mps)?.toFixed(3)??'—';
+         speed.textContent=(wholeRun?ev.traverse_mps:ev.stair_mps)?.toFixed(3)??'—';
          speed.parentElement.title=ev.traverse_s==null?'缺少完整记录':'从首级前 25 cm 到末级后 25 cm 用时 '+ev.traverse_s.toFixed(3)+' s';
          margin.textContent=signedValue(rear('margin_mm'));
          impulse.textContent=ms==null?'—':rear('impulse_ns')?.toFixed(2)??'—';
@@ -1023,7 +1127,7 @@ async function main(){
          status.textContent='第'+stepName()+(passed?'主动达标':'未达标');
          status.className=passed?'f':'r';
          peak.textContent=ev[rearKey()+'_ms']==null?'—':ev[rearKey()+'_pre_mm'].toFixed(1);
-         if(pace)aux.textContent=ablation&&ev['front'+focusStep+'_edge_ms']==null?'—':
+         if(pace)aux.textContent=wholeRun&&ev['front'+focusStep+'_edge_ms']==null?'—':
            ev.impulses[focusStep-1].front.reduce((sum,p)=>sum+p[1],0).toFixed(2);
          else{
            aux.textContent=ev[rearKey()+'_command_air_ms'];
@@ -1054,6 +1158,10 @@ async function main(){
      const run=activeClip().rows;
      $('course').textContent='4 级上行 · 起距 '+(edges[0][0]-run[0][0]).toFixed(3)+' m';
      if(ablation)document.querySelector('.brand small').textContent='D435　/　#'+ablation.case+'　/　指令 '+ablation.speed.toFixed(3)+' m/s';
+     else if(split){
+       document.querySelector('.brand small').textContent='4 × 5 cm　/　起距 '+(edges[0][0]-split[course].x).toFixed(3)+' m　/　指令 '+split[course].speed.toFixed(3)+' m/s';
+       document.querySelector('#imagePanel h2').textContent='D435 · '+$(active).textContent;
+     }
      else if(fast||height)document.querySelector('.brand small').textContent='ATEC 连续台阶　/　速度指令 '+Math.max(...run.map(r=>r[3])).toFixed(3)+' m/s';
    }
    if(height){
@@ -1101,8 +1209,9 @@ async function main(){
  $('detail').onclick=()=>{
 
    const anchors=roads[course].userData.edges;
-   const rows=activeClip().rows;
-   const a=rows.findIndex(r=>r[6]>anchors[0][0]-.25),b=rows.findIndex(r=>r[7]>anchors.at(-1)[0]+.145);
+   const runs=paired?keys.map(key=>meta.scenes[course].clips[key].rows):[activeClip().rows];
+   const a=Math.min(...runs.map(rows=>rows.findIndex(r=>r[6]>anchors[0][0]-.25)));
+   const b=Math.max(...runs.map(rows=>rows.findIndex(r=>r[7]>anchors.at(-1)[0]+.145)));
    $('rate').value='.25';
    show(Math.max(0,(a-5)*dt),active,'close');
    clipEnd=b>a?b*dt:Math.min(duration(),time+2.5);
@@ -1136,7 +1245,7 @@ async function main(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    renderer.setSize(w,h,false);draw();
  }
- chooseClip('auto',height?'typical':fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
+ chooseClip('auto',split?'low':height?'typical':fast?'fast':randomized?'third':'stairs');choosePose('iso');size();new ResizeObserver(size).observe(view);
  $('hint').hidden=true;
  window.d1={show,get course(){return course},get duration(){return duration()},get time(){return time},get clip(){return active}};
  toggle();

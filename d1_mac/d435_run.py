@@ -169,16 +169,25 @@ def ablation_plan(path):
 
 
 def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,pace=False,
-         ablation=None):
+         ablation=None, split=None):
     baseline = NEW if randomized else OLD
     for enabled, previous in ((fast,'randomized'), (height,'fast'), (clearance,'height')):
         if enabled:
             baseline = Path(__file__).parent/'results'/previous/'timing.npz'
-    if ablation:
+    if ablation or split:
         pace = True
     if pace:
         from .pace_run import BASE, run_episode
         baseline = BASE
+    audit_type = ReplayPaceAudit
+    if split:
+        from .split_audit import BASELINE, SupportAudit
+
+        class SplitReplayAudit(ReplayPaceAudit, SupportAudit):
+            pass
+
+        baseline = BASELINE
+        audit_type = SplitReplayAudit
     trace = dict(dt=DT,timing=True,camera=profile(),scenes={})
     if ablation:
         config, arms = ablation_plan(ablation)
@@ -189,6 +198,16 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
         stats = dict(after_sha256=digest(weights),before_sha256=digest(baseline),scenes={})
         cases = demo_cases(fast,height,clearance,pace)
         arms = [('auto','after',weights),('wheels','before',baseline)]
+        if split:
+            config = json.loads(split.read_text())
+            cases = []
+            for key,lo,hi in [('low',.45,.55),('fast',.75,.80)]:
+                record = config[key]
+                if not (lo <= record['speed'] <= hi and -.35 <= record['x'] <= .35
+                        and record['seed'] in (41,42,43)):
+                    raise ValueError('Invalid split replay approach')
+                cases.append((key,record['speed'],0.,record['seed'],record['x']))
+            trace['split'] = stats['split'] = config
     for mode, enabled in [('pace',pace), ('clearance',clearance), ('height',height),
                           ('fast',fast), ('randomized',randomized)]:
         if enabled:
@@ -200,7 +219,7 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
         for slot,label,w in arms:
             log = [] if clearance and label=='after' else None
             if pace:
-                row,detail,frames = run_episode(w,seed,speed,x,record=True,audit_type=ReplayPaceAudit)
+                row,detail,frames = run_episode(w,seed,speed,x,record=True,audit_type=audit_type)
                 row['mode'] = label
             else:
                 row,detail,frames = trial(world,w,seed,speed,x,label,True,action_log=log)
@@ -217,7 +236,10 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
             if pace:
                 events[slot].update(stair_mps=row['stair_mps'], traverse_s=row['traverse_s'],
                                     impulses=row.pop('impulses'))
-            if ablation:
+            if split:
+                events[slot]['upward_ns'] = sum(r[a+'_upward_impulse_ns'] for r in detail
+                                                for a in ('front','rear'))
+            if ablation or split:
                 events[slot].update(complete=row['complete'],
                                     traverse_mps=row['traverse_mps'] if row['complete'] else None,
                                     rmse=row['traverse_rmse_mps'] if row['complete'] else None)
@@ -236,7 +258,7 @@ def demo(out,weights,*,randomized=False,fast=False,height=False,clearance=False,
                 if pace:
                     for field in ('impulse_ns','free','margin_mm'):
                         events[slot][f'rear{step}_{field}'] = riser['rear_'+field]
-                if ablation:
+                if ablation or split:
                     events[slot][f'front{step}_edge_ms'] = riser['front_edge_ms']
                 if clearance or pace:
                     for field in ('edge_mm','edge_ms','support_ms','loaded_ms'):
@@ -272,11 +294,13 @@ if __name__=='__main__':
                             help='Compare rear-wheel edge clearance against the height policy')
     comparison.add_argument('--pace',action='store_true',
                             help='Compare speed and pre-crossing wheel contact against the clearance policy')
+    comparison.add_argument('--split',type=Path,
+                            help='Replay the low and fast split-policy cases against published pace')
     comparison.add_argument('--ablation',type=Path,
                             help='Replay the full controller and six ablations on one fixed approach')
     parser.add_argument('--jobs',type=int,default=4)
     a = parser.parse_args()
-    if (a.randomized or a.fast or a.height or a.clearance or a.pace) and (a.mode!='demo' or a.weights is None):
+    if (a.randomized or a.fast or a.height or a.clearance or a.pace or a.split) and (a.mode!='demo' or a.weights is None):
         parser.error('Comparison modes require demo and an explicit --weights file')
     if a.ablation and (a.mode!='demo' or a.weights is not None):
         parser.error('Use demo --ablation MANIFEST without --weights')
@@ -285,4 +309,4 @@ if __name__=='__main__':
         audit(a.out,a.weights or NEW,a.jobs)
     else:
         demo(a.out,a.weights or NEW,randomized=a.randomized,fast=a.fast,height=a.height,
-             clearance=a.clearance,pace=a.pace,ablation=a.ablation)
+             clearance=a.clearance,pace=a.pace,ablation=a.ablation,split=a.split)

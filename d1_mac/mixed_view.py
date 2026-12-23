@@ -32,8 +32,26 @@ def pack_depth(path, samples, camera, binary):
     return offsets
 
 
+def validate_split(source):
+    """Paired views share one clock, approach, and commanded speed trace."""
+    if set(source["scenes"]) != {"low", "fast"} or set(source["split"]) != {"low", "fast"}:
+        raise ValueError("Expected one low and one fast split replay")
+    for name, scene in source["scenes"].items():
+        case = source["split"][name]
+        commands = []
+        for key in ("auto", "wheels"):
+            frames = scene["clips"][key]
+            if not frames or not np.isclose(frames[0]["q"][0], case["x"], atol=1.e-7, rtol=0.):
+                raise ValueError(f"Unmatched start in {name}/{key}")
+            commands.append([frame["target"] for frame in frames])
+        if commands[0] != commands[1] or not np.isclose(max(commands[0]), case["speed"], atol=1.e-7, rtol=0.):
+            raise ValueError(f"Unmatched speed or clock in {name}")
+
+
 def build(trace, destination):
     source = json.loads(Path(trace).read_text(encoding="utf-8"))
+    if "split" in source:
+        validate_split(source)
     dt, camera = float(source["dt"]), source["camera"]
     d435 = camera.get('name')=='D435'
     model = make_visual_model(d435=d435)
@@ -125,6 +143,8 @@ def build(trace, destination):
                    maxScan=max_scan, timing=bool(source.get("timing")))
     if source.get("ablation"):
         payload["ablation"] = source["ablation"]
+    if source.get("split"):
+        payload["split"] = source["split"]
     if d435:
         for flag in ("randomized", "fast", "height", "clearance", "pace"):
             if source.get(flag):
