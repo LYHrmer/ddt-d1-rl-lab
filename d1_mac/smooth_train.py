@@ -114,7 +114,7 @@ def train(out,jobs,updates=80):
                     args = sample(rng,band,i,step,queues[band])
                     specs.append((args,band,w,scale*sigma*eps[len(specs)]))
             result = list(pool.map(paired,specs))
-            # Chain the exploration gradient through the same speed interpolation as inference.
+            # Give each endpoint extra weight on samples near its command range.
             diff = np.array([a['reward']-b['reward'] for a,b in result])
             blend = np.array([mix(a['speed']) for a,b in result])
             coeff = np.stack([1.-blend,blend],axis=1)
