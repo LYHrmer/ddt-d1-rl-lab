@@ -49,10 +49,10 @@ def fixed_speed():
             yield 'mid',seed,.590,.35-.70*i/16
 
 
-def diagnose(destination,weights,jobs,exact=False):
+def diagnose(destination,weights,jobs,exact=False,baseline=BASELINE):
     suite = fixed_speed() if exact else neighborhood()
     tasks = [(p,m,i,s) for i,s in enumerate(suite)
-             for p,m in ((BASELINE,'before'),(weights,'after'))]
+             for p,m in ((baseline,'before'),(weights,'after'))]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         rows = list(pool.map(measure,tasks))
     destination.parent.mkdir(parents=True,exist_ok=True)
@@ -69,5 +69,6 @@ if __name__=='__main__':
     parser.add_argument('--weights',type=Path,required=True)
     parser.add_argument('--jobs',type=int,default=8)
     parser.add_argument('--exact',action='store_true',help='Use an independent fixed 0.590 m/s grid')
+    parser.add_argument('--baseline',type=Path,default=BASELINE)
     args = parser.parse_args()
-    diagnose(args.destination,args.weights,args.jobs,args.exact)
+    diagnose(args.destination,args.weights,args.jobs,args.exact,args.baseline)
