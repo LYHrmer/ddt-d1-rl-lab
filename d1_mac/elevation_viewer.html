@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D1 · 深度与局部高程</title>
+<style>
+:root{--ink:#112b41;--sub:#50687c;--sea:#006f6c;--line:#dbe4e9;--void:#ccd3da;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f4;color:var(--ink);font:14px/1.45 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{padding:16px 20px 12px;margin:auto;max-width:1392px}
+header,.row,.controls,.marks,.legend,.set,.stats,.readings,.panel-head,.speed{display:flex;align-items:center;gap:12px}
+header,.panel-head,.stats,.legend,.readings,.speed{justify-content:space-between}
+header{margin-bottom:15px}
+.mark{display:grid;place-items:center;background:var(--ink);color:#8cead4;font:bold italic 27px/1 system-ui;letter-spacing:-2px;border-radius:12px;width:52px;height:52px;padding-right:3px}
+h1,h2,p{margin:0}
+h1{font-size:23px;font-weight:700;line-height:1.22}
+h2{font-size:16px;display:flex;gap:9px;align-items:center;white-space:nowrap}
+h2 b{font:600 12px var(--mono);color:var(--sea)}
+small,.muted,.stats,.legend,.readings{font-size:12px;color:var(--sub)}
+small{display:block;margin-top:3px}
+b,strong,output{font-weight:650}
+header .stats{gap:25px}
+header .stats strong{font-size:19px;color:var(--ink);display:block;line-height:1.18}
+article,.controls{border:1px solid var(--line);border-radius:15px;background:white;box-shadow:0 2px 4px #20394305;min-width:0}
+.controls{padding:10px 16px;margin-bottom:13px}
+button,select{font:500 13px system-ui;color:var(--ink);background:#fff;border:1px solid #ccdae0;border-radius:8px;min-height:33px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover{background:#eaf5f4}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #377ed9;outline-offset:3px}
+#play{background:var(--sea);color:#fff;border-color:transparent;width:77px}
+#play:hover{background:#005753}
+#restart{padding:0;width:34px;font-size:19px}
+#time{font:600 15px var(--mono)}
+input{margin:0;accent-color:var(--sea);cursor:pointer}
+#seek{flex:1;min-width:45px;width:100%;height:26px;touch-action:pan-y}
+.marks{gap:6px}
+.panels{display:grid;grid-template-columns:34fr 66fr;gap:13px;grid-template-areas:"camera map" "actions profile"}
+article{padding:12px 16px}
+.panel-head{min-height:27px;gap:6px}
+#camera{grid-area:camera}
+#terrain{grid-area:map;display:flex;flex-direction:column}
+#profile{grid-area:profile;display:flex;flex-direction:column}
+#actions{grid-area:actions}
+label{display:flex;align-items:center;gap:5px;color:var(--sub);font-size:12px;cursor:pointer;white-space:nowrap}
+canvas{display:block;width:100%;height:auto;cursor:crosshair}
+.frame{position:relative;margin:10px 0}
+#depth{aspect-ratio:4/3;border-radius:8px;background:#0e1833}
+#exposure{position:absolute;left:9px;top:9px;font:12px var(--mono);color:white;background:#091425c9;padding:5px 8px;border-radius:5px;pointer-events:none}
+.legend{gap:8px;white-space:nowrap}
+.legend i{display:inline-block;height:8px;border-radius:3px;flex:1}
+.readings{gap:6px;margin-top:6px}
+.readings b,.stats b{font:600 14px var(--mono);color:var(--ink)}
+.set{gap:15px}
+#top{aspect-ratio:2.9}
+#terrain .frame{margin:auto 0}
+.keys{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--sub)}
+.keys span{display:flex;align-items:center;gap:5px}
+.keys i{height:12px;width:16px;border-radius:2px;background:var(--void)}
+.keys .new{background:#23af9d}
+.keys .memory{background:repeating-linear-gradient(135deg,#94cfc9 0 4px,#4a8380 4px 6px)}
+.keys .window{border:1.5px dashed var(--ink);background:transparent}
+#alt{display:grid;flex:1;gap:3px;max-width:290px}
+#alt span{display:flex;justify-content:space-between;font:11px var(--mono)}
+#alt i{min-height:9px}
+.mapfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.mapfoot .legend{flex:1;max-width:342px}
+#section{height:166px}
+#profile .frame{flex:1;margin:5px 0 3px}
+.track{display:flex;gap:2px;background:#edf2f4;border-radius:8px;padding:3px}
+.track button{border:none;background:transparent;min-height:24px;border-radius:6px;font-size:12px;color:var(--sub);padding:3px 12px}
+.track [aria-pressed=true]{background:white;color:var(--sea);box-shadow:0 1px 3px #18334226;font-weight:650}
+.speed{gap:6px;font-size:12px;color:var(--sub)}
+.speed b{color:var(--sea);font:600 18px var(--mono)}
+table{margin:9px 0 8px;width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-size:12px;color:var(--sub);font-weight:500}
+th,td{padding:7px;text-align:right}
+th:first-child,td:first-child{text-align:left;padding-left:4px}
+th:first-child{width:37%}
+td{font:600 15px/1.5 var(--mono);position:relative}
+td .bar{display:block;position:absolute;bottom:1px;left:9%;width:85%;height:3px;background:#ecf0f2;border-radius:2px}
+.bar:before{content:"";position:absolute;bottom:-2px;left:50%;background:#93a5b5;width:1px;height:7px}
+.bar i{display:block;position:absolute;top:0;height:100%;border-radius:2px}
+tfoot th,tfoot td{border-top:5px solid #fff;background:#f3f6f8;padding-top:5px;padding-bottom:5px}
+details{padding:12px 4px 0;color:var(--sub);font-size:12px}
+summary{cursor:pointer}
+details p{margin:5px 0 6px;max-width:96ch;line-height:1.8}
+#tip{position:fixed;white-space:pre;pointer-events:none;z-index:10;left:0;top:0;background:#0d2337ed;border-radius:7px;color:white;font:12px/1.6 var(--mono);padding:8px 10px;box-shadow:0 4px 16px #0002}
+#loading{position:fixed;inset:0;background:#edf2f4eb;display:grid;place-items:center;z-index:20}
+[hidden]{display:none!important}
+@media(min-width:1141px) and (max-height:850px){
+main{padding:10px 12px;max-width:1250px}header{margin-bottom:9px}
+article{padding:9px 12px}.controls{padding:8px 12px;margin-bottom:10px}
+#section{height:145px}table{margin:5px 0}td,th{padding:6px}
+}
+@media(max-width:1140px){
+main{padding:12px}.panels{gap:10px}article{padding:10px 12px}
+.controls{padding:8px 11px;gap:9px}
+.mapfoot{flex-wrap:wrap;gap:5px}
+.mapfoot .legend{max-width:none;flex-basis:100%}#alt{max-width:none}
+.keys{gap:11px}
+}
+@media(max-width:930px){
+.panels{grid-template-columns:1fr 1fr;grid-template-areas:"map map" "profile profile" "camera actions"}
+.controls{flex-wrap:wrap}
+header .stats{gap:14px}header .stats strong{font-size:16px}
+#camera .frame{max-width:350px;margin:10px auto}
+.mapfoot .legend{flex-basis:40%}
+.marks button{font-size:12px;padding:3px 6px}
+}
+@media(max-width:720px){
+main{padding:8px}header{align-items:flex-start;flex-direction:column;gap:8px;margin:5px 5px 10px}
+header .stats{width:100%;justify-content:flex-start;gap:17px}
+header .stats strong{display:block;font-size:14px;margin-top:2px}header small{font-size:11px}
+h1{font-size:20px}.mark{width:45px;height:45px;font-size:23px}
+h2{font-size:15px}.controls{position:sticky;top:3px;z-index:5;margin-bottom:8px;gap:6px}
+.marks{justify-content:flex-end;flex-basis:100%}
+#seek{order:1;flex-basis:100%}.marks{display:contents}#restart{display:none}
+#play{width:64px;padding:3px}#duration{display:none}#rate{margin-right:auto}
+.panels{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "profile" "camera" "actions"}
+.mapfoot .legend{flex-basis:100%}.keys{gap:8px;flex-wrap:wrap}
+.set{gap:7px}.set .muted{display:none}
+#top{aspect-ratio:2.3}
+#camera .frame{max-width:none}
+}
+@media(max-width:430px){
+#time{font-size:13px}#rate{padding:4px}
+.keys{font-size:11px}.keys b{font-weight:500}.keys i{width:9px}
+#profile .muted,#terrain .muted{font-size:11px}
+}
+</style>
+<main>
+  <header>
+    <div class="row"><div class="mark">D1</div><div><h1>深度与局部高程</h1>
+      <small id="case"></small></div></div>
+    <div class="stats"><div>速度指令 · m/s<strong id="command"></strong></div>
+      <div>实际车速 · m/s<strong id="velocity"></strong></div>
+      <div>惯导估速 · m/s<strong id="inertial"></strong></div></div>
+  </header>
+  <div class="controls">
+    <button id="play">▶ 播放</button><button id="restart" aria-label="回到起点" title="回到起点">↺</button>
+    <span><output id="time"></output><span class="muted" id="duration"></span></span>
+    <input id="seek" type="range" min="0" step="1" aria-label="回放时间">
+    <select id="rate" aria-label="播放速度"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option><option value="2">2×</option></select>
+    <div class="marks"><button id="front" title="跳转到下一次前轮收腿指令">前轮收腿 ›</button>
+    <button id="rear" title="跳转到下一次后轮收腿指令">后轮收腿 ›</button></div>
+  </div>
+  <div class="panels">
+    <article id="camera">
+      <div class="panel-head"><h2><b>01</b>D435 深度</h2>
+        <div class="set"><span class="muted">640 × 480</span><label><input id="rays" type="checkbox">采样点</label></div></div>
+      <div class="frame"><canvas id="depth" width="640" height="480" aria-label="最近已送达的模拟 D435 光轴深度图"></canvas><div id="exposure"></div></div>
+      <div class="legend">光轴距离 · 对数　0.18 m<i id="depthScale"></i>5 m</div>
+      <div class="readings"><span>有效点 <b id="valid"></b> / 9,600</span><span>网格范围内 <b id="inside"></b></span></div>
+    </article>
+    <article id="terrain">
+      <div class="panel-head"><h2><b>02</b>局部高程图</h2>
+        <div class="set"><span class="muted">128 × 20 格　每格 2.5 × 5 cm</span>
+          <label><input id="keep" type="checkbox" checked>显示盲区记忆</label></div></div>
+      <div class="frame"><canvas id="top" aria-label="纵向前进、横向左右的俯视网格，标出前后轮与策略读图区"></canvas></div>
+      <div class="mapfoot">
+        <div class="keys"><span><i class="new"></i>本帧 <b id="live"></b></span><span><i class="memory"></i>记忆 <b id="old"></b></span>
+          <span><i></i>未知 <b id="unknown"></b></span><span><i class="window"></i>读图区</span></div>
+        <div class="legend">高程 mm<div id="alt"><i id="zScale"></i><span id="zLabels"></span></div></div>
+      </div>
+    </article>
+    <article id="profile">
+      <div class="panel-head"><h2><b>03</b>轮迹剖面</h2>
+        <span class="muted" id="trackY"></span>
+        <div class="track"><button id="left" aria-pressed="true">左轮</button><button id="right" aria-pressed="false">右轮</button></div></div>
+      <div class="frame"><canvas id="section" aria-label="轮迹处的纵向高程切片，灰色留空为无数据"></canvas></div>
+      <p class="muted" id="datum"></p>
+    </article>
+    <article id="actions">
+      <div class="panel-head"><h2><b>04</b>地图策略修正</h2><span class="muted">50 Hz · 指令延迟 20 ms</span></div>
+      <table><thead><tr><th>增量</th><th>前轴</th><th>后轴</th></tr></thead>
+      <tbody id="deltas"></tbody>
+      <tfoot><tr><th>合成膝角 · mrad</th><td id="cmdFront"></td><td id="cmdRear"></td></tr></tfoot></table>
+      <p class="muted">负膝角表示收腿。合成值含原有步态指令。</p>
+    </article>
+  </div>
+  <details><summary>读图说明　·　相机 10 Hz　/　地图延迟 40 ms　/　方向键逐帧</summary>
+    <p>画面来自 MuJoCo 仿真。D435 以 80 × 120 个像素采集光轴深度。回放在相同姿态补算整幅 Z16，逐点核对采样值。深色背景为无效深度。选择「采样点」可查看有效射线。相机画面始终对应地图已收到的最近一次曝光。</p>
+    <p>地图用重力方向校正倾角，以惯导速度积分平移，用重叠区域拼接高程。斜纹格保留此前的观测，包括相机近处盲区，灰格为未知。取消显示记忆只改变画面，控制器仍使用完整记录。悬停可查看距离、高程、观测年龄和置信度。</p>
+    <p>俯视图向右为行驶方向，上方为车体左侧。前后轮位置按仿真关节姿态投影，仅用于标注。虚线框对应策略读取的左右轮迹区域。剖面沿所选读图区的中心列延展，纵轴放大，不在缺测处插值。</p>
+    <p>原步态策略沿用台沿检测。新分支读取轮迹高差和机身状态，叠加前后轴的髋角、膝角和轮速修正。实速取仿真水平速度，供回放核对。收腿按钮按实际膝角指令跳转，按空格播放或暂停。</p>
+  </details>
+</main>
+<div id="tip" hidden></div><div id="loading">正在解码深度与高程数据…</div>
+<script>
+'use strict';
+const data = __META__;
+const grids = '__GRIDS__';
+const images = '__DEPTH__';
+const $ = id=>document.getElementById(id), put=(id,value)=>$(id).textContent=value;
+const {camera:C,grid:G,frames:F,step_ms:step}=data;
+const nx=G.x.length, ny=G.y.length, last=F.length-1, pixels=C.width*C.height;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const signed=(v,n)=>(v>0?'＋':'')+v.toFixed(n);
+const seconds=i=>(i*step/1000).toFixed(2)+' s';
+const heightColors=['#3159b0','#1589b8','#21b99e','#a2d765','#ffc439'];
+const depthColors=['#ffdc85','#f1955b','#cd5879','#804db0','#49499b','#35427f','#182953'];
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+function palette(colors,count){
+  const stops=colors.map(rgb);
+  return Array.from({length:count},(_,i)=>{
+    const f=i*(stops.length-1)/(count-1),j=Math.min(Math.floor(f),stops.length-2);
+    return stops[j].map((v,k)=>Math.round(v+(stops[j+1][k]-v)*(f-j)));
+  });
+}
+const zLut=palette(heightColors,256).map(c=>'rgb('+c.join(',')+')');
+const depthRamp=palette(depthColors,1024).map(c=>c[0]|c[1]<<8|c[2]<<16|255<<24);
+const depthLut=Array.from({length:5001-180},(_,i)=>
+  depthRamp[Math.round(1023*Math.log((180+i)/180)/Math.log(5000/180))]);
+let maps,depth,tick=0,side=1,playing=false,at=0,stamp=0,zero=0,lo=0,hi=0,topBox,sectionBox;
+const idx=(t,i,j)=>3*((t*nx+i)*ny+j);
+const depthCtx=$('depth').getContext('2d');
+const rgba=depthCtx.createImageData(C.width,C.height), words=new Uint32Array(rgba.data.buffer);
+let lastDepth;
+function drawDepth(source){
+  if(source===lastDepth)return;
+  lastDepth=source;
+  const blank=source===null;
+  const shot=data.exposures[source/data.interval],off=(source/data.interval)*pixels;
+  words.fill(0xff211310);
+  if(!blank){
+    for(let i=0;i<pixels;i++){
+      const z=depth[off+i];
+      if(z) words[i]=depthLut[z-180];
+    }
+    if($('rays').checked){
+      for(const v of C.v) for(const u of C.u){
+        const i=v*C.width+u;
+        if(depth[off+i]) words[i]=words[i+1]=0xffffffff;
+      }
+    }
+  }
+  depthCtx.putImageData(rgba,0,0);
+  put('valid',blank?'—':shot.valid.toLocaleString('en-US'));
+  put('inside',blank?'—':shot.in_bounds.toLocaleString('en-US'));
+  put('exposure',blank?'等待首帧送达':'曝光 '+seconds(source)+'　·　延迟 '+(step*data.delay)+' ms');
+}
+function scaleHeight(){
+  const base=[];
+  for(let i=0;i<nx;i++) for(let j=0;j<ny;j++){
+    const k=idx(data.delay,i,j);
+    if(G.x[i]<1 && maps[k+2]>=0)base.push(maps[k]);
+  }
+  base.sort((a,b)=>a-b);
+  zero=base.length?base[Math.floor(base.length/2)]:0;
+  for(let k=0;k<maps.length;k+=3) if(maps[k+2]>=0){
+    const h=maps[k]-zero;
+    lo=Math.min(lo,h); hi=Math.max(hi,h);
+  }
+  lo=50*Math.floor((lo+2)/50); hi=Math.max(lo+50,50*Math.ceil((hi-2)/50));
+  $('zScale').style.background='linear-gradient(90deg,'+heightColors.join(',')+')';
+  $('depthScale').style.background='linear-gradient(90deg,'+depthColors.join(',')+')';
+  for(let i=0;i<=4;i++){
+    const l=document.createElement('span');l.textContent=lo+i*(hi-lo)/4;$('zLabels').append(l);
+  }
+  put('datum','零点为首帧 1 m 内中位高程（相对初始机身 '+zero+' mm）。灰格不补值。');
+}
+const tint=h=>zLut[clamp(Math.round((h-lo)*255/(hi-lo)),0,255)];
+const ageNow=s=>(s.tick-s.source)*step;
+function plot(id,top,bottom){
+  const el=$(id),r=el.getBoundingClientRect(),d=Math.max(2,devicePixelRatio);
+  const w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+  const ctx=el.getContext('2d');
+  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
+  const x0=r.width<500?34:48,W=r.width-x0-16,H=r.height-top-bottom;
+  const dx=W/nx,dy=H/ny;
+  const origin=G.x[0]+F[tick].offset_m-G.dx/2;
+  const x=m=>x0+(m-origin)*dx/G.dx;
+  const y=m=>top+(G.y[ny-1]+G.dy/2-m)*dy/G.dy;
+  function line(a,b,c,d,color,width=1,dash=[]){
+    ctx.beginPath();ctx.setLineDash(dash);ctx.moveTo(a,b);ctx.lineTo(c,d);
+    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([]);
+  }
+  function label(txt,x,y,align='center',color='#4b6377',size=11){
+    ctx.fillStyle=color;ctx.font='500 '+size+'px system-ui';
+    ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(txt,x,y);
+  }
+  for(let m=-.5;m<=2.5;m+=.5){
+    if(W<420 && m%1)continue;
+    label(m===0?'0':m.toFixed(1),x(m),top+H+13);
+  }
+  label('m',x0-9,top+H+13,'right');
+  return {ctx,x0,top,W,H,dx,dy,x,y,line,label};
+}
+function drawTop(s){
+  const p=topBox=plot('top',25,23);
+  const {ctx,x0,top,W,H,dx,dy,x,y,line,label}=p;
+  const t=ageNow(s),keep=$('keep').checked;
+  ctx.fillStyle='#ccd3da';ctx.fillRect(x0,top,W,H);
+  const remembered=new Path2D();
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+    const k=idx(tick,i,j),age=maps[k+2];
+    if(age<0||(!keep&&age!==t))continue;
+    const a=x0+i*dx,b=top+(ny-1-j)*dy;
+    ctx.fillStyle=tint(maps[k]-zero);
+    ctx.fillRect(a,b,dx+.2,dy+.2);
+    if(age!==t) remembered.rect(a,b,dx,dy);
+  }
+  ctx.save();ctx.clip(remembered);
+  for(let i=0;i<W+H;i+=7)line(x0+i,top,x0+i-H,top+H,'#0c234c5f',1.2);
+  ctx.restore();
+  if(W>470) for(let i=1;i<nx;i++)line(x0+i*dx,top,x0+i*dx,top+H,'#ffffff33',.55);
+  for(let j=1;j<ny;j++)line(x0,top+j*dy,x0+W,top+j*dy,'#ffffff38',.55);
+  const text='#10293d';
+  for(const m of [.5,0,-.5])label(m===0?'0':signed(m,1),x0-7,y(m),'right');
+  label('左',x0-8,y(.27),'right');label('右',x0-8,y(-.27),'right');
+  label('前进  →',x0+W,11,'right',text,12);
+  const [start,end]=G.window;
+  for(const track of G.tracks){
+    ctx.lineWidth=1.5;ctx.strokeStyle='#15284b';ctx.setLineDash([5,3]);
+    ctx.strokeRect(x0+start*dx,top+(ny-1-track.at(-1))*dy,(end-start)*dx,track.length*dy);
+  }
+  ctx.setLineDash([]);
+  const sy=y(G.y[G.tracks[side][1]]);
+  line(x0,sy,x0+W,sy,'white',1.6,[6,4]);
+  const wheels=s.wheels_m.map(([a,b])=>[x(a),y(b)]);
+  const [f,,r]=wheels;
+  line(r[0],y(0),f[0],y(0),'#ffffffdb',8);
+  line(r[0],y(0),f[0],y(0),text,5);
+  for(const a of [0,2]){
+    const [fx,fy]=wheels[a], [rx,ry]=wheels[a+1];
+    line(fx,fy,rx,ry,'#fff',5);line(fx,fy,rx,ry,text,3);
+    line(fx,top,fx,fy,'#fff',1.3,[2,3]);
+    label(a?'后轴':'前轴',fx,11,'center',text,11);
+  }
+  for(const [a,b] of wheels){
+    const w=Math.max(12,W*.041),h=Math.max(5,H*.046);
+    ctx.beginPath();ctx.roundRect(a-w/2,b-h/2,w,h,2.5);
+    ctx.fillStyle=text;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='white';ctx.stroke();
+    line(a,b-h*.29,a,b+h*.29,'#77e5cd',1.5);
+  }
+}
+function drawSection(s){
+  const p=sectionBox=plot('section',24,23);
+  const {ctx,x0,top,W,H,dx,x,line,label}=p;
+  const j=G.tracks[side][1],t=ageNow(s),keep=$('keep').checked;
+  put('trackY','横向 '+signed(G.y[j]*100,1)+' cm');
+  const y=h=>top+6+(hi-h)*(H-21)/(hi-lo);
+  for(let n=0;n<=4;n++){
+    const h=lo+(hi-lo)*n/4;
+    label(h,x0-6,y(h),'right');
+    line(x0,y(h),x0+W,y(h),'#d8e0e7',1,[2,3]);
+  }
+  label('mm',x0-6,10,'right');
+  for(let i=0;i<nx;i++){
+    const k=idx(tick,i,j),age=maps[k+2],a=x0+i*dx;
+    if(age<0||(!keep&&age!==t)){
+      ctx.fillStyle='#d7dfe689';ctx.fillRect(a,top,dx,H);
+      continue;
+    }
+    const h=maps[k]-zero,b=y(h);
+    ctx.fillStyle=tint(h);ctx.globalAlpha=age===t ? .44 : .28;
+    ctx.fillRect(a,b,dx,top+H-b);ctx.globalAlpha=1;
+    line(a,b,a+dx,b,tint(h),3);
+  }
+  for(const a of [0,2]){
+    const pos=x(s.wheels_m[a+1-side][0]);
+    line(pos,top-4,pos,top+H,'#183752',1.4,[4,3]);
+    label(a?'后轮':'前轮',pos,10,'center','#183752');
+  }
+}
+function makeTable(){
+  for(const [j,name] of [[2,'轮速 · rad/s'],[0,'髋角 · mrad'],[1,'膝角 · mrad']]){
+    const tr=$('deltas').insertRow();
+    const th=document.createElement('th');th.textContent=name;tr.append(th);
+    for(const k of [j,j+3]){
+      const td=tr.insertCell();td.innerHTML='<span id="value'+k+'"></span><span class="bar"><i id="bar'+k+'"></i></span>';
+    }
+  }
+}
+function render(i){
+  $('tip').hidden=true;
+  tick=clamp(Math.round(i),0,last);const s=F[tick];
+  $('seek').value=tick;put('time',seconds(tick));
+  put('command',s.command_mps.toFixed(3));put('velocity',s.actual_mps.toFixed(3));put('inertial',s.inertial_mps.toFixed(3));
+  put('live',s.live);put('old',s.memory);put('unknown',s.unknown);
+  $('old').parentNode.style.opacity=$('keep').checked?1:.5;
+  s.correction.forEach((v,k)=>{
+    put('value'+k,k%3===2?signed(v,3):signed(v*1000,2));
+    const f=clamp(v/data.action_limits[k],-1,1),bar=$('bar'+k);
+    bar.style.width=50*Math.abs(f)+'%';bar.style.left=50+50*Math.min(f,0)+'%';
+    bar.style.background=f>=0?'#00877d':'#c85529';
+  });
+  put('cmdFront',signed(s.issued[1]*1000,1));put('cmdRear',signed(s.issued[4]*1000,1));
+  drawDepth(s.source);drawTop(s);drawSection(s);
+}
+function inspect(e){
+  const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,s=F[tick];
+  if(e.target===$('depth')){
+    if(s.source===null)return '';
+    const i=Math.floor(x*C.width/r.width),j=Math.floor(y*C.height/r.height);
+    const z=depth[s.source/data.interval*pixels+j*C.width+i];
+    return '('+i+', '+j+')　'+(z?'光轴深度 '+z+' mm':'无有效深度');
+  }
+  const p=e.target===$('top')?topBox:sectionBox;
+  const i=Math.floor((x-p.x0)/p.dx),j=p===topBox?ny-1-Math.floor((y-p.top)/p.dy):G.tracks[side][1];
+  if(i<0||j<0||i>=nx||j>=ny||y<p.top||y>=p.top+p.H)return '';
+  const k=idx(tick,i,j),age=maps[k+2];
+  let text='前向 '+(G.x[i]+s.offset_m).toFixed(3)+' m　左向 '+G.y[j].toFixed(3)+' m';
+  if(age<0)return text+'\n未知';
+  if(age!==ageNow(s)&&!$('keep').checked)return text+'\n记忆已隐藏';
+  return text+'\n高程 '+(maps[k]-zero)+' mm　原值 '+maps[k]+' mm\n'+
+         (age===ageNow(s)?'本帧':'记忆')+' '+age+' ms　置信度 '+(maps[k+1]/10).toFixed(1)+'%';
+}
+function seek(i){pause();render(i)}
+let animation;
+function pause(){cancelAnimationFrame(animation);playing=false;put('play','▶ 播放')}
+function advance(now){
+  if(!playing)return;
+  at+=(now-stamp)*Number($('rate').value)/step;stamp=now;
+  if(Math.floor(at)!==tick)render(Math.floor(at));
+  if(at>=last)pause();else animation=requestAnimationFrame(advance);
+}
+function toggle(){
+  if(playing)return pause();
+  if(tick===last)render(0);
+  playing=true;at=tick;stamp=performance.now();put('play','Ⅱ 暂停');animation=requestAnimationFrame(advance);
+}
+async function inflate(base64,Type){
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const raw=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Type(await new Response(raw).arrayBuffer());
+}
+async function init(){
+  [maps,depth]=await Promise.all([inflate(grids,Int16Array),inflate(images,Uint16Array)]);
+  if(maps.length!==F.length*nx*ny*3 || depth.length!==data.exposures.length*pixels)throw Error('帧数不一致');
+  put('case','本末科技 D1　/　MuJoCo 仿真　/　#'+data.case.case+'　四级 5 cm 台阶');
+  put('duration',' / '+seconds(last));$('seek').max=last;
+  $('seek').oninput=e=>seek(+e.target.value);
+  $('play').onclick=toggle;$('restart').onclick=()=>seek(0);
+  $('rays').onchange=()=>{lastDepth=undefined;drawDepth(F[tick].source)};
+  $('keep').onchange=()=>render(tick);
+  for(const name of ['front','rear']){
+    const events=JSON.parse(data.result[name+'_flex_times_ms']).map(ms=>ms/step);
+    $(name).disabled=!events.length;
+    $(name).onclick=()=>seek(events.find(t=>t>tick)??events[0]);
+  }
+  for(const name of ['left','right'])$(name).onclick=()=>{
+    side=Number(name==='left');
+    for(const id of ['left','right'])$(id).setAttribute('aria-pressed',id===name);
+    render(tick);
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.target.tagName==='SELECT')return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(tick+(e.key==='ArrowRight'?1:-1))}
+    if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+  });
+  for(const el of document.querySelectorAll('canvas')){
+    el.onpointermove=e=>{
+      const text=inspect(e),tip=$('tip');
+      tip.hidden=!text;if(!text)return;tip.textContent=text;
+      tip.style.left=Math.min(innerWidth-tip.offsetWidth-5,e.clientX+12)+'px';
+      tip.style.top=Math.min(innerHeight-tip.offsetHeight-5,e.clientY+12)+'px';
+    };
+    el.onpointerleave=()=>{$('tip').hidden=true};
+  }
+  scaleHeight(); makeTable();
+  render((data.result.front_first_flex_ms??0)/step);
+  addEventListener('resize',()=>render(tick));
+  $('loading').hidden=true;
+  window.d1={seek,pause,get tick(){return tick},get frame(){return F[tick]}};
+}
+init().catch(err=>{put('loading','解码失败，请用支持 gzip 流的浏览器打开。'+err.message);throw err});
+</script>
+</html>

@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> [D1 局部高程地图与强化学习](ELEVATION.md) · 双击 `run_elevation.command` 回放 #5180，查看[相机和动作回放](results/elevation/preview.png)、[单帧地形重建](results/elevation/check/scenes.png)和[三组策略对照](results/elevation/audit/summary.json)。
+
 > [D1 轮速补偿和第二级掉速复盘](DRIVE.md) · 双击 `run_drive.command` 对比 #5180 与低速 #5538。查看[双车 3D 回放](results/drive/drive.gif)、[第二级推进轨迹](results/drive/trace5180.png)、[低速瞬时车速和负载](results/drive/window.png)及[480 组独立测试](results/drive/drive.png)。
 
 > [D1 前后轮负载与瞬时车速](BALANCE.md) · 双击 `run_balance.command` 同步回放低速与中速，或查看[3D 对比](results/balance/balance.gif)、[480 组评测](results/balance/balance.png)和[第二级掉速复盘](results/balance/slowdown.png)。

@@ -59,13 +59,17 @@ def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False):
 
 class Sensors:
     """Ideal, initially stationary, horizontal inertial speed for short blind intervals."""
-    def __init__(self, audit=None, d435=False):
+    def __init__(self, audit=None, d435=False, *, elevation=False):
         self.audit = audit
         self.speed = 0.
         self.d435 = d435
         if d435:
             from .d435 import Depth
-            self.camera = Depth()
+            if elevation:
+                from .elevation import U
+                self.camera = Depth(columns=U)
+            else:
+                self.camera = Depth()
         else:
             self.camera = Camera()
 
@@ -83,10 +87,14 @@ class Sensors:
         packet,dirs = self.camera.capture(p,origin,rot)
         points = None
         if save and self.d435:
-            from .d435 import K, R
+            from .d435 import K, R, US
             from .atec_bridge import pixels
             valid = packet > 0
-            rays = np.einsum("ij,kj->ik",pixels(K)[valid],rot @ R)
+            if np.array_equal(self.camera.columns, US):
+                rays = np.einsum("ij,kj->ik",pixels(K)[valid],rot @ R)
+            else:
+                from .elevation import RAYS
+                rays = np.einsum("ij,kj->ik",RAYS[valid],rot)
             points = (origin+rays*packet[valid,None]).round(5).tolist()
         elif save:
             valid = self.camera.dist>0.

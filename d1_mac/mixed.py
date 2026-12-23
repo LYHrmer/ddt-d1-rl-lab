@@ -31,7 +31,11 @@ class Driver:
     def step(self, tick, body, speed, gravity, depth, base):
         if self.mode == 'blind':
             depth = None
-        look = self.preview.consume(tick,speed,gravity,depth)
+        preview_depth = depth
+        if getattr(self,'uses_grid',False) and depth is not None:
+            from .elevation import PREVIEW_COLS
+            preview_depth = depth[np.ix_(VS,US)] if depth.shape==(480,640) else depth[:,PREVIEW_COLS]
+        look = self.preview.consume(tick,speed,gravity,preview_depth)
         edges = self.map.update(tick,speed,gravity,depth)
         inputs = np.r_[body,look].astype('f')
         wheel = float(np.clip(base+.14*self.follow(inputs)[0],0.,1.)) if body[0] else base
@@ -47,7 +51,8 @@ def episode(world, driver, speed, brake, start=0., trace=False, *, observe_plan=
     audit = audit_type(p,world.edges,brake)
     if hasattr(audit, "command"):
         audit.command = speed
-    sensor = Sensors(audit, world.d435)
+    controller = getattr(driver,'driver',driver)
+    sensor = Sensors(audit,world.d435,elevation=getattr(controller,'uses_grid',False))
     frames = []
     max_seen = pulses = 0
     first = first_action = None

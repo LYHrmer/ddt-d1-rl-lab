@@ -69,9 +69,10 @@ def install(root):
 
 class Depth:
     """Sparse training and full replay use the same calibrated rays, pose and Z16 encoding."""
-    def __init__(self, full=False):
+    def __init__(self, full=False, *, columns=US):
         self.full = full
-        u, v = np.meshgrid(np.arange(W) if full else US, np.arange(H) if full else VS)
+        self.columns = columns
+        u, v = np.meshgrid(np.arange(W) if full else columns, np.arange(H) if full else VS)
         self.shape = u.shape
         # Local MuJoCo camera coordinates, at unit positive optical depth.
         rays = np.stack(((u-K[0,2])/K[0,0], (K[1,2]-v)/K[1,1], -np.ones_like(u)), -1).reshape(-1,3)
@@ -96,7 +97,7 @@ class Depth:
     def capture(self,p,origin,rotation):
         z = self.read(p.m,p.d)
         if self.full:
-            z = z[np.ix_(VS, US)]
+            z = z[np.ix_(VS, self.columns)]
         # Keep the calibrated sensor and local odometry in the same mount frame.
         camera = p.d.cam(OPTICAL)
         if not np.allclose(origin,camera.xpos,atol=1.e-8):

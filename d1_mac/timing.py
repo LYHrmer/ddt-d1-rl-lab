@@ -38,6 +38,11 @@ class TimingDriver(Driver):
                 if 'advance' in data:
                     from .advance_policy import load_advance
                     self.lift = load_advance(data, actor)
+                    if 'elevation' in data:
+                        from .elevation_policy import ElevationLift, ElevationMap
+                        self.uses_grid = True
+                        self.map = ElevationMap()
+                        self.lift = ElevationLift(self.lift,self.map,data)
                     return
                 if 'smooth' in data:
                     from .smooth_policy import load_smooth
