@@ -15,7 +15,7 @@ function generator(seed){
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-function topology(space){
+function topology(space,tiles){
   const {bounds:{xmin,xmax,ymin,ymax},visible,radius,surfaces,clearance}=space;
   const large=xmax-xmin>30;
   const gap=large?2.15:1.28,margin=large?.30:.22;
@@ -31,10 +31,27 @@ function topology(space){
     for(const sign of [-1,1])add(s.x+sign*1.26,s.y,gap*.75);
   }
   const random=generator(seed);
-  for(let k=0;k<(large?16000:4000);k++)add(xmin+(xmax-xmin)*random(),ymin+(ymax-ymin)*random(),gap);
+  // Keep the original density and deterministic sample sequence in the
+  // partitioned core. Wider outer halls admit a coarser graph, limiting
+  // the size of the two goal-conditioned tables served to the browser.
+  const core=tiles?.[0];
+  let dense=0;
+  if(core){
+    const [cx,cy,hx,hy]=core;
+    for(let k=0;k<16000;k++){
+      const x=cx-hx+2*hx*random(),y=cy-hy+2*hy*random();
+      if(Math.abs(x-cx)<hx-.16-margin-radius&&Math.abs(y-cy)<hy-.16-margin-radius)add(x,y,gap);
+    }
+    dense=nodes.length;
+  }
+  for(let k=0;k<(large?16000:4000);k++){
+    const x=xmin+(xmax-xmin)*random(),y=ymin+(ymax-ymin)*random();
+    if(core&&Math.abs(x-core[0])<core[2]&&Math.abs(y-core[1])<core[3])continue;
+    add(x,y,core?3.8:gap);
+  }
   const reach=large?8:4.8;
   const edges=nodes.map((p,i)=>nodes.flatMap((q,j)=>
-    i!==j&&dist(p,q)<reach&&visible(p,q,margin)?[j]:[]));
+    i!==j&&dist(p,q)<(core&&Math.max(i,j)>=dense?11:reach)&&visible(p,q,margin)?[j]:[]));
   if(edges.some(e=>!e.length))throw Error('Isolated action state');
   // Check connectivity only. The traversal order is never available to training.
   const seen=new Set([0]);
@@ -120,10 +137,10 @@ function train(space,{nodes,edges},method){
 
 const policies=[],report={seed,maps:[]};
 for(const id of ['nav','nav_hub']){
-  const {boxes,profile,width,surfaces}=courses.find(c=>c.id===id);
+  const {boxes,profile,width,surfaces,floorTiles}=courses.find(c=>c.id===id);
   const bounds={xmin:profile[0][0],xmax:profile.at(-1)[0],ymin:-width/2,ymax:width/2};
   const space=makeNavSpace(boxes,bounds,surfaces);
-  const graph=topology(space),nodes=graph.nodes.length,actions=graph.edges.reduce((s,e)=>s+e.length,0);
+  const graph=topology(space,floorTiles),nodes=graph.nodes.length,actions=graph.edges.reduce((s,e)=>s+e.length,0);
   console.log({id,nodes,actions});
   const artifact={key:navLayoutKey(space),nodes:graph.nodes},results=[];
   for(const method of ['qlearn','sarsa']){

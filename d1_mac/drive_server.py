@@ -104,7 +104,7 @@ def validate(packet):
         value = packet.get(key,0.)
         if type(value) not in (float,int) or not low<=value<=high:
             raise ValueError('速度、横移或转向指令超出允许范围')
-    for key in ('reset','stop','paused','peopleReact'):
+    for key in ('reset','stop','paused','peopleReact','jump'):
         if type(packet.get(key,False)) is not bool:
             raise ValueError('无效的控制开关')
     return token,name
@@ -217,6 +217,26 @@ def navigation_ranges(depth,rot):
     return np.maximum(.18,distances).round(3).tolist()
 
 
+# Virtual, levelled rear scanner. Group 0 includes the environment, carts and
+# pedestrians. D1 and its camera rig occupy other groups and cannot self-hit.
+REAR_GROUPS = np.array([1,0,0,0,0,0],dtype=np.uint8)
+REAR_AZIMUTHS = np.deg2rad(np.arange(100,261,5))
+
+
+def rear_ranges(p,yaw):
+    """33 rear beams in metres, left to right, maximum range 3 m."""
+    x,y,z = p.d.qpos[:3]
+    origin = np.array([x-.40*math.cos(yaw),y-.40*math.sin(yaw),z-.125])
+    hit = np.empty(1,dtype=np.int32)
+    direction = np.zeros(3)
+    depth = []
+    for angle in REAR_AZIMUTHS+yaw:
+        direction[0],direction[1] = math.cos(angle),math.sin(angle)
+        d = mj.mj_ray(p.m,p.d,origin,direction,REAR_GROUPS,True,-1,hit)
+        depth.append(math.floor(d*1000+.5)/1000 if 0.<=d<3. else 3.)
+    return depth
+
+
 class SteeringSensors(Sensors):
     """Project the same integrated IMU velocity onto the current heading."""
     def __init__(self):
@@ -272,6 +292,29 @@ def manual_climb(cmd,speed,delta,edges):
     return out
 
 
+def jump_legs(frame):
+    """Body-relative joint offsets for one 50 Hz jump cycle, in radians.
+
+    Tuned in MuJoCo for a straight 1.20 m/s approach to a 5 x 4 cm bar.
+    Match jumpLegs in drive_wasm.js. All commands still pass through the
+    normal actuator queue, position limits and torque saturation.
+    """
+    if frame<14:  # Compress gradually, preserving wheel support.
+        scale = (.11,.30,.55,.80,1.)[min(frame//2,4)]
+        front = rear = (0.,.231*scale,-.393*scale)
+    elif frame<19:  # Push off with a fore/aft pitch bias.
+        front,rear = (0.,.25,.35),(0.,.08,.40)
+    elif frame<29:  # Tuck all four wheels.
+        front,rear = (0.,.13,-.40),(0.,.162,-.40)
+    elif frame<35:  # Extend the front axle first.
+        front,rear = (0.,.094,.082),(0.,-.10,-.261)
+    elif frame<41:  # Absorb touchdown.
+        front,rear = (0.,-.002,-.105),(0.,-.02,-.105)
+    else:
+        front = rear = (0.,0.,0.)
+    return (front,front,rear,rear)
+
+
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
@@ -284,6 +327,9 @@ class Session:
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.challenge = challenge
+        self.jump_request = False
+        self.jumpFrame = None
+        self.jump_phase = ''
         self.motion_seed = motion_seed
         people = challenge in nav_people.MODES
         if people:
@@ -343,6 +389,7 @@ class Session:
         self.vector_mode = False
         self.frame = [None]*2560
         self.nav_depth = self.nav_depth_time = self.nav_depth_pose = None
+        self.rear_depth = self.rear_depth_time = self.rear_depth_pose = None
         if getattr(self.world,'ground_relative',False):
             self.p.reference_ground = np.asarray(self.world.profile).T
         self.width = getattr(self.world,'width',2.6 if name.startswith('slope') else 3.3)
@@ -375,6 +422,18 @@ class Session:
         if self.navigation and not self.blind:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])
+            self._capture_rear_depth()
+
+    def _capture_rear_depth(self):
+        p = self.p
+        stamp = round((p.tick-START)*DT,3)
+        if stamp==self.rear_depth_time:
+            return
+        rot = p.d.xmat[p.b]
+        yaw = math.atan2(rot[3],rot[0])
+        self.rear_depth = rear_ranges(p,yaw)
+        self.rear_depth_time = stamp
+        self.rear_depth_pose = [float(p.d.qpos[0]),float(p.d.qpos[1]),math.degrees(yaw)]
 
     def _capture_nav_depth(self,depth):
         # Freeze the locating pose at exposure, before the next physics step.
@@ -399,6 +458,7 @@ class Session:
             if x>2.2:
                 self.p.enable_sprint()
         self.request = (0.,0.,0.) if brake else (x,y,r)
+        self.jump_request = packet.get('jump') is True and not brake
         self.started |= any(self.request)
         # Hub replies immediately after each input. Keep the last executed
         # depth-guided command visible until the next 50 Hz planning tick.
@@ -422,6 +482,44 @@ class Session:
         self.side = max(-1.,min(1.,y/.18))
         self.turn = max(-1.,min(1.,r/.45))
 
+    def _jump(self, x, y, r, speed, rot):
+        """One shot in the surveyed test lane. Tick in physics time, never UI time."""
+        phase = self.jump_phase
+        if phase in ('done','aborted'):
+            return (x,y,r) if not self.jump_request else (0.,0.,0.)
+        # A brake, command timeout or manual takeover also cancels an
+        # already started sequence. Never queue a fresh push after a stop.
+        if not self.jump_request or x<=0 or y or r:
+            if phase:
+                self.jump_phase = 'aborted'
+                self.jumpFrame = None
+            return x,y,r
+        rail = self.world.boxes[-1]
+        dx = rail['x'] - self.p.d.qpos[0]
+        if self.jumpFrame is None:
+            clear = (rail['kind']=='hurdle' and rail['hx']<=.020 and rail['hz']<=.025
+                     and (phase or (dx>=2.3 and abs(speed)<.06))
+                     and abs(self.p.d.qpos[1]-rail['y'])<.035 and rot[0,0]>.997 and rot[2,2]>.997
+                     and self.nav_depth and min(self.nav_depth)>1.9
+                     and (self.p.tick-START)*DT-self.nav_depth_time<=.16
+                     and (dx>.74 or (dx>=.70 and 1.16<=speed<=1.26)))
+            if not clear:
+                self.jump_phase = 'aborted'
+                return 0.,0.,0.
+            if dx>.74:
+                self.jump_phase = 'runup'
+                return 1.2,0.,0.
+            self.jumpFrame = 0
+        else:
+            self.jumpFrame += 1
+        f = self.jumpFrame
+        if f>=50:
+            self.jumpFrame = None
+            self.jump_phase = 'done'
+            return x,y,r
+        self.jump_phase = 'crouch' if f<14 else 'push' if f<19 else 'tuck' if f<29 else 'land'
+        return 1.2,0.,0.
+
     def step(self,now):
         if self.terminal or self.paused or (self.sensors.tracks and not self.started and self.p.tick>=START):
             return
@@ -433,7 +531,11 @@ class Session:
         depth = None if self.blind else self.sensors.depth(p)[0]
         if self.navigation and p.tick>=START and depth is not None:
             self._capture_nav_depth(depth)
+        if self.navigation and not self.blind and p.tick>=START and (p.tick-START)%5==0:
+            self._capture_rear_depth()
         x,y,r = self.request
+        if self.challenge=='jump' and p.tick>=START:
+            x,y,r = self._jump(x,y,r,speed,rot)
         x = self._pace(x,y,r)
         # A held turn or side step after a sprint starts only once both the
         # wheel-speed reference and the longitudinal estimate have slowed.
@@ -484,6 +586,12 @@ class Session:
             else:
                 self.quad.reset()
         self.sensors.motion_active = bool(self.sensors.tracks and self.started)
+        # The velocity policy has kept running. Only substitute commands
+        # during the finite, explicitly triggered jump maneuver.
+        frame = getattr(self,'jumpFrame',None)
+        if self.navigation and type(frame) is int and 0<=frame<50:
+            wheel,steer = (13.79*1.20+.40)/20.,0.
+            legs,delta = jump_legs(frame),np.zeros(6)
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
@@ -570,13 +678,19 @@ class Session:
         extra = {}
         if self.navigation:
             extra['surfaces'] = self.world.surfaces
+            if self.challenge=='jump':
+                extra['jumpPhase'] = self.jump_phase
+                extra['airborne'] = bool(self.p.d.ncon==0)
             extra['challenge'] = self.challenge if self.motion_kind else getattr(self.world,'challenge','off')
             t = self.sensors.motion_ticks*.002
             extra.update(motionSeed=self.motion_seed,motionKind=self.motion_kind,motionTime=t,
                          movers=[track.snapshot(t) for track in self.sensors.tracks])
             extra.update(navDepth=self.nav_depth,navDepthTime=self.nav_depth_time,
-                         navDepthPose=self.nav_depth_pose)
+                         navDepthPose=self.nav_depth_pose,rearDepth=self.rear_depth,
+                         rearDepthTime=self.rear_depth_time,rearDepthPose=self.rear_depth_pose)
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
+        if self.jumpFrame is not None:
+            front,rear = bool((p.last_legs[:2,2]<-.05).any()),bool((p.last_legs[2:,2]<-.05).any())
         if self.name in OFFROAD:
             # Match wheel loads to this pose even when the actor is reset.
             from .traction_policy import observe

@@ -4,9 +4,9 @@ from math import atan2, hypot
 from .nav_carts import check_seed
 
 
-MODES = ('walk','group','blind','social','rush','dense','peak')
-COUNTS = dict(zip(MODES,(2,4,1,2,5,8,12)))
-PILLAR = ('blind','rush','peak')
+MODES = ('walk','group','blind','social','rush','dense','peak','rear')
+COUNTS = dict(zip(MODES,(2,4,1,2,5,8,12,13)))
+PILLAR = ('blind','rush','peak','rear')
 RADIUS, HZ = .22, .85
 DT = .002
 
@@ -130,7 +130,7 @@ def generate(mode,seed,react=True):
             for lane in range(2):
                 x = (3.1 if k else 1.78)+.59*lane+sample(-.04,.04)
                 file(x,s,2,sample(1.65,1.96),sample(1.,1.36),delay+sample(0,.18),sample(.08,.45))
-    if mode=='peak':
+    if mode in ('peak','rear'):
         # The first stream is occluded by the column. Staggered counterflows
         # cross beyond it, with a reactive shortcut in the foreground.
         file(sample(2.65,2.70),side,3,sample(1.42,1.72),sample(1.06,1.32),
@@ -142,6 +142,12 @@ def generate(mode,seed,react=True):
         people.append(Person(2.15,-side*2.,sample(.84,1.12),sample(.14,.54),
                              [(1.62,0.,0.),(.62,side*.5,0.),(.2,side*2.25,0.)],
                              'wait' if react else ''))
+        if mode=='rear':
+            # Preserve all twelve peak walkers. The extra pedestrian crosses
+            # the retreat lane on a fixed schedule, independent of D1's pose.
+            x,speed = sample(-1.40,-1.25),sample(.84,1.20)
+            middle = sample(3.4,4.3)
+            crossing(x,2.62 if sample(0,1)>.5 else -2.62,speed,middle-2.62/speed)
     return side,people
 
 

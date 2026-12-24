@@ -6,6 +6,15 @@ export function stationView(T,scene,part,paint){
   const obstacles=[];
   let lastPath=null;
   const solid=tint=>new T.MeshBasicMaterial({color:tint});
+  // At whole-station scale the real D1 projects to only a few pixels.
+  // These visual markers are screen-sized and have no contact geometry.
+  const badges=[],locator=new T.Group();
+  scene.add(locator);
+  const overlay=color=>new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false});
+  part(locator,new T.CircleGeometry(.5,32),overlay(0x135eb2)).renderOrder=10;
+  part(locator,new T.RingGeometry(.46,.50,32),overlay(0xe7f6ff)).renderOrder=11;
+  part(locator,new T.CircleGeometry(.35,3),overlay(0xffffff)).renderOrder=12;
+  locator.visible=false;
   // Movers have their own meshes. The floor, furniture and route geometry
   // stay cached while each moving body's pose follows the physics packets.
   const actors=[];
@@ -303,9 +312,30 @@ export function stationView(T,scene,part,paint){
     trim(w,d,h*.055,h*.9475,coal).castShadow=true;
     trim(w-.044,d-.044,h*.025,h*.9875,0xff8426);
   }
-  function furniture(road,boxes,surfaces=[]){
-    obstacles.length=0;
+  function furniture(road,boxes,surfaces=[],stops=[]){
+    obstacles.length=badges.length=0;
     marks.position.z=surfaces.length?.025:0;
+    // The same coordinates and captions drive the map buttons and floor signs.
+    for(const {x,y,label} of stops){
+      const placard=document.createElement('canvas');placard.width=placard.height=256;
+      const g=placard.getContext('2d');
+      g.fillStyle='#105568';g.strokeStyle='#b8fff1';g.lineWidth=7;
+      g.beginPath();g.arc(128,128,123,0,2*Math.PI);g.fill();g.stroke();
+      g.textAlign='center';g.fillStyle='#b8fff1';g.font='bold 135px system-ui';g.fillText(label[0],128,148);
+      g.font='600 44px system-ui';g.fillText(label.slice(1).trim(),128,207);
+      const map=new T.CanvasTexture(placard);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+      part(road,new T.PlaneGeometry(1.1,1.1),new T.MeshBasicMaterial({map,alphaTest:.45}),x,y,.003);
+      const disc=document.createElement('canvas');disc.width=disc.height=96;
+      const ctx=disc.getContext('2d');
+      ctx.fillStyle='#105568';ctx.strokeStyle='#b8fff1';ctx.lineWidth=6;
+      ctx.beginPath();ctx.arc(48,48,45,0,2*Math.PI);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#eefffc';ctx.textAlign='center';ctx.font='bold 58px system-ui';ctx.fillText(label[0],48,69);
+      const badgeMat=overlay(0xffffff);
+      badgeMat.map=new T.CanvasTexture(disc);badgeMat.map.colorSpace=T.SRGBColorSpace;badgeMat.alphaTest=.45;
+      const badge=part(road,new T.PlaneGeometry(1,1),badgeMat,x,y,.004);
+      badge.visible=false;badge.renderOrder=6;badges.push(badge);
+    }
+    const doorAxes=[...new Set(surfaces.map(s=>s.x))].sort((a,b)=>a-b);
     // Match the individual ramp angles, joints and tactile ribs from the
     // collision model. Paint only on the raised parts, never across gaps.
     for(const {kind,parts} of surfaces){
@@ -344,9 +374,31 @@ export function stationView(T,scene,part,paint){
         return m;
       };
       const w=hx*2,d=hy*2,top=z+hz;
+      if(kind==='hurdle'){
+        // Wrap the marking around the long axis without enlarging the bar.
+        const bar=trim(w,d,2*hz,z,0xffffff);
+        const tile=document.createElement('canvas');tile.width=tile.height=96;
+        const c=tile.getContext('2d');
+        c.fillStyle='#1e242b';c.fillRect(0,0,96,96);
+        c.transform(1,0,.55,1,0,0);
+        for(const dx of [-96,0]){
+          c.fillStyle='#ff7814';c.fillRect(dx,0,64,96);
+          c.fillStyle='#ffdf37';c.fillRect(dx+15,0,34,96);
+        }
+        const map=new T.CanvasTexture(tile);
+        map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+        const {position,uv,normal}=bar.geometry.attributes;
+        for(let i=0;i<position.count;i++){
+          const y=position.getY(i),x=position.getX(i),z=position.getZ(i);
+          if(Math.abs(normal.getY(i))<.5)uv.setXY(i,y/.18,(normal.getZ(i)*x-normal.getX(i)*z)/.18);
+        }
+        bar.material.map=map;
+        bar.castShadow=true;
+        continue;
+      }
       if(kind==='temporary'){
         crate(trim,w,d,top);
-        obstacles.push({pieces,box:new T.Box3(
+        obstacles.push({pieces,multipart:true,box:new T.Box3(
           new T.Vector3(x-hx,y-hy,0),new T.Vector3(x+hx,y+hy,top))});
         continue;
       }
@@ -365,7 +417,9 @@ export function stationView(T,scene,part,paint){
         const c=sign.getContext('2d');
         c.fillStyle=shop?'#342c4d':'#153648';c.fillRect(0,0,512,128);
         c.fillStyle='#e2fff8';c.textAlign='center';c.textBaseline='middle';
-        const label=desk?'服务台   INFO':shop?'便利店   SHOP':'换乘通道   0'+([6,18,31,47].indexOf(x)+1);
+        const number=doorAxes.indexOf(x)+1;
+        const label=desk?'服务台   INFO':shop?'便利店   SHOP':number?
+          '换乘通道   '+String(number).padStart(2,'0'):'接驳通道  LINK';
         c.font='600 64px system-ui';c.fillText(label,256,64);
         const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
         for(const s of [-1,1]){
@@ -406,17 +460,35 @@ export function stationView(T,scene,part,paint){
     const beam=new T.MeshBasicMaterial({color:0xffb32f,transparent:true,opacity:.21,depthWrite:false,side:T.DoubleSide});
     part(marks,new T.CylinderGeometry(.37,.37,.8,48,1,true),beam,x,y,.40).rotation.x=Math.PI/2;
   }
-  function update(path,camera,position,movers,previous,u,time,external){
+  function update(path,camera,position,movers,previous,u,time,external,px=0,yaw=0){
     itinerary(path);
+    locator.visible=px>.045;
+    if(locator.visible){
+      locator.position.copy(position);locator.rotation.z=yaw;locator.scale.setScalar(21*px);
+    }
+    const goal=path?.at(-1);
+    for(const badge of badges){
+      const p=badge.position;
+      badge.visible=px>.06&&(!goal||Math.hypot(p.x-goal.x,p.y-goal.y)>12*px);
+      if(badge.visible){badge.scale.setScalar(17*px);badge.quaternion.copy(camera.quaternion)}
+    }
+    for(const m of marks.children){
+      if(m.geometry.type==='PlaneGeometry')m.scale.y=Math.max(1,px*25);
+      else if(m.geometry.type==='CircleGeometry')m.visible=px<.12;
+      else if(m.geometry.type==='RingGeometry')m.scale.setScalar(Math.max(1,px*31));
+    }
     const ray=new T.Ray(camera.position,position.clone().sub(camera.position).normalize());
     const limit=camera.position.distanceTo(position),hit=new T.Vector3();
     traffic(movers,previous,u,time,ray,limit,external);
     if(!path){obstacles.length=0;return}
-    for(const {box,pieces} of obstacles){
+    for(const {box,pieces,multipart} of obstacles){
       // Cut away foreground furniture if the chase camera is behind a column.
       const fade=box.containsPoint(ray.origin)||
         (ray.intersectBox(box,hit)&&hit.distanceTo(ray.origin)<limit);
+      // Omit trim beyond reading distance. Temporary bins need all sections.
+      const far=!multipart&&box.distanceToPoint(camera.position)>28;
       for(const m of pieces){
+        m.visible=!far||m===pieces[0];
         const mat=m.material;
         if(mat.transparent===!!fade)continue;
         mat.transparent=!!fade;mat.opacity=fade?.13:1;mat.depthWrite=!fade;mat.needsUpdate=true;

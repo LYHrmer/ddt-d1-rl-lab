@@ -1,5 +1,6 @@
 // Range-only pedestrian speed control. The static map masks mapped returns
 // such as columns. No pedestrian IDs, positions, counts or schedules enter.
+import {RearScan} from './nav_rear.js';
 import {MotionPilot} from './nav_motion.js';
 import {localMean} from './nav_ppo.js';
 import {navDensityWeights} from './results/nav_density/policy.js';
@@ -9,11 +10,18 @@ export class DensityPilot extends MotionPilot {
   constructor(map){
     super(navDensityWeights);
     this.map=map;
+    this.rear=new RearScan();
     this.freedom=1;
     this.density=this.risk=0;
     this.scanTime=-Infinity;
   }
   observe(r,error,dist){
+    this.rear.update(r);
+    const elapsed=r.t-(this.controlTime??-Infinity);
+    this.controlTime=r.t;
+    this.elapsed=elapsed>0&&elapsed<.25?elapsed:Infinity;
+    this.rearMargin=this.rear.nearest;
+    this.rearLimited=false;
     const obs=super.observe(r,error,dist);
     if(!obs)return null;
     obs[2]=Math.min((this.tripDistance??dist)/5,1);
@@ -47,13 +55,25 @@ export class DensityPilot extends MotionPilot {
       this.blind=true;
       return {speed:0,vy:0,yaw_rate:0};
     }
-    if(!this.mix)return nominal;
+    if(!this.mix)return this.project(r,limit,nominal);
     const [f,y,w]=localMean(obs,this.weights);
     this.inferences++;
     const speed=(limit+.4)*(.5+.5*Math.tanh(.18+f))-.4;
     const gain=this.freedom*this.mix*this.steer*(this.reflected?-1:1);
-    return {speed:nominal.speed*(1-this.mix)+this.mix*(this.blockedBehind?Math.max(0,speed):speed),
+    return this.project(r,limit,{speed:nominal.speed*(1-this.mix)+this.mix*(this.blockedBehind?Math.max(0,speed):speed),
       vy:gain*.24*Math.tanh(y),
-      yaw_rate:Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z+gain*.96*Math.tanh(w)))};
+      yaw_rate:Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z+gain*.96*Math.tanh(w)))});
+  }
+  project(r,limit,cmd){
+    // Ease acceleration after the last foreground return leaves the image.
+    // A clear central cone does not yet rule out a second lateral entrant.
+    if(this.features[0]===0&&this.risk>0&&cmd.speed>this.lastSpeed){
+      const a=1-Math.exp(-this.elapsed/(.32*this.steer));
+      cmd.speed=this.lastSpeed+a*(cmd.speed-this.lastSpeed);
+    }
+    const out=this.rear.constrain(r,cmd,this.freedom,this.map.radius??.62,limit);
+    this.lastSpeed=out.speed;
+    this.rearLimited=Math.hypot(out.speed-cmd.speed,out.vy-cmd.vy)>1e-5;
+    return out;
   }
 }

@@ -2,10 +2,39 @@
 import assert from 'node:assert/strict';
 import {DepthPilot,localMean} from './nav_ppo.js';
 import {DensityPilot} from './nav_density.js';
+import {RearScan} from './nav_rear.js';
 import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {makePlanner} from './nav_planner.js';
 import {PointNavigator} from './nav_control.js';
 const stop={speed:0,vy:0,yaw_rate:0},cruise={...stop,speed:.8};
+{
+  const rear=new RearScan(),back={...stop,speed:-.35},r={x:0,y:0,yaw:0};
+  const move=()=>rear.constrain(r,back,1,.62,.8).speed;
+  const scan=(t,z,x=0)=>rear.update({...r,t,rearDepthTime:t,rearDepthPose:[x,0,0],
+    rearDepth:Array(33).fill(3).fill(z,16,17)});
+  assert.equal(move(),0);
+  scan(0,3);assert.equal(move(),back.speed);
+  scan(.1,1.25);assert.equal(move(),back.speed);
+  scan(.2,1.15,-.10);assert.equal(move(),back.speed); // Same stationary surface.
+  scan(.3,.90);assert.ok(Math.abs(move())<1e-6);
+  rear.update({...r,t:.7,rearDepthTime:.3,rearDepthPose:[0,0,0],rearDepth:Array(33).fill(3)});
+  assert.equal(move(),0);assert.equal(rear.points.length,0);
+  scan(0,3);assert.equal(move(),back.speed);
+}
+{
+  const rail={x:2.5,y:0,z:.025,hx:.02,hy:.82,hz:.025,kind:'hurdle'};
+  function select(boxes,pose={},permit=true){
+    const nav=new PointNavigator(makePlanner(boxes));
+    nav.select({...frame(),speed:0,pitch:0,...pose},{x:4.8,y:0},permit);
+    return nav.jumping;
+  }
+  assert.ok(select([rail]));
+  assert.ok(!select([rail],{},false)&&!select([rail],{yaw:3}));
+  assert.ok(!select([rail],{navDepth:null})&&!select([rail],{t:.4}));
+  for(const variant of [{kind:'temporary'},{hz:.04,z:.04},{hx:.05}])
+    assert.ok(!select([{...rail,...variant}]));
+  assert.ok(!select([rail,{...rail,kind:'pillar',x:3.4}]));
+}
 function frame(index){
   const navDepth=Array(13).fill(4);
   if(index!==undefined)navDepth.fill(1.5,index-1,index+2);

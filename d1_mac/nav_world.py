@@ -41,6 +41,8 @@ CHALLENGES = {
     'nav_hub': _challenges(2.6, [(-.48,2.75),(-1.72,5.90)]),
 }
 CHALLENGES['nav_hub'].update({
+    # A surveyed low rail in a closed test lane. It remains a fatal collider.
+    'jump': [box('hurdle', 2.50, 0., .020, .82, .050)],
     'hold1': [box('temporary', 2.215,  .081, .346, .321, .925)],
     'hold2': [box('temporary', 2.351, -.378, .194, .219, .764)],
     'hold3': [box('temporary', 2.415,  .364, .366, .357, .793)],
@@ -68,10 +70,67 @@ def layout():
     return boxes
 
 
+def _annex():
+    """Connect the core to the galleries and bus terminal through wide doors."""
+    boxes = []
+
+    def horizontal(y,spans):
+        boxes.extend(box('divider',(a+b)/2,y,(b-a)/2,.08,1.55) for a,b in spans)
+
+    def vertical(x,spans):
+        boxes.extend(box('divider',x,(a+b)/2,.08,(b-a)/2,1.55) for a,b in spans)
+
+    # The previous north, south and east boundaries now have through routes.
+    # Retain the junctions of the four original partition walls.
+    terminal = [(56.,64.),(72.,79.4),(86.8,90.3),(98.5,103.84)]
+    horizontal(20.92,[(-5.84,-3.6),(3.6,10.6),(16.4,21.8),(28.8,35.),(44.,50.3),*terminal])
+    horizontal(-20.92,[(-5.84,-3.6),(3.6,8.8),(16.4,22.5),(29.5,33.),(40.,49.8),*terminal])
+    vertical(59.92,[(-20.84,-17.),(-11.,-6.),(-1.,3.),(8.5,12.8),(18.1,20.84)])
+
+    # A pair of continuous galleries link every hall, allowing a detour
+    # around any of the original fourteen floor transitions.
+    horizontal(26.8,[(18.,26.6)])
+    horizontal(-26.2,[(6.,14.)])
+    boxes += [box('pillar',x,y,.55,.55,2.8) for x,ys in (
+        (-2.4,(-26.,26.)),(2.,(-26.,26.)),(32.25,(25.4,30.4)),
+        (30.,(-25.,-31.5)),(38.,(-25.,-31.5)),(56.,(-28.5,29.))) for y in ys]
+    boxes += [box('shop',x,y,hx,hy,2.15) for x,y,hx,hy in (
+        (6.5,29.75,2.25,1.2),(39.5,27.9,3.5,1.6),
+        (10.1,-31.1,2.,1.15),(21.6,-28.5,3.,2.),(44.,-26.1,2.,1.75))]
+    boxes += [box('desk',x,y,1.3,.8,1.05) for x,y in ((22.,31.25),(43.,-31.5))]
+    boxes += [box('gate',x,y,.74,.26,.95) for x,ys in (
+        (47.5,(24.6,28.1,31.6)),(51.5,(-25.,-28.5,-32.))) for y in ys]
+
+    # Eastern interchange, staggered ticket bays and connecting passages.
+    vertical(77.,[(-20.84,-16.8),(-11.8,-7.5),(-1.,6.),(12.4,20.84)])
+    vertical(89.,[(-20.84,-14.5),(-9.5,-3.),(3.,9.),(14.5,20.84)])
+    horizontal(-16.95,[(77.08,82.5)])
+    horizontal(-5.,[(83.2,88.92)])
+    horizontal(4.,[(77.08,82.)])
+    horizontal(7.5,[(85.4,88.92)])
+    boxes += [box('gate',65.,y,.74,.26,.95) for y in (-5.5,-1.5,2.5,6.5)]
+    boxes += [box('shop',x,side*y,hx,hy,2.15) for side in (-1,1) for x,y,hx,hy in (
+        (65.,14.,1.4,2.4),(71.5,14.,1.4,2.4),(94.,16.,1.25,1.7),(99.,8.8,1.6,1.65))]
+    boxes += [box('desk',x,y,1.3,.8,1.05) for x,y in ((71.,-4.),(95.,-4.),(95.,4.))]
+    boxes += [box('pillar',x,y,.55,.55,2.8) for x,ys in (
+        (82.,(12.,17.)),(83.,(-9.5,-.5)),(100.,(-16.,0.,16.))) for y in ys]
+
+    # Opposite boarding bays. The open aisle at the end of each row forms
+    # a second path between the terminal and the core.
+    for side in (-1,1):
+        vertical(76.,[(24.,30.)] if side>0 else [(-30.,-24.)])
+        boxes += [box('shop',x,side*28.,hx,hy,2.15)
+                  for x,hx,hy in ((65.5,2.,2.1),(83.,2.4,1.5))]
+        boxes += [box('pillar',x,side*y,.55,.55,2.8)
+                  for x,y in ((71.,25.),(71.,31.),(89.5,31.),(99.,25.),(99.,31.))]
+        boxes.append(box('desk',94.5,side*30.7,1.3,.8,1.05))
+    return boxes
+
+
 def hub_layout():
-    """Five linked halls with staggered doors, turnstiles and retail islands."""
-    boxes = [box('wall', 27., y, 33., .08, .85) for y in (-20.92, 20.92)]
-    boxes += [box('wall', x, 0., .08, 20.84, .85) for x in (-5.92, 59.92)]
+    """Original five halls, outer galleries and the eastern terminal."""
+    boxes = [box('wall', 49., y, 55., .08, .85) for y in (-34.92, 34.92)]
+    boxes += [box('wall', x, 0., .08, 34.84, .85) for x in (-5.92, 103.92)]
     for x,doors in HUB_DOORS.items():
         a = -20.84
         for b,end,_ in doors:
@@ -98,6 +157,7 @@ def hub_layout():
     boxes += [box('gate', x, y, .74, .26, .95) for x,ys in (
         (27.5,(-16.7,-13.2,-9.7,.1,4.,8.)), (51.,(-6.5,-2.6,1.3,5.2,9.1)))
         for y in ys]
+    boxes.extend(_annex())
     return boxes
 
 
@@ -150,15 +210,19 @@ def hub_surfaces():
 
 def course(name='nav', challenge='off', pillar_side=1):
     check_challenge(name,challenge)
-    xmin,xmax,width,build = {'nav':(-3.,19.,14.,layout), 'nav_hub':(-6.,60.,42.,hub_layout)}[name]
+    xmin,xmax,width,build = {'nav':(-3.,19.,14.,layout), 'nav_hub':(-6.,104.,70.,hub_layout)}[name]
     root = ET.fromstring(assets.scene_xml('flat'))
     world = root.find('worldbody')
     world.find("geom[@name='floor']").set('pos', '0 0 -1')
     ET.SubElement(ET.SubElement(root, 'sensor'), 'accelerometer',
                   name='trunk_accel', site='trunk_imu')
-    # Specify the full floor here. The usual straight driving strip is too narrow.
-    ET.SubElement(world, 'geom', name='ground_0', type='box', group='0',
-                  pos=f'{(xmin+xmax)/2} 0 -.07', size=f'{(xmax-xmin)/2} {width/2} .07')
+    # Changing the core slab alters wheel contact even at the start. Retain
+    # its dimensions and add three nonoverlapping slabs in the new wings.
+    tiles = [(8.,0.,11.,7.)] if name=='nav' else [
+        (27.,0.,33.,21.), (27.,-28.,33.,7.), (27.,28.,33.,7.), (82.,0.,22.,35.)]
+    for i,(x,y,hx,hy) in enumerate(tiles):
+        ET.SubElement(world, 'geom', name=f'ground_{i}', type='box', group='0',
+                      pos=f'{x} {y} -.07', size=f'{hx} {hy} .07')
     boxes = build()
     boxes.extend(b.copy() for b in CHALLENGES[name].get(challenge,()))
     if challenge in nav_people.PILLAR:
@@ -187,6 +251,7 @@ def course(name='nav', challenge='off', pillar_side=1):
     model = mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
     result = Course(model, [(xmin, 0.), (xmax, 0.)], [], d435=True)
     result.width = width
+    result.floor_tiles = tiles
     result.challenge = challenge
     result.boxes = boxes
     result.surfaces = surfaces

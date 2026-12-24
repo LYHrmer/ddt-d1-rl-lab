@@ -24,15 +24,23 @@ for(const mode of peopleModes)for(const seed of [0,42,106,391,7419,65073,999999]
   for(const react of [false,true]){
     const {people,boxes}=generatePeople(mode,seed,react);
     const crossed=new Set();
-    const count={dense:8,peak:12}[mode];
+    const count={dense:8,peak:12,rear:13}[mode];
     if(count)assert.equal(people.length,count);
+    if(mode==='rear'){
+      const peak=generatePeople('peak',seed,react);
+      assert.deepEqual(boxes,peak.boxes);
+      assert.deepEqual(people.slice(0,-1),peak.people);
+      const p=people.at(-1),crossing=p.delay+Math.abs(p.y)/p.speed;
+      assert.ok(p.x>=-1.4&&p.x<=-1.25&&crossing>=3.4&&crossing<=4.3);
+    }
     for(let tick=1;tick<=8000;tick++){
       for(const p of people)p.advance(tick,[Math.min(4.8,tick*.001),0],[tick<4800?.5:0,0]);
       if(tick%10)continue;
       for(const [index,p] of people.entries()){
         assert.ok(Math.abs(p.y)<2.98);
         if(count){
-          if(Math.abs(p.y)<.05&&p.x>1.5&&p.x<3.85)crossed.add(index);
+          const rear=mode==='rear'&&index===12;
+          if(Math.abs(p.y)<.05&&(rear?p.x<0:p.x>1.5&&p.x<3.85))crossed.add(index);
           assert.ok(Math.hypot(p.x,p.y)>.78);
           assert.ok(Math.hypot(4.8-p.x,p.y)>.84);
         }
@@ -46,11 +54,11 @@ for(const mode of peopleModes)for(const seed of [0,42,106,391,7419,65073,999999]
   }
 }
 
-const trials=[];
+const trials=[],reactive=['social','rush','peak','rear'];
 for(const challenge of peopleModes){
   // Deliberately drive straight into the flow. The second run on the other
   // side nudges D1 forward and stops, while walkers continue crossing.
-  const social=['social','rush','peak'].includes(challenge);
+  const social=reactive.includes(challenge);
   for(const [motionSeed,peopleReact] of [[42,true],[106,true],...(social?[[42,false]]:[])]){
     const commands=[{reset:true,challenge,motionSeed,peopleReact},{}];
     const wait=motionSeed===106;
@@ -135,7 +143,7 @@ try{
     }
     if(motionSeed===42){
       assert.equal(r.status,'collision');
-      assert.equal(yielded,peopleReact&&['rush','social','peak'].includes(challenge));
+      assert.equal(yielded,peopleReact&&reactive.includes(challenge));
     }
     if(motionSeed===106&&challenge==='blind')assert.ok(emerged);
   }

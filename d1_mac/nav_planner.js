@@ -23,6 +23,16 @@ export function makePlanner(boxes, bounds={xmin:-3,xmax:19,ymin:-7,ymax:7}, surf
   const large=xmax-xmin>30;
   const reserve=large ? .28 : .16, step=large ? .25 : .125, epsilon=1e-9;
   const space=makeNavSpace(boxes,bounds,surfaces);
+  // Only an explicitly surveyed rail can be crossed. The ordinary search,
+  // including preview and replanning, still treats it as solid.
+  const rail=boxes.find(b=>b.kind==='hurdle');
+  function jumpLane(a,b){
+    if(!rail||!(rail.hz>0&&rail.hz<=.025&&rail.z===rail.hz&&rail.hx>0&&rail.hx<=.020&&
+       rail.hy>=.65&&Math.abs(a.y-rail.y)<.025&&Math.abs(b.y-rail.y)<.025&&
+       rail.x-a.x>=2.3&&b.x-rail.x>=2.1))return false;
+    const lane=makeNavSpace(boxes.filter(o=>o!==rail),bounds,surfaces);
+    return lane.clearSegment(a,b,.85)&&lane.exposure(a,b)===0;
+  }
   const {radius,free,clearance,visible,clearSegment,exposure}=space;
   // Keep extra tracking room on long shortcuts. A tight endpoint or
   // passage can relax that preference, never the hard footprint.
@@ -120,6 +130,8 @@ export function makePlanner(boxes, bounds={xmin:-3,xmax:19,ymin:-7,ymax:7}, surf
     const t=performance.now();
     let path=null,expanded=0,length=0,penalty=0;
     const kinds=new Set();
+    // The extra rail changes the layout key of the trained graph.
+    if(rail&&(method==='qlearn'||method==='sarsa'))method='astar';
     const usePolicy=method==='qlearn'||method==='sarsa',calm=method==='calm'||method==='sarsa';
     if(free(start)&&free(goal)){
       const a={x:start.x,y:start.y},b={x:goal.x,y:goal.y};
@@ -158,5 +170,5 @@ export function makePlanner(boxes, bounds={xmin:-3,xmax:19,ymin:-7,ymax:7}, surf
     }
     return null;
   }
-  return {plan,search,free,visible,clearance,radius,bounds,surfaces,exposure,sampleGoal};
+  return {plan,search,free,visible,clearance,radius,bounds,surfaces,exposure,sampleGoal,jumpLane};
 }

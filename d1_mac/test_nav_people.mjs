@@ -1,8 +1,10 @@
 // node d1_mac/test_nav_people.mjs SITE [--native] [--seeds=42,106] [--goal=4.8,0]
-// [--case=walk|group|blind|social|rush|dense|peak|all] [--mode=people|density|guard|motion|ppo|classic]
+// [--case=walk|group|blind|social|rush|dense|peak|rear|all] [--mode=people|density|front|guard|motion|ppo|classic]
 // [--no-react] [--dt=60] [--trace] [--strict]
 // --no-react keeps the same initial people and disables their response to D1.
 // --mode=guard keeps the people planner and speed cap but disables PPO actions.
+// --mode=front runs density with every valid rear range masked to 3 m.
+// --case=rear tests the retreat lane separately. --case=all retains the seven original scenes.
 import assert from 'node:assert/strict';
 import {PeoplePilot} from './nav_motion.js';
 import {runTrials} from './test_nav_motion.mjs';
@@ -113,9 +115,9 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
 }
 
 async function main(){
-  const cases=['walk','group','blind','social','rush'],extra=['dense','peak'];
+  const cases=['walk','group','blind','social','rush'],extra=['dense','peak'],separate=['rear'];
   const i=process.argv.findIndex((s,j)=>s==='--mode=guard'||(s==='guard'&&process.argv[j-1]==='--mode'));
-  if(i<0)return runTrials(cases,trackPeople,extra);
+  if(i<0)return runTrials(cases,trackPeople,extra,separate);
   assert.equal(process.argv.filter(s=>s==='--mode'||s.startsWith('--mode=')).length,1,'Choose one mode');
   // Test process only. Keep PointNavigator in people mode so that A* line of
   // sight shortcuts and the corridor calculation are identical. Forcing the
@@ -129,7 +131,7 @@ async function main(){
       this.mix=0;
       return obs;
     };
-    await runTrials(cases,(...args)=>trackPeople(...args,true),extra);
+    await runTrials(cases,(...args)=>trackPeople(...args,true),extra,separate);
   }finally{
     PeoplePilot.prototype.observe=observe;
     process.argv[i]=arg;

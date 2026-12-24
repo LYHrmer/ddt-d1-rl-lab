@@ -122,7 +122,7 @@ assert s.snapshot()['t'] > 0.
         base = {'wall','pillar','desk','gate'}
         for name,xmin,xmax,width,kinds,contact in [
             ('nav',-3.,19.,14.,base,3.29),
-            ('nav_hub',-6.,60.,42.,base|{'divider','shop'},5.43),
+            ('nav_hub',-6.,104.,70.,base|{'divider','shop'},5.43),
         ]:
             with self.subTest(name=name):
                 s = drive.Session(name)
@@ -132,9 +132,17 @@ assert s.snapshot()['t'] > 0.
                 self.assertEqual(state['width'],width)
                 self.assertEqual(set(b['kind'] for b in state['boxes']),kinds)
                 # The map and physics must agree on both floor and furniture.
-                floor = s.world.model.geom('ground_0')
-                np.testing.assert_allclose(floor.pos,[(xmin+xmax)/2,0.,-.07])
-                np.testing.assert_allclose(floor.size,[(xmax-xmin)/2,width/2,.07])
+                tiles = s.world.floor_tiles
+                if name=='nav_hub':
+                    self.assertEqual(tiles[0],(27.,0.,33.,21.))  # Original core slab.
+                self.assertEqual(sum(4*hx*hy for _,_,hx,hy in tiles),(xmax-xmin)*width)
+                for i,(x,y,hx,hy) in enumerate(tiles):
+                    floor = s.world.model.geom(f'ground_{i}')
+                    np.testing.assert_allclose(floor.pos,[x,y,-.07])
+                    np.testing.assert_allclose(floor.size,[hx,hy,.07])
+                    self.assertTrue(xmin<=x-hx<x+hx<=xmax and abs(y)+hy<=width/2)
+                    for u,v,hu,hv in tiles[:i]:
+                        self.assertTrue(abs(x-u)>=hx+hu or abs(y-v)>=hy+hv)
                 for i,box in enumerate(state['boxes']):
                     geom = s.world.model.geom(f'barrier_{i}')
                     self.assertIn(geom.id,s.sensors.barriers)
@@ -153,17 +161,18 @@ assert s.snapshot()['t'] > 0.
     def test_hub_clearance_and_connectivity(self):
         boxes = drive.world_for('nav_hub').boxes
         # Independent flood fill, with vehicle clearance and no diagonal cuts.
-        x,y = np.meshgrid(np.arange(-6.,60.125,.125),np.arange(-21.,21.125,.125))
-        clearance = np.full_like(x,np.inf)
+        x,y = np.meshgrid(np.arange(-6.,104.125,.125),np.arange(-35.,35.125,.125),sparse=True)
+        clearance = np.full((y.size,x.size),np.inf)
         for b in boxes:
             dx = np.maximum(0.,np.abs(x-b['x'])-b['hx'])
             dy = np.maximum(0.,np.abs(y-b['y'])-b['hy'])
             np.minimum(clearance,dx*dx+dy*dy,out=clearance)
-        for u,v in [(0,0),(55,0),(51,16),(43,-16),(24,8),(12,-9)]:
-            self.assertGreaterEqual(clearance[(v+21)*8,(u+6)*8],2.**2)
+        for u,v in [(0,0),(55,0),(51,16),(43,-16),(24,8),(12,-9),
+                    (14,29),(34,-28),(72,2),(94,26),(91,-25)]:
+            self.assertGreaterEqual(clearance[(v+35)*8,(u+6)*8],2.**2)
         free = clearance>.62**2
         self.assertFalse(free[[0,-1],:].any() or free[:,[0,-1]].any())
-        start = (21*8,6*8)
+        start = (35*8,6*8)
         stack = [start]
         free[start] = False
         while stack:

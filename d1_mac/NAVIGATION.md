@@ -1,28 +1,30 @@
 # D1 换乘枢纽与站厅导航
 
-**[地铁站自主调速 · 12 人交汇 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=peak&motionSeed=106&localMode=density&v=062ef463e4ff)**　点「试跑」看 D1 判断前向占用和风险。保留种子，切换「PPO 人流避让」和「PPO 自适应车速」对比。还可以试 [8 人双向横穿](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=dense&motionSeed=42&localMode=density&v=062ef463e4ff)。[训练、同场对照与边界](NAV_DENSITY.md)
+**[110 × 70 米换乘枢纽](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=4263e307f81e)**　[5 cm 横条跳越](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=jump&v=4263e307f81e) · [同场绕行](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=detour&v=4263e307f81e) · [13 人前后交汇](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=rear&motionSeed=106&localMode=density&v=4263e307f81e) · [仿真结果与适用范围](NAV_MARGIN.md)。在跳越页点「侧视」和「试跑」查看起落。跳跃仅对已标定的固定横条开放，行人场景使用避让。
 
-**[地铁人流避让 · 高峰 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=rush&motionSeed=106&localMode=people&v=b757b3c0b6c0)**　点「试跑」穿过站厅。关闭「行人避让」可观察 D1 如何应对继续前进的行人。保留种子，切换「PPO 动态避障」和「PPO 人流避让」对比两轮策略。[训练、消融与逐次结果](NAV_PEOPLE.md)
+**[地铁站自主调速 · 12 人交汇 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=peak&motionSeed=106&localMode=density&v=4263e307f81e)**　点「试跑」看 D1 判断前向占用和风险。保留种子，切换「PPO 人流避让」和「PPO 自适应车速」对比。还可以试 [8 人双向横穿](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=dense&motionSeed=42&localMode=density&v=4263e307f81e)。[训练、同场对照与边界](NAV_DENSITY.md)
 
-**[D1 动态避障 · 随机试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=random&motionSeed=42&localMode=motion&v=0a3c34e0c695)**　点「试跑」看 D1 避让移动搬运车，点「换一组」可重抽车流。也可直接试 [双车交错 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=traffic&motionSeed=42&localMode=motion&v=0a3c34e0c695)，切换静态、动态 PPO 对比。[训练与同场评测](NAV_MOTION.md)
+**[地铁人流避让 · 高峰 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=rush&motionSeed=106&localMode=people&v=4263e307f81e)**　点「试跑」穿过站厅。关闭「行人避让」可观察 D1 如何应对继续前进的行人。保留种子，切换「PPO 动态避障」和「PPO 人流避让」对比两轮策略。[训练、消融与逐次结果](NAV_PEOPLE.md)
 
-**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234)。[训练、实测与局限](NAV_PPO.md)
+**[D1 动态避障 · 随机试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=random&motionSeed=42&localMode=motion&v=4263e307f81e)**　点「试跑」看 D1 避让移动搬运车，点「换一组」可重抽车流。也可直接试 [双车交错 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=traffic&motionSeed=42&localMode=motion&v=4263e307f81e)，切换静态、动态 PPO 对比。[训练与同场评测](NAV_MOTION.md)
 
-[直接对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=418097696234) · [进入枢纽驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&v=418097696234) · [原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=418097696234) · [Mac 启动器](../run_nav.command) · [驾驶环境](DRIVE_WEB.md#mac-完整版)
+**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=4263e307f81e)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=4263e307f81e)。[训练、实测与局限](NAV_PPO.md)
+
+[直接对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=4263e307f81e) · [进入枢纽驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&v=4263e307f81e) · [原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=418097696234) · [Mac 启动器](../run_nav.command) · [驾驶环境](DRIVE_WEB.md#mac-完整版)
 
 双击 `run_nav.command` 默认加载换乘枢纽。用 `D1_DRIVE_ROUTE=nav ./run_nav.command` 可进入原站厅。两张地图都支持点选目的地、滚轮和双指缩放、放大后拖动平移。按「全图」还原视野。仿真使用已知地图和 MuJoCo 位姿，未连接实机。
 
-**[对比强化学习路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234)**　切换 Q-learning 和 Expected SARSA，查看 D1 在同一路口如何选择不同通道。可随时切回「全部算法」。[训练和测试结果](NAV_RL.md)
+**[对比强化学习路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=4263e307f81e)**　切换 Q-learning 和 Expected SARSA，查看 D1 在同一路口如何选择不同通道。可随时切回「全部算法」。[训练和测试结果](NAV_RL.md)
 
 **试试东厅这条路**　在「对比路线」中选 A 东厅，再依次点 A*、舒适 A* 和 Theta*。实线是当前方案，虚线是其他方案。比较时仿真暂停，所有算法从同一姿态出发。选择「沿所选路线出发」后，D1 执行选中的方案。行驶中可以换算法或点新目标。直接关闭对比窗口会恢复打开前的暂停状态。
 
 **试走一种路面**　选择「试走路面」下的按钮。系统会在相应门洞另一侧寻找可停车的位置，核对当前算法的路线是否横穿这段路，再把它作为比较目标。此时切换算法会保留目标，其他方案可能绕过该路面。需要指定算法经过这块路面时，先选算法再点路面按钮。
 
-[![换乘枢纽路线比较与试走路面入口](results/nav/hub.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=418097696234)
+[![110 × 70 米枢纽路线比较与试走路面入口](results/nav/expanded.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=4263e307f81e)
 
 ## 站厅扩展与地形
 
-新枢纽为 66 × 42 米，面积为原站厅的 9 倍。五个厅区通过 14 个错位门洞连通，79 个实体包括围墙、隔断、立柱、服务台、商铺和闸机。每种路面放在两个不同的门洞。地图橙色部分可以通行，斜纹部分为避让区。
+新枢纽为 110 × 70 米，面积是原站厅的 25 倍。181 个静态实体包括围墙、隔断、立柱、服务台、商铺和闸机。保留原五个厅区的 14 处路面，外围新增北广场、南廊、东广场、巴士厅与接驳厅。地图橙色部分可以通行，斜纹部分为避让区。
 
 | 路面 | 峰高 | 仿真建模 |
 | --- | ---: | --- |
@@ -34,7 +36,7 @@
 | 路缘过渡 | 18 mm | 上坡、平台和带小落差的下坡 |
 | 线缆盖 | 17 mm | 短斜面与窄平台 |
 
-[场景定义](nav_world.py)同时生成物理碰撞、D435 射线可见的表面和 3D 网格参数。全局规划和接近路面时的减速使用已知位置。直行指令上限为 0.80 m/s，车身中心距地形区域 1.05 m 内逐渐限速，接近缓坡时上限为 0.60 m/s，其他六类为 0.48 m/s。实际瞬时速度受惯性、坡度和转向影响。底层继续使用已有三轴策略，新增训练仅涉及全局路径规划。
+[场景定义](nav_world.py)同时生成物理碰撞、D435 射线可见的表面和 3D 网格参数。全局规划和接近路面时的减速使用已知位置。常规导航直行指令上限为 0.80 m/s，独立跳越试验道助跑指令为 1.20 m/s，车身中心距地形区域 1.05 m 内逐渐限速，接近缓坡时上限为 0.60 m/s，其他六类为 0.48 m/s。实际瞬时速度受惯性、坡度和转向影响。底层继续使用已有三轴策略，新增训练仅涉及全局路径规划。
 
 ## 八种可选规划方式
 
@@ -55,9 +57,13 @@
 
 ## 强化学习全局选路实测（原跟踪器）
 
+当前 110 × 70 米地图上，两种学习策略在 Mac 和网页端各完成 10 个目标的行驶与停车，共 40/40 次成功。[逐次记录](results/nav/rl_hub_110x70.csv) · [重训与检验](NAV_RL.md)
+
+### 原 66 × 42 米地图记录
+
 Mac 原生与 WASM 各完成 34/34 次枢纽行驶，最大停车误差 10.69 cm。每种策略测试 5 个固定目标、5 个新目标和 7 类指定路面。[逐次记录](results/nav/rl_hub.csv) · [与 A* 对比](NAV_RL.md)
 
-## 传统规划枢纽实测
+## 传统规划枢纽实测（原 66 × 42 米地图）
 
 Mac 原生和浏览器 WASM 各测 6 种方案 × 5 个固定目标、6 种方案 × 7 类指定路面。两端均从初始姿态重新出发，每 60 ms 更新一次指令。指定路面还需记录到车身中心进入相应路面区域。两端共享地图和控制代码，属于同一组任务的两种实现。[查看逐次记录](results/nav/hub.csv)
 

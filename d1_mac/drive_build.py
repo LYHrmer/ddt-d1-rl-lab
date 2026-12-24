@@ -1,6 +1,7 @@
 """Build the standalone Pages client without republishing the D1 mesh or XML."""
 import argparse
 import base64
+import gzip
 import hashlib
 import importlib.metadata
 from io import BytesIO
@@ -60,24 +61,13 @@ def build(out,archive=None):
             spec['pieces'] = world.pieces
         if getattr(world,'boxes',None):
             spec['boxes'] = world.boxes
+        if len(getattr(world,'floor_tiles',()))>1:
+            spec['floorTiles'] = world.floor_tiles
         if getattr(world,'surfaces',None):
             spec['surfaces'] = world.surfaces
         data['courses'].append(spec)
     payload = json.dumps(data,allow_nan=False,separators=(',',':'))
     (out/'controller.json').write_text(payload)
-    token = hashlib.sha256(payload.encode()+b''.join((HERE/f).read_bytes() for f in modules)).hexdigest()[:12]
-    html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
-    # Start the largest download while the browser parses the page. Match
-    # Emscripten's same-origin credentials so its streaming fetch reuses it.
-    hint = b'<link rel="preload" href="./mujoco/mujoco.wasm" as="fetch" crossorigin>'
-    html = html.replace(b'<head>', b'<head>\n'+hint, 1)
-    (out/'index.html').write_bytes(html)
-    (out/'.nojekyll').touch()
-    for name in modules:
-        source = (HERE/name).read_text()
-        for f in (*modules,'controller.json'):
-            source = source.replace(f'./{f}',f'./{f}?v={token}')
-        (out/name).write_text(source)
     runtime = out/'mujoco'
     runtime.mkdir(exist_ok=True)
     cache = HERE.parent/'.mac-cache'/f'mujoco-{VERSION}.tgz'
@@ -97,6 +87,35 @@ def build(out,archive=None):
     with tarfile.open(fileobj=BytesIO(raw)) as src:
         for f in ('mujoco.js','mujoco.wasm'):
             (runtime/f).write_bytes(src.extractfile('package/'+f).read())
+    # Split one gzip stream (not 16 independent streams) for bounded HTTP
+    # retries. Keep the unmodified distribution for Node and older browsers.
+    wasm = (runtime/'mujoco.wasm').read_bytes()
+    stream = gzip.compress(wasm, compresslevel=9, mtime=0)
+    size = (len(stream)+15)//16
+    hashes = []
+    for index,offset in enumerate(range(0,len(stream),size)):
+        chunk = stream[offset:offset+size]
+        (runtime/f'part-{index:02d}.bin').write_bytes(chunk)
+        hashes.append(hashlib.sha256(chunk).hexdigest())
+    manifest = json.dumps(dict(sha=hashlib.sha256(wasm).hexdigest(),parts=hashes),separators=(',',':'))
+    sources = {name:(HERE/name).read_text() for name in modules}
+    sources['drive_wasm.js'] = sources['drive_wasm.js'].replace('/* engine manifest */ null',manifest)
+    token = hashlib.sha256((payload+''.join(sources.values())).encode()).hexdigest()[:12]
+    for name,source in sources.items():
+        source = source.replace('./controller.json',f'./controller.json?v={token}')
+        sources[name] = source
+        for f in modules:
+            source = source.replace(f'./{f}',f'./{f}?v={token}')
+        (out/name).write_text(source)
+    # The small application modules keep their own ES scopes. Embed the source
+    # so the browser doesn't need an extra network round trip per import level.
+    client = json.dumps(sources,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+    html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
+    html = html.replace(b'/* local modules */ null',client.encode())
+    hint = b'<link rel="modulepreload" href="./mujoco/mujoco.js">'
+    html = html.replace(b'<head>',b'<head>\n'+hint,1)
+    (out/'index.html').write_bytes(html)
+    (out/'.nojekyll').touch()
     dist = importlib.metadata.distribution('mujoco')
     if dist.version!=VERSION:
         raise ValueError('Use the pinned MuJoCo version')

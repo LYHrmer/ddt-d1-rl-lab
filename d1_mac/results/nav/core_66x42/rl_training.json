@@ -1,0 +1,207 @@
+{
+  "seed": 371381,
+  "maps": [
+    {
+      "id": "nav",
+      "nodes": 82,
+      "actions": 892,
+      "results": [
+        {
+          "method": "qlearn",
+          "alpha": 0.85,
+          "epochs": 80,
+          "episodes": 531360,
+          "completed": 531095,
+          "updates": 2309964,
+          "maxSteps": 96,
+          "history": [
+            {
+              "epoch": 0,
+              "reached": 6340,
+              "states": 6642,
+              "meanHops": 3.563
+            },
+            {
+              "epoch": 1,
+              "reached": 5985,
+              "states": 6642,
+              "meanHops": 3.967
+            },
+            {
+              "epoch": 4,
+              "reached": 6578,
+              "states": 6642,
+              "meanHops": 3.604
+            },
+            {
+              "epoch": 12,
+              "reached": 6642,
+              "states": 6642,
+              "meanHops": 3.499
+            },
+            {
+              "epoch": 32,
+              "reached": 6642,
+              "states": 6642,
+              "meanHops": 3.493
+            },
+            {
+              "epoch": 80,
+              "reached": 6642,
+              "states": 6642,
+              "meanHops": 3.493
+            }
+          ]
+        },
+        {
+          "method": "sarsa",
+          "alpha": 0.85,
+          "epochs": 80,
+          "episodes": 531360,
+          "completed": 530998,
+          "updates": 2039204,
+          "maxSteps": 96,
+          "history": [
+            {
+              "epoch": 0,
+              "reached": 6340,
+              "states": 6642,
+              "meanHops": 3.563
+            },
+            {
+              "epoch": 1,
+              "reached": 6106,
+              "states": 6642,
+              "meanHops": 3.925
+            },
+            {
+              "epoch": 4,
+              "reached": 6520,
+              "states": 6642,
+              "meanHops": 3.602
+            },
+            {
+              "epoch": 12,
+              "reached": 6637,
+              "states": 6642,
+              "meanHops": 3.468
+            },
+            {
+              "epoch": 32,
+              "reached": 6642,
+              "states": 6642,
+              "meanHops": 3.444
+            },
+            {
+              "epoch": 80,
+              "reached": 6642,
+              "states": 6642,
+              "meanHops": 3.432
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nav_hub",
+      "nodes": 307,
+      "actions": 2654,
+      "results": [
+        {
+          "method": "qlearn",
+          "alpha": 0.85,
+          "epochs": 80,
+          "episodes": 7515360,
+          "completed": 7510722,
+          "updates": 64287765,
+          "maxSteps": 96,
+          "history": [
+            {
+              "epoch": 0,
+              "reached": 60608,
+              "states": 93942,
+              "meanHops": 6.191
+            },
+            {
+              "epoch": 1,
+              "reached": 75471,
+              "states": 93942,
+              "meanHops": 7.215
+            },
+            {
+              "epoch": 4,
+              "reached": 89836,
+              "states": 93942,
+              "meanHops": 6.862
+            },
+            {
+              "epoch": 12,
+              "reached": 93929,
+              "states": 93942,
+              "meanHops": 6.891
+            },
+            {
+              "epoch": 32,
+              "reached": 93942,
+              "states": 93942,
+              "meanHops": 6.889
+            },
+            {
+              "epoch": 80,
+              "reached": 93942,
+              "states": 93942,
+              "meanHops": 6.889
+            }
+          ]
+        },
+        {
+          "method": "sarsa",
+          "alpha": 0.85,
+          "epochs": 80,
+          "episodes": 7515360,
+          "completed": 7503329,
+          "updates": 59617116,
+          "maxSteps": 96,
+          "history": [
+            {
+              "epoch": 0,
+              "reached": 60608,
+              "states": 93942,
+              "meanHops": 6.191
+            },
+            {
+              "epoch": 1,
+              "reached": 49601,
+              "states": 93942,
+              "meanHops": 5.788
+            },
+            {
+              "epoch": 4,
+              "reached": 86418,
+              "states": 93942,
+              "meanHops": 7.036
+            },
+            {
+              "epoch": 12,
+              "reached": 93616,
+              "states": 93942,
+              "meanHops": 7.033
+            },
+            {
+              "epoch": 32,
+              "reached": 93909,
+              "states": 93942,
+              "meanHops": 6.962
+            },
+            {
+              "epoch": 80,
+              "reached": 93942,
+              "states": 93942,
+              "meanHops": 6.948
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

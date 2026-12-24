@@ -7,11 +7,73 @@ const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + R
               "/urdfs/d1_description/mujoco/robot.xml";
 const CDN = "https://cdn.jsdelivr.net/npm/@mujoco/mujoco@3.12.0/";
 
-export async function loadMuJoCo(baseURL=CDN) {
+const enginePack=/* engine manifest */ null;
+async function checked(url,sha,timeout,cache,signal){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+  const cancel=()=>ctrl.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{
+    const response=await fetch(url,{signal:ctrl.signal,cache});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    await verifyEngine(bytes,sha);
+    return bytes;
+  }finally{
+    clearTimeout(timer);
+    signal?.removeEventListener('abort',cancel);
+  }
+}
+async function verifyEngine(bytes,sha){
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==sha)
+    throw Error('物理引擎校验失败');
+}
+async function downloadEngine(base,progress){
+  const {sha,parts}=enginePack,blocks=[],stop=new AbortController();
+  let next=0,done=0;
+  const label=()=> '物理引擎 · 已载入 '+done+' / '+parts.length;
+  async function worker(){
+    while(next<parts.length&&!stop.signal.aborted){
+      const i=next++;
+      const url=new URL('part-'+String(i).padStart(2,'0')+'.bin?v='+parts[i].slice(0,12),base);
+      for(let attempt=0;;attempt++){
+        try{
+          blocks[i]=await checked(url,parts[i],15000+attempt*10000,attempt?'reload':'default',stop.signal);
+          done++;progress(label());
+          break;
+        }catch(err){
+          if(stop.signal.aborted||attempt>=2||err.message==='HTTP 404')throw err;
+          progress(label()+' · 正在重试第 '+(i+1)+' 块');
+        }
+      }
+    }
+  }
+  progress(label());
+  try{
+    await Promise.all([worker(),worker(),worker()]);
+    const stream=new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    await verifyEngine(bytes,sha);
+    return bytes;
+  }catch{
+    stop.abort();
+    progress('分块下载失败，正在载入完整物理引擎…');
+    return checked(new URL('mujoco.wasm',base),sha,90000,'default');
+  }
+}
+export async function loadMuJoCo(baseURL=CDN,progress=()=>{}) {
   const url = String(baseURL);
-  const base = new URL(url.endsWith('/') ? url : url+'/', import.meta.url);
-  const {default: load} = await import(new URL('mujoco.js',base).href);
-  return load();
+  const root=import.meta.url.startsWith('blob:')?document.baseURI:import.meta.url;
+  const base = new URL(url.endsWith('/') ? url : url+'/', root);
+  const js=new URL('mujoco.js',base);
+  if(!enginePack||typeof document==='undefined'||base.origin!==location.origin||
+     !/^https?:$/.test(base.protocol)||typeof DecompressionStream==='undefined'||!globalThis.crypto?.subtle){
+    const {default:load}=await import(js.href);
+    return load();
+  }
+  const [{default:load},wasmBinary]=await Promise.all([import(js.href),downloadEngine(base,progress)]);
+  progress('正在初始化物理引擎…');
+  return load({wasmBinary});
 }
 
 export async function loadRobot(url=MODEL) {
@@ -35,6 +97,14 @@ async function verifiedRobot(url) {
 
 function ground(terrain) {
   if (typeof terrain==='string') return terrain;
+  // Use the exact same floor slabs as native MuJoCo. A single larger
+  // box would change wheel contact even inside the original hall.
+  if(terrain.floorTiles?.length){
+    return terrain.floorTiles.map(([x,y,hx,hy],i)=>{
+      if(![x,y,hx,hy].every(Number.isFinite)||hx<=0||hy<=0)throw Error('Invalid floor tile');
+      return '<geom name="ground_'+i+'" type="box" group="0" pos="'+x+' '+y+' -.07" size="'+hx+' '+hy+' .07"/>';
+    }).join('');
+  }
   const p = terrain.profile ?? terrain, w = terrain.width ?? 3.3;
   if (!p.length) return '<geom name="floor" type="plane" size="0 0 .05" group="0"/>';
   if (p.length<2 || !(w>0) || !Number.isFinite(w) ||
@@ -130,6 +200,25 @@ const slice=(x,i,n=3)=>Array.from(x.subarray(i,i+n));
 const types=['plane','hfield','sphere','capsule','ellipsoid','cylinder','box','mesh'];
 const mul=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 
+// Same 50 Hz offsets as drive_server.jump_legs. Keep the normal joint PD,
+// wheel limits, one-tick queue and contact dynamics through takeoff and landing.
+function jumpLegs(frame){
+  let front,rear;
+  if(frame<14){
+    const scale=[.11,.30,.55,.80,1][Math.min(4,Math.floor(frame/2))];
+    front=rear=[0,.231*scale,-.393*scale];
+  }else if(frame<19){
+    front=[0,.25,.35];rear=[0,.08,.40];
+  }else if(frame<29){
+    front=[0,.13,-.40];rear=[0,.162,-.40];
+  }else if(frame<35){
+    front=[0,.094,.082];rear=[0,-.10,-.261];
+  }else if(frame<41){
+    front=[0,-.002,-.105];rear=[0,-.02,-.105];
+  }else front=rear=[0,0,0];
+  return [...front,...front,...rear,...rear];
+}
+
 export class Physics {
   constructor(Module,xml,wheelScale=20,wideCamera=undefined) {
     if(wheelScale!==20&&wheelScale!==34)throw Error('Unexpected wheel speed limit');
@@ -198,7 +287,13 @@ export class Physics {
     this.wheelScale=80;
   }
 
-  step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null}={}) {
+  step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null,jumpFrame=null}={}) {
+    if(Number.isInteger(jumpFrame)&&jumpFrame>=0&&jumpFrame<50){
+      base=(13.79*1.20+.40)/20;
+      steer=0;
+      delta=[0,0,0,0,0,0];
+      legs=jumpLegs(jumpFrame);
+    }
     if (delta.length!==6 || ![base,steer,...delta].every(Number.isFinite))
       throw Error('Expected finite axle commands');
     if(legs && (legs.length!==12 || !legs.every(Number.isFinite)))throw Error('Invalid lateral gait');
@@ -379,6 +474,22 @@ export class Physics {
       points.push([c*x+s*y,c*y-s*x,offset[2]+t*dirs[3*i+2]]);
     }
     return points;
+  }
+
+  // Levelled virtual sensor, 40 cm aft and 12.5 cm below the body origin.
+  // Scene-only ray mask. Never use object positions, labels or contact flags.
+  rearDepth(){
+    const {M,m,d,yaw}=this;
+    const origin=[d.qpos[0]-.40*Math.cos(yaw),d.qpos[1]-.40*Math.sin(yaw),d.qpos[2]-.125];
+    const groups=[1,0,0,0,0,0],direction=[0,0,0],ranges=[];
+    for(let deg=100;deg<=260;deg+=5){
+      const angle=yaw+deg*Math.PI/180;
+      direction[0]=Math.cos(angle);
+      direction[1]=Math.sin(angle);
+      const z=M.mj_ray(m,d,origin,direction,groups,true,-1,this.ids,this.normals);
+      ranges.push(z>=0&&z<3?Math.round(1000*z)/1000:3);
+    }
+    return ranges;
   }
 
   observe(cmd=0){

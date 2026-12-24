@@ -1,5 +1,5 @@
 // Match nav_people.py. The planner receives the pillar only, never walker state.
-export const peopleModes=['walk','group','blind','social','rush','dense','peak'];
+export const peopleModes=['walk','group','blind','social','rush','dense','peak','rear'];
 const dt=.002;
 class Person {
   constructor(x,y,speed,delay,goals,reaction=''){
@@ -62,7 +62,7 @@ export function generatePeople(mode,seed,react=true){
     crossing(sample(3.36,3.8),-side*sample(2.35,2.85),sample(.68,1.28),sample(1.45,2.2));
   }
   const rush=mode==='rush';
-  if(mode==='blind'||rush||mode==='peak')
+  if(mode==='blind'||rush||mode==='peak'||mode==='rear')
     boxes.push({kind:'pillar',x:1.85,y:side*1.17,z:1.4,hx:.42,hy:.42,hz:1.4});
   if(mode==='blind'||rush){
     crossing(sample(2.62,2.75),side*2.65,sample(1.05,1.45),sample(.9,1.6));
@@ -100,7 +100,7 @@ export function generatePeople(mode,seed,react=true){
       }
     }
   }
-  if(mode==='peak'){
+  if(mode==='peak'||mode==='rear'){
     file(sample(2.65,2.70),side,3,sample(1.42,1.72),sample(1.06,1.32),
       sample(.55,1),sample(.08,.3));
     file(sample(3.20,3.25),-side,4,sample(1.05,1.22),sample(.95,1.23),
@@ -109,6 +109,10 @@ export function generatePeople(mode,seed,react=true){
       sample(3.2,4),sample(.12,.4));
     people.push(new Person(2.15,-side*2,sample(.84,1.12),sample(.14,.54),
       [[1.62,0,0],[.62,side*.5,0],[.2,side*2.25,0]],react?'wait':''));
+    if(mode==='rear'){
+      const x=sample(-1.40,-1.25),speed=sample(.84,1.20),middle=sample(3.4,4.3);
+      crossing(x,sample(0,1)>.5?2.62:-2.62,speed,middle-2.62/speed);
+    }
   }
   return {mode,people,boxes};
 }

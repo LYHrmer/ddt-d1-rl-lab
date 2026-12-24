@@ -210,7 +210,8 @@ body.nav .panel{gap:8px}
 body.nav #navPanel{gap:9px}
 #navPanel button[hidden],#navPanel span[hidden],#surfaceBadge[hidden]{display:none}
 #navPanel .legend i.floor{background:#ffc276;height:9px;width:5px}
-#navPanel.hub .preset{grid-template-columns:repeat(6,1fr);gap:4px}
+#navPanel.hub .preset,#planChoices.hub{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#navPanel.hub .preset [data-waypoint=home],#planChoices.hub [data-waypoint=home]{grid-area:1/6/3/7}
 #navPanel.hub .preset button{padding:3px 0;font-size:12px}
 .mapTools{display:flex;align-items:center;gap:5px}
 .mapTools button,#navPanel .mapTools button{font-size:13px;min-height:28px;padding:2px 9px;border-radius:7px}
@@ -228,6 +229,7 @@ body.nav #navPanel{gap:9px}
 #planMap{display:block;width:100%;height:auto;aspect-ratio:22/14;cursor:crosshair;border-radius:11px;outline:1px solid #375064}
 #planChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:6px;margin:10px 0}
 #planChoices button{font-size:13px;padding:3px;min-height:33px}
+#planChoices.hub button{font-size:12px;padding:3px 0}
 #planChoices button[aria-pressed=true]{border-color:#e3b86b;color:#ffe2ac}
 #floorChoices{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #floorChoices[hidden]{display:none}
@@ -262,7 +264,12 @@ body.nav #navPanel{gap:9px}
  #navPanel .legend{flex-wrap:wrap}#navPanel h2{font-size:14px}
  #surfaceBadge{left:8px;bottom:9px}
 }
+@media(max-width:420px),(min-width:721px) and (max-width:1050px){
+ #navPanel.hub .preset button,#planChoices.hub button{font-size:11px;white-space:normal;word-break:keep-all;line-height:1.2}
+ #navPanel .mapTools button{padding:2px 6px}
+}
 @media(max-width:385px){#planChoices{grid-template-columns:repeat(3,1fr)}#navPanel .legend{gap:5px}#navPanel.hub .preset button{font-size:11px}
+ #navPanel>.row:first-child{flex-wrap:wrap}
  .plannerRow label{display:none}#planDialog>.row{flex-wrap:wrap}}
 @media(max-width:600px){
  #planLegend,#planSelect small{display:none}
@@ -277,11 +284,14 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 #pilotHUD .rangeLine{display:flex;justify-content:space-between;gap:4px;font-size:12px;color:#c1d6e5}
 #densityHUD{display:none}
 body.nav #densityHUD:not([hidden]){
- display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:7px 22px;
+ display:grid;grid-template-columns:1fr 1fr 1.1fr 1.24fr;gap:7px 14px;
  padding:10px 18px;background:#0f1f2c;border-bottom:1px solid var(--line)}
 #densityHUD .gauge{--tint:var(--cyan);min-width:0}
 #densityHUD .gauge:first-child{--tint:#88bfff}
 #densityHUD .gauge:nth-child(2){--tint:#ffbb72}
+#densityHUD .gauge:nth-child(3){--tint:#ddb1ff}
+#rearStatus{color:#ddb1ff;font-weight:600}
+#rearStatus.active{color:#ffca87}
 #densityHUD .row{gap:3px;font-size:12px;color:#c1d6e5;align-items:baseline;flex-wrap:wrap}
 #densityHUD output{font-size:17px;line-height:1.24;font-weight:650;color:var(--tint)}
 #densityHUD .scaleBar{display:block;margin-top:4px;height:4px;border-radius:3px;overflow:hidden;background:#2c4457}
@@ -314,7 +324,7 @@ body.nav #densityHUD:not([hidden]){
 }
 @media(max-width:720px),(max-width:920px) and (orientation:portrait){
  body.nav #pilotHUD{grid-template-columns:1.6fr 1fr 1fr 1fr;gap:5px}
- body.nav #densityHUD:not([hidden]){gap:6px 11px;padding:9px 11px;border-radius:11px}
+ body.nav #densityHUD:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 11px;padding:9px 11px;border-radius:11px}
  #densityHUD .row{font-size:11px}
  #densityHUD output{font-size:14px}
  #densityHUD small{font-size:10px}
@@ -352,8 +362,9 @@ body.nav #densityHUD:not([hidden]){
 <div id="densityHUD" hidden role="group" aria-label="前向深度与自适应车速">
  <div class="gauge"><div class="row">前向占用<output id="occupancy">—</output></div><i class="scaleBar"></i></div>
  <div class="gauge"><div class="row">风险指数<output id="risk">—</output></div><i class="scaleBar"></i></div>
+ <div class="gauge" title="由虚拟后向测距器估计车体中心至最近后方回波的距离，量程从传感器起算 3 米"><div class="row">后距 m<output id="rearGap">—</output></div><i class="scaleBar"></i></div>
  <div class="gauge"><div class="row">前进指令 m/s<output id="densityV">0.00</output></div><i class="scaleBar"></i></div>
- <small>D435 深度估计通道占用程度，不统计人数。前进上限 0.80 m/s</small>
+ <small><span id="rearStatus">后向测距</span> · 仿真后向 160° · 后距从车体中心算起 · 占用由前向深度估计</small>
 </div>
 <div class="info">
 <div id="pilotHUD">
@@ -383,7 +394,7 @@ body.nav #densityHUD:not([hidden]){
 <aside class="panel">
 <section id="navPanel" hidden aria-label="地铁站厅点选导航">
 <div class="row"><h2 id="mapTitle">站厅地图</h2><span id="navState" role="status">等待选点</span>
-<div class="mapTools"><button id="mapOut" aria-label="缩小地图">−</button><button id="mapIn" aria-label="放大地图">＋</button><button id="mapReset">全图</button></div></div>
+<div class="mapTools"><button id="mapOut" aria-label="缩小地图">−</button><button id="mapIn" aria-label="放大地图">＋</button><button id="mapHere" title="放大查看 D1 周围" aria-label="定位 D1">定位</button><button id="mapReset">全图</button></div></div>
 <canvas id="navMap" width="660" height="420" aria-label="在站厅地图的空地上点击目的地，也可使用下方快捷目标"></canvas>
 <div class="legend"><span><i></i>规划路线</span><span><i class="trace"></i>实际轨迹</span><span><i class="goal"></i>目标</span><span id="floorLegend"><i class="floor"></i>起伏路面</span><span><i class="hatch"></i>避让区</span></div>
 <div class="plannerRow"><label for="algorithm" class="muted">路径规划</label><select id="algorithm" aria-label="选择路径算法"></select><button id="compare">对比路线</button></div>
@@ -392,7 +403,8 @@ body.nav #densityHUD:not([hidden]){
  <select id="localMode" aria-label="局部导航策略"><option value="density">PPO 自适应车速</option><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
  <select id="challenge" aria-label="选择障碍场景并复位">
   <option value="off">无临时障碍</option>
-  <optgroup label="站厅人流"><option value="peak">12 人柱后交汇</option><option value="dense">8 人双向交汇</option><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
+  <optgroup label="封闭试验道"><option value="jump">5 cm 横条 · 跳越</option><option value="detour">同一横条 · 绕行</option></optgroup>
+  <optgroup label="站厅人流"><option value="rear">13 人前后交汇</option><option value="peak">12 人柱后交汇</option><option value="dense">8 人双向交汇</option><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
   <optgroup label="移动搬运车"><option value="random">随机动态</option><option value="cross">横穿</option><option value="oncoming">迎面驶来</option><option value="pause">走走停停</option><option value="traffic">双车交错</option></optgroup>
   <optgroup label="固定周转箱"><option value="center">居中箱</option><option value="left">左偏箱</option><option value="right">右偏箱</option><option value="pair">连续双箱</option><option value="transfer">双箱转弯</option></optgroup>
  </select>
@@ -405,9 +417,12 @@ body.nav #densityHUD:not([hidden]){
  <input id="motionSeed" type="number" min="0" max="999999" step="1" inputmode="numeric" value="42" required title="输入 0 至 999999 的整数，使用相同种子可复现初始场景">
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
-<div class="row"><span id="pilotState">等待深度帧</span><small>橙点为相机观测</small></div>
+<div class="row"><span id="pilotState">等待深度帧</span><small>橙点前视 · 紫点后视</small></div>
 <p id="navHelp">点击地图空地出发，或选择下方目的地。</p>
-<div class="preset"><button data-waypoint="A">A 东厅</button><button data-waypoint="B">B 北厅</button><button data-waypoint="C">C 南厅</button><button data-waypoint="D">D 换乘</button><button data-waypoint="E">E 西厅</button><button data-waypoint="home">回起点</button></div>
+<div class="preset">
+<button data-waypoint="A">A 东厅</button><button data-waypoint="B">B 北厅</button><button data-waypoint="C">C 南厅</button><button data-waypoint="D">D 换乘</button><button data-waypoint="E">E 西厅</button>
+<button data-waypoint="F">F 北广场</button><button data-waypoint="G">G 南廊</button><button data-waypoint="H">H 东广场</button><button data-waypoint="I">I 巴士厅</button><button data-waypoint="J">J 接驳厅</button>
+<button data-waypoint="home">回起点</button></div>
 <div id="plannerNote"></div>
 <div class="navValues">
 <div><small id="distName">剩余路程</small><output id="navDist">—</output></div>
@@ -560,41 +575,52 @@ function policyCount(result){
 function showMap(){
  if(!nav||!isNav(packet?.course))return;
  const {path,trace,goal,invalid,planner}=nav;
- drawNavMap(navCanvas,{course,boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,
+ drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
    goal,path,trace,invalid,radius:planner.radius});
 }
-// The 3D scene draws simulated carts and people. Only camera returns, pose and motion
+// The 3D scene draws simulated carts and people. Only sensor returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
-function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose}){
- return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose};
+function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase}){
+ return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase};
 }
 function navigateTo(goal){
  if(!nav||!online||paused||brake||reset||ended(packet))return;
+ mapControl.reveal(goal);
  release();
  nav.method=$('algorithm').value;
  nav.localMode=$('localMode').value;
- if(!nav.select(navSensors(packet),goal))brake=true;
+ if(!nav.select(navSensors(packet),goal,$('challenge').value==='jump'&&!packet.jumpPhase))brake=true;
  invalidate++;dirty=true;navReadout(packet);reschedule();
 }
 function mapControls(canvas,prefix,redraw,onSelect){
  const control=bindNavMap(canvas,{redraw,onSelect});
- $(prefix+'In').onclick=()=>control.zoom(1.6);
+ $(prefix+'In').onclick=()=>{
+   if(canvas===navCanvas&&packet&&control.scale===1)control.focus(1.6,packet.x,packet.y);
+   else control.zoom(1.6);
+ };
  $(prefix+'Out').onclick=()=>control.zoom(1/1.6);
  $(prefix+'Reset').onclick=()=>control.reset();
  new ResizeObserver(redraw).observe(canvas);
  return control;
 }
 const mapControl=mapControls(navCanvas,'map',showMap,navigateTo);
+$('mapHere').onclick=()=>{
+ if(nav&&packet)mapControl.focus(Math.max(mapControl.scale,course==='nav_hub'?8:2.5),packet.x,packet.y);
+};
 const sectors=Array.from({length:13},()=>$('ppoScan').appendChild(document.createElement('i')));
 let trial=false;
 const challengeGoal=()=>($('challenge').value==='transfer'?{x:-1,y:11}:
   $('challenge').value==='pair'?{x:-2.15,y:7.9}:{x:4.8,y:0});
 const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',traffic:'双车交错'};
-const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak'].includes($('challenge').value);
-const interactive=()=>course==='nav_hub'&&['social','rush','peak'].includes($('challenge').value);
+const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak','rear'].includes($('challenge').value);
+const interactive=()=>course==='nav_hub'&&['social','rush','peak','rear'].includes($('challenge').value);
 const hasTraffic=()=>hasPeople()||course==='nav_hub'&&($('challenge').value==='random'||Object.hasOwn(motionLabels,$('challenge').value));
 const defaultPilot=()=>hasPeople()?'density':hasTraffic()?'motion':'ppo';
 function pilotGuide(){
+ if(course==='nav_hub'&&['jump','detour'].includes($('challenge').value)){
+   document.querySelector('footer span').textContent='封闭仿真 · 已知固定横条 · 跳越助跑 1.20 m/s · 其他路线绕行';
+   return;
+ }
  const cap=$('localMode').value==='people'?'0.36':'0.80';
  document.querySelector('footer span').textContent=isNav(course)?
    '已知地图 · 仿真定位 · 导航前进上限 '+cap+' m/s · WASD 手动接管':defaultGuide;
@@ -664,6 +690,10 @@ function pilotReadout(r){
    gauge('occupancy',valid?local.density:null,1);
    gauge('risk',valid?local.risk:null,1);
    gauge('densityV',r.target,.8);
+   const rear=local?.rear,limited=nav.active&&local?.rearLimited;
+   gauge('rearGap',rear?.valid&&Number.isFinite(rear.nearest)?rear.nearest:null,3.4);
+   $('rearStatus').textContent=!rear?.valid?'无后向帧':limited?'后向约束介入':rear.points.length?'后向测距中':'后方无回波';
+   $('rearStatus').classList.toggle('active',!!limited);
  }
  if(hasPeople()){
    const reacting=r.movers.filter(p=>p.yielding).length;
@@ -678,8 +708,12 @@ function pilotReadout(r){
    if(r.target>=.04&&r.target<.45)actions.push('慢行');
    if(Math.abs(r.vy)>.06)actions.push(r.vy>0?'左移':'右移');
    if(Math.abs(r.yaw_rate)>.22)actions.push('转向');
-   const source=local.protecting?'近距保护':'D1 指令';
+   const source=local.rearLimited?'后向约束':local.protecting?'近距保护':'D1 指令';
    $('pilotState').textContent=source+' · '+(actions.join(' / ')||(r.target<.04?'停车':'前进'));
+ }
+ if(r.challenge==='jump'&&nav.jumping){
+   const stage={runup:'直线助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲落地',done:'恢复行驶',aborted:'条件不符，制动'};
+   $('pilotState').textContent=(stage[r.jumpPhase]||'校验起跳区')+(r.airborne&&r.jumpPhase==='tuck'?' · 四轮离地':'');
  }
  $('localMode').disabled=paused||reset;
  $('runLocal').disabled=paused||reset;
@@ -698,10 +732,11 @@ function navReadout(r){
    nav=new PointNavigator(makePlanner(boxes,floorBounds(r),r.surfaces),$('algorithm').value,$('localMode').value);
    nav.staticBoxes=boxes;
    showMap();
-   if($('challenge').value==='transfer')mapControl.focus(3,-1,5.5);
-   else if(hasTraffic())mapControl.focus(6.5,2.4,0);
-   else if(r.challenge==='pair')mapControl.focus(3.9,-1.1,4);
-   else if(r.challenge&&r.challenge!=='off')mapControl.focus(7,2.4,0);
+   // Keep the same field of view in metres when the station expands.
+   if($('challenge').value==='transfer')mapControl.frame(22,-1,5.5);
+   else if(hasTraffic())mapControl.frame(10.2,2.4,0);
+   else if(r.challenge==='pair')mapControl.frame(17,-1.1,4);
+   else if(r.challenge&&r.challenge!=='off')mapControl.frame(9.5,2.4,0);
  }
  if(ended(r)&&nav.active)nav.cancel('blocked');
  pilotReadout(r);
@@ -711,6 +746,9 @@ function navReadout(r){
  $('navState').textContent=label;
  $('navState').classList.toggle('warn',bad||ended(r));
  $('navHelp').textContent=ended(r)?'请重开场景，再选择目的地。':paused?'按继续或 P 恢复行驶。':
+   r.jumpPhase==='aborted'?'起跳条件不符。请复位或选择绕行。':
+   r.challenge==='jump'&&!active&&!arrived?'点「试跑」穿过封闭试验道。横条高 5 cm、进深 4 cm，位置已标定。':
+   nav.jumping?'固定横条 · 按定位和车速触发跳跃，落地后恢复导航。':
    state==='blocked'?'用方向键驶回空地，或重开场景。':
    bad?'已制动，请重新选点或切换算法。':
    active?'再点地图可改目标，切换算法会重新规划。':
@@ -724,17 +762,18 @@ function navReadout(r){
  $('navSpeed').textContent=(r.t===0?0:Math.hypot(r.speed,r.lateral_speed)).toFixed(2)+' m/s';
  $('navHeading').textContent=oneDecimal(r.yaw)+'°';
  $('navHere').textContent='当前位置 '+meter(r);
- $('navThere').textContent=goal?'目标 '+meter(goal):course==='nav_hub'?'枢纽 66 × 42 m':'站厅 22 × 14 m';
+ const span=r.profile.at(-1)[0]-r.profile[0][0];
+ $('navThere').textContent=goal?'目标 '+meter(goal):(course==='nav_hub'?'枢纽 ':'站厅 ')+span+' × '+r.width+' m';
  $('algorithm').disabled=paused||ended(r);
  $('compare').disabled=ended(r);
  const floor=nav.floorAt(navSensors(r));
  $('surfaceBadge').hidden=!floor;
  if(floor)$('surfaceBadge').textContent=navTerrainNames[floor.kind]+(active?' · 减速通行':'');
  $('plannerNote').textContent=result&&goal?
-    [navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
+    [result.jump?'已标定直线跳越':navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
      result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地',policyCount(result)].filter(Boolean).join(' · '):
     isPolicy($('algorithm').value)?'强化学习 · 点选目的地后，使用已训练的路网策略选路。':
-    course==='nav_hub'?'5 个厅区  ·  14 个通道  ·  点「对比路线」可试走 7 类路面':'已知静态地图  ·  可滚轮或双指缩放';
+    course==='nav_hub'?(span*r.width).toLocaleString('zh-CN')+' m²  ·  '+r.surfaces.length+' 处起伏路面  ·  点击「定位」查看车身周围':'已知静态地图  ·  可滚轮或双指缩放';
  for(const b of presets){
    const target=destinations()[b.dataset.waypoint];
    b.disabled=paused||ended(r);
@@ -767,7 +806,7 @@ function drawPreview(){
  if(!preview?.start||!nav||!packet)return;
  const {start,goal,selected}=preview,results=visiblePlans();
  const pick=results.find(s=>s.method===selected);
- drawNavMap($('planMap'),{course,boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:start,
+ drawNavMap($('planMap'),{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:start,
    goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,
    alternatives:results.filter(s=>s!==pick&&s.path).map(s=>({path:s.path,color:navMethods[s.method].color}))});
 }
@@ -855,13 +894,14 @@ $('compare').onclick=()=>{
    start:null,selected:$('algorithm').value,results:[]};
  filterPlans(false);
  $('planChoices').replaceChildren();
+ $('planChoices').classList.toggle('hub',course==='nav_hub');
  $('floorChoices').hidden=course!=='nav_hub';
  for(const b of presets){
    const goal=destinations()[b.dataset.waypoint];
    if(!goal)continue;
    const copy=b.cloneNode(true);
    copy.disabled=false;copy.hidden=false;
-   copy.onclick=()=>compareAt(goal);
+   copy.onclick=()=>{bigControl.reveal(goal);compareAt(goal)};
    $('planChoices').append(copy);
  }
  $('planTitle').textContent=course==='nav_hub'?'换乘枢纽 · 路线对比':'站厅 · 路线对比';
@@ -904,7 +944,8 @@ function restart(){
  reset=true;brake=false;pause(false);packet=null;prev=null;historyData=[];message('正在复位…');dirty=true;
 }
 function view(id){
- mode=id;angle=tilt=0;zoom=1;dirty=true;
+ const overview=isNav(course)&&id==='top'&&mode==='top'&&zoom<14;
+ mode=id;angle=tilt=0;zoom=overview?14:1;dirty=true;
  for(const v of views)v.setAttribute('aria-pressed',String(v.id===id));
 }
 for(const b of views)b.onclick=()=>view(b.id);
@@ -918,6 +959,7 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
  };
 }
 function limits(){
+ if(mode==='top'&&!isNav(course))zoom=1;
  $('challenge').hidden=$('runLocal').hidden=course!=='nav_hub';
  if(course!=='nav_hub'){
    $('challenge').value='off';
@@ -980,7 +1022,11 @@ const world=$('world');
 world.onpointerdown=e=>{if(mode==='cockpit')return;world.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
 world.onpointermove=e=>{if(!drag)return;angle=drag[2]-(e.clientX-drag[0])*.009;tilt=clamp(drag[3]+(e.clientY-drag[1])*.008,-.35,1.1);dirty=true};
 world.onpointerup=world.onpointercancel=world.onlostpointercapture=()=>drag=null;
-world.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.65,2.7);dirty=true};
+world.onwheel=e=>{
+ e.preventDefault();
+ const overhead=isNav(course)&&mode==='top';
+ zoom=clamp(zoom*Math.exp(e.deltaY*(overhead?.002:.001)),.65,overhead?14:2.7);dirty=true
+};
 const palette=Array.from({length:41},(_,i)=>{
  const c=[[40,81,168],[33,154,174],[74,214,180],[255,196,87],[240,112,56]];
  const a=Math.min(3,Math.floor(i/10)),t=i/10-a;
@@ -1105,7 +1151,8 @@ function readout(r){
  else if(nav){
    $('status').textContent=nav.active||nav.state==='arrived'?navLabels[nav.state]:names[r.status];
    message(nav.state==='arrived'?'已到达 · 停车误差 '+Math.round(100*navDistance(r,nav.goal))+' cm':
-           nav.state==='idle'?(hasPeople()?'点「试跑」穿过站厅人流':hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
+           nav.state==='idle'?(r.challenge==='jump'?($('challenge').value==='jump'?'点「试跑」跳越横条 · 侧视可看起落':'点「试跑」绕过同一横条'):
+             hasPeople()?'点「试跑」穿过站厅人流':hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
  }
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
@@ -1135,7 +1182,7 @@ async function send(){
  const gen=invalidate,start=performance.now(),v=Number($('speed').value);
  const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
                 side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
- if(course==='nav_hub')command.challenge=$('challenge').value==='transfer'?'pair':$('challenge').value;
+ if(course==='nav_hub')command.challenge=({transfer:'pair',detour:'jump'})[$('challenge').value]||$('challenge').value;
  if(hasTraffic())command.motionSeed=motionSeed;
  if(interactive())command.peopleReact=$('peopleReact').checked;
  if(paused||brake||reset)command.speed=command.turn=command.side=0;
@@ -1349,7 +1396,11 @@ async function run(){
        wall.setIndex([0,1,2,0,2,3]);wall.computeVertexNormals();part(road,wall,mat(0x567489));
      }
    }
-   if(isNav(r.course))station.furniture(road,r.boxes,r.surfaces);
+   if(isNav(r.course)){
+     const stops=presets.filter(b=>!b.hidden&&b.dataset.waypoint!=='home')
+       .map(b=>({...destinations()[b.dataset.waypoint],label:b.textContent}));
+     station.furniture(road,r.boxes,r.surfaces,stops);
+   }
    else for(const {x,y,z,hx,hy,hz} of r.boxes||[]){
      const box=part(road,new T.BoxGeometry(2*hx,2*hy,2*hz),mat(0xee6b2f),x,y,z);
      box.castShadow=box.receiveShadow=true;
@@ -1363,7 +1414,10 @@ async function run(){
      for(let i=0;i<22;i++)for(let j=0;j<2;j++)
        plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),goal+.075*j,(i-10.5)*width/22,top+.002);
    }
-   plane(130,130,mat(0x90abbf),0,0,bottom-.001);
+   if(isNav(r.course)){
+     const {xmin,xmax}=floorBounds(r);
+     plane(xmax-xmin+260,width+260,mat(0x90abbf),(xmin+xmax)/2,0,bottom-.001);
+   }else plane(130,130,mat(0x90abbf),0,0,bottom-.001);
  }
  const rad=Math.PI/180,Q=new T.Quaternion(),P=V(),A=new T.Quaternion(),B=new T.Quaternion();
  function pose(r,k){
@@ -1401,7 +1455,26 @@ async function run(){
      shadow.updateProjectionMatrix();
    }
    robot.visible=mode!=='cockpit';
-   if(mode==='cockpit'){
+   const overhead=isNav(r.course)&&mode==='top';
+   const topLabel=overhead?(zoom>=14?'近景':'全景'):'俯视';
+   if($('top').textContent!==topLabel)$('top').textContent=topLabel;
+   let mapPixel=0;
+   scene.fog.density=.064;
+   cam.near=nav&&mode!=='cockpit'?.09:.015;cam.far=155;
+   if(overhead){
+     // North up, like the map. At maximum zoom-out fit the complete floor
+     // even in a portrait canvas. A second tap toggles back to close-up.
+     const {xmin,xmax}=floorBounds(r);
+     cam.fov=43;
+     const full=1.08*Math.max(r.width,(xmax-xmin)/cam.aspect)/(2*Math.tan(cam.fov*rad/2));
+     const height=8*zoom**(Math.log(full/8)/Math.log(14));
+     mapPixel=2*height*Math.tan(cam.fov*rad/2)/Math.max(1,world.clientHeight);
+     const blend=clamp((height-8)/(full-8),0,1);
+     const target=V(position.x,position.y,0).lerp(V((xmin+xmax)/2,0,0),blend);
+     cam.position.copy(target).add(V(0,0,height));
+     cam.up.set(-Math.sin(angle),Math.cos(angle),0);cam.lookAt(target);
+     scene.fog.density=0;cam.near=height*.25;cam.far=height+15;
+   }else if(mode==='cockpit'){
      Q.setFromEuler(new T.Euler(r.roll*rad,r.pitch*rad,yaw,'ZYX'));
      cam.position.copy(position).add(V(.409,0,.10).applyQuaternion(Q));
      cam.up.copy(V(0,0,1).applyQuaternion(Q));
@@ -1420,8 +1493,7 @@ async function run(){
      cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
      cam.up.set(0,0,1);cam.lookAt(target);cam.fov=people&&!tall?46:43;
    }
-   cam.near=nav&&mode!=='cockpit'?.09:.015;
-   station.update(nav?.path,cam,position,r.movers,a.movers,u,a.t+(r.t-a.t)*u,mode!=='cockpit');
+   station.update(nav?.path,cam,position,r.movers,a.movers,u,a.t+(r.t-a.t)*u,mode!=='cockpit',mapPixel,yaw);
    cam.updateProjectionMatrix();renderer.render(scene,cam);
  }
  new ResizeObserver(()=>{
@@ -1434,10 +1506,27 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js'):{
+ async function browserDriver(){
+   const files=/* local modules */ null,urls=new Map();
+   function moduleFile(name){
+     if(urls.has(name))return urls.get(name);
+     const code=files[name].replace(/from '\.\/([\w-]+\.js)'/g,(_,dep)=>"from '"+moduleFile(dep)+"'");
+     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+     urls.set(name,url);
+     return url;
+   }
+   if(files){
+     try{return await import(moduleFile('drive_adapter.js'))}
+     catch{message('正在加载独立驾驶模块…')}
+     finally{for(const url of urls.values())URL.revokeObjectURL(url)}
+   }
+   return import('./drive_adapter.js');
+ }
+ const endpoint=meta.wasm?await browserDriver():{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
- const config=await endpoint.config();
+ let loading=true;
+ const config=await endpoint.config(info=>{if(loading)message(info)}).finally(()=>{loading=false});
  if(!config.courses?.length)throw Error('无可用场地');
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
@@ -1465,7 +1554,7 @@ async function run(){
 }
 run().catch(e=>{
  signal('未连接','err');
- message('驾驶舱加载失败。请检查 WebGL 2 和仿真服务。'+e.message.slice(0,144),true);
+ message('驾驶舱加载失败，请检查网络和 WebGL 2 后刷新重试。'+e.message.slice(0,144),true);
 });
 </script>
 </body>

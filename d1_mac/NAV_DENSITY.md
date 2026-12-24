@@ -1,6 +1,8 @@
 # D1 在拥挤站厅里如何选择车速
 
-[12 人交汇 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=peak&motionSeed=106&localMode=density&v=062ef463e4ff) · [8 人横穿 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=dense&motionSeed=42&localMode=density&v=062ef463e4ff) · [上一轮策略](NAV_PEOPLE.md) · [逐次实测](results/nav_density/evaluation.csv) · [训练记录](results/nav_density/training.json)
+> 本页记录上一版前向 PPO。当前版本沿用这些权重并增加后向测距和停车修正。参见[新版仿真与对照](NAV_MARGIN.md)。
+
+[12 人交汇 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=peak&motionSeed=106&localMode=density&v=4263e307f81e) · [8 人横穿 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=dense&motionSeed=42&localMode=density&v=4263e307f81e) · [上一轮策略](NAV_PEOPLE.md) · [逐次实测](results/nav_density/evaluation.csv) · [训练记录](results/nav_density/training.json)
 
 点 **试跑** 开始。保持场景、种子和目标，切换「PPO 人流避让」和「PPO 自适应车速」对比。12 人交汇可以取消「行人避让」。换种子可重新布置人流，点地图可另选目标。Mac 通过 `./run_nav.command` 使用本地原厂外观模型，公开页面使用轻量模型。
 

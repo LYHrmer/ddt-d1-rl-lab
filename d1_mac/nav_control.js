@@ -16,6 +16,7 @@ export class PointNavigator {
   }
   get crowd(){return this.localMode==='people'||this.localMode==='density'}
   cancel(state='idle'){
+    this.jumping=false;
     this.state=state;
     this.active=false;
     const Pilot={density:DensityPilot,people:PeoplePilot,motion:MotionPilot,ppo:DepthPilot}[this.localMode];
@@ -38,7 +39,7 @@ export class PointNavigator {
     this.recoveryUsed=false;
     return true;
   }
-  select(r,goal){
+  select(r,goal,allowJump=false){
     // A new waypoint does not restore visibility of an object alongside
     // the body. Keep the current camera history across a live reroute.
     const previous=this.active?this.local:null;
@@ -70,6 +71,12 @@ export class PointNavigator {
       this.invalid=navXY(goal);
       return false;
     }
+    if(allowJump&&Math.abs(r.yaw)<1&&Math.abs(r.speed)<.06&&Math.abs(r.pitch)<4&&
+       this.planner.jumpLane(r,goal)&&this.jumpViewClear(r)){
+      this.jumping=true;
+      this.path=[navXY(r),this.goal];
+      this.result={...this.result,path:this.path,length:navDistance(r,goal),jump:true,kinds:[],penalty:0,learnedSteps:0};
+    }
     this.trace=[navXY(r)];
     this.active=true;
     this.state='moving';
@@ -82,6 +89,10 @@ export class PointNavigator {
     let d=navDistance(r,this.path[this.index]);
     for(let i=this.index+1;i<this.path.length;i++)d+=navDistance(this.path[i-1],this.path[i]);
     return d;
+  }
+  jumpViewClear(r){
+    return Number.isFinite(r.navDepthTime)&&r.t>=r.navDepthTime-1e-6&&r.t-r.navDepthTime<=.16&&
+      r.navDepth?.length===13&&r.navDepth.every(z=>Number.isFinite(z)&&z>1.9&&z<=4);
   }
   // Anticipate the front wheel crossing and wait for the rear wheels to clear.
   floorAt(r){
@@ -100,9 +111,21 @@ export class PointNavigator {
       return navStop();
     }
     if(navDistance(r,this.trace.at(-1))>.045)this.trace.push(navXY(r));
+    if(this.jumping){
+      if(r.jumpPhase==='aborted'||(!r.jumpPhase&&!this.jumpViewClear(r))){
+        this.cancel('blocked');return navStop();
+      }
+      if(r.jumpPhase!=='done')return {...navStop(),speed:.8,jump:true};
+      this.jumping=false;
+      this.lastProgress=r.t;
+      this.best=Infinity;
+    }
     const distance=navDistance(r,this.goal);
     // Brake and verify the stationary pose before reporting arrival.
-    if(distance<=.095 || (this.state==='braking'&&distance<=.15)){
+    // Keep the same arrival tolerance. At the last waypoint allow the
+    // low-speed approach to settle closer to the requested goal.
+    const brakeDistance=this.localMode==='density' ? .070 : .095;
+    if(distance<=brakeDistance || (this.state==='braking'&&distance<=.15)){
       this.state='braking';
       if(this.local)this.local.mix=0;
       if(Math.hypot(r.speed,r.lateral_speed)<.045&&Math.abs(r.gyro_z)<.09){
@@ -193,7 +216,8 @@ export class PointNavigator {
     const floor=this.floorAt(r);
     const cap=floor?.kind==='ramp' ? .60 : .48;
     const cruise=floor?cap+(.8-cap)*Math.max(0,(floor.gap-.55)/.50):.8;
-    const limit=Math.min(cruise,Math.sqrt(1.75*Math.max(0,d-.06)),d*1.65+(final?0:.09));
+    const approach=final&&this.localMode==='density' ? 2.15 : 1.65;
+    const limit=Math.min(cruise,Math.sqrt(1.75*Math.max(0,d-.06)),d*approach+(final?0:.09));
     const speed=limit*Math.max(0,1-(theta/.55)**2);
     const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';

@@ -45,7 +45,7 @@ export async function auditHub(reset,step){
       const floors=new Set(),trace=[];
       // Decimate the measured pose to one sample per 0.6 s, plus the final pose.
       const sample=()=>[+r.t.toFixed(3),+r.x.toFixed(4),+r.y.toFixed(4)];
-      for(let i=0;i<3000&&nav.active;i++){
+      for(let i=0;i<5000&&nav.active;i++){
         if(novel&&i%10===0)trace.push(sample());
         clearance=Math.min(clearance,planner.clearance(r));
         peak=Math.max(peak,Math.abs(r.pitch));

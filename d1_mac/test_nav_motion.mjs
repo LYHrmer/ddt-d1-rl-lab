@@ -29,6 +29,8 @@ for line in sys.stdin:
             s.step(s.p.tick*DT)
     r=s.snapshot()
     fields='x y t yaw pitch roll speed lateral_speed gyro_z status navDepth navDepthTime navDepthPose motionTime movers'
+    if 'rearDepth' in r:
+        fields+=' rearDepth rearDepthTime rearDepthPose'
     if packet.get('reset'):
         fields+=' boxes width profile surfaces challenge motionKind motionSeed'
     print(json.dumps({k:r[k] for k in fields.split()},allow_nan=False))
@@ -73,10 +75,15 @@ const boxGap=(p,b)=>Math.hypot(Math.max(0,Math.abs(p.x-b.x)-b.hx),Math.max(0,Mat
 const rounded=x=>Number.isFinite(x)?+x.toFixed(4):null;
 // Only this allowlist crosses the observation boundary. The scene ID, motion
 // model, seed, time offsets and actor poses are evaluator data.
-function observation(packet){
+function observation(packet,frontOnly){
   const {x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z,status,navDepth,navDepthTime,navDepthPose}=packet;
+  const {rearDepth,rearDepthTime,rearDepthPose}=packet;
   assert.ok([x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z].every(Number.isFinite));
-  return {x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z,status,navDepth,navDepthTime,navDepthPose};
+  // Mask only sensor returns, retaining the physical scan's timing and pose.
+  // The unmodified simulator still sees and collides with the pedestrian.
+  if(frontOnly)assert.notEqual(rearDepth,undefined,'Rebuild SITE with the rear sensor');
+  return {x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z,status,navDepth,navDepthTime,navDepthPose,
+    rearDepth:frontOnly&&rearDepth?rearDepth.map(()=>3):rearDepth,rearDepthTime,rearDepthPose};
 }
 
 async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}){
@@ -95,8 +102,9 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
   if(challenge!=='random')assert.equal(kind,challenge);
   assert.ok(p.boxes.every(b=>!['cart','person','temporary'].includes(b.kind)));
   const planner=makePlanner(p.boxes,floorBounds(p),p.surfaces);
-  const nav=new PointNavigator(planner,'astar',mode);
-  assert.ok(nav.select(observation(p),goal),'Choose a reachable, unobstructed goal');
+  const frontOnly=mode==='front',policy=frontOnly?'density':mode;
+  const nav=new PointNavigator(planner,'astar',policy);
+  assert.ok(nav.select(observation(p,frontOnly),goal),'Choose a reachable, unobstructed goal');
   if(!trackPeople)assert.equal(nav.path.length,2,'Global path must be the same unobstructed segment');
   assert.equal(!!nav.local,mode!=='classic','Wrong local policy');
   const people=trackPeople?.(nav.path,goal,dt/1000,scene.peopleReact);
@@ -104,10 +112,10 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
   let travel=0,minGap=Infinity,staticGap=Infinity,closestAt=0,motionTime=0,moved=false;
   let peakSpeed=0,peakVy=0,peakYaw=0,peakPitch=0,peakRoll=0,peakOffset=0;
   let sideCmd=0,yawCmd=0,approachCmd=Infinity,firstSlow=null,waiting=0;
-  let inferences=0,maxMix=0,lastFrame=-Infinity,frames=0,invalid=0;
+  let inferences=0,maxMix=0,lastFrame=-Infinity,lastRear=-Infinity,frames=0,invalid=0;
   const trace=[];
   for(let tick=0;;tick++){
-    const r=observation(p),timeout=tick*dt>=45000;
+    const r=observation(p,frontOnly),timeout=tick*dt>=45000;
     if(!people)assert.equal(p.movers.length,kind==='traffic'?2:1);
     assert.ok(p.movers.every(b=>[b.x,b.y,b.hx,b.hy,b.vx,b.vy].every(Number.isFinite)&&b.hx>0&&b.hy>0));
     assert.ok(Number.isFinite(p.motionTime)&&p.motionTime>=motionTime);
@@ -130,6 +138,13 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
       assert.ok(r.navDepthTime>=lastFrame&&r.navDepthTime<=r.t+1e-6&&r.t-r.navDepthTime<=.100001);
       if(r.navDepthTime>lastFrame){lastFrame=r.navDepthTime;frames++}
     }
+    if(p.rearDepth!=null){
+      assert.equal(p.rearDepth.length,33);
+      assert.ok(p.rearDepth.every(z=>Number.isFinite(z)&&z>=0&&z<=3));
+      assert.ok(r.rearDepthPose?.length===3&&r.rearDepthPose.every(Number.isFinite));
+      assert.ok(r.rearDepthTime>=lastRear&&r.rearDepthTime<=r.t+1e-6&&r.t-r.rearDepthTime<=.100001);
+      lastRear=r.rearDepthTime;
+    }
     const cmd=timeout?null:nav.step(r);
     const mix=nav.local?.mix??0;
     assert.ok(mix>=0&&mix<=1);
@@ -137,9 +152,14 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
     inferences=Math.max(inferences,nav.local?.inferences??0);
     // Read diagnostics only after inference. Never pass them back to navigation.
     const diagnostics=people?{protecting:!!nav.local?.protecting}:null;
-    if(people&&mode==='density'){
+    if(people&&policy==='density'){
       diagnostics.density=nav.local.density;
       diagnostics.risk=nav.local.risk;
+    }
+    if(opt.trace&&people){
+      diagnostics.rearLimited=!!nav.local?.rearLimited;
+      diagnostics.rearMargin=Number.isFinite(nav.local?.rearMargin)?nav.local.rearMargin:null;
+      if(frontOnly)diagnostics.rawRearDepth=p.rearDepth;
     }
     if(opt.trace)trace.push({...r,cmd,mix,inferences,motionTime,movers:p.movers,gap:rounded(gap),...diagnostics});
     if(timeout||!nav.active)break;
@@ -179,7 +199,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
 
 // The cart and pedestrian suites share the exact observation boundary, clock,
 // success criterion and controller. Only the simulator receives scene options.
-export async function runTrials(cases,trackPeople,extraCases=[]){
+export async function runTrials(cases,trackPeople,extraCases=[],separateCases=[]){
   const flag={type:'boolean'};
   const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
     native:flag,trace:flag,strict:flag,mode:{type:'string',default:trackPeople?'people':'motion'},
@@ -189,12 +209,13 @@ export async function runTrials(cases,trackPeople,extraCases=[]){
   assert.ok(positionals.length<=1,'Expected a single site directory');
   const dt=Number(opt.dt);
   assert.ok([20,40,60,80].includes(dt),'Choose a multiple of the 20 ms tick up to 80 ms');
-  assert.ok(['motion','ppo','classic'].includes(opt.mode)||(trackPeople&&['people','density'].includes(opt.mode)),'Unknown local policy');
+  assert.ok(['motion','ppo','classic'].includes(opt.mode)||(trackPeople&&['people','density','front'].includes(opt.mode)),'Unknown local policy');
   assert.match(opt.seeds,/^\d{1,6}(,\d{1,6})*$/,'Expected comma-separated seeds in 0..999999');
   const seeds=opt.seeds.split(',').map(Number);
   const all=[...cases,...extraCases];
+  const supported=[...all,...separateCases];
   const selected=opt.case===undefined?cases:trackPeople&&opt.case==='all'?all:[opt.case];
-  for(const name of selected)assert.ok(all.includes(name)||(!trackPeople&&name==='random'),'Unknown challenge');
+  for(const name of selected)assert.ok(supported.includes(name)||(!trackPeople&&name==='random'),'Unknown challenge');
   const xy=(opt.goal??'4.8,0').split(',');
   assert.ok(xy.length===2&&xy.every(v=>v.trim()&&Number.isFinite(Number(v))),'Expected --goal=x,y');
   const goal={x:Number(xy[0]),y:Number(xy[1])};
@@ -202,7 +223,7 @@ export async function runTrials(cases,trackPeople,extraCases=[]){
   let failures=0;
   try{
     for(const seed of seeds)for(const challenge of selected){
-      if(!await trial(sim,challenge,seed,{opt,cases:all,dt,goal,trackPeople}))failures++;
+      if(!await trial(sim,challenge,seed,{opt,cases:supported,dt,goal,trackPeople}))failures++;
     }
   }finally{await sim.close()}
   if(opt.strict&&failures)process.exitCode=1;

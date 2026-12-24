@@ -1,12 +1,40 @@
 # D1 在已知地图上学习选路
 
-**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234)。[训练、实测与局限](NAV_PPO.md)
+**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=4263e307f81e)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=4263e307f81e)。[训练、实测与局限](NAV_PPO.md)
 
-[打开枢纽对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234) · [打开原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&compare=rl&method=sarsa&v=418097696234) · [八种算法和地图说明](NAVIGATION.md)
+[打开枢纽对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=4263e307f81e) · [打开原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&compare=rl&method=sarsa&v=418097696234) · [八种算法和地图说明](NAVIGATION.md)
 
 先选「A 东厅」，依次点 Q-learning 和 Expected SARSA。实线是选中的路线，虚线是其他方案。选好后点「沿所选路线出发」。也可以在地图点空地换目标，或在行驶中切换算法重新规划。直接关闭对比窗口会恢复之前的仿真状态。Mac 双击 [run_nav.command](../run_nav.command) 后，点「对比路线」和「强化学习 + A*」。
 
-[![D1 由西向东穿过枢纽，Q-learning 经北侧通道，Expected SARSA 经南侧通道](results/nav/rl.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234)
+## 110 × 70 米换乘枢纽
+
+旧站区仍使用原有的 307 个路点。连接外廊、东广场与接驳区的 206 个新增路点，采样间距增至 3.8 m，邻接范围增至 11 m。全图共 513 个路点、3,952 条有向边。每条候选边均按 0.62 m 车身包络和额外 0.30 m 转向余量检查。路网扩展后，重新训练了两张全局策略表。
+
+采用原始种子 371381 和相同的奖励、探索率与更新规则。训练前 262,656 个不同起终点的有向路点对中，有 151,327 个能靠未训练的策略到达。第 80 轮完成后，Q-learning 和 Expected SARSA 各自的 262,656 个路点对全部可达。[训练记录](results/nav/rl_training.json) · [路点对校验](test_nav_rl.mjs)
+
+### 200 组遮挡目标的几何规划
+
+在扩展地图上按种子 738452 采样，起终点距离至少 38.5 m，直线均受遮挡。下表展示同一批目标的规划耗时和路程。耗时取本机 Node 单次调用的中位数。路面代价按路线经过的起伏地面长度加权，不能直接代表车身俯仰。
+
+| 方法 | 几何检查通过 | 规划长度均值 | 路面代价均值 | 规划耗时中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| A* | 200/200 | 64.44 m | 4.23 | 3.04 ms |
+| Theta* | 200/200 | 63.93 m | 4.26 | 4.05 ms |
+| 舒适 A* | 200/200 | 65.46 m | 1.97 | 4.79 ms |
+| Q-learning | 200/200 | 69.92 m | 4.50 | 0.26 ms |
+| Expected SARSA | 200/200 | 72.67 m | 1.60 | 0.30 ms |
+
+[连续起终点测试结果](results/nav/rl_eval.json)中，两种学习策略各 200 次均实际使用了路网动作。扩图前后的采样范围和最短距离均已变化，不能直接把两批数据作为配对实验。
+
+### A–J 实际驾驶验证
+
+两种全局策略各自从起点独立出发，依次验证 A–J 十个目标，每次重置仿真。原跟踪器每 60 ms 更新一次运动指令。在[40 次 MuJoCo 仿真记录](results/nav/rl_hub_110x70.csv)中，Mac 原生版和网页轻量版均有 20/20 次到达，最大停车误差分别为 9.72 cm 和 9.75 cm。两端采样到的车体中心至障碍物的最小距离均为 0.8634 m，尚未在实机验证。
+
+## 66 × 42 米原枢纽实验
+
+以下原枢纽记录保存了扩图前的训练、规划和行驶结果。需要精确复现旧表格时，使用[扩图前的仓库版本](https://github.com/LYHrmer/ddt-d1-rl-lab/tree/0b7f17eb547e94ac8226a84609b0f57a35bc89c4)及该版本的地图、训练器和跟踪器。当前版本的复现命令会在 110 × 70 米地图上运行。
+
+[![D1 由西向东穿过枢纽，Q-learning 经北侧通道，Expected SARSA 经南侧通道](results/nav/rl.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=4263e307f81e)
 
 ## 到东厅，绕开减速带值得吗
 
@@ -36,7 +64,7 @@
 | 站厅 | 6,340 / 6,642 | 6,642 | 6,637 | 6,642 / 6,642 |
 | 枢纽 | 60,608 / 93,942 | 93,929 | 93,616 | 93,942 / 93,942 |
 
-[训练日志](results/nav/rl_training.json) · [在线选路](nav_rl.js) · [规划器](nav_planner.js) · [跟踪器](nav_control.js)
+[训练日志](results/nav/core_66x42/rl_training.json) · [在线选路](nav_rl.js) · [规划器](nav_planner.js) · [跟踪器](nav_control.js)
 
 ## 点地图后如何执行
 
@@ -58,7 +86,7 @@
 | Q-learning | 43.13 m | 6.48 | 0.100 ms |
 | Expected SARSA | 44.44 m | 4.94 | 0.112 ms |
 
-枢纽中两种学习策略均有 200 次实际使用路网动作。站厅中分别为 198 次和 197 次，其余通过共用路点接入。表中时间为本机 Node 单次调用的中位数，含第一次初始化，轮换算法调用顺序，排除下载、训练、绘制和物理仿真。浏览器显示当前一次查询的耗时。[逐项统计](results/nav/rl_eval.json)
+枢纽中两种学习策略均有 200 次实际使用路网动作。站厅中分别为 198 次和 197 次，其余通过共用路点接入。表中时间为本机 Node 单次调用的中位数，含第一次初始化，轮换算法调用顺序，排除下载、训练、绘制和物理仿真。浏览器显示当前一次查询的耗时。[逐项统计](results/nav/core_66x42/rl_eval.json)
 
 ## D1 闭环行驶
 

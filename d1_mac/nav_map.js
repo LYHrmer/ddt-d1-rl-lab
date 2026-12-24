@@ -1,17 +1,24 @@
 // Metric map. Keep north (+y) up even as the 3D camera turns.
 export const navDestinations={A:{x:16,y:0},B:{x:16.5,y:4.5},C:{x:12,y:-4.8},home:{x:0,y:0}};
-export const hubDestinations={A:{x:55,y:0},B:{x:51,y:16},C:{x:43,y:-16},D:{x:24,y:8},E:{x:12,y:-9},home:{x:0,y:0}};
+export const hubDestinations={
+  A:{x:55,y:0},B:{x:51,y:16},C:{x:43,y:-16},D:{x:24,y:8},E:{x:12,y:-9},
+  F:{x:14,y:29},G:{x:34,y:-28},H:{x:72,y:2},I:{x:94,y:26},J:{x:91,y:-25},home:{x:0,y:0}
+};
 export const navTerrainNames={threshold:'门槛',ramp:'缓坡',hump:'减速带',tactile:'盲道',pavers:'拼缝地砖',curb:'路缘过渡',cable:'线缆盖'};
 const navLayouts={
   nav:{left:-3,top:7,width:22,height:14,points:navDestinations},
-  nav_hub:{left:-6,top:21,width:66,height:42,points:hubDestinations}
+  nav_hub:{left:-6,top:35,width:110,height:70,points:hubDestinations}
 };
 const navViews=new WeakMap();
-function navViewport(canvas,course){
+function navViewport(canvas,course,bounds){
   let v=navViews.get(canvas);
-  if(!v||course&&v.course!==course){
-    const layout=navLayouts[course]||navLayouts.nav;
-    v={...layout,layout,course:course||'nav',scale:1};
+  const width=bounds&&bounds.xmax-bounds.xmin,height=bounds&&bounds.ymax-bounds.ymin;
+  if(!v||course&&v.course!==course||bounds&&(v.layout.width!==width||v.layout.height!==height||
+       v.layout.left!==bounds.xmin||v.layout.top!==bounds.ymax)){
+    const layout={...(navLayouts[course]||navLayouts.nav)};
+    // A recorded map may predate the extension. Respect its physical limits.
+    if(bounds)Object.assign(layout,{left:bounds.xmin,top:bounds.ymax,width,height});
+    v={...layout,layout,course:course||'nav',scale:1,maxScale:course==='nav_hub'?16:8};
     navViews.set(canvas,v);
   }
   return v;
@@ -31,7 +38,7 @@ export function bindNavMap(canvas,{redraw,onSelect}){
   function change(factor,from=centre,to=from){
     const v=navViewport(canvas),layout=v.layout;
     const x=v.left+v.width*from.x, y=v.top-v.height*from.y;
-    v.scale=Math.max(1,Math.min(8,v.scale*factor));
+    v.scale=Math.max(1,Math.min(v.maxScale,v.scale*factor));
     v.width=layout.width/v.scale;v.height=layout.height/v.scale;
     v.left=Math.min(layout.left+layout.width-v.width,Math.max(layout.left,x-v.width*to.x));
     v.top=Math.max(layout.top-layout.height+v.height,Math.min(layout.top,y+v.height*to.y));
@@ -86,10 +93,16 @@ export function bindNavMap(canvas,{redraw,onSelect}){
   };
   // A browser may synthesize a click after a complete drag or pinch.
   canvas.onclick=e=>{if(!drag&&!pointers.size)onSelect(navPoint(canvas,e))};
-  return {zoom:factor=>change(factor),reset:()=>change(0),
-    focus:(scale,x,y)=>{
+  function focus(scale,x,y){
+    const v=navViewport(canvas);
+    change(scale/v.scale,{x:(x-v.left)/v.width,y:(v.top-y)/v.height},centre);
+  }
+  return {zoom:factor=>change(factor),reset:()=>change(0),focus,
+    get scale(){return navViewport(canvas).scale},
+    frame:(meters,x,y)=>focus(navViewport(canvas).layout.width/meters,x,y),
+    reveal:({x,y})=>{
       const v=navViewport(canvas);
-      change(scale/v.scale,{x:(x-v.left)/v.width,y:(v.top-y)/v.height},centre);
+      if(x<v.left||x>v.left+v.width||y>v.top||y<v.top-v.height)change(0);
     }};
 }
 
@@ -134,7 +147,7 @@ function navSurface(c,{x,y,hx,hy,kind},px){
   c.restore();
 }
 
-// Cache the static floor. Draw the current viewport, never an 8× bitmap.
+// Cache the static floor at the resolution of the current viewport.
 function navFloor(canvas,v,boxes,surfaces,radius,px){
   const {width,height}=canvas;
   const key=JSON.stringify([width,height,v.left,v.top,v.scale,px,radius,boxes,
@@ -145,11 +158,12 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   if(floor.height!==height)floor.height=height;
   const c=floor.getContext('2d'),m=v.layout,edge=m.left+m.width;
   c.setTransform(width/v.width,0,0,height/v.height,-v.left*width/v.width,v.top*height/v.height);
+  const bottom=m.height-m.top;
   c.fillStyle='#102432';c.fillRect(m.left,-m.top,m.width,m.height);
   const spacing=px>.18?5:px>.09?2:1;
   c.beginPath();
-  for(let x=Math.ceil(m.left/spacing)*spacing;x<edge;x+=spacing){c.moveTo(x,-m.top);c.lineTo(x,m.top)}
-  for(let y=0;y<m.top;y+=spacing)for(const i of [-y,y]){c.moveTo(m.left,i);c.lineTo(edge,i)}
+  for(let x=Math.ceil(m.left/spacing)*spacing;x<edge;x+=spacing){c.moveTo(x,-m.top);c.lineTo(x,bottom)}
+  for(let y=-Math.floor(m.top/spacing)*spacing;y<bottom;y+=spacing){c.moveTo(m.left,y);c.lineTo(edge,y)}
   c.lineWidth=px*.75;c.strokeStyle='#253d4c';c.stroke();
   for(const s of surfaces)navSurface(c,s,px);
 
@@ -161,12 +175,22 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   c.clip();
   c.fillStyle='#253646';c.fillRect(m.left,-m.top,m.width,m.height);
   c.beginPath();
-  for(let x=m.left-m.height;x<edge;x+=Math.max(.15,6*px)){c.moveTo(x,m.top);c.lineTo(x+m.height,-m.top)}
+  for(let x=m.left-m.height;x<edge;x+=Math.max(.15,6*px)){c.moveTo(x,bottom);c.lineTo(x+m.height,-m.top)}
   c.lineWidth=px;c.strokeStyle='#425468';c.stroke();c.restore();
 
   const fills={wall:'#516c80',divider:'#7190a5',desk:'#435f73',shop:'#615f86',gate:'#4c8593',pillar:'#69859b'};
   for(const {x,y,hx,hy,kind} of boxes){
     c.save();c.translate(x,-y);
+    if(kind==='hurdle'){
+      const stripe=Math.max(2*hx,3*px);
+      c.fillStyle='#ff811e';c.fillRect(-stripe/2,-hy,stripe,2*hy);
+      c.fillStyle='#341b0d';
+      for(let y0=-hy;y0<hy;y0+=Math.max(.18,6*px)){
+        c.fillRect(-stripe/2,y0,stripe,Math.min(hy-y0,Math.max(.06,1.8*px)));
+      }
+      c.restore();
+      continue;
+    }
     c.beginPath();c.roundRect(-hx,-hy,hx*2,hy*2,kind==='wall'||kind==='divider'?0:.1);
     c.fillStyle=fills[kind]||'#69859b';
     c.fill();c.lineWidth=.85*px;c.strokeStyle='#a1b7c7';c.stroke();
@@ -175,7 +199,9 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
       const text=kind==='shop'?'商铺':'服务台';
       const large=px<.095&&hx*2>(text.length*10+4)*px;
       c.fillStyle='#eff7ff';c.font='600 '+(large?11:10)*px+'px system-ui';
-      if(kind==='desk'||large)c.fillText(large?text:'i',0,0,2*hx-.12);
+      if(kind==='desk'||large){
+        if(large||hy>4*px)c.fillText(large?text:'i',0,0,2*hx-.12);
+      }
       else {
         c.strokeStyle='#dbd5ff';c.lineWidth=px;c.strokeRect(-.49,-.25,.98,.65);
         c.fillStyle=c.strokeStyle;c.fillRect(-.66,-.5,1.32,.28);
@@ -189,8 +215,8 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   return floor;
 }
 
-export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trace=[],returns=[],hover,invalid,radius=.62,surfaces=[],alternatives=[]}){
-  const v=navViewport(canvas,course);
+export function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trace=[],returns=[],rear=[],hover,invalid,radius=.62,surfaces=[],alternatives=[]}){
+  const v=navViewport(canvas,course,bounds);
   v.surfaces=surfaces;
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
@@ -202,7 +228,7 @@ export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trac
   c.save();c.drawImage(navFloor(canvas,v,boxes,surfaces,radius,px),0,0);
   c.setTransform(w/v.width,0,0,h/v.height,-v.left*w/v.width,v.top*h/v.height);
   c.lineCap='round';c.lineJoin='round';
-  const dot=9.5*px;
+  const dot=Math.min(9.5,Math.max(7,1.9/px))*px;
   function circle({x,y},r,fill,stroke,lw=1.4*px){
     c.beginPath();c.arc(x,-y,r,0,2*Math.PI);
     if(fill){c.fillStyle=fill;c.fill()}
@@ -223,6 +249,8 @@ export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trac
     const fresh=robot.t-p.t<=.15;
     circle(p,(fresh?2.6:1.35)*px,fresh?'#ffad49':'#ef954688',null);
   }
+
+  for(const p of rear)if(robot.t-p.t<=.24)circle(p,2.35*px,'#d8a2ff',null);
 
   // Use an exact metric scale with a consistent apparent size at every zoom.
   const unit=[.1,.2,.5,1,2,5,10,20].find(n=>n/px>30)||20;
