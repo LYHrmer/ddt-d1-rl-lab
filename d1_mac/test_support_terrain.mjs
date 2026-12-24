@@ -56,7 +56,13 @@ function run(env,route,spec){
 }
 
 const before=await build(process.argv[2]),after=await build(process.argv[3]),rows={};
-assert.ok(before.params.tempo&&!before.params.support&&after.params.support);
+if(process.argv[4]==='--range'){
+  assert.ok(before.params.support&&!before.params.range&&after.params.range);
+  assert.deepEqual(before.params.support,after.params.support);
+}else{
+  assert.ok(before.params.tempo&&!before.params.support&&after.params.support&&!after.params.range);
+  assert.deepEqual(before.params.tempo,after.params.tempo);
+}
 for(const spec of specs){
   const route=before.routes.get(spec.name);
   assert.deepEqual(after.routes.get(spec.name),route);

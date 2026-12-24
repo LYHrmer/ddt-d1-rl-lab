@@ -40,22 +40,32 @@ REPLAYS = {'quad_44112':('quad_cross',44112), 'quad_43202':('quad_cross',43202),
            'quad_43202_slow':('quad_split',43202), 'quad_44111':('quad_split',44111),
            'quad_48131':('quad_split',48131), 'quad_48108':('quad_cross',48108),
            'quad_50123':('quad_cross',50123), 'quad_48131_slow':('quad_split',48131),
-           'quad_52101':('quad_cross',52101), 'quad_52124':('quad_split',52124)}
+           'quad_52101':('quad_cross',52101), 'quad_52124':('quad_split',52124),
+           'quad_52101_058':('quad_cross',52101), 'quad_52101_062':('quad_cross',52101),
+           'quad_54122_split':('quad_split',54122), 'quad_54123_split':('quad_split',54123),
+           'quad_54123_cross':('quad_cross',54123)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
           **LONG_COURSES, **quad_world.COURSES,
            'quad_44112':'复合越野道 · #44112', 'quad_43202':'复合越野道 · #43202',
            'quad_43202_slow':'左右错台 · #43202', 'quad_44111':'左右错台 · #44111',
            'quad_48131':'变速错台 · #48131', 'quad_48108':'复合越野道 · #48108',
            'quad_50123':'变速复合道 · #50123', 'quad_48131_slow':'低速起步错台 · #48131',
-           'quad_52101':'复合越野道 · #52101', 'quad_52124':'变速错台 · #52124',
+           'quad_52101_058':'复合道 · #52101 · 0.58 m/s',
+           'quad_52101_062':'复合道 · #52101 · 0.62 m/s',
+           'quad_54122_split':'变速错台 · #54122', 'quad_54123_split':'变速错台 · #54123',
+           'quad_54123_cross':'变速复合道 · #54123',
+           'quad_52101':'复合道 · #52101 · 0.60 m/s', 'quad_52124':'变速错台 · #52124',
            'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
 PACE_SPLIT = (150,300,450,600,800,1050,1350)
+PACE_SHIFT = (131,295,452,596,810,1035,1327)
 PACED = {'quad_48131':(.68,.52,PACE_SPLIT), 'quad_48131_slow':(.52,.68,PACE_SPLIT),
          'quad_50123':(.67,.54,(138,313,442,608,790,1015,1305)),
-         'quad_52124':(.66,.53,(122,289,459,586,823,1026,1343))}
+         'quad_52124':(.66,.53,(122,289,459,586,823,1026,1343)),
+         'quad_54122_split':(.65,.54,PACE_SHIFT), 'quad_54123_split':(.65,.54,PACE_SHIFT),
+         'quad_54123_cross':(.54,.65,PACE_SHIFT)}
 OFFROAD = quad_world.COURSES.keys() | REPLAYS.keys()
 FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45
@@ -224,7 +234,7 @@ class Session:
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
-                 support=True,support_weights=None):
+                 support=True,support_weights=None,use_range=True,range_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -245,7 +255,11 @@ class Session:
         self.stride = bool(self.relay and stride and relay_weights is None)
         self.tempo = bool(self.stride and tempo and stride_weights is None)
         self.support = bool(self.tempo and support and tempo_weights is None)
-        if self.support:
+        self.use_range = bool(self.support and use_range and support_weights is None)
+        if self.use_range:
+            from .range_policy import Range
+            self.quad = Range(range_weights,feedback=feedback)
+        elif self.support:
             from .support_policy import Support
             self.quad = Support(support_weights,feedback=feedback)
         elif self.tempo:

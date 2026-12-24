@@ -17,16 +17,17 @@ try{
   };
   const {courses,dt}=await config();
   assert.equal(dt,.02);
-  for(const id of ['quad_48131','quad_48108','quad_48131_slow','quad_50123','quad_52101','quad_52124'])assert.ok(courses.some(c=>c.id===id));
+  for(const id of ['quad_48131','quad_48108','quad_48131_slow','quad_50123','quad_52101','quad_52124',
+                   'quad_52101_058','quad_52101_062','quad_54122_split','quad_54123_split','quad_54123_cross'])assert.ok(courses.some(c=>c.id===id));
 }finally{globalThis.fetch=fetchAsset}
 
 
 // A disabled load sensor must not leak into the rear fold correction.
 // Feed identical synthetic split heights and commands with opposite loads.
 {
-  const {Support}=await import(pathToFileURL(resolve(dir,'support_policy.js')).href);
-  const {quad,traction,relay,stride,tempo,support}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-  const actors=[0,1].map(()=>new Support(quad,traction,relay,stride,tempo,support,false));
+  const {Range}=await import(pathToFileURL(resolve(dir,'range_policy.js')).href);
+  const {quad,traction,relay,stride,tempo,support,range}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+  const actors=[0,1].map(()=>new Range(quad,traction,relay,stride,tempo,support,range,false));
   const rot=[1,0,0,0,1,0,0,0,1];
   let exercised=false;
   for(let t=0;t<220;t++){
@@ -88,13 +89,18 @@ async function run({course,speed,alternate,times,until=times.at(-1)+200},interva
 const originalNow=Object.getOwnPropertyDescriptor(performance,'now');
 Object.defineProperty(performance,'now',{value:()=>now,configurable:true});
 try{
-  const split=[3000,6000,9000,12000];
+  const split=[3000,6000,9000,12000],shift=[2620,5900,9040,11920,16200,20700,26540];
   for(const plan of [
     {course:'quad_48131',speed:.68,alternate:.52,times:split},
     {course:'quad_48131_slow',speed:.52,alternate:.68,times:split},
     {course:'quad_50123',speed:.67,alternate:.54,times:[2760,6260,8840,12160,15800,20300,26100]},
     {course:'quad_52124',speed:.66,alternate:.53,times:[2440,5780,9180,11720]},
-    {course:'quad_52101',speed:.60,times:[],until:12000}
+    {course:'quad_52101',speed:.60,times:[],until:12000},
+    {course:'quad_52101_058',speed:.58,times:[],until:9000},
+    {course:'quad_52101_062',speed:.62,times:[],until:9000},
+    {course:'quad_54122_split',speed:.65,alternate:.54,times:shift.slice(0,4)},
+    {course:'quad_54123_split',speed:.65,alternate:.54,times:shift.slice(0,4)},
+    {course:'quad_54123_cross',speed:.54,alternate:.65,times:shift}
   ]){
     const steady=await run(plan,[20]);
     await run(plan,[60,20,20],steady);

@@ -66,6 +66,6 @@ class SupportTests(unittest.TestCase):
         self.assertIsNone(a.heading)
 
     def test_legacy_selection(self):
-        self.assertIs(type(Session('quad_52101').quad),Support)
+        self.assertIs(type(Session('quad_52101',use_range=False).quad),Support)
         self.assertIs(type(Session('quad_52101',support=False).quad),Tempo)
         self.assertIs(type(Session('quad_52124',tempo_weights=Tempo().tuning).quad),Tempo)

@@ -12,10 +12,11 @@ const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
-const {routes,arms,policy,initial,radius,speed,traction,relay,options,stride,searchStride,tempo,searchTempo,support,searchSupport,switches=[]}=JSON.parse(readFileSync(0));
+const {routes,arms,policy,initial,radius,speed,traction,relay,options,stride,searchStride,tempo,searchTempo,support,searchSupport,range,searchRange,switches=[]}=JSON.parse(readFileSync(0));
 assert.deepEqual(weights.quad,policy);
 const {TractionMetrics}=traction?await import('./test_drive_traction.mjs'):{};
 if(traction)assert.deepEqual(weights.traction,traction);
+if(range)assert.deepEqual(weights.range,range);
 if(support)assert.deepEqual(weights.support,support);
 if(tempo)assert.deepEqual(weights.tempo,tempo);
 if(stride)assert.deepEqual(weights.stride,stride);
@@ -25,9 +26,10 @@ const peak=a=>Math.max(...a.map(Math.abs));
 
 function run(route,arm){
   const summit=arm==='summit',disabled=arm==='no_depth';
-  const params=searchSupport?{...weights,support:options[arm]}:searchTempo?{...weights,tempo:options[arm]}:searchStride?{...weights,stride:options[arm]}:options?{...weights,relay:options[arm]}:arm==='initial'?{...weights,quad:initial}:weights;
+  const params=searchRange?{...weights,range:options[arm]}:searchSupport?{...weights,support:options[arm]}:searchTempo?{...weights,tempo:options[arm]}:searchStride?{...weights,stride:options[arm]}:options?{...weights,relay:options[arm]}:arm==='initial'?{...weights,quad:initial}:weights;
   const metrics=traction&&!options?new TractionMetrics():null;
-  const mode=searchSupport?'support':support?(arm==='old'?'tempo':'support'):
+  const mode=searchRange?'range':range?(arm==='old'?'support':'range'):
+             searchSupport?'support':support?(arm==='old'?'tempo':'support'):
              searchTempo?'tempo':tempo?(arm==='old'?'stride':'tempo'):
              searchStride?'stride':stride?(arm==='old'?'relay':'stride'):options?'relay':relay?(arm==='old'?'traction':'relay'):
              traction&&arm!=='old'?'traction':summit?'fusion':'quad';
@@ -126,6 +128,11 @@ for(const route of routes){
     pressure['quad_cross:52101']='quad_52101';
     pressure['quad_split:52124']='quad_52124';
   }
+  if(range||searchRange){
+    pressure['quad_split:54122']='quad_54122_split';
+    pressure['quad_split:54123']='quad_54123_split';
+    pressure['quad_cross:54123']='quad_54123_cross';
+  }
   const stress=relay?pressure[route.id+':'+route.seed]:
                traction&&route.seed===44112&&route.id==='quad_cross'?'quad_44112':null;
   if(!route.seed||stress){
@@ -136,7 +143,7 @@ for(const route of routes){
     const r=run(route,arm);
     if(options){
       r.early=r.events.filter(e=>e.early).length;
-      if(searchStride||searchTempo||searchSupport)r.rear_early=r.events.filter(e=>e.early&&e.leg>=2).length;
+      if(searchStride||searchTempo||searchSupport||searchRange)r.rear_early=r.events.filter(e=>e.early&&e.leg>=2).length;
       delete r.events;
     }
     return [arm,r];

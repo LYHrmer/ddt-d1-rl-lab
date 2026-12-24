@@ -14,16 +14,20 @@ const {Navigator,scheduledSpeed}=await local('drive_adapter.js');
 const {DX,axle}=await local('quad_policy.js');
 const {Traction}=await local('traction_policy.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,32);
+assert.equal(new Set(courses.map(c=>c.id)).size,37);
 assert.ok(asset('index.html').includes('"wasm":true'));
 // The first command acts at t=0 after settling. Verify both sides of each
 // transition, and that changing the slider, braking or turning always wins.
+const shiftTicks=[2.62,5.90,9.04,11.92,16.2,20.7,26.54].map(t=>Math.ceil(t/.02));
 const splitTicks=[150,300,450,600,800,1050,1350];
 for(const [id,start,alternate,ticks] of [
   ['quad_48131',.68,.52,splitTicks],
   ['quad_48131_slow',.52,.68,splitTicks],
   ['quad_50123',.67,.54,[138,313,442,608,790,1015,1305]],
-  ['quad_52124',.66,.53,[122,289,459,586,823,1026,1343]]
+  ['quad_52124',.66,.53,[122,289,459,586,823,1026,1343]],
+  ['quad_54122_split',.65,.54,shiftTicks],
+  ['quad_54123_split',.65,.54,shiftTicks],
+  ['quad_54123_cross',.54,.65,shiftTicks]
 ]){
   assert.ok(courses.some(r=>r.id===id));
   assert.equal(scheduledSpeed(id,0,start),start);
@@ -31,7 +35,7 @@ for(const [id,start,alternate,ticks] of [
     assert.equal(scheduledSpeed(id,tick-1,start),i%2 ? alternate : start);
     assert.equal(scheduledSpeed(id,tick,start),i%2 ? start : alternate);
   }
-  for(const speed of [0,-.38,.60,.66,.53,.67,.68,.52,.54,.69,.80]){
+  for(const speed of [0,-.38,.60,.58,.62,.65,.66,.53,.67,.68,.52,.54,.69,.80]){
     if(speed!==start)assert.equal(scheduledSpeed(id,200,speed),speed);
   }
   assert.equal(scheduledSpeed(id,200,start,.18),start);
@@ -40,7 +44,10 @@ for(const [id,start,alternate,ticks] of [
 assert.deepEqual(courses.find(r=>r.id==='quad_48131_slow').pieces,
                  courses.find(r=>r.id==='quad_48131').pieces);
 assert.equal(scheduledSpeed('quad_48108',200,.68),.68);
-assert.equal(scheduledSpeed('quad_52101',200,.60),.60);
+for(const [id,v] of [['quad_52101_058',.58],['quad_52101',.60],['quad_52101_062',.62]]){
+  assert.deepEqual(courses.find(r=>r.id===id).pieces,courses.find(r=>r.id==='quad_52101').pieces);
+  for(const tick of shiftTicks)assert.equal(scheduledSpeed(id,tick,v),v);
+}
 assert.equal(scheduledSpeed('quad_43202',200,.68),.68);
 
 const M=await loadMuJoCo('./mujoco');
@@ -109,12 +116,12 @@ for(const route of courses) {
       assert.equal(sim.m.nv,22+rocks.length*6);
       assert.equal(smoke.rocks.length,rocks.length);
       assert.ok(sim.wheelFeedback().force.every(n=>Number.isFinite(n)&&n>=0));
-      if(['quad_44112','quad_43202','quad_48108','quad_50123','quad_52101'].includes(route.id))assert.equal(rocks.length,6);
-      if(['quad_43202_slow','quad_44111','quad_48131','quad_48131_slow','quad_52124'].includes(route.id))assert.equal(rocks.length,0);
+      if(['quad_44112','quad_43202','quad_48108','quad_50123','quad_52101','quad_52101_058','quad_52101_062','quad_54123_cross'].includes(route.id))assert.equal(rocks.length,6);
+      if(['quad_43202_slow','quad_44111','quad_48131','quad_48131_slow','quad_52124','quad_54122_split','quad_54123_split'].includes(route.id))assert.equal(rocks.length,0);
       assert.equal(sim.geometry.filter(g=>g.name==='floor').length,1);
       if(route.id==='quad_split'){
         sim.reset();
-        const nav=new Navigator(weights,'support');
+        const nav=new Navigator(weights,'range');
         for(let i=0;i<10;i++)nav.step(sim);
         const rest=sim.wheelFeedback();
         assert.ok(rest.force.every(n=>n>90&&n<150));
@@ -171,4 +178,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 32 routes, timed speed changes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 37 routes, timed speed changes, steering, reverse, visual lift commands and default crossings');

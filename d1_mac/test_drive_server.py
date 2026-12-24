@@ -33,7 +33,7 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),32)
+        self.assertEqual(len(drive.config()['courses']),37)
 
     def test_support_speed_schedule(self):
         from .support_policy import Support
@@ -42,7 +42,7 @@ assert s.snapshot()['t'] > 0.
         import math
         for route,name,seed,speed in [('quad_52101','quad_cross',52101,.60),
                                       ('quad_52124','quad_split',52124,.66)]:
-            s = drive.Session(route)
+            s = drive.Session(route,use_range=False)
             self.assertIs(s.world, drive.world_for(name,seed))
             self.assertIs(type(s.quad),Support)
             offset = s.p.tick
@@ -58,6 +58,31 @@ assert s.snapshot()['t'] > 0.
                 self.assertEqual(s._pace(.58,0.,0.),.58)
         self.assertIs(type(drive.Session('quad_cross',support=False).quad),Tempo)
         self.assertIs(type(drive.Session('quad_cross',tempo_weights=load()).quad),Tempo)
+
+    def test_range_speed_schedule(self):
+        import math
+        from .range_policy import Range
+        from .support_policy import Support,load
+        from .support_audit import SHIFT_CLOCK
+        for route,name,seed,speed,other in [
+                ('quad_52101_058','quad_cross',52101,.58,.58),
+                ('quad_52101_062','quad_cross',52101,.62,.62),
+                ('quad_54122_split','quad_split',54122,.65,.54),
+                ('quad_54123_split','quad_split',54123,.65,.54),
+                ('quad_54123_cross','quad_cross',54123,.54,.65)]:
+            s = drive.Session(route)
+            self.assertIs(s.world,drive.world_for(name,seed))
+            self.assertIs(type(s.quad),Range)
+            offset = s.p.tick
+            for i,t in enumerate(SHIFT_CLOCK):
+                s.p.tick = offset + math.ceil(t/drive.DT)-1
+                self.assertEqual(s._pace(speed,0.,0.),other if i%2 else speed)
+                s.p.tick += 1
+                self.assertEqual(s._pace(speed,0.,0.),speed if i%2 else other)
+                self.assertEqual(s._pace(speed,0.,-.4),speed)
+                self.assertEqual(s._pace(speed,.15,0.),speed)
+                self.assertEqual(s._pace(.59,0.,0.),.59)
+        self.assertIs(type(drive.Session('quad_cross',support_weights=load()).quad),Support)
 
     def test_support_pitch_peak(self):
         s = drive.Session('quad_52124')

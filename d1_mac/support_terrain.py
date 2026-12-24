@@ -1,6 +1,7 @@
 """Single fixed-layout regression of every non-quad, non-sprint driving route.
 
 Run from the repository root with the previous and current Pages builds.
+Default compares Tempo with Support. --range compares Support with Range.
 """
 import argparse
 from hashlib import sha256
@@ -29,8 +30,8 @@ def scenarios():
         yield dict(name=name, speed=speed, goal=float(goal), ticks=round((90. if goal>20. else 45.)/DT))
 
 
-def native(spec, support):
-    s = Session(spec['name'], support=support)
+def native(spec, support, *, use_range=False):
+    s = Session(spec['name'], support=support,use_range=use_range)
     if s.quad is not None:
         raise ValueError('Unexpected off-road controller')
     digest = sha256()
@@ -74,34 +75,38 @@ def summarize(pairs):
                 **{arm:sum(row[arm]['terminal']=='finish' for row in rows) for arm in ('old','new')})
 
 
-def evaluate(old, new, out):
+def evaluate(old, new, out, *, use_range=False):
     specs = list(scenarios())
     expected = {k for k in COURSES if k!='flat' and not k.startswith('quad_')}
     if len(expected)!=17 or expected!={r['name'] for r in specs}:
         raise ValueError('Check the non-quad course list')
     native_rows = {}
     # One native rollout and one WASM rollout at a time.
-    with subprocess.Popen(['node',str(HERE/'test_support_terrain.mjs'),str(old),str(new)],
+    cmd = ['node',str(HERE/'test_support_terrain.mjs'),str(old),str(new)]
+    if use_range:
+        cmd.append('--range')
+    with subprocess.Popen(cmd,
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as wasm:
         wasm.stdin.write(json.dumps(specs))
         wasm.stdin.close()
         for spec in specs:
-            a,b = native(spec,False),native(spec,True)
+            a,b = native(spec,use_range),native(spec,True,use_range=use_range)
             native_rows[spec['name']] = dict(old=a,new=b)
             print('mac',spec['name'],a['terminal'],b['terminal'],a==b,flush=True)
         records = wasm.stdout.read()
         if wasm.wait():
             raise RuntimeError('WASM rollout failed')
-    save_report(specs,native_rows,json.loads(records),out)
+    save_report(specs,native_rows,json.loads(records),out,use_range=use_range)
 
 
-def save_report(specs,native_rows,web_rows,out):
+def save_report(specs,native_rows,web_rows,out, *, use_range=False):
     if set(native_rows)!={s['name'] for s in specs} or set(native_rows)!=set(web_rows):
         raise ValueError('Unexpected courses')
     report = dict(command='constant forward speed from rest',physics_hz=500,control_hz=50,
                   stall='less than 0.04 m in 2.5 s',
                   trajectory='SHA-256 of little-endian float64 qpos, qvel and ctrl at t=0 and every control tick',
-                  mac_pair='Session support=False then True',web_pair='Tempo then Support Pages builds',
+                  mac_pair='Session use_range=False then True' if use_range else 'Session support=False then True',
+                  web_pair='Support then Range Pages builds' if use_range else 'Tempo then Support Pages builds',
                   specs=specs,mac=native_rows,web=web_rows)
     report['summary'] = {key:summarize(report[key]) for key in ('mac','web')}
     print(report['summary'])
@@ -115,6 +120,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('old',type=Path)
     parser.add_argument('new',type=Path)
-    parser.add_argument('--out',type=Path,default=HERE/'results/support/terrain.json')
+    parser.add_argument('--range',dest='use_range',action='store_true',help='compare Support and Range')
+    parser.add_argument('--out',type=Path)
     args=parser.parse_args()
-    evaluate(args.old,args.new,args.out)
+    name='range' if args.use_range else 'support'
+    evaluate(args.old,args.new,args.out or HERE/'results'/name/'terrain.json',use_range=args.use_range)
