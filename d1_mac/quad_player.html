@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 四腿独立控制</title>
+<!-- __THREE_LICENSE__ -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9eff3;color:#102e44;font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+main{max-width:1160px;margin:auto;padding:8px 16px}
+article{overflow:hidden;border-radius:16px;background:white;box-shadow:0 9px 28px #17384b15}
+canvas{width:100%;display:block}
+nav{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:9px 13px}
+#routes{padding:4px 2px 10px}
+a,button,select{font:inherit;font-size:14px;font-weight:580;color:#183d52;background:#fff;border:1px solid #bfced5;
+ border-radius:7px;padding:5px 11px;cursor:pointer;text-decoration:none}
+a[aria-current=page],#play{background:#046d65;color:white;border-color:#046d65}
+button[aria-pressed=true]{background:#e0f7f2;color:#046d65;border-color:#046d65}
+#play{min-width:5em}#focus{margin-left:auto}
+input{accent-color:#056959;min-width:80px;flex:1}
+small{color:#526b7a;margin-right:6px}
+p{margin:.5em 2px;color:#4a6272}#notice{color:#964016}#detail{color:#17354a;font-weight:610}
+@media(max-width:700px){main{padding:4px}nav{gap:4px;padding:7px}a,button,select{font-size:12px;padding:4px 6px}small{display:none}p{font-size:13px}}
+</style>
+<main>
+<nav id="routes" aria-label="切换仿真场地"><small>越野场地</small></nav>
+<article>
+<nav id="events" aria-label="跳到事件"><small>时间标记</small>
+<select id="focus" aria-label="视角"><option value="auto">自动跟随</option><option value="top">俯视</option><option value="side">侧视</option><option value="rear">后方跟随</option><option value="front">正面观察</option></select>
+</nav>
+<canvas id="board" width="1240" height="812" aria-label="同场双车 3D 回放、机身姿态、四腿实发指令、轮载及活动石块"></canvas>
+<nav><button id="play">播放</button><input id="track" aria-label="时间轴" type="range" min="0" step="1" value="0">
+<button id="end">末帧</button><select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></nav>
+</article>
+<p id="notice">正在载入原厂外观与 MuJoCo 仿真轨迹…</p>
+<p id="detail"></p>
+<p>两车使用相同的初始姿态和场地，按同一时钟独立仿真。左侧启用四腿独立控制，右侧使用上轮 Summit。先结束的一侧保留末帧。其余场地的 HTML 文件需放在同一目录。</p>
+<p>收腿指令取实际经过限幅与延迟后的小腿关节偏移，正值表示收腿。轮载取采样时刻轮地接触力的向上分量。指令不能单独证明轮子已经离地。姿态角来自机身，抬头、向左偏航为正。速度按过去最多 0.20 s 的位移投影到平均航向。</p>
+<p id="rockNote">金色方块是有质量、摩擦和自由关节的仿真石块。偏移取各石块中心相对初始位置的最大水平距离。石块位姿与机器人位姿每 20 ms 同步记录。俯视图用虚线标记石块起点。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=620,h=304;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const ink='#102e44',muted='#48687a',colors=['#006c61','#a24b24'],pale=['#dcf4ee','#fff0e4'];
+const labels=['本轮 · 四腿独立','上轮 Summit'],legs=['左前','右前','左后','右后'];
+function text(s,x,y,size=17,color=ink,align='left',weight=600){
+ ctx.font=weight+' '+size+'px system-ui,"PingFang SC",sans-serif';ctx.textBaseline='middle';ctx.textAlign=align;
+ ctx.fillStyle=color;ctx.fillText(s,x,y)
+}
+function rect(x,y,a,b,color,r=0){ctx.beginPath();ctx.roundRect(x,y,a,b,r);ctx.fillStyle=color;ctx.fill()}
+function line(x,y,u,v,color='#c4d4dd',size=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke()}
+const num=(n,p=2)=>Math.abs(n)<.5*10**(-p)?(0).toFixed(p):n.toFixed(p);
+const sec=n=>num(n*meta.dt/1000),clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+function result(c){
+ const a=c.report.audit;
+ return a.passed?'通过':({fallen:'失稳',collision:'碰撞',timeout:'超时',outside:'越界',stall:'卡住',finish:'未到终点'})[a.terminal]||'未完成'
+}
+__ENGINE__
+ const {clips,ticks,goal,pieces,segments}=meta;
+ const rocks=pieces.filter(b=>b.dynamic);
+ $('rockNote').hidden=!rocks.length;
+ for(const clip of clips)clip.poses=new Float32Array(buffer,clip.offset,clip.rows.length*meta.objects*7);
+ // Render the collision boxes themselves, including the tilted road strips.
+ scene.background=new THREE.Color(0xe7f1f5);
+ AO.visible=false;
+ for(const {contact} of objects)if(contact)contact.visible=false;
+ const tile=document.createElement('canvas');tile.width=tile.height=512;
+ const g=tile.getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,512,512);
+ for(let i=0;i<10;i++){
+   g.fillStyle=i%5?'#e1e9ec':'#becfd8';
+   g.fillRect(i*51.2,0,i%5?1:2,512);g.fillRect(0,i*51.2,512,i%5?1:2)
+ }
+ const tex=new THREE.CanvasTexture(tile);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;
+ const dynamic=[],terrain=[];
+ const poly=(b,o)=>{
+   const [x,y,z]=b.size;
+   return [[-x,-y],[x,-y],[x,y],[-x,y]].map(([u,v])=>V(u,v,z).applyQuaternion(o.quaternion).add(o.position))
+ };
+ for(const b of pieces){
+   const road=b.name==='floor'||b.name==='runout'||b.name.startsWith('bank_');
+   const bank=b.name.startsWith('bank_'),low=b.name.startsWith('low_');
+   const geo=new THREE.BoxGeometry(...b.size.map(s=>2*s));
+   const p=geo.attributes.position,uv=geo.attributes.uv;
+   for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)+b.pos[0],p.getY(i)+b.pos[1]);
+   const tone=b.dynamic?0xec9624:bank?(b.quat[1]<0?0x94aebb:0xa5b9bd):road?0xb5c5cc:low?0x93bfcc:0x75a6b9;
+   const mat=new THREE.MeshLambertMaterial({color:tone,map:b.dynamic?null:tex});
+   const mesh=new THREE.Mesh(geo,mat);
+   mesh.position.fromArray(b.pos);mesh.quaternion.set(b.quat[1],b.quat[2],b.quat[3],b.quat[0]);
+   mesh.receiveShadow=true;mesh.castShadow=!road;
+   scene.add(mesh);
+   if(!road){
+     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+       new THREE.LineBasicMaterial({color:b.dynamic?0x754411:0x346379})))
+   }
+   const box={b,mesh,bank,road,low,initial:poly(b,mesh)};
+   terrain.push(box);if(b.dynamic)dynamic.push(box)
+ }
+ if(objects.length+dynamic.length!==meta.objects)throw Error('模型数量不匹配');
+ function draw3d(c,i,r,x){
+   let a=7*i*meta.objects;
+   for(const {mesh} of objects.concat(dynamic)){
+     mesh.position.fromArray(c.poses,a);mesh.quaternion.fromArray(c.poses,a+3);a+=7
+   }
+   const mode=$('focus').value;
+   const bank=segments.find(s=>s.name==='交替横坡');
+   const u=bank?clamp((r.x-bank.x+1)/1.3,0,1):0;
+   let span=2.18+.22*u,dir=V(-.92-2.3*u,-3.5+2.4*u,2.68-1.22*u);
+   if(mode==='top'){span=2.55;dir=V(0,-.001,5)}
+   if(mode==='side'){span=1.96;dir=V(-.12,-3.8,1.08)}
+   if(mode==='rear'){span=2.45;dir=V(-3.7,-.22,1.65)}
+   if(mode==='front'){span=2.32;dir=V(3.7,.22,1.35)}
+   const target=V(r.x+.1,r.y,r.z-.18);
+   key.position.set(r.x-.7,r.y-1.3,r.z+3.5);
+   key.target.position.copy(target);
+   Object.assign(cam,{left:-span/2,right:span/2,bottom:-span*h/(2*w),top:span*h/(2*w),far:55});
+   cam.position.copy(target).add(dir);cam.lookAt(target);cam.updateProjectionMatrix();
+   renderer.render(scene,cam);ctx.drawImage(view,x,105)
+ }
+ const forceMax=Math.max(300,Math.ceil(Math.max(...clips.flatMap(c=>c.rows.map(r=>Math.max(...r.load))))/100)*100);
+ function controls(c,k,i,r,x){
+   const color=colors[k];
+   rect(x,409,w,222,'white');
+   text(num(r.speed)+' m/s',x+17,433,21,color,'left',740);
+   text('横滚 '+num(r.roll,1)+'°',x+173,433);
+   text('俯仰 '+num(r.pitch,1)+'°',x+324,433);
+   text('航向 '+num(r.yaw,1)+'°',x+474,433);
+   line(x+17,455,x+w-17,455);
+   text('轮位',x+17,474,15,muted);
+   text('实发收腿 · rad',x+157,474,15,muted,'center');
+   text('最近 1.5 秒',x+362,474,15,muted,'center');
+   text('瞬时轮载 · N',x+538,474,15,muted,'center');
+   for(let j=0;j<4;j++){
+     const y=503+j*35,lift=r.lift[j],load=r.load[j];
+     const a=x+192,b=x+281;
+     text(legs[j],x+18,y,16,ink);text(num(lift,3),x+124,y,16,color,'right');
+     rect(a-52,y-4,104,8,'#e3ebef',4);
+     const len=clamp(lift/.40,-1,1)*52;
+     if(len)rect(a+Math.min(len,0),y-4,Math.abs(len),8,color,3);
+     line(a,y-7,a,y+7,muted);
+     rect(b,y-14,162,28,'#f3f7f9',4);line(b,y,b+162,y,'#b7c7d0');
+     ctx.beginPath();
+     for(let n=Math.max(0,i-75);n<=i;n++)ctx.lineTo(b+162-(i-n)*162/75,y-c.rows[n].lift[j]*30);
+     ctx.strokeStyle=color;ctx.lineWidth=2.1;ctx.stroke();
+     rect(x+474,y-4,78,8,'#e3ebef',4);
+     if(load)rect(x+474,y-4,78*load/forceMax,8,'#51798e',4);
+     text(num(load,0),x+598,y,16,ink,'right')
+   }
+ }
+ function map(c,k,i,r,x){
+   const color=colors[k],unit=106,X=v=>x+218+(v-r.x)*unit,Y=v=>733-(v-r.y)*unit;
+   rect(x,631,w,181,'#f4f8fa');
+   text('局部俯视',x+17,652,17);text('前进 →',x+118,652,15,muted);
+   if(rocks.length)text('石块偏移 '+num(r.slide,1)+' mm',x+302,652,15,'#8a4b14','center');
+   const a=x+490;
+   line(a,652,a+unit,652,muted,2);line(a,647,a,657,muted,2);line(a+unit,647,a+unit,657,muted,2);
+   rect(a+32,642,42,19,'#f4f8fa');text('1 m',a+53,652,14,muted,'center');
+   ctx.save();ctx.beginPath();ctx.rect(x+14,673,w-28,123);ctx.clip();
+   rect(x+14,673,w-28,123,'#dce7ec');
+   function face(points,fill,stroke){
+     ctx.beginPath();points.forEach(v=>ctx.lineTo(X(v.x),Y(v.y)));ctx.closePath();
+     if(fill){ctx.fillStyle=fill;ctx.fill()}
+     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.4;ctx.stroke()}
+   }
+   for(const {b,mesh,road,bank,low,initial} of terrain){
+     if(bank)face(initial,b.quat[1]<0?'#bad3df':'#d0e4eb');
+     if(road)continue;
+     if(b.dynamic){
+       ctx.setLineDash([3,2]);face(initial,null,'#987347');ctx.setLineDash([]);
+       face(poly(b,mesh),'#efb353','#815428');
+     }else face(initial,low?'#a5c9d2':'#80aebe','#54829a')
+   }
+   for(let t=Math.floor(r.x)-2;t<r.x+4;t++)line(X(t),673,X(t),796,'#ffffffab');
+   line(x+14,Y(0),x+w-14,Y(0),'#799cac');
+   ctx.beginPath();
+   for(let n=0;n<=i;n++)ctx.lineTo(X(c.rows[n].x),Y(c.rows[n].y));
+   ctx.lineWidth=2.6;ctx.strokeStyle=color;ctx.stroke();
+   if(X(goal)<x+w)line(X(goal),673,X(goal),796,'#168375',3);
+   ctx.save();ctx.translate(X(r.x),Y(r.y));ctx.rotate(-r.yaw*Math.PI/180);
+   rect(-23,-13,46,26,'#ffffffed',4);
+   ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-7,8);ctx.lineTo(-7,-8);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+   ctx.restore();
+   for(const {mesh,contact} of objects)if(contact){
+     rect(X(mesh.position.x)-6,Y(mesh.position.y)-3,12,6,'#142f40',2)
+   }
+   ctx.restore()
+ }
+ function render(c,k,t){
+   const x=k*w,end=c.rows.length-1,i=Math.min(t,end),r=c.rows[i],color=colors[k];
+   const segment=segments.filter(s=>s.x<=r.x).pop()||segments[0];
+   rect(x,59,w,46,pale[k]);text(labels[k],x+18,81,21,color,'left',760);
+   text('横向 '+num(r.y)+' m',x+245,81,16,muted);
+   text(num(r.x)+' / '+num(goal)+' m',x+598,81,18,color,'right');
+   draw3d(c,i,r,x);
+   const state=i===end?result(c):segment.name;
+   rect(x+15,118,128,34,'#ffffffeb',7);text(state,x+79,135,17,i===end&&!c.report.audit.passed?'#a64419':color,'center');
+   if(i===end){
+     rect(x+w-193,118,178,34,'#173951df',7);
+     text(sec(end)+' s'+(t>end?' · 末帧保持':''),x+w-104,135,16,'white','center')
+   }
+   controls(c,k,i,r,x);map(c,k,i,r,x)
+ }
+ let tick=0,playing=false,raf;
+ function draw(){
+   rect(0,0,1240,59,ink);
+   text('D1',19,30,30,'#79edce','left',760);text(meta.title,91,30,23,'white');
+   text('目标 '+num(meta.request)+' m/s',308,30,18,'#beefe4');
+   text('同场对比  ·  布局 '+meta.seed,740,30,16,'#c2d8e3');
+   text(sec(tick)+' / '+sec(ticks)+' s',1218,30,21,'white','right');
+   clips.forEach((c,k)=>render(c,k,tick));line(w,59,w,812,'#b7cbd5',2);
+   $('track').value=tick;
+   const marker=meta.events.filter(e=>e.tick<=tick).pop();
+   for(const button of $('events').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.tick===String(marker.tick)))
+ }
+ function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=tick===ticks?'重播':'播放'}
+ function seek(i){tick=clamp(Math.round(i),0,ticks);pause();draw()}
+ function play(){
+   if(playing){pause();return}
+   if(tick===ticks)tick=0;
+   const start=tick,stamp=performance.now();playing=true;$('play').textContent='暂停';
+   function advance(t){
+     if(!playing)return;
+     const next=Math.min(ticks,start+Math.floor(Math.max(0,t-stamp)*Number($('rate').value)/meta.dt));
+     if(tick!==next){tick=next;draw()}
+     if(tick===ticks)pause();else raf=requestAnimationFrame(advance)
+   }
+   raf=requestAnimationFrame(advance)
+ }
+ document.title='本末科技 D1 · '+meta.title;
+ for(const item of meta.links){
+   const link=document.createElement('a');link.href=item.href;link.textContent=item.title;
+   if(item.name===meta.name)link.setAttribute('aria-current','page');
+   $('routes').appendChild(link)
+ }
+ for(const event of meta.events){
+   const button=document.createElement('button');button.dataset.tick=event.tick;button.textContent=event.name;
+   button.onclick=()=>seek(event.tick);$('events').insertBefore(button,$('focus'))
+ }
+ $('focus').onchange=draw;$('track').max=ticks;
+ $('track').oninput=e=>seek(+e.target.value);$('play').onclick=play;$('end').onclick=()=>seek(ticks);
+ $('rate').onchange=()=>{if(playing){pause();play()}};
+ $('notice').hidden=true;
+ $('detail').textContent=meta.title+'  ·  '+clips.map((c,i)=>labels[i]+' '+sec(c.report.ticks)+' s '+result(c)).join('    /    ');
+ seek(0);window.quad={seek,play,pause};
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

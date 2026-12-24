@@ -72,6 +72,18 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 #axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #axis span:first-child{left:0;transform:none}
 #axis span:last-child{right:0;transform:none}
+#legs{display:grid;grid-template-columns:max-content repeat(4,1fr);gap:5px 10px;
+ padding:10px 0 1px;margin-top:7px;border-top:1px solid var(--line);font-size:12px;
+ text-align:center;font-variant-numeric:tabular-nums}
+#legs[hidden],.hud[hidden]{display:none}
+#legs small{text-align:left;color:var(--muted);font-size:inherit}
+#legs b{color:#e3f0fe;font-weight:600}
+#legs output{color:#7de2d3}
+#legs output[data-valid=false]{color:#688191}
+#legs .joint{position:relative;padding-bottom:6px}
+#legs .joint:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:
+ linear-gradient(to right,#57ddc8 var(--bend,0%),#304756 var(--bend,0%));border-radius:2px}
+@media(max-width:720px),(max-height:610px){#legs{font-size:11px;gap:4px 6px;margin-top:3px;padding-top:5px}}
 .panel{padding:16px;display:flex;flex-direction:column;gap:12px}
 .panel section+section{padding-top:12px;border-top:1px solid var(--line)}
 #spark{display:block;width:100%;height:34px;margin:4px 0 9px}
@@ -159,6 +171,11 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <div class="row"><h2>D435 局部高程图</h2><div class="legend"><span>−10</span><i class="scale"></i><span>+30 cm</span><i class="unknown"></i><span>未知</span></div></div>
 <canvas id="surface" width="1152" height="120" aria-label="左为车后，右为车前，上方为车体左侧"></canvas>
 <div id="axis"><span>−0.6 m</span><span style="left:18.75%">车身</span><span style="left:50%">前方 1 m</span><span style="left:81.25%">2 m</span><span>2.6 m</span></div>
+<div id="legs" hidden aria-label="四轮相对估高与收腿指令">
+<small>四腿状态</small><b>左前</b><b>右前</b><b>左后</b><b>右后</b>
+<small>估高 / cm</small><output>—</output><output>—</output><output>—</output><output>—</output>
+<small>收腿 / °</small><span class="joint"></span><span class="joint"></span><span class="joint"></span><span class="joint"></span>
+</div>
 </div>
 </div>
 <aside class="panel">
@@ -205,6 +222,7 @@ let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiti
 let course=new URLSearchParams(location.search).get('route')||'fusion',api,retry,dirty=true,invalidate=0,lastPacket=-1;
 let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
+const quad=id=>id.startsWith('quad_');
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
@@ -246,11 +264,11 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
 function limits(){
  const max=fastCourse()?2.2:.8;
  $('speed').max=max;
- $('speed').value=mixed(course)?2.2:Math.min(max,Number($('speed').value));
+ $('speed').value=mixed(course)?2.2:quad(course) ? .60 : Math.min(max,Number($('speed').value));
  $('speed').oninput();
  $('limit').textContent=(mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
- $('journey').hidden=!mixed(course);
- $('hint').textContent=mixed(course)?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ $('journey').hidden=!mixed(course)&&!quad(course);
+ $('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
 $('route').onchange=()=>{
  const last=course;
@@ -348,7 +366,21 @@ function routeProgress(r){
  bar.children[1].textContent=next?'下一段 · '+next.name:'';
  bar.children[2].textContent=x.toFixed(1)+' / '+r.goal.toFixed(1)+' m';
 }
+const legHeights=$('legs').querySelectorAll('output'),joints=$('legs').querySelectorAll('.joint');
+function legReadout(q){
+ $('legs').hidden=!q;
+ document.querySelector('.hud').hidden=!!q;
+ if(!q)return;
+ for(let i=0;i<4;i++){
+   const valid=!!q.valid[i],height=100*q.height[i],flex=-q.lift[i]*180/Math.PI;
+   legHeights[i].dataset.valid=valid;
+   legHeights[i].textContent=valid?(height>.05?'+':'')+(Math.abs(height)<.05?0:height).toFixed(1):'—';
+   joints[i].textContent=(Math.abs(flex)<.05?0:flex).toFixed(1);
+   joints[i].style.setProperty('--bend',100*clamp(-q.lift[i]/.40,0,1)+'%');
+ }
+}
 function readout(r){
+ legReadout(r.quad);
  const numbers={velocity:r.speed.toFixed(2),pitch:r.pitch.toFixed(1)+'°',roll:r.roll.toFixed(1)+'°',
    latVel:(r.lateral_speed||0).toFixed(2),yawVel:(r.gyro_z||0).toFixed(2),
    cmd:r.target.toFixed(2),latCmd:(r.vy||0).toFixed(2),yawCmd:(r.yaw_rate||0).toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
@@ -365,17 +397,18 @@ function readout(r){
  const moving=guided&&fusion&&stages[r.stage]?
              (r.stage==='cruise'&&r.target<=.8?'相机巡航':stages[r.stage]):
              guided?(r.detected?'相机避障':'相机巡航'):
-             r.vy?(r.target?'斜行中':'横移中'):r.yaw_rate?'转向中':'行驶中';
+             r.vy?(r.target?'斜行中':'横移中'):r.yaw_rate?'转向中':
+             r.quad&&r.target>0&&!r.stepping?'四腿独立控制':'行驶中';
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
-   const done=(fusion||r.course==='slalom')&&r.status==='finish'&&r.x>=(fusion?r.goal:6.2)&&Math.abs(r.y)<r.width/2-.32;
-   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
+   const done=(r.goal>0||r.course==='slalom')&&r.status==='finish'&&r.x>=(r.goal??6.2)&&Math.abs(r.y)<r.width/2-.32;
+   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
+   message(r.quad?'按住 W 或前进键，四腿独立抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
  }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){
    message('斜行或转向时，前进上限为 0.80 m/s');
  }else message('');
@@ -518,18 +551,68 @@ async function run(){
  const plane=(len,width,mat,x,y,z,pitch=0)=>{
    const m=part(road,new T.PlaneGeometry(len,width),mat,x,y,z);m.rotation.y=pitch;m.receiveShadow=true;return m;
  };
+ // All world pieces follow their actual box dimensions. Keep the rock
+ // pose separate from the static mesh cache so physics can displace it.
+ const stones=[];
+ function addPiece(g){
+   const [lx,ly,lz]=g.size.map(s=>2*s);
+   const shape=new T.BoxGeometry(lx,ly,lz);
+   const pos=shape.attributes.position,nrm=shape.attributes.normal,uv=shape.attributes.uv;
+   const colors=[],bank=g.name.startsWith('bank_'),step=g.name.startsWith('split_')||g.name.startsWith('low_');
+   const tints=[0xb27b47,0x946044,0x9e724d,0xa47742,0x85563e,0xb4805c];
+   const base=g.dynamic?tints[stones.length%tints.length]:step?(lz>.03?0x65b8ad:0x9ccec4):bank?0x9bc6ce:0xb7cad6;
+   for(let i=0;i<pos.count;i++){
+     const top=nrm.getZ(i)>.5;
+     const color=new T.Color(top?base:g.dynamic?0x693d2a:step?0xea813d:0x5e7a8c);
+     colors.push(color.r,color.g,color.b);
+     if(!g.dynamic){
+       if(top)uv.setXY(i,g.pos[0]+pos.getX(i),g.pos[1]+pos.getY(i));
+       else uv.setXY(i,.25,.25);
+     }
+   }
+   shape.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+   let map;
+   if(g.dynamic){
+     // Procedural grain and a diagonal vein make a small body's rotation visible.
+     const grain=document.createElement('canvas');grain.width=grain.height=64;
+     const c=grain.getContext('2d');
+     for(let i=0;i<4096;i++){
+       const y=Math.floor(i/64),x=i%64;
+       const shade=208+Math.floor(25*Math.sin((i+1)*.783+x*y*2.42)+15*Math.cos(x*.28+y*.095));
+       c.fillStyle='rgb('+shade+','+shade+','+shade+')';c.fillRect(x,y,1,1);
+     }
+     c.strokeStyle='#ffffff97';c.lineWidth=2.5;c.beginPath();c.moveTo(0,26);
+     c.lineTo(18,34);c.lineTo(24,31);c.lineTo(64,48);c.stroke();
+     map=new T.CanvasTexture(grain);
+   }else{
+     map=new T.CanvasTexture(tile);map.wrapS=map.wrapT=T.RepeatWrapping;
+   }
+   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+   const mesh=part(road,shape,new T.MeshLambertMaterial({map,vertexColors:true}),...g.pos);
+   const [w,x,y,z]=g.quat;mesh.quaternion.set(x,y,z,w);
+   mesh.receiveShadow=true;
+   if(g.dynamic){mesh.castShadow=true;stones.push(mesh)}
+   if(!g.dynamic&&!step){
+     for(const side of [-1,1]){
+       const point=V(0,side*(ly/2-.1),lz/2+.001).applyQuaternion(mesh.quaternion).add(mesh.position);
+       const stripe=plane(lx,.044,new T.MeshLambertMaterial({color:0x08787d}),point.x,point.y,point.z);
+       stripe.quaternion.copy(mesh.quaternion);
+     }
+   }
+ }
  let seen='';
  function build(r){
    const profile=r.profile;
-   const fingerprint=JSON.stringify([profile,r.width,r.boxes,r.goal]);
+   const fingerprint=r.pieces?.length?r.course:JSON.stringify([profile,r.width,r.boxes,r.goal]);
    if(seen===fingerprint)return;
    seen=fingerprint;
    for(const o of road.children){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}
-   road.clear();
+   road.clear();stones.length=0;
    const width=r.width||3.3;
    const bottom=Math.min(...profile.map(q=>q[1]))-.6;
    const mat=c=>new T.MeshLambertMaterial({color:c,side:T.DoubleSide});
-   for(let i=1;i<profile.length;i++){
+   if(r.pieces?.length)r.pieces.forEach(addPiece);
+   else for(let i=1;i<profile.length;i++){
      const [a,z]=profile[i-1],[b,h]=profile[i],d=Math.hypot(b-a,h-z);
      if(d<.000001)continue;
      const pitch=-Math.atan2(h-z,b-a),x=(a+b)/2,v=(z+h)/2;
@@ -556,7 +639,7 @@ async function run(){
        part(road,band,mat(0xffefd1),x,y,z+sign*hz*.58);
      }
    }
-   if(r.course==='slalom'||mixed(r.course)){
+   if(r.course==='slalom'||r.goal>0){
      const goal=r.course==='slalom'?6.2:r.goal,top=profile.at(-1)[1];
      for(let i=0;i<22;i++)for(let j=0;j<2;j++)
        plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),goal+.075*j,(i-10.5)*width/22,top+.002);
@@ -576,6 +659,12 @@ async function run(){
    const a=prev||r,u=prev?clamp((now-lastPacket)/clamp((r.t-a.t)*1000,16,80),0,1):1;
    if(!dirty&&u===1)return;
    dirty=u<1;build(r);
+   for(const [i,mesh] of stones.entries()){
+     const end=r.rocks[i],start=a.rocks?.[i]||end;
+     const [aw,ax,ay,az]=start.quat,[bw,bx,by,bz]=end.quat;
+     mesh.position.fromArray(start.pos).lerp(P.fromArray(end.pos),u);
+     mesh.quaternion.copy(A.set(ax,ay,az,aw)).slerp(B.set(bx,by,bz,bw),u);
+   }
    objects.forEach((obj,k)=>{
      const end=pose(r,k),start=pose(a,k)||end;
      if(!end){obj.visible=false;return}
@@ -596,11 +685,11 @@ async function run(){
    }else{
      const tall=mode==='top',side=mode==='side';
      // Keep approaching obstacles inside a narrow phone viewport.
-     const narrow=mixed(r.course)&&mode==='follow'&&cam.aspect<1.7;
+     const narrow=(mixed(r.course)||quad(r.course))&&mode==='follow'&&cam.aspect<1.7;
      const az=yaw+angle+(side?-1.571:narrow?-2.74:-2.27);
      const el=clamp((tall?1.555:side ? .145 : .394)+tilt,.075,1.556);
-     const span=(mixed(r.course)?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
-     const look=mixed(r.course)?(side ? .25 : .8):(side ? .16 : .32);
+     const span=(quad(r.course)?(tall?4.7:side?2.25:2.68):mixed(r.course)?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
+     const look=quad(r.course)?(side ? .20 : .50):mixed(r.course)?(side ? .25 : .8):(side ? .16 : .32);
      const target=position.clone().add(V(look*Math.cos(yaw),look*Math.sin(yaw),-.125));
      cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
      cam.up.set(0,0,1);cam.lookAt(target);cam.fov=43;

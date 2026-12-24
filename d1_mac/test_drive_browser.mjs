@@ -12,7 +12,7 @@ const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
 const {Pilot}=await local('drive_policy.js');
 const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,18);
+assert.equal(new Set(courses.map(c=>c.id)).size,22);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -36,10 +36,39 @@ function run(sim,speed,ticks,turn=0,blind=false) {
 }
 
 for(const route of courses) {
-  const sim=new Physics(M,makeXML(xml,route),route.id==='flat'||route.id.startsWith('fusion')?34:20);
+  const quad=route.id.startsWith('quad_');
+  const sim=new Physics(M,makeXML(xml,route),route.id==='flat'||route.id.startsWith('fusion')?34:20,
+                        quad?'quad':undefined);
   try {
     const smoke=run(sim,0,5);
     assert.ok(smoke.mapped && !smoke.front && !smoke.rear);
+    if(quad){
+      const rocks=route.pieces.filter(p=>p.dynamic);
+      assert.equal(sim.rays.length,40*120);
+      assert.equal(sim.m.nq,23+rocks.length*7);
+      assert.equal(sim.m.nv,22+rocks.length*6);
+      assert.equal(smoke.rocks.length,rocks.length);
+      assert.equal(sim.geometry.filter(g=>g.name==='floor').length,1);
+      if(route.id==='quad_split'){
+        sim.reset();
+        const nav=new Navigator(weights,'quad');
+        for(let i=0;i<10;i++)nav.step(sim);
+        let independent=false;
+        for(let i=0;i<155;i++){
+          nav.step(sim,{speed:.60});
+          const u=sim.applied;
+          independent ||= Math.abs(u[2]-u[6])*.40>.06;
+        }
+        assert.ok(independent && nav.quad.valid.some(Boolean));
+        for(let i=0;i<=16;i++)nav.quad.map.update([],sim.speed);
+        assert.ok(nav.quad.map.z.every(row=>!row.size),'Reject stale depth');
+        for(let i=0;i<10;i++)nav.step(sim,{speed:.60});
+        assert.ok(nav.quad.map.z.some(row=>row.size));
+        nav.step(sim,{speed:.6,yaw_rate:.45});
+        assert.ok(nav.quad.map.z.every(row=>!row.size),'Invalidate maps on manual turn');
+        assert.ok(!nav.quad.valid.some(Boolean));
+      }
+    }
     if(route.id.startsWith('fusion')){
       // A manual lateral or turning command interrupts camera guidance.
       // Releasing the controls must brake in the active controller.
@@ -76,4 +105,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 18 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 22 routes, steering, reverse, visual lift commands and default crossings');

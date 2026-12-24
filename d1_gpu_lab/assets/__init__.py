@@ -256,7 +256,17 @@ def model_ids(model):
     cached = _IDS.get(model)
     if cached is not None:
         return cached
-    if (model.nq, model.nv, model.nu) != (23, 22, 16):
+    # Only unactuated terrain rocks may follow the D1's 16 joints.
+    rocks = set()
+    for j in range(17, model.njnt):
+        b = model.jnt_bodyid[j]
+        g = model.body_geomadr[b]
+        if (model.jnt_type[j] != mj.mjtJoint.mjJNT_FREE or model.body_geomnum[b] != 1
+                or model.geom_group[g] != 0 or not model.geom(g).name.startswith("rock_")):
+            raise ValueError("Unexpected dynamic terrain joint")
+        rocks.add(int(b))
+    n = len(rocks)
+    if (model.nq, model.nv, model.nu) != (23+7*n, 22+6*n, 16):
         raise ValueError("Unexpected generalized coordinates, velocities or motor count")
     for i, name in enumerate(JOINTS):
         j = model.joint(name).id
@@ -269,7 +279,7 @@ def model_ids(model):
     terrain = tuple(int(i) for i in np.flatnonzero(model.geom_group == 0))
     # Native 3.12 gives the prescribed course frame its own weld group.
     weld = model.body_weldid[model.geom_bodyid[list(terrain)]]
-    if np.any((weld != 0) & (model.body_mocapid[weld] < 0)):
+    if any(i and model.body_mocapid[i] < 0 and i not in rocks for i in weld):
         raise ValueError("A terrain geometry is attached to a dynamic body")
     platforms = tuple(i for i in terrain if model.geom(i).name.startswith("platform_"))
     value = ModelIds(model.body("base_link").id, wheels, terrain, platforms)
@@ -279,7 +289,7 @@ def model_ids(model):
 
 def initial_qpos(model, lane=0, *, x_start=0.):
     q = model.qpos0.copy()
-    q[7:] = np.tile([0., .8, -1.5, 0.], 4)
+    q[7:23] = np.tile([0., .8, -1.5, 0.], 4)
     q[0], q[1] = x_start, LANE_SPACING*lane
     d = mj.MjData(model)
     d.qpos[:] = q

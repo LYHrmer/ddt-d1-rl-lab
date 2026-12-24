@@ -61,6 +61,7 @@ class Plant:
         self.v = 0.
         self.brake = None
         self.last = np.zeros(6)
+        self.last_legs = np.zeros((4,3))
 
     def estimate(self):
         """Rolling constraints at the four lower rim points. Ignore all free translations."""
@@ -82,7 +83,7 @@ class Plant:
 
     def base_obs(self, cmd):
         return np.array([cmd, self.v, cmd-self.v, self.pitch()*10., self.d.qvel[4]*.3,
-                         self.d.qvel[9::4].mean()/15., self.io.last_clipped[3]*(self.scale[3]/20.),
+                         self.d.qvel[9:22:4].mean()/15., self.io.last_clipped[3]*(self.scale[3]/20.),
                          self.io.last_clipped[11]*(self.scale[11]/20.)], dtype=np.float32)
 
     def base_action(self, cmd, residual):
@@ -120,9 +121,10 @@ class Plant:
         dq = np.zeros(16)
         dq[3::4] = action[3::4]
         action[3::4] = 0.
+        self.last_legs = action.reshape(4,4)[:,:3]
         q = Q0 + action
         for servo in range(SERVO_STEPS):
-            d.ctrl[:] = np.clip(P*(q-d.qpos[7:]) + D*(dq-d.qvel[6:]), -LIMITS, LIMITS)
+            d.ctrl[:] = np.clip(P*(q-d.qpos[7:23]) + D*(dq-d.qvel[6:22]), -LIMITS, LIMITS)
             if audit is None:
                 mj.mj_step(self.m, d, nstep=SUBSTEPS)
             else:

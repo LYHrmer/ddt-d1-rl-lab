@@ -29,7 +29,7 @@ from .sidestep import SideStep
 from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
 from .balance_world import COURSES as LONG_COURSES
-from . import vector_obstacle
+from . import vector_obstacle, quad_world
 from .step_env import DT, START, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
@@ -37,7 +37,7 @@ from .visual_model import make_visual_model
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
-          **LONG_COURSES, 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+          **LONG_COURSES, **quad_world.COURSES, 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
@@ -77,6 +77,8 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
+    if name in quad_world.COURSES:
+        return quad_world.course(name,layout)
     if name in LONG_COURSES:
         from .balance_world import course as long_course
         return long_course(name,layout)
@@ -198,7 +200,7 @@ class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
                  previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
-                 balance=True,balance_weights=None):
+                 balance=True,balance_weights=None,quad=True,quad_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -213,6 +215,10 @@ class Session:
                 self.recovery = Balance(balance_weights)
             else:
                 self.recovery = Recovery(recovery_weights)
+        self.quad = None
+        if name in quad_world.COURSES and quad:
+            from .quad_policy import Quad
+            self.quad = Quad(quad_weights)
         self.blind = blind
         self.p = Plant(self.world.model,fast_flat=(name=='flat' and not legacy) or self.fused)
         self.actor = VectorPolicy(policy) if not legacy else None
@@ -305,6 +311,12 @@ class Session:
                 if self.recovery:
                     trim = self.recovery.trim(trim,yaw,rate,getattr(self.driver.lift,'visible',()))
                 steer += trim
+        if self.quad is not None:
+            if x>0. and not y and not r and not self.vector_mode:
+                legs,delta,correction = self.quad.step(depth,rot,p.d.qvel[3:6],speed,x,delta,self.sensors.velocity)
+                steer += correction
+            else:
+                self.quad.reset()
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         x,y = p.d.qpos[:2]
@@ -378,7 +390,18 @@ class Session:
         moving = self.target or self.turn or self.side or gait.level or (self.actor and self.actor.active)
         status = self.terminal or ('paused' if self.paused else 'driving' if moving
                                    else 'stopped' if self.started else 'ready')
-        return dict(course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
+        extra = {}
+        front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
+        if self.name in quad_world.COURSES:
+            front = bool((p.last_legs[:2,2]<-.05).any())
+            rear = bool((p.last_legs[2:,2]<-.05).any())
+            extra = dict(pieces=self.world.pieces,
+                         rocks=[dict(pos=row[:3].tolist(),quat=row[3:].tolist())
+                                for row in p.d.qpos[23:].reshape(-1,7)],
+                         quad=dict(lift=p.last_legs[:,2].tolist(),
+                                   height=self.quad.height if self.quad else [0.]*4,
+                                   valid=self.quad.valid if self.quad else [False]*4))
+        return dict(**extra,course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
                     speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
                     side=self.side,stepping=bool(gait.level),vy=self.vy,yaw_rate=self.yaw_rate,
                     lateral_speed=self.sensors.lateral_speed(rot),gyro_z=float(p.d.qvel[5]),
@@ -387,8 +410,8 @@ class Session:
                     stage=self.obstacle.last['stage'] if self.fused else '',
                     detected=bool(self.obstacle and self.obstacle.last['detected']),
                     pitch=pitch,roll=roll,yaw=yaw,
-                    front=gait.swing or bool(p.last[1]<-.05),rear=gait.swing or bool(p.last[4]<-.05),
-                    status=status,poses=poses(p.d.qpos),
+                    front=front,rear=rear,
+                    status=status,poses=poses(p.d.qpos[:23]),
                     grid=self.frame if self.vector_mode else grid(self.driver.map),
                     dx=DX,dy=DY,profile=self.world.profile,width=self.width,
                     goal=self.goal,segments=getattr(self.world,'segments',[]))

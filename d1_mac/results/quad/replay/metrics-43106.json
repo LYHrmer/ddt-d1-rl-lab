@@ -1,0 +1,1403 @@
+{
+  "quad_sha256": "5c612cbcd0d2692bd5227da68b707ed0e61894f1ef1171185213fcd48b2de091",
+  "fusion_sha256": "a328753de64c8b6b54ef01f74302506fe0504940510fb1fd46e99b05c783e601",
+  "vector_sha256": "e393c54e4e0e5babb78b1213136ea127c5149bbe34fa408928049bb5cf726015",
+  "terrain_sha256": "2482f8b48b1bd4cd1a4bd01844851fc8193efa8f35046c105f36e6c56898a1ca",
+  "recovery_sha256": "ff635ef8e165ff08756757c83ac50baa44998bc9c734b7880ce87a544bd68a22",
+  "summit_sha256": "a2a246fcf03d7e69b69e2cd3a212605647621a28933af6c1f8e22bab2d704055",
+  "seed": 43106,
+  "sample_ms": 20,
+  "request_mps": 0.6,
+  "leg_order": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "lift": "Negative applied calf offset in rad, after clipping and delay.",
+  "slide": "Maximum horizontal distance of a stone centre from its initial recorded position in mm.",
+  "courses": {
+    "quad_cross": {
+      "goal_m": 20.6,
+      "width_m": 4.4,
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 137,
+          "name": "松散石阵"
+        },
+        {
+          "tick": 272,
+          "name": "上轮卡住"
+        },
+        {
+          "tick": 319,
+          "name": "石块移动"
+        },
+        {
+          "tick": 460,
+          "name": "左右差最大"
+        },
+        {
+          "tick": 617,
+          "name": "左右错台"
+        },
+        {
+          "tick": 1118,
+          "name": "交替横坡"
+        },
+        {
+          "tick": 1582,
+          "name": "驶出"
+        }
+      ],
+      "current": {
+        "quad": true,
+        "summit": false,
+        "ticks": 1683,
+        "duration_s": 33.66,
+        "max_stone_slide_mm": 10.063695309218675,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "audit": {
+          "name": "quad_cross",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "0d596b710bb9111677d4e75b0cfb00648800613ae782caabdcf1d3543d0249ea",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 20.6,
+          "time_s": 33.660000000000004,
+          "x": 20.60834864602061,
+          "max_y_m": 0.05775304447983884,
+          "roll_deg": 4.6180116835146485,
+          "pitch_deg": 5.124476217829818,
+          "yaw_deg": 5.945861396499426,
+          "roll_rms_deg": 0.9165431584285172,
+          "mean_mps": 0.6156361178267583,
+          "speed_rmse": 0.0836994846301324,
+          "min_mps": 0.2106666649823947,
+          "slide_mm": [
+            0.1517538216348405,
+            0.1622951425049761,
+            9.00592138169445,
+            10.063695309218675,
+            1.9756402650950027,
+            3.5887450390374505
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "max_split_rad": 0.4091282285721638,
+          "smooth": 0.007213993405652139,
+          "targets": 24,
+          "lifted": 24,
+          "aligned": 24,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 52.017
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 51.888
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 58.28
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 57.411
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 62.409
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.169
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 21.617
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 22.578
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 68.921
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 70.396
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 28.145
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 27.504
+            },
+            {
+              "piece": "rock_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 47.798
+            },
+            {
+              "piece": "rock_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.57
+            },
+            {
+              "piece": "rock_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 47.748
+            },
+            {
+              "piece": "rock_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 51.717
+            },
+            {
+              "piece": "rock_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 51.796
+            },
+            {
+              "piece": "rock_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 52.417
+            },
+            {
+              "piece": "rock_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 50.805
+            },
+            {
+              "piece": "rock_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 51.05
+            },
+            {
+              "piece": "rock_4",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 58.345
+            },
+            {
+              "piece": "rock_4",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 59.257
+            },
+            {
+              "piece": "rock_5",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.224
+            },
+            {
+              "piece": "rock_5",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 60.531
+            }
+          ]
+        }
+      },
+      "previous": {
+        "quad": false,
+        "summit": true,
+        "ticks": 272,
+        "duration_s": 5.44,
+        "max_stone_slide_mm": 4.146975372568767,
+        "max_applied_lift_rad": [
+          0.002212533142027547,
+          0.002212533142027547,
+          0.0019149894682579278,
+          0.0019149894682579278
+        ],
+        "audit": {
+          "name": "quad_cross",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "0d596b710bb9111677d4e75b0cfb00648800613ae782caabdcf1d3543d0249ea",
+          "terminal": "stall",
+          "passed": false,
+          "stable": false,
+          "goal": 20.6,
+          "time_s": 5.44,
+          "x": 1.7020262882678228,
+          "max_y_m": 0.0173603065419076,
+          "roll_deg": 1.2727087426897825,
+          "pitch_deg": 2.8579912346572054,
+          "yaw_deg": 8.278781839316887,
+          "roll_rms_deg": 0.32102536714334895,
+          "mean_mps": 0.2757912624875694,
+          "speed_rmse": 0.44816766554654686,
+          "min_mps": -0.1881251744011945,
+          "slide_mm": [
+            4.146975372568767,
+            2.3338382542871582e-07,
+            1.861567809867693e-07,
+            1.1176882191660068e-07,
+            4.540987293656047e-08,
+            4.333310207327802e-08
+          ],
+          "peak_flex": [
+            0.002212533142027547,
+            0.002212533142027547,
+            0.0019149894682579278,
+            0.0019149894682579278
+          ],
+          "max_split_rad": 0.0,
+          "smooth": 5.653630959454545e-05,
+          "targets": 24,
+          "lifted": 0,
+          "aligned": 0,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_0",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.07
+            },
+            {
+              "piece": "rock_0",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_1",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_1",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_2",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_2",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_3",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_3",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_4",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_4",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_5",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_5",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            }
+          ]
+        }
+      }
+    },
+    "quad_rocks": {
+      "goal_m": 7.8,
+      "width_m": 4.4,
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 137,
+          "name": "松散石阵"
+        },
+        {
+          "tick": 235,
+          "name": "石块移动"
+        },
+        {
+          "tick": 271,
+          "name": "上轮卡住"
+        },
+        {
+          "tick": 457,
+          "name": "左右差最大"
+        },
+        {
+          "tick": 577,
+          "name": "驶出"
+        }
+      ],
+      "current": {
+        "quad": true,
+        "summit": false,
+        "ticks": 648,
+        "duration_s": 12.96,
+        "max_stone_slide_mm": 9.19845880612874,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "audit": {
+          "name": "quad_rocks",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "148f406295e0e35003dc538de1a0837cc40313dac57c1d388f787d311b5dfe1a",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 7.8,
+          "time_s": 12.96,
+          "x": 7.800778324244029,
+          "max_y_m": 0.053057415038753754,
+          "roll_deg": 4.575374857626644,
+          "pitch_deg": 3.555260959328264,
+          "yaw_deg": 4.221745711163981,
+          "roll_rms_deg": 1.1648775100687685,
+          "mean_mps": 0.6102859522523463,
+          "speed_rmse": 0.10976136873431766,
+          "min_mps": 0.2446056018379139,
+          "slide_mm": [
+            0.28370482135612046,
+            7.99052801318235,
+            2.808878297422268,
+            0.5729455993707706,
+            9.19845880612874,
+            3.632265392641794
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "max_split_rad": 0.411587903786218,
+          "smooth": 0.006647121103102982,
+          "targets": 12,
+          "lifted": 12,
+          "aligned": 12,
+          "events": [
+            {
+              "piece": "rock_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 45.85
+            },
+            {
+              "piece": "rock_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.527
+            },
+            {
+              "piece": "rock_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 52.866
+            },
+            {
+              "piece": "rock_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.508
+            },
+            {
+              "piece": "rock_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 54.71
+            },
+            {
+              "piece": "rock_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 54.013
+            },
+            {
+              "piece": "rock_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 47.873
+            },
+            {
+              "piece": "rock_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 48.383
+            },
+            {
+              "piece": "rock_4",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 59.771
+            },
+            {
+              "piece": "rock_4",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.823
+            },
+            {
+              "piece": "rock_5",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.689
+            },
+            {
+              "piece": "rock_5",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 56.481
+            }
+          ]
+        }
+      },
+      "previous": {
+        "quad": false,
+        "summit": true,
+        "ticks": 271,
+        "duration_s": 5.42,
+        "max_stone_slide_mm": 3.54912253955253,
+        "max_applied_lift_rad": [
+          0.0019468333840478242,
+          0.0019468333840478242,
+          0.0018175025408083186,
+          0.0018175025408083186
+        ],
+        "audit": {
+          "name": "quad_rocks",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "148f406295e0e35003dc538de1a0837cc40313dac57c1d388f787d311b5dfe1a",
+          "terminal": "stall",
+          "passed": false,
+          "stable": false,
+          "goal": 7.8,
+          "time_s": 5.42,
+          "x": 1.6930630758407275,
+          "max_y_m": 0.01842942171475017,
+          "roll_deg": 1.3280915551457018,
+          "pitch_deg": 2.8300671094629557,
+          "yaw_deg": 8.322541014219517,
+          "roll_rms_deg": 0.3410319258347877,
+          "mean_mps": 0.2749880774851912,
+          "speed_rmse": 0.44850709892584634,
+          "min_mps": -0.18120453121796004,
+          "slide_mm": [
+            3.54912253955253,
+            7.148288278947285e-07,
+            3.235727435966871e-07,
+            1.8129192916697146e-07,
+            2.330638578124113e-07,
+            5.871970474948335e-07
+          ],
+          "peak_flex": [
+            0.0019468333840478242,
+            0.0019468333840478242,
+            0.0018175025408083186,
+            0.0018175025408083186
+          ],
+          "max_split_rad": 0.0,
+          "smooth": 5.2143970565208794e-05,
+          "targets": 12,
+          "lifted": 0,
+          "aligned": 0,
+          "events": [
+            {
+              "piece": "rock_0",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.099
+            },
+            {
+              "piece": "rock_0",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_1",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_1",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_2",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_2",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_3",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_3",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_4",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_4",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_5",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "rock_5",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            }
+          ]
+        }
+      }
+    },
+    "quad_split": {
+      "goal_m": 8.0,
+      "width_m": 4.4,
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 152,
+          "name": "左右错台"
+        },
+        {
+          "tick": 255,
+          "name": "左右差最大"
+        },
+        {
+          "tick": 277,
+          "name": "上轮卡住"
+        },
+        {
+          "tick": 568,
+          "name": "驶出"
+        }
+      ],
+      "current": {
+        "quad": true,
+        "summit": false,
+        "ticks": 652,
+        "duration_s": 13.04,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "audit": {
+          "name": "quad_split",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "e118c24dff25395b499c575dae1c370457a25f898fafde49a7d7e86ab037b3b1",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 8.0,
+          "time_s": 13.040000000000001,
+          "x": 8.000368549564826,
+          "max_y_m": 0.037947924125257174,
+          "roll_deg": 1.6545454954474135,
+          "pitch_deg": 4.26057239198391,
+          "yaw_deg": 4.9699069626930035,
+          "roll_rms_deg": 0.5430316119171572,
+          "mean_mps": 0.6227646807907983,
+          "speed_rmse": 0.06712750761039343,
+          "min_mps": 0.37637105187312586,
+          "slide_mm": [],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "max_split_rad": 0.40702263076293316,
+          "smooth": 0.005386918336245519,
+          "targets": 12,
+          "lifted": 12,
+          "aligned": 12,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 52.769
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 52.841
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 57.611
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 57.973
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 61.838
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 63.088
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 29.016
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 28.474
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 67.664
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 68.586
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 23.755
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 23.028
+            }
+          ]
+        }
+      },
+      "previous": {
+        "quad": false,
+        "summit": true,
+        "ticks": 277,
+        "duration_s": 5.54,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.0013179643069529646,
+          0.0013179643069529646,
+          0.002207767577344308,
+          0.002207767577344308
+        ],
+        "audit": {
+          "name": "quad_split",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "e118c24dff25395b499c575dae1c370457a25f898fafde49a7d7e86ab037b3b1",
+          "terminal": "stall",
+          "passed": false,
+          "stable": false,
+          "goal": 8.0,
+          "time_s": 5.54,
+          "x": 1.7627036632634718,
+          "max_y_m": 0.023831869490640426,
+          "roll_deg": 1.6673900429558175,
+          "pitch_deg": 3.2358173530184664,
+          "yaw_deg": 9.507428452724687,
+          "roll_rms_deg": 0.3791331127097578,
+          "mean_mps": 0.2830278573970426,
+          "speed_rmse": 0.44735838106022735,
+          "min_mps": -0.22390200201659277,
+          "slide_mm": [],
+          "peak_flex": [
+            0.0013179643069529646,
+            0.0013179643069529646,
+            0.002207767577344308,
+            0.002207767577344308
+          ],
+          "max_split_rad": 0.0,
+          "smooth": 4.457488599532296e-05,
+          "targets": 12,
+          "lifted": 0,
+          "aligned": 0,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.756
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.0
+            }
+          ]
+        }
+      }
+    },
+    "quad_bank": {
+      "goal_m": 8.6,
+      "width_m": 4.4,
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 140,
+          "name": "交替横坡"
+        },
+        {
+          "tick": 525,
+          "name": "左右差最大"
+        },
+        {
+          "tick": 601,
+          "name": "驶出"
+        }
+      ],
+      "current": {
+        "quad": true,
+        "summit": false,
+        "ticks": 701,
+        "duration_s": 14.02,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.2509731799322592,
+          0.2441356503751213,
+          0.23604769674415144,
+          0.22657089814322817
+        ],
+        "audit": {
+          "name": "quad_bank",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "c501dedabbcbeb9ea6eb1e7381784c50127b680b9cbaf1ad3950cb48a9030e94",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 8.6,
+          "time_s": 14.02,
+          "x": 8.604400348016812,
+          "max_y_m": 0.037222999541675066,
+          "roll_deg": 1.5147219865384642,
+          "pitch_deg": 2.4044916152218967,
+          "yaw_deg": 2.0361906499010924,
+          "roll_rms_deg": 0.6509586502006435,
+          "mean_mps": 0.6224057633427157,
+          "speed_rmse": 0.03391245597184164,
+          "min_mps": 0.5540754633104223,
+          "slide_mm": [],
+          "peak_flex": [
+            0.2509731799322592,
+            0.2441356503751213,
+            0.23604769674415144,
+            0.22657089814322817
+          ],
+          "max_split_rad": 0.3539853655068523,
+          "smooth": 0.006186291717524314,
+          "targets": 0,
+          "lifted": 0,
+          "aligned": 0,
+          "events": []
+        }
+      },
+      "previous": {
+        "quad": false,
+        "summit": true,
+        "ticks": 828,
+        "duration_s": 16.56,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.00028298497616769904,
+          0.00028298497616769904,
+          0.0004014616563454971,
+          0.0004014616563454971
+        ],
+        "audit": {
+          "name": "quad_bank",
+          "seed": 43106,
+          "speed": 0.6,
+          "layout": "c501dedabbcbeb9ea6eb1e7381784c50127b680b9cbaf1ad3950cb48a9030e94",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 8.6,
+          "time_s": 16.56,
+          "x": 8.604514094267593,
+          "max_y_m": 0.08986966187968289,
+          "roll_deg": 8.68516532773652,
+          "pitch_deg": 2.2349236791224905,
+          "yaw_deg": 5.244610901930317,
+          "roll_rms_deg": 4.533576976633484,
+          "mean_mps": 0.522280365090023,
+          "speed_rmse": 0.1365612060094783,
+          "min_mps": 0.15898240386006438,
+          "slide_mm": [],
+          "peak_flex": [
+            0.00028298497616769904,
+            0.00028298497616769904,
+            0.0004014616563454971,
+            0.0004014616563454971
+          ],
+          "max_split_rad": 0.0,
+          "smooth": 2.6915015616027916e-05,
+          "targets": 0,
+          "lifted": 0,
+          "aligned": 0,
+          "events": []
+        }
+      }
+    }
+  }
+}

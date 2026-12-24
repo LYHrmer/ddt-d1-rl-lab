@@ -1,15 +1,17 @@
 # 本末科技 D1 实时驾驶
 
-[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ac3cfa32874c) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
+[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=42cd3e99f858) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
 
-**驾驶新增长路线**　选择地形，保留 2.20 m/s 的巡航上限，按住 **W**。相机检测障碍和高差后会自动减速。画面下沿显示当前路段、下一段和已行驶距离。按 **C** 切换视角，按 **R** 重试。
+**四腿独立控制**　进入 [20.6 m 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_cross&v=42cd3e99f858)，保留 0.60 m/s，持续按住 **W**。地形菜单还可单选 [松散石阵](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_rocks&v=42cd3e99f858)、[左右错台](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_split&v=42cd3e99f858) 或 [交替横坡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_bank&v=42cd3e99f858)。网页的四条越野路线使用 40 × 120 的模拟深度采样。观察下方左前、右前、左后、右后的预估地面高度和实际下发的收腿角。负角表示伸展，横线表示缺失观测。侧移、手动转向和倒车会退出四腿直行控制并清空轮迹记忆。[训练、回放与限制](QUAD.md)
+
+**驾驶加长路线**　选择地形，保留 2.20 m/s 的巡航上限，按住 **W**。相机检测障碍和高差后会自动减速。画面下沿显示当前路段、下一段和已行驶距离。按 **C** 切换视角，按 **R** 重试。
 
 | 路线 | 长 × 宽 | 连续路段 | 末段 |
 | --- | --- | --- | --- |
-| [碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=ac3cfa32874c) | 30.9 × 5.6 m | 双箱绕行、碎石、两轮波浪、双减速带、凹路和两组坡道 | 四级 8 cm |
-| [起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=ac3cfa32874c) | 36.9 × 5.6 m | 三箱交错、碎石、5.5° 坡、下凹路、双减速带、三轮波浪和 4° 坡 | 四级 7 cm |
+| [碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=42cd3e99f858) | 30.9 × 5.6 m | 双箱绕行、碎石、两轮波浪、双减速带、凹路和两组坡道 | 四级 8 cm |
+| [起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=42cd3e99f858) | 36.9 × 5.6 m | 三箱交错、碎石、5.5° 坡、下凹路、双减速带、三轮波浪和 4° 坡 | 四级 7 cm |
 
-[![碎石波浪道的四级台阶](results/summit/drive.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=ac3cfa32874c)
+[![碎石波浪道的四级台阶](results/summit/drive.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=42cd3e99f858)
 
 每条长路线都分为 11 段。原三条高速混合路线长 16.35 m、宽 3.3 m，仍可选择。碎石使用固定起伏面，路段标记和终点距离只供观察和结算。高台阶会触发新学到的抬腿与驱动修正，独立的「四级 8 cm」保留原控制器。[长场地数据和局限](SUMMIT.md)
 
@@ -23,7 +25,7 @@
 
 选择四级 5 cm 台阶，设为 0.60 m/s，按 **C** 切成侧视，按住 **W** 或屏幕上的前进键约 7 秒。下方高程图由模拟相机逐帧生成，前后轮指示灯显示收腿指令。指示灯不代表车轮一定离地。
 
-[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ac3cfa32874c)
+[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=42cd3e99f858)
 
 ## 浏览器轻量版
 
@@ -69,7 +71,7 @@ python3.12 -m venv .venv_mac
 | P / R | 暂停或继续 / 回到起点 |
 | C | 切换视角 |
 
-网页也支持触屏按键。松开方向键后目标车速归零，连续 0.45 秒没收到新指令也会制动。制动保留物理惯性。切换场景会重置车辆和感知历史。18 种场景包括五条高速混合路线、平地、相机绕桩、四级 5 至 8 cm 台阶、不等高楼梯、碎路混合地形、连续起伏、减速带、缓坡凹坑，以及 ATEC 正反坡的短段。
+网页也支持触屏按键。松开方向键后目标车速归零，连续 0.45 秒没收到新指令也会制动。制动保留物理惯性。切换场景会重置车辆和感知历史。22 种场景包括四条四腿独立控制的越野路线、五条高速混合路线、平地、相机绕桩、四级 5 至 8 cm 台阶、不等高楼梯、碎路混合地形、连续起伏、减速带、缓坡凹坑，以及 ATEC 正反坡的短段。
 
 ## Mac 仿真范围
 
@@ -88,6 +90,7 @@ Mac 驾驶台的直行模式另有前膝和推力辅助，用于持续按键。�
 .venv_mac/bin/python -m d1_mac.drive_build .mac-cache/site
 node d1_mac/test_drive_browser.mjs .mac-cache/site
 .venv_mac/bin/python -m d1_mac.web_balance evaluate --site .mac-cache/site
+.venv_mac/bin/python -m d1_mac.web_quad .mac-cache/site --jobs 2
 node d1_mac/test_drive_fusion.mjs .mac-cache/site d1_mac/results/fusion/assessment.json
 node d1_mac/test_drive_vector.mjs .mac-cache/site d1_mac/results/vector/obstacles.json
 node d1_mac/test_drive_terrain.mjs .mac-cache/site
@@ -95,4 +98,4 @@ node d1_mac/test_drive_slopes.mjs .mac-cache/site
 .venv_mac/bin/python -m http.server 7871 --bind 127.0.0.1 --directory .mac-cache/site
 ```
 
-访问 [本地预览](http://127.0.0.1:7871/)。测试覆盖 18 个场景建模、平地速度、正反转向、倒车、默认直行越阶和关闭相机后的动作。正式网页由 `gh-pages` 分支根目录发布，源代码和训练结果保存在 `main`。构建目录中没有原厂 STL 或 XML。
+访问 [本地预览](http://127.0.0.1:7871/)。测试覆盖 22 个场景建模、平地速度、正反转向、倒车、默认直行越阶和关闭相机后的动作。正式网页由 `gh-pages` 分支根目录发布，源代码和训练结果保存在 `main`。构建目录中没有原厂 STL 或 XML。
