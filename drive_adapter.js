@@ -1,20 +1,21 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=a66a15ef43ee';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=a66a15ef43ee';
-import {Pilot} from './drive_policy.js?v=a66a15ef43ee';
-import {VectorPolicy} from './vector_policy.js?v=a66a15ef43ee';
-import {Obstacle} from './vector_obstacle.js?v=a66a15ef43ee';
-import {Fusion} from './fusion_policy.js?v=a66a15ef43ee';
-import {Recovery} from './recovery_policy.js?v=a66a15ef43ee';
-import {Summit} from './summit_policy.js?v=a66a15ef43ee';
-import {Quad} from './quad_policy.js?v=a66a15ef43ee';
-import {Traction} from './traction_policy.js?v=a66a15ef43ee';
-import {Relay} from './relay_policy.js?v=a66a15ef43ee';
-import {Stride} from './stride_policy.js?v=a66a15ef43ee';
-import {Tempo} from './tempo_policy.js?v=a66a15ef43ee';
-import {Support} from './support_policy.js?v=a66a15ef43ee';
-import {Flow} from './flow_policy.js?v=a66a15ef43ee';
-import {Range} from './range_policy.js?v=a66a15ef43ee';
+import {generatePeople,peopleModes} from './nav_people.js?v=081e5dc7c4f2';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=081e5dc7c4f2';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=081e5dc7c4f2';
+import {Pilot} from './drive_policy.js?v=081e5dc7c4f2';
+import {VectorPolicy} from './vector_policy.js?v=081e5dc7c4f2';
+import {Obstacle} from './vector_obstacle.js?v=081e5dc7c4f2';
+import {Fusion} from './fusion_policy.js?v=081e5dc7c4f2';
+import {Recovery} from './recovery_policy.js?v=081e5dc7c4f2';
+import {Summit} from './summit_policy.js?v=081e5dc7c4f2';
+import {Quad} from './quad_policy.js?v=081e5dc7c4f2';
+import {Traction} from './traction_policy.js?v=081e5dc7c4f2';
+import {Relay} from './relay_policy.js?v=081e5dc7c4f2';
+import {Stride} from './stride_policy.js?v=081e5dc7c4f2';
+import {Tempo} from './tempo_policy.js?v=081e5dc7c4f2';
+import {Support} from './support_policy.js?v=081e5dc7c4f2';
+import {Flow} from './flow_policy.js?v=081e5dc7c4f2';
+import {Range} from './range_policy.js?v=081e5dc7c4f2';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -188,7 +189,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=a66a15ef43ee').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=081e5dc7c4f2').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
@@ -215,13 +216,20 @@ export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
   return count%2 ? plan.alternate : speed;
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42}){
+function movingObjects(motion,t){
+  if(!motion)return [];
+  return motion.people?motion.people.map(p=>p.snapshot()):moversAt(motion,t);
+}
+
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true}){
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
   const variants=params.navChallenges?.[course];
-  const dynamic=course==='nav_hub'&&movingModes.includes(challenge);
+  const people=course==='nav_hub'&&peopleModes.includes(challenge);
+  const dynamic=people||(course==='nav_hub'&&movingModes.includes(challenge));
+  if(typeof peopleReact!=='boolean')throw Error('无效的行人互动开关');
   if(!Number.isInteger(motionSeed)||motionSeed<0||motionSeed>999999)throw Error('随机种子应为 0 至 999999 的整数');
   if(!dynamic&&challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
     throw Error('未知的临时障碍场景');
@@ -230,9 +238,10 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const base=params.courses.find(x=>x.id===course);
     if(!base)throw Error('找不到地形');
     // Keep the cached course immutable. A reset with no challenge removes the boxes.
-    const motion=dynamic?generateMotion(challenge,motionSeed):null;
-    const spec={...base,challenge,motionSeed,motion,movers:motion?moversAt(motion,0):[],
-      boxes:dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
+    const motion=people?generatePeople(challenge,motionSeed,peopleReact):
+      dynamic?generateMotion(challenge,motionSeed):null;
+    const spec={...base,challenge,motionSeed,motion,movers:movingObjects(motion,0),
+      boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
     route=spec;
@@ -287,7 +296,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(navigation){
     const motionTime=sim.motionTicks*.002;
     Object.assign(extra,{challenge:route.challenge,motionSeed:route.motionSeed,motionTime,
-      motionKind:route.motion?.mode??null,movers:route.motion?moversAt(route.motion,motionTime):[]});
+      motionKind:route.motion?.mode??null,movers:movingObjects(route.motion,motionTime)});
   }
   if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
                                     navDepthPose:actor.navDepthPose});
