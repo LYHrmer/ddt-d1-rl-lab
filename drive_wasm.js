@@ -1,5 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
+import {moversAt} from './nav_carts.js?v=a66a15ef43ee';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -98,6 +99,11 @@ function pieceXML(pieces){
 export function makeXML(raw,terrain=[]) {
   // Transform the pinned vendor file only. Do not evaluate external asset paths.
   const {fixed,rocks}=terrain.pieces?.length?pieceXML(terrain.pieces):{fixed:ground(terrain),rocks:''};
+  const carts=(terrain.movers??[]).map(({x,y,z,hx,hy,hz},i)=>{
+    if(![x,y,z,hx,hy,hz].every(Number.isFinite)||Math.min(hx,hy,hz)<=0)throw Error('Invalid cart');
+    return '<body name="cart_'+i+'" mocap="true" pos="'+[x,y,z].join(' ')+'">'+
+      '<geom name="barrier_cart_'+i+'" type="box" group="0" size="'+[hx,hy,hz].join(' ')+'"/></body>';
+  }).join('');
   const surfaces=terrain.surfaces?.flatMap(s=>s.parts)??[];
   const floorDetails=pieceXML(surfaces.map((p,i)=>({...p,name:'terrain_'+i,type:'box'}))).fixed;
   let leg=0;
@@ -110,7 +116,7 @@ export function makeXML(raw,terrain=[]) {
              ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
     .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
     .replace('<worldbody>',()=>'<worldbody>'+fixed+obstacles(terrain.boxes)+floorDetails)
-    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+'</worldbody>');
+    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+carts+'</worldbody>');
   if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
     throw Error('Unexpected D1 model layout');
   return xml;
@@ -159,6 +165,7 @@ export class Physics {
 
   reset(x=0,y=0,yaw=0) {
     const {M,m,d}=this;
+    this.motionTicks=0;
     M.mj_resetData(m,d);
     d.qpos.set([x,y,.8,Math.cos(yaw/2),0,0,Math.sin(yaw/2)]);
     for(let j=0;j<4;j++) d.qpos.set(rest,7+4*j);
@@ -214,28 +221,38 @@ export class Physics {
       }
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
-        if(this.barriers.size && !this.obstacleHit && d.ncon){
-          // Catch even brief contacts between control ticks. This is an
-          // evaluation signal only and is never fed to the avoidance policy.
-          const contacts=d.contact;
-          for(let j=0;j<d.ncon;j++){
-            const c=contacts.get(j);
-            this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
-            c.delete();
-          }
-          contacts.delete();
+        if(this.motion){
+          const carts=moversAt(this.motion,++this.motionTicks*.002);
+          carts.forEach(({x,y,z},k)=>d.mocap_pos.set([x,y,z],3*k));
         }
+        this.checkBarriers();
         const acc=mul(d.xmat.subarray(9*this.base),d.sensordata);
         this.ax+=acc[0]*.002;
         this.ay+=acc[1]*.002;
       }
     }
     M.mj_forward(m,d);
+    if(this.motion)this.checkBarriers();
     this.tick++;
     if(!Number.isFinite(d.time) || Math.abs(d.time-this.tick*.02)>1e-7 || !d.qvel.every(Number.isFinite))
       throw Error('MuJoCo integration error');
     this.estimate();
     return this.state();
+  }
+
+  checkBarriers(){
+    const d=this.d;
+    if(this.barriers.size && !this.obstacleHit && d.ncon){
+      // Catch even brief contacts between control ticks. This is an
+      // evaluation signal only and is never fed to the avoidance policy.
+      const contacts=d.contact;
+      for(let j=0;j<d.ncon;j++){
+        const c=contacts.get(j);
+        this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
+        c.delete();
+      }
+      contacts.delete();
+    }
   }
 
   estimate(){
