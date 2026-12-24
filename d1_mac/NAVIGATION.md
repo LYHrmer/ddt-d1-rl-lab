@@ -1,16 +1,18 @@
 # D1 换乘枢纽与站厅导航
 
-[直接对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=f965ca507c91) · [进入枢纽驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&v=f965ca507c91) · [原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=f965ca507c91) · [Mac 启动器](../run_nav.command) · [驾驶环境](DRIVE_WEB.md#mac-完整版)
+**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234)。[训练、实测与局限](NAV_PPO.md)
+
+[直接对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=418097696234) · [进入枢纽驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&v=418097696234) · [原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=418097696234) · [Mac 启动器](../run_nav.command) · [驾驶环境](DRIVE_WEB.md#mac-完整版)
 
 双击 `run_nav.command` 默认加载换乘枢纽。用 `D1_DRIVE_ROUTE=nav ./run_nav.command` 可进入原站厅。两张地图都支持点选目的地、滚轮和双指缩放、放大后拖动平移。按「全图」还原视野。仿真使用已知地图和 MuJoCo 位姿，未连接实机。
 
-**[对比强化学习路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=f965ca507c91)**　切换 Q-learning 和 Expected SARSA，查看 D1 在同一路口如何选择不同通道。可随时切回「全部算法」。[训练和测试结果](NAV_RL.md)
+**[对比强化学习路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234)**　切换 Q-learning 和 Expected SARSA，查看 D1 在同一路口如何选择不同通道。可随时切回「全部算法」。[训练和测试结果](NAV_RL.md)
 
 **试试东厅这条路**　在「对比路线」中选 A 东厅，再依次点 A*、舒适 A* 和 Theta*。实线是当前方案，虚线是其他方案。比较时仿真暂停，所有算法从同一姿态出发。选择「沿所选路线出发」后，D1 执行选中的方案。行驶中可以换算法或点新目标。直接关闭对比窗口会恢复打开前的暂停状态。
 
 **试走一种路面**　选择「试走路面」下的按钮。系统会在相应门洞另一侧寻找可停车的位置，核对当前算法的路线是否横穿这段路，再把它作为比较目标。此时切换算法会保留目标，其他方案可能绕过该路面。需要指定算法经过这块路面时，先选算法再点路面按钮。
 
-[![换乘枢纽路线比较与试走路面入口](results/nav/hub.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=f965ca507c91)
+[![换乘枢纽路线比较与试走路面入口](results/nav/hub.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=418097696234)
 
 ## 站厅扩展与地形
 
@@ -45,7 +47,7 @@
 
 两种采样算法使用固定种子。地图有路时，有限采样仍可能找不到通路。页面显示每次调用的实际规划耗时，含首次栅格或路网初始化，重复查询可复用缓存。舒适 A* 对穿越路面的长度加权，权重是仿真设计值，不能据此保证俯仰最小。
 
-## 强化学习导航实测
+## 强化学习全局选路实测（原跟踪器）
 
 Mac 原生与 WASM 各完成 34/34 次枢纽行驶，最大停车误差 10.69 cm。每种策略测试 5 个固定目标、5 个新目标和 7 类指定路面。[逐次记录](results/nav/rl_hub.csv) · [与 A* 对比](NAV_RL.md)
 
@@ -77,7 +79,7 @@ Mac 原生和浏览器 WASM 各测 6 种方案 × 5 个固定目标、6 种方�
 
 在地图上点一块没有斜纹的空地，D1 就会规划路线并出发。可以先选 **A 东厅**，看它怎样绕过正前方的服务台，再从闸机之间穿过。绿色线是规划路线，蓝色线是实际行驶轨迹，金色环是目标。到达后可以继续点选下一站。**回起点** 会规划返程，**重开** 会直接复位仿真。
 
-[![站厅导航与浏览器轻量版 D1](results/nav/station.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=f965ca507c91)
+[![站厅导航与浏览器轻量版 D1](results/nav/station.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=418097696234)
 
 | 操作 | 行为 |
 | --- | --- |
@@ -95,10 +97,10 @@ Mac 原生和浏览器 WASM 各测 6 种方案 × 5 个固定目标、6 种方�
 1. [站厅模型](nav_world.py)长 22 m、宽 14 m。四面围墙、六根立柱、一个服务台和四台闸机共用一份几何数据，分别用于物理碰撞、地图和 3D 显示。起点为 (0, 0)，地图向右为 +X，向上为 +Y。
 2. [路径搜索](nav_planner.js)默认以 12.5 cm 栅格做八邻域 A*。用半径 0.62 m 的圆近似带转向余量的车身，拒绝切角，靠墙路径代价更高。简化折线时沿整条线段检查圆形包络，空间允许时额外保留 16 cm。
 3. [跟踪器](nav_control.js)根据位姿、航向误差、角速度和距转折点的距离规划局部速度。大转角先转向，直段加速，接近目标时减速。靠近障碍的目标允许向空旷侧微调转向参考，最多 6 cm。地图标记、到达判定与停车误差始终采用原始点击坐标。
-4. [三轴策略](vector_policy.js)执行前进和偏航指令，当前自动导航的侧移指令为零。前进指令上限 0.80 m/s，实际车速可以有瞬态超调。轨迹由轮地接触和关节驱动产生。导航层不会改写机器人位姿。失去直达下一路点的通道时重新搜索，多次失败或持续 5 s 没有进展会取消行驶。
+4. [三轴策略](vector_policy.js)执行前进和偏航指令，启用 PPO 后可同时执行横移，原跟踪器的侧移指令为零。前进指令上限 0.80 m/s，实际车速可以有瞬态超调。轨迹由轮地接触和关节驱动产生。导航层不会改写机器人位姿。失去直达下一路点的通道时重新搜索，多次失败或持续 5 s 没有进展会取消行驶。
 5. 距目标不超过 9.5 cm 时开始停车确认，允许惯性造成的偏差至 15 cm。行驶后需连续 0.20 s 满足平面速度低于 0.045 m/s、偏航角速度绝对值低于 0.09 rad/s，才显示到达。
 
-**适用范围**　这是独立的平地站厅仿真，使用预先给定的静态几何和 MuJoCo 的位姿。下方的 D435 高程图用于观察，当前全局规划不从相机重建地图。尚未接入真实站点、SLAM、动态行人预测、跨楼层或上下台阶导航，也没有移植原项目的动力学 A*、MINCO 或 FDDP 控制器。原有越野路线和训练权重保持不变。
+**适用范围**　这是独立的平地站厅仿真，使用预先给定的静态几何和 MuJoCo 的位姿。D435 深度帧参与局部避障。当前全局规划不从相机重建地图。尚未接入真实站点、SLAM、动态行人预测、跨楼层或上下台阶导航，也没有移植原项目的动力学 A*、MINCO 或 FDDP 控制器。原有越野路线和训练权重保持不变。
 
 ### 原站厅仿真测试
 

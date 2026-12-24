@@ -26,6 +26,34 @@ def box(kind, x, y, hx, hy, height):
     return dict(kind=kind, x=x, y=y, z=height/2, hx=hx, hy=hy, hz=height/2)
 
 
+def _challenges(x, pair):
+    scenes = {k:[box('temporary', x, y, .24, .27, .85)]
+              for k,y in (('left',.19), ('right',-.19), ('center',0.))}
+    scenes['pair'] = [box('temporary', a, b, .24, .27, .85) for a,b in pair]
+    return scenes
+
+
+# A separate layer of physical obstacles. The planner's static map is unchanged.
+# Holdouts were frozen before evaluation, with stratified X and random extents.
+CHALLENGES = {
+    'nav': _challenges(1.6, [(-.12,2.1),(-.78,4.2)]),
+    'nav_hub': _challenges(2.6, [(-.48,2.75),(-1.72,5.90)]),
+}
+CHALLENGES['nav_hub'].update({
+    'hold1': [box('temporary', 2.215,  .081, .346, .321, .925)],
+    'hold2': [box('temporary', 2.351, -.378, .194, .219, .764)],
+    'hold3': [box('temporary', 2.415,  .364, .366, .357, .793)],
+    'hold4': [box('temporary', 2.643, -.180, .237, .309, .781)],
+    'hold5': [box('temporary', 2.764,  .198, .199, .291, .906)],
+    'hold6': [box('temporary', 2.990, -.057, .281, .224, .931)],
+})
+
+
+def check_challenge(name, challenge):
+    if challenge!='off' and (not isinstance(challenge,str) or challenge not in CHALLENGES.get(name,{})):
+        raise ValueError('未知的临时障碍场景')
+
+
 def layout():
     """Single source for the planning map, visual scene and collision boxes."""
     boxes = [box('wall', 8., y, 11., .08, .65) for y in (-6.92, 6.92)]
@@ -117,7 +145,8 @@ def hub_surfaces():
     return surfaces
 
 
-def course(name='nav'):
+def course(name='nav', challenge='off'):
+    check_challenge(name,challenge)
     xmin,xmax,width,build = {'nav':(-3.,19.,14.,layout), 'nav_hub':(-6.,60.,42.,hub_layout)}[name]
     root = ET.fromstring(assets.scene_xml('flat'))
     world = root.find('worldbody')
@@ -128,6 +157,7 @@ def course(name='nav'):
     ET.SubElement(world, 'geom', name='ground_0', type='box', group='0',
                   pos=f'{(xmin+xmax)/2} 0 -.07', size=f'{(xmax-xmin)/2} {width/2} .07')
     boxes = build()
+    boxes.extend(b.copy() for b in CHALLENGES[name].get(challenge,()))
     for i, b in enumerate(boxes):
         ET.SubElement(world, 'geom', name=f'barrier_{i}', type='box', group='0',
                       pos='{x} {y} {z}'.format(**b), size='{hx} {hy} {hz}'.format(**b))
@@ -140,6 +170,7 @@ def course(name='nav'):
     model = mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
     result = Course(model, [(xmin, 0.), (xmax, 0.)], [], d435=True)
     result.width = width
+    result.challenge = challenge
     result.boxes = boxes
     result.surfaces = surfaces
     return result

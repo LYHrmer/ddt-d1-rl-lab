@@ -23,7 +23,7 @@ import numpy as np
 
 from . import atec_courses
 from .continuous_stress import panels
-from .elevation import DX, DY, X, SHAPE, project
+from .elevation import DX, DY, X, SHAPE, RAYS, T_BODY_CAMERA, project
 from .mixed_scene import Sensors, course
 from .sidestep import SideStep
 from .vector_policy import VectorPolicy
@@ -96,6 +96,7 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
+    nav_world.check_challenge(name,packet.get('challenge','off'))
     cap = 5. if name=='flat' else 2.2 if name in FUSED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
@@ -108,13 +109,14 @@ def validate(packet):
     return token,name
 
 
-def world_for(name,layout=0):
+def world_for(name,layout=0,*,challenge='off'):
     """Cache only canonical layouts so route aliases cannot hold stale worlds."""
-    return _cached_world(*REPLAYS.get(name,(name,layout)))
+    nav_world.check_challenge(name,challenge)
+    return _cached_world(*REPLAYS.get(name,(name,layout)),challenge)
 
 
 @lru_cache(maxsize=len(COURSES)+4)
-def _cached_world(name,layout):
+def _cached_world(name,layout,challenge):
     """Share read-only geometry, never mutable simulation or perception state."""
     if name in quad_world.COURSES:
         return quad_world.course(name,layout)
@@ -126,7 +128,7 @@ def _cached_world(name,layout):
         seed,rise = MIXED[name]
         return mixed_track(layout or seed,rise=rise)
     if name in nav_world.COURSES:
-        return nav_world.course(name)
+        return nav_world.course(name,challenge)
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -192,6 +194,28 @@ def instant_grid(depth,gravity):
     return result.ravel().tolist()
 
 
+def navigation_ranges(depth,rot):
+    """D435 optical Z to 13 level azimuth sectors, in metres from the camera."""
+    # Exactly the same 40 x 120 pixels as WASM. Do not use the HUD's grid,
+    # which drops vertical returns and everything outside the wheel tracks.
+    z = depth[:,::2]
+    valid = (z>=.18)&(z<=5.)
+    if not valid.any():
+        return None
+    rays = np.einsum('ij,kj->ik',RAYS[:,::2][valid],rot)
+    dx,dy,dz = (rays*z[valid,None]).T
+    yaw = math.atan2(rot[1,0],rot[0,0])
+    c,s = math.cos(yaw),math.sin(yaw)
+    angles = np.degrees(np.arctan2(c*dy-s*dx,c*dx+s*dy))
+    bins = np.floor(angles/5.+6.5).astype(int)
+    # Reject the floor and low treatments using gravity and nominal ride
+    # height. No positions, obstacle identities or terrain labels are used.
+    keep = (bins>=0)&(bins<13)&(dz + rot[2]@T_BODY_CAMERA > -.23)
+    distances = np.full(13,4.)
+    np.minimum.at(distances,bins[keep],np.hypot(dx[keep],dy[keep]))
+    return np.maximum(.18,distances).round(3).tolist()
+
+
 class SteeringSensors(Sensors):
     """Project the same integrated IMU velocity onto the current heading."""
     def __init__(self):
@@ -244,10 +268,10 @@ class Session:
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
-                 support=True,support_weights=None,use_range=True,range_weights=None):
+                 support=True,support_weights=None,use_range=True,range_weights=None,challenge='off'):
         self.name,self.weights = name,weights
         self.legacy = legacy
-        self.world = world if world is not None else world_for(name,layout)
+        self.world = world if world is not None else world_for(name,layout,challenge=challenge)
         self.fused = name in FUSED and not previous
         self.recovery = None
         self.balance = False
@@ -296,6 +320,7 @@ class Session:
         self.vy = self.yaw_rate = 0.
         self.vector_mode = False
         self.frame = [None]*2560
+        self.nav_depth = self.nav_depth_time = self.nav_depth_pose = None
         if getattr(self.world,'ground_relative',False):
             self.p.reference_ground = np.asarray(self.world.profile).T
         self.width = getattr(self.world,'width',2.6 if name.startswith('slope') else 3.3)
@@ -315,6 +340,18 @@ class Session:
         self.last_input = 0.
         for _ in range(START):
             self.step(0.)
+        if self.navigation and not self.blind:
+            # Offer the first frame before the first motion command.
+            self._capture_nav_depth(self.sensors.depth(self.p)[0])
+
+    def _capture_nav_depth(self,depth):
+        # Freeze the locating pose at exposure, before the next physics step.
+        p = self.p
+        rot = p.d.xmat[p.b].reshape(3,3)
+        self.nav_depth = navigation_ranges(depth,rot)
+        self.nav_depth_time = round((p.tick-START)*DT,3)
+        self.nav_depth_pose = [float(p.d.qpos[0]),float(p.d.qpos[1]),
+                               math.degrees(math.atan2(rot[1,0],rot[0,0]))]
 
     def command(self,packet,now):
         self.last_input = now
@@ -362,6 +399,8 @@ class Session:
         rot = p.d.xmat[p.b].reshape(3,3)
         speed = self.sensors.forward_speed(rot)
         depth = None if self.blind else self.sensors.depth(p)[0]
+        if self.navigation and p.tick>=START and depth is not None:
+            self._capture_nav_depth(depth)
         x,y,r = self.request
         x = self._pace(x,y,r)
         # A held turn or side step after a sprint starts only once both the
@@ -498,6 +537,9 @@ class Session:
         extra = {}
         if self.navigation:
             extra['surfaces'] = self.world.surfaces
+            extra['challenge'] = getattr(self.world,'challenge','off')
+            extra.update(navDepth=self.nav_depth,navDepthTime=self.nav_depth_time,
+                         navDepthPose=self.nav_depth_pose)
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
         if self.name in OFFROAD:
             # Match wheel loads to this pose even when the actor is reset.
@@ -551,7 +593,7 @@ class Hub:
                     raise Full
                 del self.sessions[min(idle,key=lambda k:self.sessions[k].last_input)]
             if current is None or current.name!=name or packet.get('reset'):
-                current = self.sessions[token] = Session(name,self.weights)
+                current = self.sessions[token] = Session(name,self.weights,challenge=packet.get('challenge','off'))
             current.command(packet,monotonic())
             return current.snapshot()
 

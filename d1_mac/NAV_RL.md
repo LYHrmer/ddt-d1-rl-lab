@@ -1,14 +1,16 @@
 # D1 在已知地图上学习选路
 
-[打开枢纽对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=f965ca507c91) · [打开原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&compare=rl&method=sarsa&v=f965ca507c91) · [八种算法和地图说明](NAVIGATION.md)
+**[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234)。[训练、实测与局限](NAV_PPO.md)
+
+[打开枢纽对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234) · [打开原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&compare=rl&method=sarsa&v=418097696234) · [八种算法和地图说明](NAVIGATION.md)
 
 先选「A 东厅」，依次点 Q-learning 和 Expected SARSA。实线是选中的路线，虚线是其他方案。选好后点「沿所选路线出发」。也可以在地图点空地换目标，或在行驶中切换算法重新规划。直接关闭对比窗口会恢复之前的仿真状态。Mac 双击 [run_nav.command](../run_nav.command) 后，点「对比路线」和「强化学习 + A*」。
 
-[![D1 由西向东穿过枢纽，Q-learning 经北侧通道，Expected SARSA 经南侧通道](results/nav/rl.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=f965ca507c91)
+[![D1 由西向东穿过枢纽，Q-learning 经北侧通道，Expected SARSA 经南侧通道](results/nav/rl.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=418097696234)
 
 ## 到东厅，绕开减速带值得吗
 
-下表是同一起点、同一目标、每 60 ms 更新一次指令的 Mac 原生 MuJoCo 结果。路程和俯仰取自物理仿真。规划耗时与仿真行驶时间是两个指标。
+以下全局选路数据使用原跟踪器。在新版页面复现时先把局部导航切到「原跟踪器」。下表是同一起点、同一目标、每 60 ms 更新一次指令的 Mac 原生 MuJoCo 结果。路程和俯仰取自物理仿真。规划耗时与仿真行驶时间是两个指标。
 
 | 策略 | 规划长度 | 实际路程 | 行驶时间 | 采样俯仰绝对峰值 | 经过路面 |
 | --- | ---: | ---: | ---: | ---: | --- |

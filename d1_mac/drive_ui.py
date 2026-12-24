@@ -20,7 +20,8 @@ def page(wasm=False) -> bytes:
     # Serve exactly the same point navigator from the single-file Mac UI and Pages.
     nav = '\n'.join(line.removeprefix('export ')
                     for src in ('nav_space.js','nav_sampling.js','nav_rl.js','results/nav/rl_policy.js',
-                                'nav_planner.js','nav_control.js','nav_map.js','nav_scene.js')
+                                'nav_planner.js','results/nav_ppo/policy.js','nav_ppo.js',
+                                'nav_control.js','nav_map.js','nav_scene.js')
                     for line in (Path(__file__).parent / src).read_text(encoding='utf-8').splitlines()
                     if not line.startswith('import '))
     meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm),allow_nan=False,separators=(',',':'))

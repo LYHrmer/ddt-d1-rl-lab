@@ -6,6 +6,46 @@ export function stationView(T,scene,part,paint){
   const obstacles=[];
   let lastPath=null;
   const solid=tint=>new T.MeshBasicMaterial({color:tint});
+  // Recess the bin walls and handles inside the contact box. The orange
+  // moulded rims and the hazard band reach its true outer dimensions.
+  function crate(trim,w,d,h){
+    const orange=0xea630f,coal=0x222b33;
+    trim(w,d,h*.08,h*.04,coal);
+    trim(w-.032,d-.032,h*.34,h*.25,orange).castShadow=true;
+    trim(w,d,h*.04,h*.44,coal);
+    const band=trim(w,d,h*.19,h*.555,0xffffff);
+    const tile=document.createElement('canvas');tile.width=tile.height=128;
+    const c=tile.getContext('2d');
+    c.fillStyle='#ff9f16';c.fillRect(0,0,128,128);
+    c.fillStyle='#161c24';
+    for(const x of [-128,0]){
+      c.beginPath();c.moveTo(x,128);c.lineTo(x+64,128);
+      c.lineTo(x+192,0);c.lineTo(x+128,0);c.fill();
+    }
+    const map=new T.CanvasTexture(tile);
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    // Use metric UVs so the diagonals meet at the same angle on all sides.
+    const {position,normal,uv}=band.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),y=position.getY(i);
+      const u=normal.getX(i)*y-normal.getY(i)*x;
+      uv.setXY(i,u/.15,position.getZ(i)/.15);
+    }
+    band.material.map=map;
+    trim(w,d,h*.04,h*.67,coal);
+    trim(w-.032,d-.032,h*.23,h*.805,orange).castShadow=true;
+    for(const s of [-1,1]){
+      // Recessed hand grips and reinforcing ribs on each face.
+      trim(.011,.4*d,.04,h*.82,coal,s*(w/2-.0105),0);
+      trim(.4*w,.011,.04,h*.82,coal,0,s*(d/2-.0105));
+      for(const t of [-1,1]){
+        trim(.016,.026,h*.34,h*.25,0xff8426,s*(w/2-.008),t*d*.32);
+        trim(.026,.016,h*.34,h*.25,0xff8426,s*w*.32,t*(d/2-.008));
+      }
+    }
+    trim(w,d,h*.055,h*.9475,coal).castShadow=true;
+    trim(w-.044,d-.044,h*.025,h*.9875,0xff8426);
+  }
   function furniture(road,boxes,surfaces=[]){
     obstacles.length=0;
     marks.position.z=surfaces.length?.025:0;
@@ -47,6 +87,12 @@ export function stationView(T,scene,part,paint){
         return m;
       };
       const w=hx*2,d=hy*2,top=z+hz;
+      if(kind==='temporary'){
+        crate(trim,w,d,top);
+        obstacles.push({pieces,box:new T.Box3(
+          new T.Vector3(x-hx,y-hy,0),new T.Vector3(x+hx,y+hy,top))});
+        continue;
+      }
       trim(w,d,2*hz-.04,z,wall?0x8298a8:gate?0x526c81:desk?0x195465:shop?0x635883:divider?0x9aafbe:0xe1eaf0).castShadow=true;
       trim(w+.003,d+.003,.10,.05,0x30465b);
       trim(w+.006,d+.006,.05,top-.025,wall?0x526c81:0xeff6f4);

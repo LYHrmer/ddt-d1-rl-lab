@@ -57,8 +57,25 @@ function opticalGrid(points){
   return grid;
 }
 
+// Same 13 sectors as drive_server.navigation_ranges. Physics.depth() gives
+// gravity-levelled points relative to the trunk. Undo just the horizontal
+// camera offset so the range and angle originate at the D435 depth imager.
+export function navigationRanges(points,rot,yaw){
+  if(!points.length)return null;
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const dx=.4075*rot[0]+.1*rot[2],dy=.4075*rot[3]+.1*rot[5];
+  const ox=c*dx+s*dy,oy=c*dy-s*dx;
+  const ranges=Array(13).fill(4);
+  for(const [x,y,h] of points){
+    if(h<=-.23)continue;
+    const i=Math.floor(Math.atan2(y-oy,x-ox)*deg/5+6.5);
+    if(i>=0&&i<13)ranges[i]=Math.min(ranges[i],Math.hypot(x-ox,y-oy));
+  }
+  return ranges.map(r=>Math.max(.18,Math.round(1000*r)/1000));
+}
+
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
+  constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
@@ -84,6 +101,12 @@ export class Navigator {
     this.detected=this.avoiding=false;
     this.stage='idle';
   }
+  captureNavDepth(sim,depth){
+    this.navDepth=navigationRanges(depth,sim.rot,sim.yaw);
+    this.navDepthTime=(sim.tick-10)*.02;
+    // Copy the pose at exposure. MuJoCo mutates qpos on the next tick.
+    this.navDepthPose=[sim.d.qpos[0],sim.d.qpos[1],sim.yaw*deg];
+  }
   step(sim,{speed=0,vy=0,yaw_rate=0}={}){
     if(this.flat){
       speed=Math.min(speed,vy||yaw_rate ? .8 : 5);
@@ -94,6 +117,7 @@ export class Navigator {
       }
     }
     const obs=sim.observe(Math.max(0,speed));
+    if(this.navigation&&sim.tick>=10&&obs.depth)this.captureNavDepth(sim,obs.depth);
     let terrain=false;
     this.stage='idle';
     if(this.obstacle){
@@ -190,21 +214,28 @@ export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
   return count%2 ? plan.alternate : speed;
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off'}){
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
+  const variants=params.navChallenges?.[course];
+  if(challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
+    throw Error('未知的临时障碍场景');
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
-    const spec=params.courses.find(x=>x.id===course);
-    if(!spec)throw Error('找不到地形');
+    const base=params.courses.find(x=>x.id===course);
+    if(!base)throw Error('找不到地形');
+    // Keep the cached course immutable. A reset with no challenge removes the boxes.
+    const spec=challenge==='off'?base:{...base,challenge,boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
     route=spec;
-    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
+    // Navigation and the quad policy both use full-width 40 x 120 depth.
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad||navigation?'quad':course==='slalom'||fusion);
     actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
+    if(navigation)actor.captureNavDepth(sim,sim.depth());
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -247,6 +278,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;
+  if(navigation)extra.challenge=route.challenge??'off';
+  if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
+                                    navDepthPose:actor.navDepthPose});
   return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
     turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
     pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,

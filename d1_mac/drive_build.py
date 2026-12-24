@@ -16,6 +16,7 @@ from .drive_ui import page
 from .vector_policy import FILE as VECTOR
 from .fusion_policy import FILE as FUSION
 from .drive_server import COURSES, world_for
+from .nav_world import CHALLENGES
 
 
 HERE = Path(__file__).parent
@@ -47,6 +48,7 @@ def build(out,archive=None):
     data['support'] = json.loads((HERE/'results/support/web-policy.json').read_text())
     data['range'] = json.loads((HERE/'results/range/web-policy.json').read_text())
     data['flow'] = json.loads(Path(os.environ.get('D1_FLOW_POLICY',HERE/'results/flow/web-policy.json')).read_text())
+    data['navChallenges'] = CHALLENGES
     data['courses'] = []
     for k,v in COURSES.items():
         world = world_for(k)

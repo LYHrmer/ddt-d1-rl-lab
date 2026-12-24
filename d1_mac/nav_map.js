@@ -86,7 +86,11 @@ export function bindNavMap(canvas,{redraw,onSelect}){
   };
   // A browser may synthesize a click after a complete drag or pinch.
   canvas.onclick=e=>{if(!drag&&!pointers.size)onSelect(navPoint(canvas,e))};
-  return {zoom:factor=>change(factor),reset:()=>change(0)};
+  return {zoom:factor=>change(factor),reset:()=>change(0),
+    focus:(scale,x,y)=>{
+      const v=navViewport(canvas);
+      change(scale/v.scale,{x:(x-v.left)/v.width,y:(v.top-y)/v.height},centre);
+    }};
 }
 
 function navSurface(c,{x,y,hx,hy,kind},px){
@@ -185,7 +189,7 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   return floor;
 }
 
-export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trace=[],hover,invalid,radius=.62,surfaces=[],alternatives=[]}){
+export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trace=[],returns=[],hover,invalid,radius=.62,surfaces=[],alternatives=[]}){
   const v=navViewport(canvas,course);
   v.surfaces=surfaces;
   const {width,height}=canvas.getBoundingClientRect();
@@ -215,6 +219,10 @@ export function drawNavMap(canvas,{course='nav',boxes=[],robot,goal,path=[],trac
   }
   for(const a of alternatives)route(a.path,a.color,true);
   route(path,'#62ead0');route(trace,'#76adff');
+  for(const p of returns){
+    const fresh=robot.t-p.t<=.15;
+    circle(p,(fresh?2.6:1.35)*px,fresh?'#ffad49':'#ef954688',null);
+  }
 
   // Use an exact metric scale with a consistent apparent size at every zoom.
   const unit=[.1,.2,.5,1,2,5,10,20].find(n=>n/px>30)||20;

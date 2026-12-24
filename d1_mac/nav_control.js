@@ -1,10 +1,12 @@
+import {DepthPilot} from './nav_ppo.js';
 // Closed-loop point navigation. Only drive commands leave this module.
 // Positions and speeds are in metres, packet yaw in degrees, gyro in rad/s.
 const navDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const navXY=({x,y})=>({x,y});
 const navStop=()=>({speed:0,vy:0,yaw_rate:0});
 export class PointNavigator {
-  constructor(planner,method='astar'){
+  constructor(planner,method='astar',localMode='classic'){
+    this.localMode=localMode;
     this.planner=planner;
     this.method=method;
     this.trace=[];
@@ -13,6 +15,7 @@ export class PointNavigator {
   cancel(state='idle'){
     this.state=state;
     this.active=false;
+    this.local=this.localMode==='ppo'?new DepthPilot():null;
     this.goal=this.invalid=null;
     this.path=[];
     this.result=null;
@@ -29,7 +32,11 @@ export class PointNavigator {
     return true;
   }
   select(r,goal){
+    // A new waypoint does not restore visibility of an object alongside
+    // the body. Keep the current camera history across a live reroute.
+    const previous=this.active?this.local:null;
     this.cancel();
+    if(previous&&this.local)this.local=previous;
     if(!this.planner.free(goal)){
       this.invalid=navXY(goal);
       this.state='invalid';
@@ -90,6 +97,7 @@ export class PointNavigator {
     // Brake and verify the stationary pose before reporting arrival.
     if(distance<=.095 || (this.state==='braking'&&distance<=.15)){
       this.state='braking';
+      if(this.local)this.local.mix=0;
       if(Math.hypot(r.speed,r.lateral_speed)<.045&&Math.abs(r.gyro_z)<.09){
         this.settled??=r.t;
         if(r.t-this.settled>=.20||r.status==='ready'){
@@ -146,6 +154,7 @@ export class PointNavigator {
     const speed=limit*Math.max(0,1-(theta/.55)**2);
     const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';
-    return {speed,vy:0,yaw_rate:Math.abs(yaw_rate)<.012?0:yaw_rate};
+    const nominal={speed,vy:0,yaw_rate:Math.abs(yaw_rate)<.012?0:yaw_rate};
+    return this.local?this.local.step(r,error,d,limit,nominal):nominal;
   }
 }
