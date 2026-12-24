@@ -98,6 +98,8 @@ function pieceXML(pieces){
 export function makeXML(raw,terrain=[]) {
   // Transform the pinned vendor file only. Do not evaluate external asset paths.
   const {fixed,rocks}=terrain.pieces?.length?pieceXML(terrain.pieces):{fixed:ground(terrain),rocks:''};
+  const surfaces=terrain.surfaces?.flatMap(s=>s.parts)??[];
+  const floorDetails=pieceXML(surfaces.map((p,i)=>({...p,name:'terrain_'+i,type:'box'}))).fixed;
   let leg=0;
   const xml = raw.replace(/ meshdir="[^"]*"/,'')
     .replace(/<asset>[\s\S]*?<\/asset>/,'')
@@ -107,7 +109,7 @@ export function makeXML(raw,terrain=[]) {
     .replace(/<geom\b(?=[^>]*type="cylinder")(?=[^>]*class="collision")/g,
              ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
     .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
-    .replace('<worldbody>',()=>'<worldbody>'+fixed+obstacles(terrain.boxes))
+    .replace('<worldbody>',()=>'<worldbody>'+fixed+obstacles(terrain.boxes)+floorDetails)
     .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+'</worldbody>');
   if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
     throw Error('Unexpected D1 model layout');

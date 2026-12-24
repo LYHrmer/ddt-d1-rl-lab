@@ -1,7 +1,7 @@
 // Command variation and load-dependent axle handovers over the frozen Stride policy.
 // The driver alone knows the requested sequence, not the policy.
-import {Stride} from './stride_policy.js?v=6d2d23d9340c';
-import {clip} from './quad_policy.js?v=6d2d23d9340c';
+import {Stride} from './stride_policy.js?v=4edd08292c66';
+import {clip} from './quad_policy.js?v=4edd08292c66';
 
 export class Tempo extends Stride {
   constructor(base,traction,relay,stride,tempo,feedback=true){

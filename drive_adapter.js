@@ -1,19 +1,19 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=6d2d23d9340c';
-import {Pilot} from './drive_policy.js?v=6d2d23d9340c';
-import {VectorPolicy} from './vector_policy.js?v=6d2d23d9340c';
-import {Obstacle} from './vector_obstacle.js?v=6d2d23d9340c';
-import {Fusion} from './fusion_policy.js?v=6d2d23d9340c';
-import {Recovery} from './recovery_policy.js?v=6d2d23d9340c';
-import {Summit} from './summit_policy.js?v=6d2d23d9340c';
-import {Quad} from './quad_policy.js?v=6d2d23d9340c';
-import {Traction} from './traction_policy.js?v=6d2d23d9340c';
-import {Relay} from './relay_policy.js?v=6d2d23d9340c';
-import {Stride} from './stride_policy.js?v=6d2d23d9340c';
-import {Tempo} from './tempo_policy.js?v=6d2d23d9340c';
-import {Support} from './support_policy.js?v=6d2d23d9340c';
-import {Flow} from './flow_policy.js?v=6d2d23d9340c';
-import {Range} from './range_policy.js?v=6d2d23d9340c';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=4edd08292c66';
+import {Pilot} from './drive_policy.js?v=4edd08292c66';
+import {VectorPolicy} from './vector_policy.js?v=4edd08292c66';
+import {Obstacle} from './vector_obstacle.js?v=4edd08292c66';
+import {Fusion} from './fusion_policy.js?v=4edd08292c66';
+import {Recovery} from './recovery_policy.js?v=4edd08292c66';
+import {Summit} from './summit_policy.js?v=4edd08292c66';
+import {Quad} from './quad_policy.js?v=4edd08292c66';
+import {Traction} from './traction_policy.js?v=4edd08292c66';
+import {Relay} from './relay_policy.js?v=4edd08292c66';
+import {Stride} from './stride_policy.js?v=4edd08292c66';
+import {Tempo} from './tempo_policy.js?v=4edd08292c66';
+import {Support} from './support_policy.js?v=4edd08292c66';
+import {Flow} from './flow_policy.js?v=4edd08292c66';
+import {Range} from './range_policy.js?v=4edd08292c66';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -163,7 +163,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=6d2d23d9340c').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=4edd08292c66').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
@@ -194,6 +194,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
+  const navigation=course==='nav'||course==='nav_hub';
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
     const spec=params.courses.find(x=>x.id===course);
@@ -202,7 +203,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,course==='nav'?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
@@ -229,8 +230,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(course==='nav'){
-      if(state.x<=-3||state.x>=19||Math.abs(state.y)>=route.width/2)terminal='collision';
+    else if(navigation){
+      if(state.x<=route.profile[0][0]||state.x>=route.profile.at(-1)[0]||Math.abs(state.y)>=route.width/2)terminal='collision';
     }
     else if(state.x < -2.4 || state.x > (route.goal??(course==='flat'?69.2:19.2)) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
@@ -252,7 +253,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     front:quad?extra.quad.lift.slice(0,2).some(x=>x<-.05):actor.front,
     rear:quad?extra.quad.lift.slice(2).some(x=>x<-.05):actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
-    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],
+    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],surfaces:route.surfaces,
     goal:route.goal??null,segments:route.segments||[],
     grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }
