@@ -1,15 +1,16 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=01a2b5b8794b';
-import {Pilot} from './drive_policy.js?v=01a2b5b8794b';
-import {VectorPolicy} from './vector_policy.js?v=01a2b5b8794b';
-import {Obstacle} from './vector_obstacle.js?v=01a2b5b8794b';
-import {Fusion} from './fusion_policy.js?v=01a2b5b8794b';
-import {Recovery} from './recovery_policy.js?v=01a2b5b8794b';
-import {Summit} from './summit_policy.js?v=01a2b5b8794b';
-import {Quad} from './quad_policy.js?v=01a2b5b8794b';
-import {Traction} from './traction_policy.js?v=01a2b5b8794b';
-import {Relay} from './relay_policy.js?v=01a2b5b8794b';
-import {Stride} from './stride_policy.js?v=01a2b5b8794b';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=1a1681a3d3d2';
+import {Pilot} from './drive_policy.js?v=1a1681a3d3d2';
+import {VectorPolicy} from './vector_policy.js?v=1a1681a3d3d2';
+import {Obstacle} from './vector_obstacle.js?v=1a1681a3d3d2';
+import {Fusion} from './fusion_policy.js?v=1a1681a3d3d2';
+import {Recovery} from './recovery_policy.js?v=1a1681a3d3d2';
+import {Summit} from './summit_policy.js?v=1a1681a3d3d2';
+import {Quad} from './quad_policy.js?v=1a1681a3d3d2';
+import {Traction} from './traction_policy.js?v=1a1681a3d3d2';
+import {Relay} from './relay_policy.js?v=1a1681a3d3d2';
+import {Stride} from './stride_policy.js?v=1a1681a3d3d2';
+import {Tempo} from './tempo_policy.js?v=1a1681a3d3d2';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -54,12 +55,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
-    this.traction=assist==='traction'||assist==='relay'||assist==='stride';
-    this.quad=assist==='stride'?new Stride(quad,traction,relay,stride,feedback):
+    this.traction=assist==='traction'||assist==='relay'||assist==='stride'||assist==='tempo';
+    this.quad=assist==='tempo'?new Tempo(quad,traction,relay,stride,tempo,feedback):
+              assist==='stride'?new Stride(quad,traction,relay,stride,feedback):
               assist==='relay'?new Relay(quad,traction,relay,feedback):
               this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
     this.flat=assist==='flat';
@@ -154,18 +156,25 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=01a2b5b8794b').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=1a1681a3d3d2').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
 // Reproduce the driver's speed requests at control ticks, independently of
 // rendering. Navigator sees only the resulting command, never the route or clock.
-const switchTicks=[150,300,450,600,800,1050,1350];
+const splitTicks=[150,300,450,600,800,1050,1350];
+const crossTicks=[2.76,6.26,8.84,12.16,15.8,20.3,26.1].map(t=>Math.ceil(t/.02));
+const schedules={
+  quad_48131:{start:.68,alternate:.52,ticks:splitTicks},
+  quad_48131_slow:{start:.52,alternate:.68,ticks:splitTicks},
+  quad_50123:{start:.67,alternate:.54,ticks:crossTicks}
+};
 export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
-  if(course!=='quad_48131'||speed!==.68||vy||yawRate)return speed;
+  const plan=schedules[course];
+  if(!plan||speed!==plan.start||vy||yawRate)return speed;
   let count=0;
-  while(count<switchTicks.length&&tick>=switchTicks[count])count++;
-  return count%2 ? .52 : .68;
+  while(count<plan.ticks.length&&tick>=plan.ticks[count])count++;
+  return count%2 ? plan.alternate : speed;
 }
 
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
@@ -180,7 +189,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'stride':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,quad?'tempo':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }

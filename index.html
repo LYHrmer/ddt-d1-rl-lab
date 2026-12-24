@@ -250,8 +250,10 @@ let course=new URLSearchParams(location.search).get('route')||'fusion',api,retry
 let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
 const quad=id=>id.startsWith('quad_');
-const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48131:.68,quad_48108:.60};
-const scheduled=()=>course==='quad_48131'&&Number($('speed').value)===recommended.quad_48131;
+const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48108:.60,
+                   quad_48131:.68,quad_48131_slow:.52,quad_50123:.67};
+const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54};
+const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
@@ -290,7 +292,8 @@ for(const b of views)b.onclick=()=>view(b.id);
 for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','setYaw']]){
  $(id).oninput=()=>{
    $(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';
-   if(id==='speed'&&course==='quad_48131')$('hint').textContent=scheduled()?'按住 W 自动变速':'0.68 恢复变速';
+   if(id==='speed'&&Object.hasOwn(alternate,course))
+     $('hint').textContent=scheduled()?'按住 W 自动变速':recommended[course].toFixed(2)+' 恢复变速';
    reschedule();
  };
 }
@@ -301,7 +304,7 @@ function limits(){
  $('speed').oninput();
  $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
- if(course!=='quad_48131')$('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ if(!Object.hasOwn(alternate,course))$('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
 $('route').onchange=()=>{
  const last=course;
@@ -451,7 +454,7 @@ function readout(r){
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   if(scheduled())message('按住 W 或前进键，在 0.68 与 0.52 m/s 间切换。拖动滑块可手动调速');
+   if(scheduled())message('按住 W 或前进键，从 '+recommended[course].toFixed(2)+' m/s 起步，与 '+alternate[course].toFixed(2)+' m/s 交替。拖动滑块可手动调速');
    else message(r.quad?'按住 W 或前进键，前后轮协同抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
  }else if(r.course==='flat'&&Math.abs(r.speed)>1.05&&!r.vy&&!r.yaw_rate&&(held('a')||held('d')||held('q')||held('e'))){
    message('正在减速，降速后再横移或转向');
@@ -752,7 +755,7 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=01a2b5b8794b'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=1a1681a3d3d2'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();
