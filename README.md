@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ddfc168) · 平地直线可调到 **2.20 m/s**，Q / E 横移，W + Q / E 斜行，A / D 转向。选择「相机绕桩」按住 W 自动避障。支持触屏、键盘、四种视角和 13 个场景。[操作说明](d1_mac/DRIVE_WEB.md)
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=1ebddb1e0d) · 默认「高速混合越障」按住 **W**，D1 从 2.20 m/s 巡航目标出发，自主减速、横移、转向、回正和上楼。Q / E 侧移，A / D 转向。14 个场景均为仿真。[操作说明](d1_mac/DRIVE_WEB.md)
+>
+> [统一策略与五组对照](d1_mac/FUSION.md) · [原厂外观双车动图](d1_mac/results/fusion/replay/D1-Fusion.gif) · [5–8 cm 新布局实测](d1_mac/results/fusion/fresh.json) · 双击 `run_fusion.command` 回放。新布局 80 次全程通过，75 次四级全主动，另有两例早期压力测试未完成。
 >
 > [三轴速度策略与对照试验](d1_mac/VECTOR.md) · [双车动图](d1_mac/results/vector/replay/D1-Vector.gif) · [随机布局数据](d1_mac/results/vector/obstacles.json) · 双击 `run_vector.command` 看五组原厂外观回放。双击 `run_drive_web.command` 启动 Mac 仿真驾驶。
 

@@ -10,8 +10,9 @@ const asset=name=>readFileSync(resolve(dir,name),'utf8');
 const local=name=>import(pathToFileURL(resolve(dir,name)).href);
 const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
 const {Pilot}=await local('drive_policy.js');
+const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,13);
+assert.equal(new Set(courses.map(c=>c.id)).size,14);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -35,10 +36,28 @@ function run(sim,speed,ticks,turn=0,blind=false) {
 }
 
 for(const route of courses) {
-  const sim=new Physics(M,makeXML(xml,route));
+  const sim=new Physics(M,makeXML(xml,route),['flat','fusion'].includes(route.id)?34:20);
   try {
     const smoke=run(sim,0,5);
     assert.ok(smoke.mapped && !smoke.front && !smoke.rear);
+    if(route.id==='fusion'){
+      // A manual lateral or turning command interrupts camera guidance.
+      // Releasing the controls must brake in the active controller.
+      sim.reset();
+      const nav=new Navigator(weights,'fusion');
+      for(let i=0;i<10;i++)nav.step(sim);
+      for(let i=0;i<95;i++)nav.step(sim,{speed:2.2});
+      assert.equal(nav.stage,'avoid');
+      assert.ok(nav.vx<2.2&&nav.detected);
+      nav.step(sim,{speed:.8,vy:.18,yaw_rate:.45});
+      assert.deepEqual([nav.avoiding,nav.vx,nav.vy,nav.yawRate],[false,.8,.18,.45]);
+      nav.step(sim,{speed:2.2});
+      assert.equal(nav.stage,'avoid');
+      let s;
+      for(let i=0;i<100;i++)s=nav.step(sim);
+      assert.deepEqual([nav.vx,nav.vy,nav.yawRate],[0,0,0]);
+      assert.ok(Math.hypot(s.vx,s.vy)<.05&&!sim.obstacleHit);
+    }
     if(route.id==='flat') {
       const straight=run(sim,.6,115);
       assert.ok(Math.abs(straight.speed-.6)<.035 && !straight.front && !straight.rear);
@@ -57,4 +76,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 13 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 14 routes, steering, reverse, visual lift commands and default crossings');

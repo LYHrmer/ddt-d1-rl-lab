@@ -3,6 +3,7 @@ import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
+import {Fusion} from './fusion_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -47,24 +48,37 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,...weights},assist=false){
+  constructor({courses,vector,fusion,...weights},assist=false){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
-    this.obstacle=assist?new Obstacle():null;
+    this.fusion=assist==='fusion';
+    this.obstacle=this.fusion?new Fusion(fusion):assist?new Obstacle():null;
     this.resetTargets();
   }
   resetTargets(){
     this.vx=this.vy=this.yawRate=0;
     this.detected=this.avoiding=false;
+    this.stage='idle';
   }
   step(sim,{speed=0,vy=0,yaw_rate=0}={}){
     const obs=sim.observe(Math.max(0,speed));
+    let terrain=false;
+    this.stage='idle';
     if(this.obstacle){
       // Only the sparse camera and IMU cross the policy boundary.
       const advice=this.obstacle.step({depth:obs.depth,yaw:sim.yaw,ax:sim.ax,ay:sim.ay},speed);
       this.detected=!!advice.detected;
       this.avoiding=speed>0&&!vy&&!yaw_rate;
-      if(this.avoiding)({vx:speed,vy,yaw_rate}=advice);
+      if(this.avoiding){
+        ({vx:speed,vy,yaw_rate}=advice);
+        if(this.fusion){
+          this.stage=advice.stage;
+          terrain=advice.terrain;
+          // The lower layer consumes the policy's speed, not the held key.
+          obs.body[0]=speed;
+          obs.body[2]=speed-obs.body[1];
+        }
+      }
     }
     this.vx=speed;
     this.vy=vy;
@@ -72,7 +86,9 @@ export class Navigator {
     // Continue braking or bringing the feet down, then hand sustained
     // straight driving back to the depth-guided terrain controller.
     const settling=this.vector.active&&(!speed||this.vector.level||this.vector.turn||this.vector.vx>.8);
-    if(vy||yaw_rate||speed>.8||settling||(this.obstacle&&sim.tick>=10)){
+    const guided=this.fusion ? this.avoiding&&!terrain : this.obstacle&&sim.tick>=10;
+    const useVector=vy||yaw_rate||speed>.8||settling||guided;
+    if(useVector){
       const action=this.vector.step(speed,vy,yaw_rate,sim.speed,sim.lateralSpeed,sim.yaw,sim.d.qvel[5]);
       if(obs.depth)this.grid=opticalGrid(obs.depth);
       this.front=this.rear=!!this.vector.swing;
@@ -84,7 +100,12 @@ export class Navigator {
       this.terrain=new Pilot(this.terrain.p);
       this.resetMap=false;
     }
+    if(this.fusion&&terrain){
+      const w=this.obstacle.w;
+      this.terrain.fusionLead=[w.front_lead,w.rear_lead];
+    }
     const action=this.terrain.act(obs,speed,0);
+    if(this.fusion&&terrain)action.steer+=this.obstacle.trim(sim.yaw,sim.d.qvel[5]);
     this.grid=this.terrain.grid;
     this.front=this.terrain.last[1]<-.05;
     this.rear=this.terrain.last[4]<-.05;
@@ -108,8 +129,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(sim)sim.dispose();
     sim=null;
     route=spec;
-    sim=new Physics(M,makeXML(robot,spec),course==='flat'?34:20);
-    actor=new Navigator(params,course==='slalom');
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'||course==='fusion'?34:20,course==='slalom'||course==='fusion');
+    actor=new Navigator(params,course==='fusion'?'fusion':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -118,7 +139,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     actor.resetTargets();
   }
   if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
-  speed=Math.max(-.45,Math.min(course==='flat'&&!vy&&!yaw_rate?2.2:.8,speed));
+  speed=Math.max(-.45,Math.min((course==='flat'||course==='fusion')&&!vy&&!yaw_rate?2.2:.8,speed));
   vy=Math.max(-.25,Math.min(.25,vy));
   yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
   started ||= !!(vy || speed || yaw_rate);
@@ -132,6 +153,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
     else if(state.x < -2.4 || state.x > 19.2 || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
+    else if(course==='fusion'&&state.x>=16.35)terminal='finish';
     if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;
@@ -140,6 +162,6 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
     pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,front:actor.front,rear:actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
-    detected:actor.detected,avoiding:actor.avoiding,boxes:route.boxes||[],
+    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],
     grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 混合地形双车回放</title>
+<!-- __THREE_LICENSE__ -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e8eff2;color:#102e44;font:15px/1.7 system-ui,"PingFang SC",sans-serif}
+main{max-width:1170px;margin:auto;padding:10px 16px}
+article{overflow:hidden;border-radius:17px;background:white;box-shadow:0 9px 28px #17384b15}
+canvas{width:100%;display:block}
+nav{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:11px 15px}
+button,select{font:inherit;font-size:14px;font-weight:580;color:#183d52;background:white;border:1px solid #bfced5;
+ border-radius:7px;padding:5px 12px;cursor:pointer}
+button[aria-pressed=true],#play{background:#036b64;color:white;border-color:#036b64}
+#play{min-width:5em}#focus{margin-left:auto}
+input{accent-color:#056959;min-width:80px;flex:1}
+small{color:#526b7a;margin-right:6px}
+p{margin:.6em 2px;color:#4a6272}#notice{color:#964016}#detail{color:#17354a;font-weight:560}
+@media(max-width:700px){main{padding:4px}nav{gap:4px;padding:7px}button,select{font-size:12px;padding:4px 6px}small{display:none}p{font-size:13px}}
+</style>
+<main>
+<article>
+<nav id="events" aria-label="跳转到可见事件"><small>时间标记</small>
+<select id="focus" aria-label="视角"><option value="auto">自动跟随</option><option value="top">俯视</option><option value="side">侧视特写</option><option value="rear">车后跟随</option></select>
+</nav>
+<canvas id="board" width="1240" height="812" aria-label="本轮与上轮策略 3D 同步回放、轮载、车身中心轨迹和速度曲线"></canvas>
+<nav><button id="play">播放</button><input id="track" aria-label="时间轴" min="0" step="1" value="0" type="range">
+<button id="end">末帧</button><select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></nav>
+</article>
+<p id="notice">正在载入原厂外观模型与仿真轨迹…</p><p id="detail"></p>
+<p>两车持续收到 W 键的 2.2 m/s 请求。本轮按感知结果减速、绕障和切换地形控制。上轮沿用原绕障模式，纵向指令上限为 0.48 m/s。这里比较两套完整驾驶系统。</p>
+<p>两侧从相同起点出发，独立使用模拟相机与惯导。上方指令是控制器下发的纵向、横向速度与偏航角速度。实测车速按过去最多 0.20 秒的位移和平均航向计算。轮载为每轴两轮在前 20 ms 的平均向上接触力。</p>
+<p>四个轮心都越过台沿才计一级。“主动”要求每个车轮在越沿前都发出过收腿指令，且随后的轮底离地超过 10 mm 持续至少 20 ms。计分数据仅用于评估。</p>
+<p>轨迹图采用场地坐标，X 向前，Y 向左。下方剖面为同一场地的真实纵向轮廓，高度已放大。轨迹与剖面各轴独立缩放。先结束的一侧保持最后一帧，曲线也在该点结束。回放展示仿真过程，不评估真机能力。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=620,h=310;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const navy='#102e44',muted='#4a697a',grid='#cddde5',teal='#006e63',clay='#a64a20';
+const colors=[teal,clay],labels=['本轮策略','上轮策略'],pale=['#dcf4ee','#fff0e4'];
+function text(s,x,y,size=18,color=navy,align='left',weight=610){
+ ctx.font=weight+' '+size+'px system-ui,"PingFang SC",sans-serif';ctx.textBaseline='middle';ctx.textAlign=align;
+ ctx.fillStyle=color;ctx.fillText(s,x,y)
+}
+function rect(x,y,a,b,color,r=0){ctx.beginPath();ctx.roundRect(x,y,a,b,r);ctx.fillStyle=color;ctx.fill()}
+function line(x,y,u,v,color=grid,size=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke()}
+function dot(x,y,color,r=6){rect(x-r-2,y-r-2,2*r+4,2*r+4,'white',r+2);rect(x-r,y-r,2*r,2*r,color,r)}
+function num(n,p=2){return Math.abs(n)<.5*10**(-p)?(0).toFixed(p):n.toFixed(p)}
+const sec=n=>num(n*meta.dt/1000),clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const stage={cruise:'巡航',avoid:'相机绕障',align:'调整航向',terrain:'地形控制',idle:'准备出发'};
+__ENGINE__
+ const {profile,boxes,goal,edges,clips,ticks}=meta;
+ for(const c of clips)c.poses=new Float32Array(buffer,c.offset,c.rows.length*objects.length*7);
+ const x0=edges[0][0],x1=edges[edges.length-1][0],last=profile[profile.length-1];
+ function ground(x){
+   for(let i=1;i<profile.length;i++){
+     const [u,z]=profile[i], [a,b]=profile[i-1];
+     if(x<u&&u>a)return b+(z-b)*clamp((x-a)/(u-a),0,1)
+   }
+   return last[1]
+ }
+ const tile=document.createElement('canvas');tile.width=tile.height=1024;
+ const paint=tile.getContext('2d');paint.fillStyle='#d8e6eb';paint.fillRect(0,0,1024,1024);
+ for(let i=0;i<10;i++){
+   const n=i%5?2:4;
+   paint.fillStyle=i%5?'#c1d4dc':'#a6c1cc';
+   paint.fillRect(i*102.4,0,n,1024);paint.fillRect(0,i*102.4,1024,n)
+ }
+ const texture=new THREE.CanvasTexture(tile);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const road=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+ const band=new THREE.MeshBasicMaterial({color:0x6697ac,side:THREE.DoubleSide});
+ const rise=new THREE.MeshLambertMaterial({color:0xf1a345,side:THREE.DoubleSide});
+ const lip=new THREE.MeshBasicMaterial({color:0xc36e14,side:THREE.DoubleSide});
+ const finish=new THREE.MeshBasicMaterial({color:0x0a9e8a,side:THREE.DoubleSide});
+ scene.background=new THREE.Color(0xe8f2f5);
+ function panel(a,z,b,q,mid,width,mat){
+   const geo=new THREE.BufferGeometry();
+   const left=mid+width/2,right=mid-width/2;
+   geo.setAttribute('position',new THREE.Float32BufferAttribute([a,right,z,b,right,q,b,left,q,a,left,z],3));
+   geo.setAttribute('uv',new THREE.Float32BufferAttribute([a,right,b,right,b,left,a,left],2));
+   geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+   scene.add(new THREE.Mesh(geo,mat))
+ }
+ const width=meta.width;
+ for(let j=1;j<profile.length;j++){
+   const [a,b]=profile[j-1],[x,z]=profile[j];
+   panel(a,b,x,z,0,width,x>a?road:rise);
+   if(x>a){
+     for(const mid of [0,-width/2+.04,width/2-.04])
+       panel(a,b+.001,x,z+.001,mid,mid===0?.007:.045,band);
+   }else panel(x,z+.001,x+.015,z+.001,0,width,lip);
+ }
+ panel(goal,ground(goal)+.002,goal+.045,ground(goal+.045)+.002,0,width,finish);
+ for(const b of boxes){
+   const geo=new THREE.BoxGeometry(b.hx*2,b.hy*2,b.hz*2);
+   const box=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0xe59935,transparent:true,opacity:.70,depthWrite:false}));
+   const lines=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x9b5316}));
+   for(const o of [box,lines]){o.position.set(b.x,b.y,b.z);scene.add(o)}
+ }
+ function render(c,i,r,x){
+   objects.forEach(({mesh,contact},j)=>{
+     const a=7*(i*objects.length+j);
+     mesh.position.fromArray(c.poses,a);mesh.quaternion.fromArray(c.poses,a+3);
+     if(contact){
+       const z=ground(mesh.position.x);contact.position.set(mesh.position.x,mesh.position.y,z+.0015);
+       contact.material.opacity=.62*clamp(1-(mesh.position.z-z-meta.radius)/.048,0,1)
+     }
+   });
+   const z=ground(r.x);
+   AO.position.set(r.x,r.y,z+.0012);
+   key.position.set(r.x-1.1,r.y-1.95,z+4.2);key.target.position.set(r.x,r.y,z+.14);
+   const mode=$('focus').value;
+   let mix=clamp((r.x-(x0-2.9))/1.5,0,1);
+   mix=mix*mix*(3-2*mix);
+   let span=2.74-.83*mix,dir=V(-.84+.54*mix,-3.3,2.85-1.95*mix);
+   if(mode==='top'){span=3.5;dir=V(0,-.001,5)}
+   if(mode==='side'){span=1.88;dir=V(.21,-3.3,.92)}
+   if(mode==='rear'){span=2.85;dir=V(-3.55,-.3,2.22)}
+   Object.assign(cam,{left:-span/2,right:span/2,bottom:-span*h/(2*w),top:span*h/(2*w),far:50});
+   // Base height follows roll/pitch dynamics, even while straddling an edge.
+   const target=V(r.x+.13,r.y,r.z-.17+.05*mix);
+   cam.position.copy(target).add(dir);cam.lookAt(target);cam.updateProjectionMatrix();
+   renderer.render(scene,cam);ctx.drawImage(view,x,112)
+ }
+ const terminalLabels={fallen:'失稳',collision:'碰撞',timeout:'超时',finish:'未满足判据',boundary:'越界'};
+ function drawClip(c,k,t){
+   const x=k*w,end=c.rows.length-1,i=Math.min(t,end),r=c.rows[i],done=t>=end,color=colors[k];
+   render(c,i,r,x);
+   rect(x,62,w,50,pale[k]);text(labels[k],x+19,87,22,color,'left',750);
+   text('指令',x+159,87,16,muted);
+   for(let j=0;j<3;j++)text(['纵 ','横 ','转 '][j]+(done?'—':num(r.request[j])),x+270+j*129,87,18,navy,'center');
+   let tag=stage[r.stage]||(r.seen?'相机绕障':'巡航');
+   if(done)tag=c.success?'通过':c.report.hit?'发生碰撞':terminalLabels[c.report.terminal]||'未到终点';
+   rect(x+14,125,119,33,'#ffffffef',7);text(tag,x+73,141,17,done&&!c.success?'#ad361b':color,'center',700);
+   if(r.step||r.x>x0-.55){
+     rect(x+362,125,244,33,'#ffffffef',7);
+     text('越阶 '+r.step+' / '+edges.length+'    主动 '+r.active+' / '+edges.length,x+484,141,17,color,'center',700)
+   }
+   if(done){
+     const content=sec(end)+' s'+(t>end?' · 末帧保持':'');
+     rect(x+14,384,174,29,'#123247e3',7);text(content,x+101,398,16,'white','center');
+   }
+   rect(x,422,w,111,'white');
+   text('实测',x+20,447,18,muted);
+   text(num(r.velocity[0])+' m/s',x+90,447,21,color,'left',750);
+   text('位置 '+num(r.x)+' m',x+247,447,18,navy);
+   text('航向 '+num(r.yaw,1)+'°',x+409,447,18,navy);
+   text('轮载',x+20,487,18,muted);
+   for(const j of [0,1]){
+     const a=x+90+j*250,load=r.load[j];
+     text(j===0?'前':'后',a,487,17,navy);rect(a+30,482,111,10,'#e4edf0',4);
+     if(load!==null)rect(a+30,482,111*clamp(load/600,0,1),10,color,4);
+     text((load===null?'—':num(load,0))+' N',a+226,487,17,navy,'right')
+   }
+   rect(x+17,517,585,6,'#e8eff2',3);rect(x+17,517,585*clamp(r.x/goal,0,1),6,color,3)
+ }
+ const all=clips.flatMap(c=>c.rows);
+ const xmin=Math.min(-.35,...all.map(r=>r.x)),xmax=Math.max(goal+.20,...all.map(r=>r.x));
+ const ylim=Math.max(1,Math.ceil(10*Math.max(...all.map(r=>Math.abs(r.y))))/10+.10);
+ const vlo=Math.min(0,Math.floor(2*Math.min(...all.map(r=>r.velocity[0])))/2);
+ const vhi=Math.max(2.5,Math.ceil(2*Math.max(...all.map(r=>r.velocity[0])))/2);
+ const groundMin=Math.min(0,...profile.map(p=>p[1])),groundMax=Math.max(.05,...profile.map(p=>p[1]));
+ const X=x=>66+641*(x-xmin)/(xmax-xmin),Y=y=>660-58*y/ylim;
+ const T=t=>799+409*t/ticks,P=v=>757-155*(v-vlo)/(vhi-vlo);
+ function plot(t){
+   rect(0,533,1240,279,'#f4f8fa');
+   text('车身轨迹',19,565,20);text('X 前进  /  Y 左移 · m',136,565,16,muted);
+   text('实测纵向速度',757,565,20);text('m/s',900,565,16,muted);text('全程峰值',987,565,16,muted);
+   for(const i of [0,1]){
+     dot(435+i*140,565,colors[i],5);text(labels[i],448+i*140,565,16,colors[i]);
+     text(num(clips[i].report.peak_vx_mps),1073+i*78,565,17,colors[i])
+   }
+   rect(X(xmin),Y(ylim),641,116,'white');rect(T(0),P(vhi),409,155,'white');
+   for(const y of [ylim,0,-ylim]){
+     line(X(xmin),Y(y),X(xmax),Y(y),y===0?'#93acba':grid);
+     text(num(y,1),55,Y(y),15,muted,'right')
+   }
+   for(const x of [0,4,8,12,goal]){
+     if(x>xmax)continue;
+     line(X(x),Y(-ylim),X(x),Y(ylim),x===goal?'#5c9891':grid,1.4);
+     text(x===goal?num(x):String(x),X(x),783,15,muted,'center')
+   }
+   for(const b of boxes){
+     rect(X(b.x-b.hx),Y(b.y+b.hy),X(b.x+b.hx)-X(b.x-b.hx),Y(b.y-b.hy)-Y(b.y+b.hy),'#f4b35a',2)
+   }
+   const H=z=>759-28*(z-groundMin)/(groundMax-groundMin);
+   ctx.save();ctx.beginPath();ctx.rect(X(xmin),725,641,39);ctx.clip();
+   ctx.beginPath();ctx.moveTo(X(profile[0][0]),763);
+   for(const [x,z] of profile)ctx.lineTo(X(x),H(z));
+   ctx.lineTo(X(last[0]),763);ctx.closePath();ctx.fillStyle='#c5dbe4';ctx.fill();
+   ctx.strokeStyle='#6e95a7';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+   for(const [x] of edges)line(X(x),Y(ylim),X(x),Y(-ylim),'#f3cd98',2);
+   text('地形',55,748,15,muted,'right');
+   for(const v of [vlo,Math.round((vhi+vlo)*5)/10,vhi]){
+     line(T(0),P(v),T(ticks),P(v));text(num(v,1),786,P(v),15,muted,'right')
+   }
+   if(vlo<0)line(T(0),P(0),T(ticks),P(0),'#8cadbd');
+   for(const j of [0,1/3,2/3,1]){
+     const a=T(j*ticks);
+     line(a,P(vlo),a,P(vhi));text(num(j*ticks*meta.dt/1000,1)+' s',a,783,15,muted,j===1?'right':'center')
+   }
+   line(T(t),P(vlo),T(t),P(vhi),'#839daa',1.5);
+   for(const k of [1,0]){
+     const c=clips[k],rows=c.rows,last=Math.min(t,rows.length-1),r=rows[last],color=colors[k];
+     for(const chart of [false,true]){
+       ctx.beginPath();ctx.lineJoin='round';ctx.setLineDash(k?[8,4]:[]);
+       for(let i=0;i<=last;i++){
+         const v=rows[i];
+         ctx.lineTo(chart?T(i):X(v.x),chart?P(v.velocity[0]):Y(v.y))
+       }
+       ctx.strokeStyle=color;ctx.lineWidth=2.7;ctx.stroke();ctx.setLineDash([]);
+     }
+     dot(X(r.x),Y(r.y),color);dot(T(last),P(r.velocity[0]),color,4.2);dot(X(r.x),H(ground(r.x)),color,4.2)
+   }
+ }
+ let tick=0,playing=false,raf,stamp;
+ function draw(){
+   rect(0,0,1240,62,navy);text('D1',21,31,31,'#79edce','left',790);
+   text('高速混合地形',90,31,23,'white');text('W  持续前进',329,31,18,'#bcf2e6');text('终点 '+num(goal)+' m',625,31,17,'#bed4e0');
+   text('纵、横 m/s   ·   转 rad/s',785,31,17,'#bed4e0');
+   text(sec(tick)+' / '+sec(ticks)+' s',1218,31,21,'white','right');
+   clips.forEach((c,k)=>drawClip(c,k,tick));
+   line(w,62,w,533,'#b7cbd5',2);plot(tick);$('track').value=tick;
+   const marker=meta.events.filter(e=>e.tick<=tick).pop();
+   for(const button of $('events').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.tick===String(marker.tick)))
+ }
+ function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=tick===ticks?'重播':'播放'}
+ function seek(i){tick=clamp(Math.round(i),0,ticks);pause();draw()}
+ function play(){
+   if(playing){pause();return}
+   if(tick===ticks)tick=0;
+   const start=tick;stamp=performance.now();playing=true;$('play').textContent='暂停';
+   function advance(t){
+     if(!playing)return;
+     tick=Math.min(ticks,start+Math.floor(Math.max(0,t-stamp)*Number($('rate').value)/meta.dt));draw();
+     if(tick===ticks)pause();else raf=requestAnimationFrame(advance)
+   }
+   raf=requestAnimationFrame(advance)
+ }
+ for(const marker of meta.events){
+   const b=document.createElement('button');b.dataset.tick=marker.tick;b.textContent=marker.name;
+   b.onclick=()=>seek(marker.tick);$('events').insertBefore(b,$('focus'))
+ }
+ $('focus').onchange=draw;$('track').max=ticks;
+ $('track').oninput=e=>seek(+e.target.value);$('play').onclick=play;$('end').onclick=()=>seek(ticks);
+ $('rate').onchange=()=>{if(playing){pause();play()}};
+ $('notice').hidden=true;
+ $('detail').textContent='布局 '+meta.seed+'  ·  四级 '+Math.round(meta.edges[0][1]*100)+' cm  ·  终点 '+num(goal)+' m  ·  '+clips.map((c,i)=>labels[i]+' '+sec(c.report.ticks)+' s '+(c.success?'通过':c.report.hit?'碰撞':terminalLabels[c.report.terminal]||'未完成')).join('    /    ');
+ seek(0);window.fusion={seek,play,pause};
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

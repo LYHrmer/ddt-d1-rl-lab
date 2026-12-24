@@ -130,6 +130,9 @@ class ConfidenceLift(TransferLift):
         if self.handover is not None:
             new,adjusted = self.handover.plan(self.terrain,self.visible,d,obs,new,adjusted)
             delta[2:] = (adjusted/gain-1.)/.075
+        if hasattr(self,'fusion_lead'):
+            # Only applied to an optically confirmed edge in the fusion pilot.
+            new = np.clip(new+self.fusion_lead,.070,.300)
         self.decisions.append((self.terrain.last_tick,*quality,*(new-trigger),*delta[2:]))
         return new,adjusted
 

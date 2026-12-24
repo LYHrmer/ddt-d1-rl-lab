@@ -150,7 +150,10 @@ export class Pilot {
     for(const [i,e] of edges.entries()){
       const d=e.x-x;
       if(d>.62)continue;
-      if(!e.trigger)this.plan(e,edges[i-1],edges[i+1],body,speed);
+      if(!e.trigger){
+        this.plan(e,edges[i-1],edges[i+1],body,speed);
+        if(this.fusionLead)for(let a=0;a<2;a++)e.trigger[a]=clip(e.trigger[a]+this.fusionLead[a],.07,.30);
+      }
       const ref=zero();
       for(let a=0;a<2;a++){
         const t=d-[.17,-.205][a]-e.trigger[a];

@@ -13,6 +13,7 @@ import numpy as np
 
 from .drive_ui import page
 from .vector_policy import FILE as VECTOR
+from .fusion_policy import FILE as FUSION
 from .drive_server import COURSES, world_for
 
 
@@ -27,17 +28,18 @@ CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSoc
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
     # Keep model, obstacle layout and imports on the same cache revision.
-    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js')
+    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js')
     data = {}
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
     data['vector'] = json.loads(VECTOR.read_text())
+    data['fusion'] = json.loads(FUSION.read_text())
     data['courses'] = []
     for k,v in COURSES.items():
         world = world_for(k)
         spec = dict(id=k,name=v,profile=world.profile,width=2.6 if k.startswith('slope') else 3.3)
-        if k=='slalom':
+        if getattr(world,'boxes',None):
             spec['boxes'] = world.boxes
         data['courses'].append(spec)
     payload = json.dumps(data,allow_nan=False,separators=(',',':'))

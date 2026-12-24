@@ -1,0 +1,1528 @@
+{
+  "summary": {
+    "learned": {
+      "trials": 16,
+      "finished": 16,
+      "activePass": 16,
+      "collision": 0,
+      "timeout": 0,
+      "meanTimeSeconds": 22.38
+    },
+    "previous": {
+      "trials": 16,
+      "finished": 0,
+      "activePass": 0,
+      "collision": 0,
+      "timeout": 16,
+      "meanTimeSeconds": null
+    }
+  },
+  "demo": {
+    "seed": 0,
+    "learned": {
+      "terminal": "finish",
+      "seconds": 22.04,
+      "x": 16.35835,
+      "y": 0.0564,
+      "yawDeg": -0.02162,
+      "crossed": 4,
+      "active": 4,
+      "loaded": 4,
+      "cruiseMps": 2.14308,
+      "firstSeenMps": 2.24309,
+      "peakForwardMps": 2.29908,
+      "peakRollDeg": 4.65122,
+      "combinedMotionSeconds": 5.8,
+      "boxMps": [
+        1.34217,
+        1.21934
+      ],
+      "transitions": [
+        {
+          "stage": "cruise",
+          "t": 0,
+          "x": -0.00593,
+          "vx": -0.0295
+        },
+        {
+          "stage": "avoid",
+          "t": 1.7,
+          "x": 2.36439,
+          "vx": 2.24309
+        },
+        {
+          "stage": "align",
+          "t": 11.26,
+          "x": 9.32542,
+          "vx": 1.27279
+        },
+        {
+          "stage": "terrain",
+          "t": 13.64,
+          "x": 10.76189,
+          "vx": 0.48262
+        }
+      ]
+    },
+    "previous": {
+      "terminal": "timeout",
+      "seconds": 45,
+      "x": 14.39808,
+      "y": -0.03045,
+      "yawDeg": 0.87004,
+      "crossed": 0,
+      "active": 0,
+      "loaded": 0,
+      "cruiseMps": 0.44826,
+      "firstSeenMps": 0.48474,
+      "peakForwardMps": 0.60559,
+      "peakRollDeg": 2.86146,
+      "combinedMotionSeconds": 9.2,
+      "boxMps": [
+        0.4833,
+        0.48243
+      ],
+      "transitions": [
+        {
+          "stage": "cruise",
+          "t": 0,
+          "x": -0.00593,
+          "vx": -0.0295
+        },
+        {
+          "stage": "avoid",
+          "t": 4.5,
+          "x": 2.12065,
+          "vx": 0.48474
+        },
+        {
+          "stage": "cruise",
+          "t": 22.16,
+          "x": 9.34391,
+          "vx": 0.47782
+        }
+      ]
+    }
+  },
+  "blind": {
+    "terminal": "collision",
+    "seconds": 2.9,
+    "x": 4.99416,
+    "y": 0.00003,
+    "yawDeg": 0.00007,
+    "crossed": 0,
+    "active": 0,
+    "loaded": 0,
+    "cruiseMps": 2.23699,
+    "firstSeenMps": null,
+    "peakForwardMps": 2.29908,
+    "peakRollDeg": 0.00266,
+    "combinedMotionSeconds": 0,
+    "boxMps": [
+      null,
+      null
+    ],
+    "transitions": [
+      {
+        "stage": "cruise",
+        "t": 0,
+        "x": -0.00593,
+        "vx": -0.0295
+      }
+    ]
+  },
+  "holdout": [
+    {
+      "seed": 28701,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 23.42,
+        "x": 16.35361,
+        "y": -0.00477,
+        "yawDeg": -0.09529,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.92844,
+        "combinedMotionSeconds": 8,
+        "boxMps": [
+          1.32969,
+          1.28736
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.52,
+            "x": 9.39607,
+            "vx": 1.29127
+          },
+          {
+            "stage": "terrain",
+            "t": 14.34,
+            "x": 11.02545,
+            "vx": 0.60014
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.42835,
+        "y": 0.02956,
+        "yawDeg": 0.5514,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45575,
+        "firstSeenMps": 0.48455,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.156,
+        "combinedMotionSeconds": 11.4,
+        "boxMps": [
+          0.49351,
+          0.48478
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.6,
+            "x": 2.16911,
+            "vx": 0.48455
+          },
+          {
+            "stage": "cruise",
+            "t": 22.22,
+            "x": 9.42402,
+            "vx": 0.48982
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28702,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.32,
+        "x": 16.36152,
+        "y": 0.02613,
+        "yawDeg": -0.01224,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.17995,
+        "combinedMotionSeconds": 8,
+        "boxMps": [
+          1.34401,
+          1.29308
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.66,
+            "x": 9.44804,
+            "vx": 1.24408
+          },
+          {
+            "stage": "terrain",
+            "t": 14.56,
+            "x": 11.14436,
+            "vx": 0.52762
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.39933,
+        "y": -0.02927,
+        "yawDeg": -0.41057,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45126,
+        "firstSeenMps": 0.48493,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.18102,
+        "combinedMotionSeconds": 9.8,
+        "boxMps": [
+          0.49295,
+          0.48416
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.4,
+            "x": 2.07216,
+            "vx": 0.48493
+          },
+          {
+            "stage": "cruise",
+            "t": 22.12,
+            "x": 9.49083,
+            "vx": 0.48941
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28703,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.32,
+        "x": 16.35506,
+        "y": 0.03586,
+        "yawDeg": -0.02364,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.38801,
+        "combinedMotionSeconds": 7.6,
+        "boxMps": [
+          1.34215,
+          1.338
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.52,
+            "x": 9.39994,
+            "vx": 1.26544
+          },
+          {
+            "stage": "terrain",
+            "t": 14.42,
+            "x": 11.05971,
+            "vx": 0.55398
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.36221,
+        "y": 0.02852,
+        "yawDeg": 0.58522,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45173,
+        "firstSeenMps": 0.48493,
+        "peakForwardMps": 0.69002,
+        "peakRollDeg": 2.85915,
+        "combinedMotionSeconds": 9.2,
+        "boxMps": [
+          0.49216,
+          0.4817
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.4,
+            "x": 2.07216,
+            "vx": 0.48493
+          },
+          {
+            "stage": "cruise",
+            "t": 22.1,
+            "x": 9.42676,
+            "vx": 0.48495
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28704,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22,
+        "x": 16.35962,
+        "y": -0.05043,
+        "yawDeg": 0.01096,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.58858,
+        "combinedMotionSeconds": 7.8,
+        "boxMps": [
+          1.30419,
+          1.19071
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.3,
+            "x": 9.42888,
+            "vx": 1.27117
+          },
+          {
+            "stage": "terrain",
+            "t": 13.96,
+            "x": 10.96948,
+            "vx": 0.51604
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.33256,
+        "y": -0.02828,
+        "yawDeg": -0.39226,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45658,
+        "firstSeenMps": 0.48437,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.16464,
+        "combinedMotionSeconds": 8.8,
+        "boxMps": [
+          0.4929,
+          0.48557
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.7,
+            "x": 2.21756,
+            "vx": 0.48437
+          },
+          {
+            "stage": "cruise",
+            "t": 22.42,
+            "x": 9.44737,
+            "vx": 0.49048
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28705,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 23.86,
+        "x": 16.36059,
+        "y": -0.06857,
+        "yawDeg": 0.04181,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.15126,
+        "combinedMotionSeconds": 6.6,
+        "boxMps": [
+          1.32826,
+          1.29658
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.54,
+            "x": 9.20577,
+            "vx": 1.23942
+          },
+          {
+            "stage": "terrain",
+            "t": 14.12,
+            "x": 10.76098,
+            "vx": 0.47429
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.37534,
+        "y": 0.0244,
+        "yawDeg": 0.64395,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45915,
+        "firstSeenMps": 0.48437,
+        "peakForwardMps": 0.66841,
+        "peakRollDeg": 2.97875,
+        "combinedMotionSeconds": 10.8,
+        "boxMps": [
+          0.49293,
+          0.48777
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.7,
+            "x": 2.21756,
+            "vx": 0.48437
+          },
+          {
+            "stage": "cruise",
+            "t": 22.36,
+            "x": 9.21547,
+            "vx": 0.46736
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28706,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 21.94,
+        "x": 16.35316,
+        "y": -0.02982,
+        "yawDeg": -0.10728,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 3.36489,
+        "combinedMotionSeconds": 7,
+        "boxMps": [
+          1.32814,
+          1.33713
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.36,
+            "x": 9.40975,
+            "vx": 1.22982
+          },
+          {
+            "stage": "terrain",
+            "t": 13.94,
+            "x": 10.95154,
+            "vx": 0.50798
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.38679,
+        "y": -0.03324,
+        "yawDeg": -0.20708,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45462,
+        "firstSeenMps": 0.48455,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.1173,
+        "combinedMotionSeconds": 7.8,
+        "boxMps": [
+          0.48315,
+          0.48388
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.6,
+            "x": 2.16911,
+            "vx": 0.48455
+          },
+          {
+            "stage": "cruise",
+            "t": 22.34,
+            "x": 9.43995,
+            "vx": 0.48865
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28707,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.12,
+        "x": 16.35476,
+        "y": 0.00087,
+        "yawDeg": 0.01905,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.21619,
+        "combinedMotionSeconds": 8,
+        "boxMps": [
+          1.33296,
+          1.32435
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.18,
+            "x": 9.28213,
+            "vx": 1.26822
+          },
+          {
+            "stage": "terrain",
+            "t": 14.14,
+            "x": 10.97629,
+            "vx": 0.53841
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.35408,
+        "y": 0.01283,
+        "yawDeg": -1.61457,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45314,
+        "firstSeenMps": 0.48474,
+        "peakForwardMps": 0.61698,
+        "peakRollDeg": 3.25254,
+        "combinedMotionSeconds": 11.8,
+        "boxMps": [
+          0.49047,
+          0.48508
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.5,
+            "x": 2.12065,
+            "vx": 0.48474
+          },
+          {
+            "stage": "cruise",
+            "t": 22.14,
+            "x": 9.3071,
+            "vx": 0.48367
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28708,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.54,
+        "x": 16.35486,
+        "y": -0.0249,
+        "yawDeg": 0.037,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.00951,
+        "firstSeenMps": 2.2808,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.68969,
+        "combinedMotionSeconds": 7.8,
+        "boxMps": [
+          1.33612,
+          1.34898
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.6,
+            "x": 2.13826,
+            "vx": 2.2808
+          },
+          {
+            "stage": "align",
+            "t": 11.38,
+            "x": 9.20656,
+            "vx": 1.26539
+          },
+          {
+            "stage": "terrain",
+            "t": 14.28,
+            "x": 10.87791,
+            "vx": 0.44892
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.41434,
+        "y": -0.03186,
+        "yawDeg": -0.27529,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.4504,
+        "firstSeenMps": 0.48512,
+        "peakForwardMps": 0.69062,
+        "peakRollDeg": 3.08531,
+        "combinedMotionSeconds": 10,
+        "boxMps": [
+          0.49421,
+          0.48173
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.3,
+            "x": 2.02366,
+            "vx": 0.48512
+          },
+          {
+            "stage": "cruise",
+            "t": 21.94,
+            "x": 9.22395,
+            "vx": 0.48975
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28709,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.34,
+        "x": 16.3515,
+        "y": -0.04322,
+        "yawDeg": 0.00021,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.72466,
+        "combinedMotionSeconds": 8.2,
+        "boxMps": [
+          1.34101,
+          1.30144
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.58,
+            "x": 9.33013,
+            "vx": 1.27708
+          },
+          {
+            "stage": "terrain",
+            "t": 14.1,
+            "x": 10.83126,
+            "vx": 0.43973
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.32486,
+        "y": 0.02735,
+        "yawDeg": 0.57693,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45173,
+        "firstSeenMps": 0.48493,
+        "peakForwardMps": 0.68531,
+        "peakRollDeg": 2.75299,
+        "combinedMotionSeconds": 9.4,
+        "boxMps": [
+          0.49209,
+          0.48127
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.4,
+            "x": 2.07216,
+            "vx": 0.48493
+          },
+          {
+            "stage": "cruise",
+            "t": 22.12,
+            "x": 9.34667,
+            "vx": 0.48132
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28710,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.38,
+        "x": 16.3605,
+        "y": 0.02586,
+        "yawDeg": 0.0192,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 3.73176,
+        "combinedMotionSeconds": 7,
+        "boxMps": [
+          1.32074,
+          1.31101
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.48,
+            "x": 9.3609,
+            "vx": 1.2984
+          },
+          {
+            "stage": "terrain",
+            "t": 13.98,
+            "x": 10.86345,
+            "vx": 0.44679
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.37924,
+        "y": 0.02486,
+        "yawDeg": 0.67988,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45391,
+        "firstSeenMps": 0.48419,
+        "peakForwardMps": 0.62405,
+        "peakRollDeg": 3.05815,
+        "combinedMotionSeconds": 9.8,
+        "boxMps": [
+          0.48232,
+          0.48297
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.8,
+            "x": 2.26598,
+            "vx": 0.48419
+          },
+          {
+            "stage": "cruise",
+            "t": 22.48,
+            "x": 9.37623,
+            "vx": 0.46949
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28711,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.18,
+        "x": 16.36285,
+        "y": 0.04027,
+        "yawDeg": 0.01489,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.37488,
+        "combinedMotionSeconds": 8,
+        "boxMps": [
+          1.33728,
+          1.32905
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.44,
+            "x": 9.35685,
+            "vx": 1.26742
+          },
+          {
+            "stage": "terrain",
+            "t": 14.08,
+            "x": 10.91705,
+            "vx": 0.47706
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.37713,
+        "y": 0.02494,
+        "yawDeg": 0.67042,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45173,
+        "firstSeenMps": 0.48493,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 2.70574,
+        "combinedMotionSeconds": 10.4,
+        "boxMps": [
+          0.49283,
+          0.48385
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.4,
+            "x": 2.07216,
+            "vx": 0.48493
+          },
+          {
+            "stage": "cruise",
+            "t": 21.7,
+            "x": 9.39491,
+            "vx": 0.47385
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28712,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.2,
+        "x": 16.35222,
+        "y": 0.04659,
+        "yawDeg": -0.02304,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.76811,
+        "combinedMotionSeconds": 7,
+        "boxMps": [
+          1.30545,
+          1.30955
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.42,
+            "x": 9.37195,
+            "vx": 1.2623
+          },
+          {
+            "stage": "terrain",
+            "t": 13.98,
+            "x": 10.88674,
+            "vx": 0.43315
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.42469,
+        "y": 0.00943,
+        "yawDeg": 1.11191,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45391,
+        "firstSeenMps": 0.48419,
+        "peakForwardMps": 0.62327,
+        "peakRollDeg": 3.06448,
+        "combinedMotionSeconds": 9.4,
+        "boxMps": [
+          0.48207,
+          0.48264
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.8,
+            "x": 2.26598,
+            "vx": 0.48419
+          },
+          {
+            "stage": "cruise",
+            "t": 22.48,
+            "x": 9.41146,
+            "vx": 0.46964
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28713,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 21.98,
+        "x": 16.36029,
+        "y": 0.01065,
+        "yawDeg": -0.0128,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.13656,
+        "combinedMotionSeconds": 8,
+        "boxMps": [
+          1.33934,
+          1.29619
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.28,
+            "x": 9.42581,
+            "vx": 1.27931
+          },
+          {
+            "stage": "terrain",
+            "t": 14.06,
+            "x": 11.02533,
+            "vx": 0.60917
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.3187,
+        "y": 0.03422,
+        "yawDeg": 0.03734,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45314,
+        "firstSeenMps": 0.48474,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.25254,
+        "combinedMotionSeconds": 11.6,
+        "boxMps": [
+          0.48999,
+          0.48105
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.5,
+            "x": 2.12065,
+            "vx": 0.48474
+          },
+          {
+            "stage": "cruise",
+            "t": 22.2,
+            "x": 9.45274,
+            "vx": 0.48586
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28714,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 21.98,
+        "x": 16.35377,
+        "y": -0.0023,
+        "yawDeg": -0.0294,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.108,
+        "combinedMotionSeconds": 7,
+        "boxMps": [
+          1.33497,
+          1.31911
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.32,
+            "x": 9.4411,
+            "vx": 1.26915
+          },
+          {
+            "stage": "terrain",
+            "t": 14.24,
+            "x": 11.13057,
+            "vx": 0.45843
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.35119,
+        "y": -0.03616,
+        "yawDeg": -0.16795,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45658,
+        "firstSeenMps": 0.48437,
+        "peakForwardMps": 0.68154,
+        "peakRollDeg": 3.16464,
+        "combinedMotionSeconds": 8.8,
+        "boxMps": [
+          0.49257,
+          0.4816
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.7,
+            "x": 2.21756,
+            "vx": 0.48437
+          },
+          {
+            "stage": "cruise",
+            "t": 22.28,
+            "x": 9.47102,
+            "vx": 0.48248
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28715,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.24,
+        "x": 16.35274,
+        "y": -0.04148,
+        "yawDeg": -0.3386,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14317,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 5.32843,
+        "combinedMotionSeconds": 9,
+        "boxMps": [
+          1.33098,
+          1.29774
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.3,
+            "x": 9.22807,
+            "vx": 1.29023
+          },
+          {
+            "stage": "terrain",
+            "t": 13.82,
+            "x": 10.72943,
+            "vx": 0.49721
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.41504,
+        "y": 0.02916,
+        "yawDeg": 0.53498,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45314,
+        "firstSeenMps": 0.48474,
+        "peakForwardMps": 0.60559,
+        "peakRollDeg": 3.25254,
+        "combinedMotionSeconds": 10.2,
+        "boxMps": [
+          0.49005,
+          0.48543
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.5,
+            "x": 2.12065,
+            "vx": 0.48474
+          },
+          {
+            "stage": "cruise",
+            "t": 22.16,
+            "x": 9.24871,
+            "vx": 0.48369
+          }
+        ]
+      }
+    },
+    {
+      "seed": 28716,
+      "learned": {
+        "terminal": "finish",
+        "seconds": 22.26,
+        "x": 16.36051,
+        "y": 0.0496,
+        "yawDeg": -0.02783,
+        "crossed": 4,
+        "active": 4,
+        "loaded": 4,
+        "cruiseMps": 2.14308,
+        "firstSeenMps": 2.24309,
+        "peakForwardMps": 2.29908,
+        "peakRollDeg": 4.93481,
+        "combinedMotionSeconds": 7.4,
+        "boxMps": [
+          1.34215,
+          1.32442
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 1.7,
+            "x": 2.36439,
+            "vx": 2.24309
+          },
+          {
+            "stage": "align",
+            "t": 11.32,
+            "x": 9.30611,
+            "vx": 1.26903
+          },
+          {
+            "stage": "terrain",
+            "t": 13.98,
+            "x": 10.8673,
+            "vx": 0.44537
+          }
+        ]
+      },
+      "previous": {
+        "terminal": "timeout",
+        "seconds": 45,
+        "x": 14.31792,
+        "y": -0.02746,
+        "yawDeg": -0.46078,
+        "crossed": 0,
+        "active": 0,
+        "loaded": 0,
+        "cruiseMps": 0.45126,
+        "firstSeenMps": 0.48493,
+        "peakForwardMps": 0.68852,
+        "peakRollDeg": 3.18102,
+        "combinedMotionSeconds": 9.4,
+        "boxMps": [
+          0.49287,
+          0.48118
+        ],
+        "transitions": [
+          {
+            "stage": "cruise",
+            "t": 0,
+            "x": -0.00593,
+            "vx": -0.0295
+          },
+          {
+            "stage": "avoid",
+            "t": 4.4,
+            "x": 2.07216,
+            "vx": 0.48493
+          },
+          {
+            "stage": "cruise",
+            "t": 21.96,
+            "x": 9.33572,
+            "vx": 0.48171
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -27,13 +27,14 @@ from .elevation import DX, DY, X, SHAPE, project
 from .mixed_scene import Sensors, course
 from .sidestep import SideStep
 from .vector_policy import VectorPolicy
+from .fusion_policy import Fusion
 from . import vector_obstacle
 from .step_env import DT, START, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
 
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
-COURSES = {'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+COURSES = {'fusion':'高速混合越障','stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
@@ -57,7 +58,7 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    cap = 2.2 if name=='flat' else .8
+    cap = 2.2 if name in ('flat','fusion') else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
         value = packet.get(key,0.)
@@ -72,6 +73,9 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
+    if name=='fusion':
+        from .fusion_world import course as mixed_track
+        return mixed_track(layout)
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -184,13 +188,17 @@ def manual_climb(cmd,speed,delta,edges):
 
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
-    def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None):
+    def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
+                 previous=False,blind=False,fusion_weights=None,world=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
-        self.world = world_for(name,layout)
-        self.p = Plant(self.world.model,fast_flat=name=='flat' and not legacy)
+        self.world = world if world is not None else world_for(name,layout)
+        self.fused = name=='fusion' and not previous
+        self.blind = blind
+        self.p = Plant(self.world.model,fast_flat=(name=='flat' and not legacy) or self.fused)
         self.actor = VectorPolicy(policy) if not legacy else None
-        self.obstacle = vector_obstacle.Obstacle() if name=='slalom' else None
+        self.obstacle = (Fusion(fusion_weights) if self.fused else
+                         vector_obstacle.Obstacle() if name in ('slalom','fusion') else None)
         self.request = (0.,0.,0.)
         self.vy = self.yaw_rate = 0.
         self.vector_mode = False
@@ -218,11 +226,14 @@ class Session:
         x = float(packet.get('speed',0.))
         y = float(packet.get('vy',.18*packet.get('side',0.)))
         r = float(packet.get('yaw_rate',.45*packet.get('turn',0.)))
-        if self.name!='flat' or self.legacy or y or r:
+        if (self.name!='flat' and not self.fused) or self.legacy or y or r:
             x = min(.8,x)
         self.request = (0.,0.,0.) if brake else (x,y,r)
         self.started |= any(self.request)
-        self._set_command(*self.request)
+        # Hub replies immediately after each input. Keep the last executed
+        # depth-guided command visible until the next 50 Hz planning tick.
+        if not (self.obstacle and self.request[0]>0. and not any(self.request[1:])):
+            self._set_command(*self.request)
 
     def _set_command(self,x,y,r):
         # Previous manual pace ignores rolling/steering while stepping.
@@ -240,17 +251,19 @@ class Session:
         p = self.p
         rot = p.d.xmat[p.b].reshape(3,3)
         speed = self.sensors.forward_speed(rot)
-        depth,_ = self.sensors.depth(p)
+        depth = None if self.blind else self.sensors.depth(p)[0]
         x,y,r = self.request
+        autonomous = bool(self.obstacle and self.started)
         if self.obstacle:
             plan = self.obstacle.step(depth,rot,self.sensors.velocity,x)
             if x>0. and not y and not r:
                 x,y,r = plan['vx'],plan['vy'],plan['yaw_rate']
+            if self.fused:
+                autonomous = self.request[0]>0. and not any(self.request[1:]) and not plan['terrain']
         self._set_command(x,y,r)
         pending = self.actor and self.actor.active and (
             not x or self.actor.level or self.actor.turn or self.actor.vx>.8)
-        self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or
-                                                (self.obstacle and self.started)))
+        self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or autonomous))
         if self.vector_mode:
             # No terrain route labels, positions or true linear velocities enter
             # the learned controller. Reset stale straight-line tracks on return.
@@ -265,13 +278,19 @@ class Session:
             if self.actor and self.actor.active:
                 self.actor = VectorPolicy(self.actor.w)
             wheel,steer,legs,delta = self._original(p,rot,speed,depth)
+            if self.fused and x>0. and plan['terrain']:
+                steer += self.obstacle.trim(math.atan2(rot[1,0],rot[0,0]),p.d.qvel[5])
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         x,y = p.d.qpos[:2]
+        # mj_forward refreshes contacts once more after the final 2 ms step.
+        if self.sensors.barriers and any(g in self.sensors.barriers for g in p.d.contact.geom.reshape(-1)):
+            self.sensors.collision = True
         if self.sensors.collision:
             self.terminal = 'collision'
         elif not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32 or
-                                    (self.obstacle and x>=6.2)):
+                                    (self.name=='slalom' and x>=6.2) or
+                                    (self.name=='fusion' and x>=16.35)):
             self.terminal = 'finish'
         if self.terminal:
             self.request = (0.,0.,0.)
@@ -296,6 +315,8 @@ class Session:
         if self.started and (self.turn or abs(rot[1,0])>.04 or rot[0,0]<0.):
             body[1:3] = speed,cmd-speed
         base = p.base_action(cmd,0.)
+        if self.fused:
+            self.driver.lift.fusion_lead = self.obstacle.w[17:19]
         wheel,delta,edges = self.driver.step(p.tick,body,speed,-rot[2],depth,base)
         if cmd>0. and not self.turn and hasattr(self.driver,'grade'):
             delta = manual_climb(cmd,speed,delta,edges)
@@ -331,6 +352,7 @@ class Session:
                     lateral_speed=self.sensors.lateral_speed(rot),gyro_z=float(p.d.qvel[5]),
                     boxes=getattr(self.world,'boxes',[]),
                     avoiding=bool(self.obstacle and self.request[0]>0. and not any(self.request[1:])),
+                    stage=self.obstacle.last['stage'] if self.fused else '',
                     detected=bool(self.obstacle and self.obstacle.last['detected']),
                     pitch=pitch,roll=roll,yaw=yaw,
                     front=gait.swing or bool(p.last[1]<-.05),rear=gait.swing or bool(p.last[4]<-.05),
