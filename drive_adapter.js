@@ -1,21 +1,21 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=081e5dc7c4f2';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=081e5dc7c4f2';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=081e5dc7c4f2';
-import {Pilot} from './drive_policy.js?v=081e5dc7c4f2';
-import {VectorPolicy} from './vector_policy.js?v=081e5dc7c4f2';
-import {Obstacle} from './vector_obstacle.js?v=081e5dc7c4f2';
-import {Fusion} from './fusion_policy.js?v=081e5dc7c4f2';
-import {Recovery} from './recovery_policy.js?v=081e5dc7c4f2';
-import {Summit} from './summit_policy.js?v=081e5dc7c4f2';
-import {Quad} from './quad_policy.js?v=081e5dc7c4f2';
-import {Traction} from './traction_policy.js?v=081e5dc7c4f2';
-import {Relay} from './relay_policy.js?v=081e5dc7c4f2';
-import {Stride} from './stride_policy.js?v=081e5dc7c4f2';
-import {Tempo} from './tempo_policy.js?v=081e5dc7c4f2';
-import {Support} from './support_policy.js?v=081e5dc7c4f2';
-import {Flow} from './flow_policy.js?v=081e5dc7c4f2';
-import {Range} from './range_policy.js?v=081e5dc7c4f2';
+import {generatePeople,peopleModes} from './nav_people.js?v=8c50f9d17577';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=8c50f9d17577';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=8c50f9d17577';
+import {Pilot} from './drive_policy.js?v=8c50f9d17577';
+import {VectorPolicy} from './vector_policy.js?v=8c50f9d17577';
+import {Obstacle} from './vector_obstacle.js?v=8c50f9d17577';
+import {Fusion} from './fusion_policy.js?v=8c50f9d17577';
+import {Recovery} from './recovery_policy.js?v=8c50f9d17577';
+import {Summit} from './summit_policy.js?v=8c50f9d17577';
+import {Quad} from './quad_policy.js?v=8c50f9d17577';
+import {Traction} from './traction_policy.js?v=8c50f9d17577';
+import {Relay} from './relay_policy.js?v=8c50f9d17577';
+import {Stride} from './stride_policy.js?v=8c50f9d17577';
+import {Tempo} from './tempo_policy.js?v=8c50f9d17577';
+import {Support} from './support_policy.js?v=8c50f9d17577';
+import {Flow} from './flow_policy.js?v=8c50f9d17577';
+import {Range} from './range_policy.js?v=8c50f9d17577';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -189,7 +189,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=081e5dc7c4f2').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=8c50f9d17577').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
