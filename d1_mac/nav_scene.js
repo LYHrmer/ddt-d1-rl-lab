@@ -6,6 +6,90 @@ export function stationView(T,scene,part,paint){
   const obstacles=[];
   let lastPath=null;
   const solid=tint=>new T.MeshBasicMaterial({color:tint});
+  // Carts have their own meshes. The floor, furniture and route geometry
+  // stay cached while each moving body's pose follows the physics packets.
+  const carts=[];
+  function cart(index){
+    const body=new T.Group(),wheels=[],lights=[],arrows=[];
+    scene.add(body);
+    const navy=0x15304b,steel=0x94adbf,blue=index%2?0x6e57cb:0x1467cc;
+    const panel=(w,d,h,x,y,z,tint)=>{
+      const mesh=part(body,new T.BoxGeometry(w,d,h),paint(tint),x,y,z);
+      mesh.receiveShadow=true;
+      return mesh;
+    };
+    // Physical footprint is 0.48 × 0.48 × 0.80 m. Two cargo trays sit on a
+    // low reversible chassis with rubber wheels and a pair of signal bars.
+    const radius=.07;
+    panel(.46,.36,.10,0,0,.127,navy);
+    panel(.48,.472,.066,0,0,.21,steel);
+    panel(.45,.45,.042,0,0,.264,navy);
+    for(const h of [.392,.634]){
+      panel(.432,.432,.214,0,0,h,blue).castShadow=true;
+      panel(.46,.46,.028,0,0,h+.121,navy);
+    }
+    panel(.444,.444,.03,0,0,.784,0xe0ecf5);
+    for(const sign of [-1,1]){
+      const lamp=part(body,new T.BoxGeometry(.010,.31,.033),solid(0xffffff),sign*.235,0,.15);
+      lights.push({sign,lamp});
+      panel(.454,.004,.034,0,sign*.238,.216,0xffca39);
+      for(const end of [-1,1]){
+        // Spin the hub markings but keep the faceted tyre tangent to the floor.
+        part(body,new T.CylinderGeometry(radius,radius,.052,20),paint(0x202a33),
+          end*.151,sign*.207,radius).castShadow=true;
+        const wheel=new T.Group();body.add(wheel);
+        wheel.position.set(end*.151,sign*.207,radius);
+        part(wheel,new T.CylinderGeometry(.04,.04,.004,16),paint(steel),0,sign*.028,0);
+        part(wheel,new T.BoxGeometry(.059,.003,.011),paint(navy),0,sign*.0315,0);
+        wheels.push(wheel);
+        panel(.018,.018,.457,end*.213,sign*.213,.514,steel);
+      }
+      // The same high-contrast markings are readable from either side.
+      const label=document.createElement('canvas');label.width=256;label.height=112;
+      const ctx=label.getContext('2d');
+      ctx.fillStyle='#15304b';ctx.fillRect(0,0,256,112);
+      ctx.fillStyle='#f1f9ff';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold 60px system-ui';ctx.fillText('AGV '+(index+1),128,56);
+      const map=new T.CanvasTexture(label);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+      const plate=part(body,new T.PlaneGeometry(.34,.149),new T.MeshBasicMaterial({map}),0,sign*.217,.64);
+      plate.rotation.set(Math.PI/2,0,sign===1?Math.PI:0,'ZXY');
+      for(const h of [.388,.634])panel(.012,.17,.036,sign*.219,0,h+.046,navy);
+    }
+    // Side and roof arrows reverse with travel, without spinning the chassis.
+    const shape=new T.Shape();
+    shape.moveTo(-.12,-.026);shape.lineTo(.014,-.026);shape.lineTo(.014,-.069);
+    shape.lineTo(.12,0);shape.lineTo(.014,.069);shape.lineTo(.014,.026);
+    shape.lineTo(-.12,.026);shape.closePath();
+    for(const side of [-1,0,1]){
+      const arrow=part(body,new T.ShapeGeometry(shape),solid(side?0xffffff:navy),
+        0,side*.217,side?.392:.8);
+      arrow.rotation.x=-side*Math.PI/2;
+      arrows.push(arrow);
+    }
+    return {body,wheels,lights,arrows,radius};
+  }
+  function traffic(current=[],previous=[],u=1){
+    while(carts.length>current.length){
+      const {body}=carts.pop();scene.remove(body);
+      body.traverse(m=>{
+        if(m.isMesh){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+      });
+    }
+    for(const [i,b] of current.entries()){
+      if(!carts[i])carts.push(cart(i));
+      const {body,wheels,lights,arrows,radius}=carts[i];
+      const a=previous[i]??b;
+      const x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u;
+      body.position.set(x,y,b.z-b.hz);
+      body.rotation.z=b.axis==='y'?Math.PI/2:0;
+      const bearing=(b.axis==='y'?y:x)/radius;
+      for(const wheel of wheels)wheel.rotation.y=bearing;
+      for(const arrow of arrows)arrow.rotation.z=b.direction<0?Math.PI:0;
+      const stopped=Math.hypot(b.vx,b.vy)<.01;
+      for(const {sign,lamp} of lights)
+        lamp.material.color.setHex(stopped?0xffb734:sign===b.direction?0x91fff6:0xff5030);
+    }
+  }
   // Recess the bin walls and handles inside the contact box. The orange
   // moulded rims and the hazard band reach its true outer dimensions.
   function crate(trim,w,d,h){
@@ -149,7 +233,8 @@ export function stationView(T,scene,part,paint){
     const beam=new T.MeshBasicMaterial({color:0xffb32f,transparent:true,opacity:.21,depthWrite:false,side:T.DoubleSide});
     part(marks,new T.CylinderGeometry(.37,.37,.8,48,1,true),beam,x,y,.40).rotation.x=Math.PI/2;
   }
-  function update(path,camera,position){
+  function update(path,camera,position,movers,previous,u){
+    traffic(movers,previous,u);
     itinerary(path);
     if(!path){obstacles.length=0;return}
     const ray=new T.Ray(camera.position,position.clone().sub(camera.position).normalize());

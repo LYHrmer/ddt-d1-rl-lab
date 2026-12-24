@@ -1,3 +1,4 @@
+import {MotionPilot} from './nav_motion.js';
 import {DepthPilot} from './nav_ppo.js';
 // Closed-loop point navigation. Only drive commands leave this module.
 // Positions and speeds are in metres, packet yaw in degrees, gyro in rad/s.
@@ -15,7 +16,7 @@ export class PointNavigator {
   cancel(state='idle'){
     this.state=state;
     this.active=false;
-    this.local=this.localMode==='ppo'?new DepthPilot():null;
+    this.local=this.localMode==='motion'?new MotionPilot():this.localMode==='ppo'?new DepthPilot():null;
     this.goal=this.invalid=null;
     this.path=[];
     this.result=null;
@@ -36,7 +37,7 @@ export class PointNavigator {
     // the body. Keep the current camera history across a live reroute.
     const previous=this.active?this.local:null;
     this.cancel();
-    if(previous&&this.local)this.local=previous;
+    if(previous&&previous.constructor===this.local?.constructor)this.local=previous;
     if(!this.planner.free(goal)){
       this.invalid=navXY(goal);
       this.state='invalid';

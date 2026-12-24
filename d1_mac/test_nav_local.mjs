@@ -1,6 +1,7 @@
 // Deterministic local policy and hand-off tests, without a map oracle.
 import assert from 'node:assert/strict';
 import {DepthPilot,localMean} from './nav_ppo.js';
+import {MotionPilot} from './nav_motion.js';
 import {makePlanner} from './nav_planner.js';
 import {PointNavigator} from './nav_control.js';
 const stop={speed:0,vy:0,yaw_rate:0},cruise={...stop,speed:.8};
@@ -39,3 +40,34 @@ nav.cancel();
 assert.deepEqual(nav.step(r),stop);
 assert.equal(nav.local.inferences,0);
 console.log('PASS direction, speed, goal, frame validity, occlusion, live reroute and cancellation');
+
+const moving=new MotionPilot();
+const cmd=(pilot,r)=>pilot.step(r,0,4.8,.8,cruise);
+const a=cmd(moving,frame(8)),b=cmd(new MotionPilot(),frame(4));
+assert.ok(Math.abs(a.speed-b.speed)<1e-10&&Math.abs(a.vy+b.vy)<1e-10&&
+  Math.abs(a.yaw_rate+b.yaw_rate)<1e-10,'mirrored approaches');
+assert.deepEqual(cmd(new MotionPilot(),{...frame(8),motionKind:'traffic',motionSeed:7,
+  get movers(){throw Error('truth leak')}}),a);
+assert.equal(moving.observe({...frame(8),t:.06},0,4.8).length,84);
+assert.equal(moving.memory.length,3);
+const aged=moving.observe({...frame(),t:.51,navDepthTime:.5},0,4.8);
+assert.ok(aged.slice(19,45).every(x=>x===0)&&aged.slice(45,58).some(x=>x>0));
+assert.equal(moving.reflected,true);
+cmd(moving,{...frame(),t:2.8,navDepthTime:2.8});
+assert.equal(moving.memory.length,0);
+assert.equal(moving.reflected,undefined);
+cmd(moving,{...frame(4),t:3,navDepthTime:3,speed:.7});
+assert.deepEqual(cmd(moving,frame(8)),a,'simulation clock reset');
+for(const bad of [{t:.28},{navDepth:null},{speed:NaN},{navDepthTime:1},{gyro_z:Infinity}]){
+  assert.deepEqual(cmd(moving,{...frame(8),...bad}),stop);
+  assert.ok(moving.blind);
+  assert.deepEqual(cmd(moving,frame(8)),a,'recover from invalid measurement');
+}
+assert.ok(nav.select(r,{x:5,y:0}));
+nav.localMode='motion';
+assert.ok(nav.select(r,{x:6,y:.2})&&nav.local instanceof MotionPilot);
+const history=nav.local;
+assert.ok(nav.select(r,{x:6,y:.3})&&nav.local===history);
+nav.localMode='ppo';
+assert.ok(nav.select(r,{x:6,y:.4})&&nav.local.constructor===DepthPilot);
+console.log('PASS moving policy symmetry, input isolation, history ageing, reset and policy switching');

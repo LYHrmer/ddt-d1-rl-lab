@@ -6,6 +6,7 @@ import mujoco as mj
 from d1_gpu_lab import assets
 
 from .d435 import install
+from . import nav_carts
 from .mixed_scene import Course
 
 
@@ -50,6 +51,8 @@ CHALLENGES['nav_hub'].update({
 
 
 def check_challenge(name, challenge):
+    if name=='nav_hub' and challenge in nav_carts.DYNAMIC:
+        return
     if challenge!='off' and (not isinstance(challenge,str) or challenge not in CHALLENGES.get(name,{})):
         raise ValueError('未知的临时障碍场景')
 
@@ -166,6 +169,13 @@ def course(name='nav', challenge='off'):
     for i,part in enumerate(p for surface in surfaces for p in surface['parts']):
         ET.SubElement(world, 'geom', name=f'terrain_{i}', type='box', group='0',
                       **{key:' '.join(map(str,values)) for key,values in part.items()})
+    # A cached model contains only the mocap slots. Each session owns
+    # independent trajectory parameters, time and data.mocap_pos.
+    if challenge in nav_carts.DYNAMIC:
+        for i in range(2 if challenge=='traffic' else 1):
+            body=ET.SubElement(world,'body',name=f'cart_{i}',mocap='true',pos=f'{2+2*i} 2 .4')
+            ET.SubElement(body,'geom',name=f'barrier_cart_{i}',type='box',group='0',
+                          size=f'{nav_carts.HX} {nav_carts.HY} {nav_carts.HZ}')
     install(root)
     model = mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
     result = Course(model, [(xmin, 0.), (xmax, 0.)], [], d435=True)

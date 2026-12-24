@@ -1,5 +1,7 @@
 # D1 用相机绕开临时障碍
 
+**[D1 动态避障 · 随机试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=random&motionSeed=42&localMode=motion&v=0a3c34e0c695)**　点「试跑」看 D1 避让移动搬运车，点「换一组」可重抽车流。也可直接试 [双车交错 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=traffic&motionSeed=42&localMode=motion&v=0a3c34e0c695)，切换静态、动态 PPO 对比。[训练与同场评测](NAV_MOTION.md)
+
 [居中箱](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234) · [Q-learning 与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234) · [查看 126 条仿真记录](results/nav_ppo/evaluation.csv)
 
 点击「试跑」。青线表示全局计划，蓝线记录实际轨迹，橙点表示深度回波。左下方的 13 根柱从左至右对应相机视野，柱越高代表越近。切换到「原跟踪器」后再点「重新试跑」，可以让同一台 D1 从原位面对同一组箱子。也可点地图另选目标。更换临时箱会复位。按空格制动，方向键可手动接管。

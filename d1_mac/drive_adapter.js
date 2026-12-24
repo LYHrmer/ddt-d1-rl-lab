@@ -1,4 +1,5 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
+import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {VectorPolicy} from './vector_policy.js';
@@ -214,20 +215,24 @@ export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
   return count%2 ? plan.alternate : speed;
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off'}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42}){
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
   const variants=params.navChallenges?.[course];
-  if(challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
+  const dynamic=course==='nav_hub'&&movingModes.includes(challenge);
+  if(!Number.isInteger(motionSeed)||motionSeed<0||motionSeed>999999)throw Error('随机种子应为 0 至 999999 的整数');
+  if(!dynamic&&challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
     throw Error('未知的临时障碍场景');
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
     const base=params.courses.find(x=>x.id===course);
     if(!base)throw Error('找不到地形');
     // Keep the cached course immutable. A reset with no challenge removes the boxes.
-    const spec=challenge==='off'?base:{...base,challenge,boxes:base.boxes.concat(variants[challenge])};
+    const motion=dynamic?generateMotion(challenge,motionSeed):null;
+    const spec={...base,challenge,motionSeed,motion,movers:motion?moversAt(motion,0):[],
+      boxes:dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
     route=spec;
@@ -235,6 +240,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad||navigation?'quad':course==='slalom'||fusion);
     actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
+    if(motion)sim.motion=motion;
     if(navigation)actor.captureNavDepth(sim,sim.depth());
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
@@ -278,7 +284,11 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;
-  if(navigation)extra.challenge=route.challenge??'off';
+  if(navigation){
+    const motionTime=sim.motionTicks*.002;
+    Object.assign(extra,{challenge:route.challenge,motionSeed:route.motionSeed,motionTime,
+      motionKind:route.motion?.mode??null,movers:route.motion?moversAt(route.motion,motionTime):[]});
+  }
   if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
                                     navDepthPose:actor.navDepthPose});
   return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,

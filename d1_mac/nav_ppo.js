@@ -3,9 +3,10 @@
 import {navPPOWeights} from './results/nav_ppo/policy.js';
 
 const localSat=x=>Math.max(0,Math.min(1,x));
-export function localMean(obs){
+export function localMean(obs,weights=navPPOWeights){
+  if(obs.length!==weights.layers[0].w[0].length)throw Error('PPO observation size mismatch');
   let x=obs;
-  for(const [index,{w,b}] of navPPOWeights.layers.entries()){
+  for(const [index,{w,b}] of weights.layers.entries()){
     x=w.map((row,i)=>{
       let y=b[i];
       for(let j=0;j<row.length;j++)y+=x[j]*row[j];
@@ -24,7 +25,7 @@ export class DepthPilot {
   }
   // Register returns once per camera frame, including when turning. Velocity
   // and waypoint direction are refreshed at the faster command rate.
-  observe(r,error,dist){
+  capture(r){
     const depth=r.navDepth,t=r.navDepthTime;
     this.mix=0;
     const pose=r.navDepthPose??[r.x,r.y,r.yaw];
@@ -32,7 +33,6 @@ export class DepthPilot {
       !Array.isArray(pose)||pose.length!==3||!pose.every(Number.isFinite)||
       !Array.isArray(depth)||depth.length!==13||!depth.every(x=>Number.isFinite(x)&&x>=.18&&x<=4);
     if(this.blind)return null;
-    const yaw=r.yaw*Math.PI/180;
     if(t<this.stamp)this.memory=[];
     if(t!==this.stamp){
       this.stamp=t;
@@ -44,6 +44,12 @@ export class DepthPilot {
         if(z<4)this.memory.push({x:x+z*Math.cos(phi),y:y+z*Math.sin(phi),t});
       }
     }
+    return depth;
+  }
+  observe(r,error,dist){
+    const depth=this.capture(r);
+    if(!depth)return null;
+    const yaw=r.yaw*Math.PI/180;
     // A waypoint turn can keep a previously seen box outside the camera
     // for several seconds. These layouts are static. Never carry a frame
     // across a course reset.

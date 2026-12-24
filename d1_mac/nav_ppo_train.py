@@ -6,16 +6,16 @@ from pathlib import Path
 import subprocess
 import time
 
-import numpy as np
 import torch
 from torch import nn
 
 HERE = Path(__file__).parent
 
 
-def simulator(output):
+def simulator(output, motion):
+    source = 'nav_motion_env.cpp' if motion else 'nav_ppo_env.cpp'
     lib = output/'plant.so'
-    subprocess.run(['c++','-std=c++17','-O3','-fPIC','-shared',str(HERE/'nav_ppo_env.cpp'),
+    subprocess.run(['c++','-std=c++17','-O3','-fPIC','-shared',str(HERE/source),
                     '-o',str(lib)],check=True)
     sim = c.CDLL(str(lib.resolve()))
     sim.nav_reset.argtypes = [c.c_int,c.c_int,c.c_double,c.c_void_p]
@@ -24,19 +24,20 @@ def simulator(output):
     return sim
 
 
-def network(outputs, gain):
-    model = nn.Sequential(nn.Linear(31,48),nn.Tanh(),nn.Linear(48,32),nn.Tanh(),nn.Linear(32,outputs))
+def network(outputs, gain, inputs):
+    model = nn.Sequential(nn.Linear(inputs,48),nn.Tanh(),nn.Linear(48,32),nn.Tanh(),nn.Linear(32,outputs))
     for layer in model[::2]:
         nn.init.orthogonal_(layer.weight,gain if layer is model[-1] else 1.41)
         nn.init.zeros_(layer.bias)
     return model
 
 
-def export(actor, path, iteration):
+def export(actor, path, iteration, motion):
+    name = 'navMotionWeights' if motion else 'navPPOWeights'
     layers = [dict(w=l.weight.detach().numpy().astype(float).round(8).tolist(),
                    b=l.bias.detach().numpy().astype(float).round(8).tolist()) for l in actor[::2]]
     data = dict(version=1,iteration=iteration,layers=layers)
-    path.write_text('export const navPPOWeights='+json.dumps(data,separators=(',',':'))+';\n')
+    path.write_text('export const '+name+'='+json.dumps(data,separators=(',',':'))+';\n')
 
 
 def train(args):
@@ -44,15 +45,16 @@ def train(args):
     torch.manual_seed(args.seed)
     out = args.output
     out.mkdir(parents=True,exist_ok=True)
-    sim = simulator(out)
+    sim = simulator(out,args.motion)
+    inputs = 84 if args.motion else 31
     n,h = args.parallel,64
-    actor,critic = network(3,.05),network(1,1.)
+    actor,critic = network(3,.05,inputs),network(1,1.,inputs)
     opt = torch.optim.Adam([*actor.parameters(),*critic.parameters()],lr=.002,eps=1e-5)
-    state = torch.empty(n,31)
+    state = torch.empty(n,inputs)
     sim.nav_reset(n,args.seed,.1,state.data_ptr())
-    obs,actions,stats = torch.empty(h,n,31),torch.empty(h,n,3),torch.empty(h,n,6)
+    obs,actions,stats = torch.empty(h,n,inputs),torch.empty(h,n,3),torch.empty(h,n,6)
     oldlog,values,advantages = (torch.empty(h,n) for _ in range(3))
-    report = dict(seed=args.seed,parallel=n,horizon=h,iterations=args.iterations,history=[])
+    report = dict(inputs=inputs,seed=args.seed,parallel=n,horizon=h,iterations=args.iterations,history=[])
     start = time.monotonic()
     for iteration in range(1,args.iterations+1):
         fraction = (iteration-1)/args.iterations
@@ -101,11 +103,12 @@ def train(args):
             print(row,flush=True)
             report['history'].append(row)
             (out/'training.json').write_text(json.dumps(report,indent=2)+'\n')
-            export(actor,out/f'policy-{iteration}.js',iteration)
+            export(actor,out/f'policy-{iteration}.js',iteration,args.motion)
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--motion',action='store_true',help='train with timed depth histories and moving obstacles')
     parser.add_argument('output',type=Path)
     parser.add_argument('--seed',type=int,default=33071)
     parser.add_argument('--iterations',type=int,default=180)

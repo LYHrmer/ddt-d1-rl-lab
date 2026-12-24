@@ -29,7 +29,7 @@ from .sidestep import SideStep
 from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
 from .balance_world import COURSES as LONG_COURSES
-from . import nav_world, vector_obstacle, quad_world
+from . import nav_carts, nav_world, vector_obstacle, quad_world
 from .step_env import DT, START, SPRINT_RATE, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
@@ -97,6 +97,7 @@ def validate(packet):
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
     nav_world.check_challenge(name,packet.get('challenge','off'))
+    nav_carts.check_seed(packet.get('motionSeed',42))
     cap = 5. if name=='flat' else 2.2 if name in FUSED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
@@ -223,8 +224,14 @@ class SteeringSensors(Sensors):
         self.velocity = np.zeros(2)
         self.barriers = set()
         self.collision = False
+        self.tracks = ()
+        self.motion_ticks = 0
+        self.motion_active = False
 
     def record(self,p,action):
+        if self.motion_active:
+            self.motion_ticks += 1
+            nav_carts.position(p.d,self.tracks,self.motion_ticks*.002)
         rot = p.d.xmat[p.b].reshape(3,3)
         self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
         if self.barriers and not self.collision:
@@ -268,10 +275,13 @@ class Session:
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
-                 support=True,support_weights=None,use_range=True,range_weights=None,challenge='off'):
+                 support=True,support_weights=None,use_range=True,range_weights=None,challenge='off',motion_seed=42):
         self.name,self.weights = name,weights
         self.legacy = legacy
-        self.world = world if world is not None else world_for(name,layout,challenge=challenge)
+        self.challenge = challenge
+        self.motion_seed = motion_seed
+        self.motion_kind,tracks = nav_carts.generate(challenge,motion_seed)
+        self.world = world if world is not None else world_for(name,layout,challenge=self.motion_kind or challenge)
         self.fused = name in FUSED and not previous
         self.recovery = None
         self.balance = False
@@ -332,6 +342,11 @@ class Session:
         if self.obstacle or self.navigation:
             self.sensors.barriers = {self.world.model.geom('barrier_'+str(i)).id
                                      for i in range(len(self.world.boxes))}
+        if tracks:
+            self.sensors.tracks = tracks
+            self.sensors.barriers.update(self.world.model.geom(f'barrier_cart_{i}').id for i in range(len(tracks)))
+            nav_carts.position(self.p.d,tracks,0.)
+            mj.mj_forward(self.p.m,self.p.d)
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
         self.gait,self.side = SideStep(),0.
         self.paused = self.started = self.manual = False
@@ -391,7 +406,7 @@ class Session:
         self.turn = max(-1.,min(1.,r/.45))
 
     def step(self,now):
-        if self.terminal or self.paused:
+        if self.terminal or self.paused or (self.sensors.tracks and not self.started and self.p.tick>=START):
             return
         if now-self.last_input>TIMEOUT:
             self.request = (0.,0.,0.)
@@ -451,6 +466,7 @@ class Session:
                 steer += correction
             else:
                 self.quad.reset()
+        self.sensors.motion_active = bool(self.sensors.tracks and self.started)
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
@@ -537,7 +553,10 @@ class Session:
         extra = {}
         if self.navigation:
             extra['surfaces'] = self.world.surfaces
-            extra['challenge'] = getattr(self.world,'challenge','off')
+            extra['challenge'] = self.challenge if self.motion_kind else getattr(self.world,'challenge','off')
+            t = self.sensors.motion_ticks*.002
+            extra.update(motionSeed=self.motion_seed,motionKind=self.motion_kind,motionTime=t,
+                         movers=[track.snapshot(t) for track in self.sensors.tracks])
             extra.update(navDepth=self.nav_depth,navDepthTime=self.nav_depth_time,
                          navDepthPose=self.nav_depth_pose)
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
@@ -593,7 +612,8 @@ class Hub:
                     raise Full
                 del self.sessions[min(idle,key=lambda k:self.sessions[k].last_input)]
             if current is None or current.name!=name or packet.get('reset'):
-                current = self.sessions[token] = Session(name,self.weights,challenge=packet.get('challenge','off'))
+                current = self.sessions[token] = Session(name,self.weights,challenge=packet.get('challenge','off'),
+                                                       motion_seed=packet.get('motionSeed',42))
             current.command(packet,monotonic())
             return current.snapshot()
 

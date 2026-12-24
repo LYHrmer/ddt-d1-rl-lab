@@ -1,5 +1,7 @@
 # D1 换乘枢纽与站厅导航
 
+**[D1 动态避障 · 随机试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=random&motionSeed=42&localMode=motion&v=0a3c34e0c695)**　点「试跑」看 D1 避让移动搬运车，点「换一组」可重抽车流。也可直接试 [双车交错 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=traffic&motionSeed=42&localMode=motion&v=0a3c34e0c695)，切换静态、动态 PPO 对比。[训练与同场评测](NAV_MOTION.md)
+
 **[D1 相机避障 · PPO 试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&localMode=ppo&challenge=center&v=418097696234)**　点「试跑」绕过全局地图上没有的临时箱。还可以试 [Q-learning 全局选路与 PPO 双箱转弯](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&method=qlearn&localMode=ppo&challenge=transfer&v=418097696234)。[训练、实测与局限](NAV_PPO.md)
 
 [直接对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=418097696234) · [进入枢纽驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&v=418097696234) · [原站厅](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=418097696234) · [Mac 启动器](../run_nav.command) · [驾驶环境](DRIVE_WEB.md#mac-完整版)

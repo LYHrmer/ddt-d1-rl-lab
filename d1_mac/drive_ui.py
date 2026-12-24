@@ -21,6 +21,7 @@ def page(wasm=False) -> bytes:
     nav = '\n'.join(line.removeprefix('export ')
                     for src in ('nav_space.js','nav_sampling.js','nav_rl.js','results/nav/rl_policy.js',
                                 'nav_planner.js','results/nav_ppo/policy.js','nav_ppo.js',
+                                'results/nav_motion/policy.js','nav_motion.js',
                                 'nav_control.js','nav_map.js','nav_scene.js')
                     for line in (Path(__file__).parent / src).read_text(encoding='utf-8').splitlines()
                     if not line.startswith('import '))
