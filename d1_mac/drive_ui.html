@@ -229,7 +229,8 @@ let course=new URLSearchParams(location.search).get('route')||'fusion',api,retry
 let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
 const quad=id=>id.startsWith('quad_');
-const recommended={quad_43202:.68,quad_43202_slow:.52};
+const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48131:.68,quad_48108:.60};
+const scheduled=()=>course==='quad_48131'&&Number($('speed').value)===recommended.quad_48131;
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
@@ -266,7 +267,11 @@ function view(id){
 }
 for(const b of views)b.onclick=()=>view(b.id);
 for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','setYaw']]){
- $(id).oninput=()=>{$(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';reschedule()};
+ $(id).oninput=()=>{
+   $(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';
+   if(id==='speed'&&course==='quad_48131')$('hint').textContent=scheduled()?'按住 W 自动变速':'0.68 恢复变速';
+   reschedule();
+ };
 }
 function limits(){
  const max=course==='flat'?5:mixed(course)?2.2:.8;
@@ -275,7 +280,7 @@ function limits(){
  $('speed').oninput();
  $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
- $('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ if(course!=='quad_48131')$('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
 $('route').onchange=()=>{
  const last=course;
@@ -414,6 +419,7 @@ function readout(r){
              (r.stage==='cruise'&&r.target<=.8?'相机巡航':stages[r.stage]):
              guided?(r.detected?'相机避障':'相机巡航'):
              r.vy?(r.target?'斜行中':'横移中'):r.yaw_rate?'转向中':
+             scheduled()&&r.target>0&&!r.stepping?'变速 · '+numbers.cmd+' m/s':
              r.quad&&r.target>0&&!r.stepping?'四腿独立控制':'行驶中';
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
@@ -424,7 +430,8 @@ function readout(r){
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(r.quad?'按住 W 或前进键，前后轮协同抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
+   if(scheduled())message('按住 W 或前进键，在 0.68 与 0.52 m/s 间切换。拖动滑块可手动调速');
+   else message(r.quad?'按住 W 或前进键，前后轮协同抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
  }else if(r.course==='flat'&&Math.abs(r.speed)>1.05&&!r.vy&&!r.yaw_rate&&(held('a')||held('d')||held('q')||held('e'))){
    message('正在减速，降速后再横移或转向');
  }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){

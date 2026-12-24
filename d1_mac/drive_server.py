@@ -37,11 +37,13 @@ from .visual_model import make_visual_model
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
 REPLAYS = {'quad_44112':('quad_cross',44112), 'quad_43202':('quad_cross',43202),
-           'quad_43202_slow':('quad_split',43202), 'quad_44111':('quad_split',44111)}
+           'quad_43202_slow':('quad_split',43202), 'quad_44111':('quad_split',44111),
+           'quad_48131':('quad_split',48131), 'quad_48108':('quad_cross',48108)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
           **LONG_COURSES, **quad_world.COURSES,
            'quad_44112':'复合越野道 · #44112', 'quad_43202':'复合越野道 · #43202',
            'quad_43202_slow':'左右错台 · #43202', 'quad_44111':'左右错台 · #44111',
+           'quad_48131':'变速错台 · #48131', 'quad_48108':'复合越野道 · #48108',
            'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
@@ -209,7 +211,8 @@ class Session:
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
                  previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
-                 traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None):
+                 traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
+                 stride=True,stride_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -227,7 +230,11 @@ class Session:
         self.quad = None
         self.traction = bool(name in OFFROAD and quad and traction and quad_weights is None)
         self.relay = bool(self.traction and relay and traction_weights is None)
-        if self.relay:
+        self.stride = bool(self.relay and stride and relay_weights is None)
+        if self.stride:
+            from .stride_policy import Stride
+            self.quad = Stride(stride_weights,feedback=feedback)
+        elif self.relay:
             from .relay_policy import Relay
             self.quad = Relay(relay_weights,feedback=feedback)
         elif self.traction:
@@ -281,7 +288,16 @@ class Session:
         # Hub replies immediately after each input. Keep the last executed
         # depth-guided command visible until the next 50 Hz planning tick.
         if not (self.obstacle and self.request[0]>0. and not any(self.request[1:])):
-            self._set_command(*self.request)
+            self._set_command(self._pace(*self.request),*self.request[1:])
+
+    def _pace(self,x,y,r):
+        # The demo supplies the recorded driver's commands. The policy never sees
+        # the route ID, sequence or simulation time. Manual controls override it.
+        if self.name=='quad_48131' and x==.68 and not y and not r:
+            tick = self.p.tick-START
+            if sum(tick>=k for k in (150,300,450,600,800,1050,1350))%2:
+                return .52
+        return x
 
     def _set_command(self,x,y,r):
         # Previous manual pace ignores rolling/steering while stepping.
@@ -301,6 +317,7 @@ class Session:
         speed = self.sensors.forward_speed(rot)
         depth = None if self.blind else self.sensors.depth(p)[0]
         x,y,r = self.request
+        x = self._pace(x,y,r)
         # A held turn or side step after a sprint starts only once both the
         # wheel-speed reference and the longitudinal estimate have slowed.
         # Keep the operator request live while the vector policy brakes.

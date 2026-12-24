@@ -48,7 +48,7 @@ class Slip:
 
 
 def run(name,seed=0,speed=.6,*,mode='new',weights=None,callback=None,detail=True,
-        relay=False,relay_weights=None,switches=()):
+        relay=False,relay_weights=None,switches=(),stride=False,stride_weights=None):
     if mode not in ('old','new','no_contact','init'):
         raise ValueError('Unknown policy')
     stone=name in ('quad_cross','quad_rocks')
@@ -68,6 +68,7 @@ def run(name,seed=0,speed=.6,*,mode='new',weights=None,callback=None,detail=True
         corrections.append(tuple(s.quad.correction))
     r=quad_audit.run(name,seed,speed,traction=mode!='old',feedback=mode!='no_contact',
                      traction_weights=INIT if mode=='init' else weights,callback=record,
+                     stride=stride,stride_weights=stride_weights,
                      relay=relay,relay_weights=relay_weights,switches=switches)
     mm=1000*np.abs(corrections)
     r.update(early=sum(e['early'] for e in r['events']),
