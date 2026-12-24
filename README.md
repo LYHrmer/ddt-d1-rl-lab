@@ -1,12 +1,16 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [平地直线 5 m/s](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=flat&v=b42b0443a936) · 前进滑条调到 **5.00**，按住 **W**。松键后约 5.5 m 停稳。仅平地仿真放宽轮电机限幅，高速混合路线维持 2.20 m/s。
+> **试驾 D1**　[复合越野道 #43202](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_43202&v=ca54c9c94e60)（0.68 m/s） · [低速错台 #43202](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_43202_slow&v=ca54c9c94e60)（0.52 m/s） · [错台 #44111](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_44111&v=ca54c9c94e60)（0.60 m/s）。打开后按住 **W**。
 >
-> [重跑 #44112 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_44112&v=b42b0443a936) · 保持 **0.60 m/s**，按住 **W**，观察前轮触地后怎样修正后轮抬腿。[训练和速度实测](d1_mac/TRACTION.md) · [双车 3D 动图](d1_mac/results/traction/replay/D1-Traction.gif) · 双击 `run_traction.command` 在 Mac 上回放。
+> [变速与错台训练报告](d1_mac/RELAY.md) · [两版策略 3D 对照动图](d1_mac/results/relay/replay/D1-Relay.gif) · 双击 `run_relay.command` 在 Mac 上切换三组历史失败和一组行驶中变速的回放。
 >
-> [驾驶 20.6 m 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_cross&v=b42b0443a936) · 保持 0.60 m/s，按住 **W**，观察 D1 四条腿怎样分别应对松散石阵、左右错台和交替横坡。[训练报告](d1_mac/QUAD.md) · [双车 3D 动图](d1_mac/results/quad/replay/D1-Quad.gif) · 双击 `run_quad.command` 在 Mac 上回放。
+> [平地直线 5 m/s](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=flat&v=ca54c9c94e60) · 前进滑条调到 **5.00**，按住 **W**。松键后约 5.5 m 停稳。仅平地仿真放宽轮电机限幅，高速混合路线维持 2.20 m/s。
 >
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=b42b0443a936) · 在 23 个场景里选[碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=b42b0443a936)或[起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=b42b0443a936)，按住 **W** 自动绕障、过坡和爬阶。新道长 30.9 m 和 36.9 m，宽 5.6 m。[操作说明](d1_mac/DRIVE_WEB.md)
+> [重跑 #44112 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_44112&v=ca54c9c94e60) · 保持 **0.60 m/s**，按住 **W**，观察前轮触地后怎样修正后轮抬腿。[训练和速度实测](d1_mac/TRACTION.md) · [双车 3D 动图](d1_mac/results/traction/replay/D1-Traction.gif) · 双击 `run_traction.command` 在 Mac 上回放。
+>
+> [驾驶 20.6 m 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_cross&v=ca54c9c94e60) · 保持 0.60 m/s，按住 **W**，观察 D1 四条腿怎样分别应对松散石阵、左右错台和交替横坡。[训练报告](d1_mac/QUAD.md) · [双车 3D 动图](d1_mac/results/quad/replay/D1-Quad.gif) · 双击 `run_quad.command` 在 Mac 上回放。
+>
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ca54c9c94e60) · 在 26 个场景里选[碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=ca54c9c94e60)或[起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=ca54c9c94e60)，按住 **W** 自动绕障、过坡和爬阶。新道长 30.9 m 和 36.9 m，宽 5.6 m。[操作说明](d1_mac/DRIVE_WEB.md)
 >
 > [四级 8 cm 与长场地训练](d1_mac/SUMMIT.md) · [#30211 双车对照](d1_mac/results/summit/replay/D1-Balance.gif) · 双击 `run_summit.command` 生成三组原厂 3D 回放。#30211 末级后轮有效离地从 2 ms 提高到 100 ms，俯仰峰值从 20.91° 降至 16.37°。
 >

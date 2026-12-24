@@ -36,13 +36,17 @@ from .visual_model import make_visual_model
 
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
+REPLAYS = {'quad_44112':('quad_cross',44112), 'quad_43202':('quad_cross',43202),
+           'quad_43202_slow':('quad_split',43202), 'quad_44111':('quad_split',44111)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
           **LONG_COURSES, **quad_world.COURSES,
-           'quad_44112':'复合越野道 · #44112', 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+           'quad_44112':'复合越野道 · #44112', 'quad_43202':'复合越野道 · #43202',
+           'quad_43202_slow':'左右错台 · #43202', 'quad_44111':'左右错台 · #44111',
+           'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
-OFFROAD = quad_world.COURSES.keys() | {"quad_44112"}
+OFFROAD = quad_world.COURSES.keys() | REPLAYS.keys()
 FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45
 EXPIRE = 120.
@@ -79,8 +83,8 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
-    if name=='quad_44112':
-        return world_for('quad_cross',44112)
+    if name in REPLAYS:
+        return world_for(*REPLAYS[name])
     if name in quad_world.COURSES:
         return quad_world.course(name,layout)
     if name in LONG_COURSES:
@@ -205,7 +209,7 @@ class Session:
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
                  previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
-                 traction=True,traction_weights=None,feedback=True):
+                 traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -222,7 +226,11 @@ class Session:
                 self.recovery = Recovery(recovery_weights)
         self.quad = None
         self.traction = bool(name in OFFROAD and quad and traction and quad_weights is None)
-        if self.traction:
+        self.relay = bool(self.traction and relay and traction_weights is None)
+        if self.relay:
+            from .relay_policy import Relay
+            self.quad = Relay(relay_weights,feedback=feedback)
+        elif self.traction:
             from .traction_policy import Traction
             self.quad = Traction(traction_weights,feedback=feedback)
         elif name in OFFROAD and quad:
@@ -421,6 +429,7 @@ class Session:
                                 for row in p.d.qpos[23:].reshape(-1,7)],
                          quad=dict(lift=p.last_legs[:,2].tolist(),
                                    force=self.quad.force if self.quad else [0.]*4,
+                                   assist=getattr(self.quad,"assist",[0.,0.]),
                                    correction=self.quad.correction if self.quad else [0.,0.],
                                    height=self.quad.height if self.quad else [0.]*4,
                                    valid=self.quad.valid if self.quad else [False]*4))

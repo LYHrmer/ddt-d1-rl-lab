@@ -21,18 +21,29 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj,sort_keys=True).encode()).hexdigest()
 
 
-def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,traction=False,traction_weights=None,feedback=True):
+def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,traction=False,traction_weights=None,feedback=True,
+        relay=False,relay_weights=None,switches=()):
     """Record commanded and physical motion separately at 50 Hz, incl. the startup stance."""
     if name not in COURSES or not .3<=speed<=.8:
         raise ValueError('Expected an off-road track and a forward command')
     if quad:
         s=Session(name,layout=seed,quad=True,quad_weights=weights,blind=blind,
-                  traction=traction,traction_weights=traction_weights,feedback=feedback)
+                  traction=traction,traction_weights=traction_weights,feedback=feedback,relay=relay,relay_weights=relay_weights)
     else:
         # Allow the complete earlier fused Summit stack to see these same pieces.
         s=Session('fusion',world=world_for(name,seed),balance=True,quad=False,blind=blind)
     p=s.p
-    limit=math.ceil((s.goal/speed*1.6+3.)/.02)
+    # Optional speed setpoints take effect at the next control tick in
+    # the controller. Neither distance nor scene identity drives a change.
+    last=0.
+    for when,v in switches:
+        if not (last<when and math.isfinite(when) and .3<=v<=.8):
+            raise ValueError('Expected increasing times and valid forward speeds')
+        last=when
+    limit=math.ceil((s.goal/min([speed]+[v for _,v in switches])*1.6+3.)/.02)
+    commands=np.full(limit+1,float(speed))
+    for when,v in switches:
+        commands[1+math.ceil(when/.02):]=v
     q=np.zeros((limit+1,10))
     wh=np.zeros((limit+1,4,3))
     rock0=p.d.qpos[23:].reshape(-1,7)[:,:2].copy()
@@ -41,7 +52,7 @@ def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,
     for i in range(limit+1):
         if i:
             t=(i-1)*.02
-            s.command(dict(speed=speed),t)
+            s.command(dict(speed=float(commands[i])),t)
             s.step(t)
         if callback:
             callback(s)
@@ -64,6 +75,7 @@ def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,
     wh=wh[:i+1]
     legs=q[:,6:]
     v=q[min(50,i):,2]
+    reference=commands[min(50,i):i+1] if switches else speed
     maxima=np.abs(q).max(axis=0)
     peak_roll,peak_pitch,peak_yaw=maxima[3:6]
     passed=reason=='finish'
@@ -100,7 +112,7 @@ def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,
                 passed=bool(passed),stable=bool(stable),goal=s.goal,time_s=i*.02,x=float(x),
                 max_y_m=float(maxima[1]),roll_deg=float(peak_roll),pitch_deg=float(peak_pitch),
                 yaw_deg=float(peak_yaw),roll_rms_deg=float(np.mean(q[:,3]**2)**.5),
-                mean_mps=float(v.mean()),speed_rmse=float(np.mean((v-speed)**2)**.5),
+                mean_mps=float(v.mean()),speed_rmse=float(np.mean((v-reference)**2)**.5),
                 min_mps=float(v.min()),slide_mm=(1000*slide).tolist(),
                 peak_flex=legs.max(axis=0).tolist(),max_split_rad=float(diff.max()),
                 smooth=float(np.mean(np.abs(np.diff(legs,axis=0)))),

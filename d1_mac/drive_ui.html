@@ -179,6 +179,7 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <small title="仿真轮地接触力的向上分量">承重 / N</small><span class="load"></span><span class="load"></span><span class="load"></span><span class="load"></span>
 <small title="后轮估高已包含前轮反馈修正">估高 / cm</small><output>—</output><output>—</output><output>—</output><output>—</output>
 <small title="同侧前轮接触和轮心高度对后轮估高的修正">修正 / cm</small><span class="source">↳ 左后</span><span class="source">↳ 右后</span><span class="correct"></span><span class="correct"></span>
+<small title="按前后轴分配的轮速补偿量">补偿 / rad/s</small><span class="assist"></span><span class="assist"></span><span class="assist"></span><span class="assist"></span>
 <small>收腿 / °</small><span class="joint"></span><span class="joint"></span><span class="joint"></span><span class="joint"></span>
 </div>
 </div>
@@ -228,6 +229,7 @@ let course=new URLSearchParams(location.search).get('route')||'fusion',api,retry
 let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
 const quad=id=>id.startsWith('quad_');
+const recommended={quad_43202:.68,quad_43202_slow:.52};
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
@@ -269,7 +271,7 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
 function limits(){
  const max=course==='flat'?5:mixed(course)?2.2:.8;
  $('speed').max=max;
- $('speed').value=mixed(course)?2.2:quad(course) ? .60 : Math.min(max,Number($('speed').value));
+ $('speed').value=mixed(course)?2.2:quad(course) ? recommended[course]??.60 : Math.min(max,Number($('speed').value));
  $('speed').oninput();
  $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
@@ -372,6 +374,7 @@ function routeProgress(r){
  bar.children[2].textContent=x.toFixed(1)+' / '+r.goal.toFixed(1)+' m';
 }
 const legHeights=$('legs').querySelectorAll('output'),joints=$('legs').querySelectorAll('.joint');
+const assists=$('legs').querySelectorAll('.assist');
 const loads=$('legs').querySelectorAll('.load'),corrections=$('legs').querySelectorAll('.correct');
 function legReadout(q){
  $('legs').hidden=!q;
@@ -379,6 +382,8 @@ function legReadout(q){
  if(!q)return;
  for(let i=0;i<4;i++){
    const valid=!!q.valid[i],height=100*q.height[i],flex=-q.lift[i]*180/Math.PI;
+   const extra=q.assist?.[i>>1];
+   assists[i].textContent=Number.isFinite(extra)?(extra>.005?'+':'')+(Math.abs(extra)<.005?0:extra).toFixed(2):'—';
    const load=q.force?.[i],corr=q.correction?.[i-2]*100;
    loads[i].textContent=Number.isFinite(load)?Math.round(load):'—';
    loads[i].dataset.free=load<1;
@@ -419,7 +424,7 @@ function readout(r){
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(r.quad?'按住 W 或前进键，四腿独立抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
+   message(r.quad?'按住 W 或前进键，前后轮协同抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
  }else if(r.course==='flat'&&Math.abs(r.speed)>1.05&&!r.vy&&!r.yaw_rate&&(held('a')||held('d')||held('q')||held('e'))){
    message('正在减速，降速后再横移或转向');
  }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){

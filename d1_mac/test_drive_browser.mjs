@@ -14,7 +14,7 @@ const {Navigator}=await local('drive_adapter.js');
 const {DX,axle}=await local('quad_policy.js');
 const {Traction}=await local('traction_policy.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,23);
+assert.equal(new Set(courses.map(c=>c.id)).size,26);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -82,11 +82,12 @@ for(const route of courses) {
       assert.equal(sim.m.nv,22+rocks.length*6);
       assert.equal(smoke.rocks.length,rocks.length);
       assert.ok(sim.wheelFeedback().force.every(n=>Number.isFinite(n)&&n>=0));
-      if(route.id==='quad_44112')assert.equal(rocks.length,6);
+      if(['quad_44112','quad_43202'].includes(route.id))assert.equal(rocks.length,6);
+      if(['quad_43202_slow','quad_44111'].includes(route.id))assert.equal(rocks.length,0);
       assert.equal(sim.geometry.filter(g=>g.name==='floor').length,1);
       if(route.id==='quad_split'){
         sim.reset();
-        const nav=new Navigator(weights,'traction');
+        const nav=new Navigator(weights,'relay');
         for(let i=0;i<10;i++)nav.step(sim);
         const rest=sim.wheelFeedback();
         assert.ok(rest.force.every(n=>n>90&&n<150));
@@ -143,4 +144,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 23 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 26 routes, steering, reverse, visual lift commands and default crossings');

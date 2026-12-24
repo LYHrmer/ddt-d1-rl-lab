@@ -8,6 +8,7 @@ import {Recovery} from './recovery_policy.js';
 import {Summit} from './summit_policy.js';
 import {Quad} from './quad_policy.js';
 import {Traction} from './traction_policy.js';
+import {Relay} from './relay_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -52,12 +53,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,traction,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
-    this.traction=assist==='traction';
-    this.quad=this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
+    this.traction=assist==='traction'||assist==='relay';
+    this.quad=assist==='relay'?new Relay(quad,traction,relay,feedback):
+              this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
     this.flat=assist==='flat';
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
@@ -166,7 +168,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'traction':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,quad?'relay':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -198,7 +200,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   const extra=quad?{
     pieces:route.pieces,rocks:state.rocks,
     quad:{lift:[2,6,10,14].map(i=>sim.applied[i]*.4),
-          force:actor.quad.force.slice(),correction:actor.quad.correction.slice(),
+          assist:actor.quad.assist.slice(),force:actor.quad.force.slice(),correction:actor.quad.correction.slice(),
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;

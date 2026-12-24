@@ -1,0 +1,192 @@
+__SHELL__
+<p id="cause"></p>
+<p>两车从同一姿态出发，在同一布局上独立仿真。每 20 ms 同步采样，先结束的一侧保留末帧，曲线在对应时刻停止。速度按最近最多 0.20 秒的位移和平均航向计算。横偏和偏航向左为正。</p>
+<p>收腿为经过限幅和一帧延迟的小腿关节指令，正值表示收腿。轮心抬升以起点平地上的轮心高度为零，无法单独说明局部净空。轮载是当前接触力的竖向分量。承重条按前后轴轮载之和分配。</p>
+<p>抬轮标记要求收腿指令超过 0.05 rad、轮心抬升超过 10 mm，且轮载不超过 20 N。红圈为 MuJoCo 记录的非车轮接触约束点在当前视角下的投影，实物表面可能被车轮遮挡。</p>
+<p>轮速总补偿是本周期决策相对基础轮速的偏移，已包含 Relay 附加量，不含差速转向。轮速指令还要经过限幅和一帧延迟才会执行。小图为前后轴近 1.5 秒的总补偿。</p>
+<p id="rockNote">金色石块有质量、摩擦和自由关节。初始位置一样，两侧被轮子推动后的位姿独立记录。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=620,h=304;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const ink='#102e44',muted='#48687a',colors=['#006c61','#a24b24'],pale=['#dcf4ee','#fff0e4'];
+const labels=['本轮 Relay','上轮 Traction'],legs=['左前','右前','左后','右后'];
+const front='#216db0',rear='#804ca0';
+__COMMON__
+const signed=(v,n=2)=>(v>=.5*10**(-n)?'+':'')+num(v,n);
+__ENGINE__
+ const routes=meta.scenes;
+ let active=-1,dispose;
+ function select(index){
+   if(index===active)return;
+   if(dispose)dispose();
+   active=index;
+   const meta=routes[index];
+   $('routes').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===index)));
+   $('events').querySelectorAll('button').forEach(b=>b.remove());
+__RENDER__
+   const xStop=clips[1].report.audit.x;
+   const targets=[[0,meta.request],...meta.switches.map(([time,v])=>[Math.round(time*1000/meta.dt),v])];
+   const target=t=>targets.findLast(([start])=>start<=t)[1];
+   const maxLoad=Math.max(...clips.flatMap(c=>c.rows.map(r=>Math.max(...r.load))));
+   const maxWheel=Math.max(1,...clips.flatMap(c=>c.rows.map(r=>Math.max(...r.wheel.map(Math.abs)))));
+   const maxSpeed=Math.max(1,...clips.flatMap(c=>c.rows.map(r=>r.speed)));
+   function zoom(i){
+     const d=clamp((2.-Math.abs(clips[0].rows[Math.min(i,clips[0].rows.length-1)].x-xStop))/1.25,0,1);
+     return d*d*(3-2*d)
+   }
+   function status(c){
+     const hit=c.report.interference;
+     if(!hit)return result(c);
+     if(hit.body==='FL_calf'&&hit.piece.startsWith('rock_'))
+       return '左前小腿触石 · 第 '+(Number(hit.piece.slice(5))+1)+' 块';
+     return '非轮部件接触地形'
+   }
+   function telemetry(c,x,i,k){
+     const r=c.rows[i],color=colors[k];
+     rect(x,409,w,235,'white');
+     text(num(r.speed)+' m/s',x+17,434,21,color,'left',740);
+     text('横偏 '+signed(r.y,3)+' m',x+146,434,18,color);
+     text('偏航 '+signed(r.yaw,1)+'°',x+325,434,18,color);
+     text('俯仰 '+signed(r.pitch,1)+'°',x+479,434,17,muted);
+     line(x+16,455,x+w-16,455);
+     line(x+334,467,x+334,629);
+     text('收腿 rad',x+114,477,15,muted,'right');
+     text('抬升 mm',x+207,477,15,muted,'right');
+     text('轮载 N',x+310,477,15,muted,'right');
+     for(let j=0;j<4;j++){
+       const y=511+j*33;
+       if(r.hub[j]>10&&r.lift[j]>.05&&r.load[j]<=20)rect(x+10,y-14,206,28,pale[k],5);
+       text(legs[j],x+18,y,16,j<2?front:rear);
+       text(num(r.lift[j],3),x+115,y,17,color,'right',700);
+       text(signed(r.hub[j],1),x+206,y,17,ink,'right');
+       rect(x+225,y-12,92,24,'#f1f5f7',4);
+       rect(x+225,y-12,92*Math.min(1,r.load[j]/maxLoad),24,j<2?'#cbe5fa':'#e5d6f1',4);
+       text(num(r.load[j],0),x+310,y,17,ink,'right')
+     }
+     const a=x+351;
+     text('轮速 rad/s',a,477,15,muted);
+     text('总补偿',a+156,477,15,muted,'right');
+     text('其中附加',a+251,477,15,muted,'right');
+     for(let j=0;j<2;j++){
+       const y=510+31*j,cl=j?rear:front;
+       text(j?'后轴':'前轴',a,y,16,cl);
+       text(signed(r.wheel[j]),a+156,y,18,ink,'right');
+       text(signed(r.assist[j]),a+251,y,18,color,'right');
+       if(!j){rect(a,563,252,32,'#f1f5f7',4);line(a,579,a+252,579)}
+       ctx.beginPath();
+       for(let q=Math.max(0,i-75);q<=i;q++)ctx.lineTo(a+252-(i-q)*252/75,579-c.rows[q].wheel[j]*15/maxWheel);
+       ctx.lineWidth=2;ctx.strokeStyle=cl;ctx.setLineDash(j?[5,3]:[]);ctx.stroke();ctx.setLineDash([])
+     }
+     const f=r.load[0]+r.load[1],b=r.load[2]+r.load[3];
+     text('前 '+num(f,0)+' N',a,617,15,front);
+     text('后 '+num(b,0)+' N',a+251,617,15,rear,'right');
+     rect(a+76,612,99,10,f+b?rear:'#e4eff2',3);
+     if(f+b)rect(a+76,612,99*f/(f+b),10,front,3)
+   }
+   function vehicle(c,k,t){
+     const x=k*w,end=c.rows.length-1,i=Math.min(end,t),r=c.rows[i],cl=colors[k];
+     const terminal=i===end;
+     rect(x,59,w,46,pale[k]);
+     text(labels[k],x+17,81,21,cl,'left',750);
+     if(terminal)text(status(c),x+298,81,17,cl,'center');
+     else{rect(x+206,78,187,7,'#ffffff',4);rect(x+206,78,187*clamp(r.x/goal,0,1),7,cl,4)}
+     text(num(r.x)+' / '+num(goal)+' m',x+601,81,19,cl,'right');
+     draw3d(c,i,r,x);
+     if(terminal&&c.report.interference){
+       const p=V(...c.report.interference.position).project(cam);
+       ctx.save();ctx.beginPath();
+       ctx.arc(x+w*(p.x+1)/2,105+h*(1-p.y)/2,12,0,2*Math.PI);
+       ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke();
+       ctx.lineWidth=4;ctx.strokeStyle='#b73921';ctx.stroke();
+       ctx.restore()
+     }
+     const stage=segments.filter(s=>s.x<=r.x).pop()||segments[0];
+     rect(x+13,117,terminal?140:118,33,terminal?'#173951df':'#ffffffeb',7);
+     if(terminal)text(sec(end)+' s'+(t>end?' · 停帧':''),x+83,134,16,'white','center');
+     else text(stage.name,x+26,134,17,cl);
+     telemetry(c,x,i,k)
+   }
+   function plot(t,x,progress){
+     const left=x+63,right=x+597,top=694,bottom=775;
+     const key=progress?'x':'speed',lo=progress?0:-.4,hi=progress?goal:Math.ceil(maxSpeed*10)/10;
+     const X=i=>left+(right-left)*i/ticks,Y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+     const ref=progress?xStop:target(t);
+     rect(x,644,w,168,'#f2f7fa');
+     text(progress?'行进距离 · m':'行驶速度 · m/s',x+18,670,18);
+     text((progress?'上轮终点 ':'目标 ')+num(ref),x+255,670,15,muted);
+     for(let k=0;k<2;k++){
+       const a=x+390+112*k;
+       rect(a,665,10,10,colors[k],5);
+       text(num(clips[k].rows[Math.min(t,clips[k].rows.length-1)][key]),a+17,670,17,colors[k])
+     }
+     rect(left,top,right-left,bottom-top,'white');
+     for(const v of [lo,hi])text(num(v,1),left-8,Y(v),14,muted,'right');
+     for(let j=0;j<=4;j++){
+       const i=ticks*j/4,xx=X(i);
+       line(xx,top,xx,bottom);text(num(i*meta.dt/1000,1)+' s',xx,795,14,muted,j===4?'right':'center')
+     }
+     ctx.setLineDash([3,3]);
+     if(progress||!meta.switches.length)line(left,Y(ref),right,Y(ref),'#87a6b7');
+     else for(const [j,[start,v]] of targets.entries()){
+       if(start>ticks)break;
+       const end=Math.min(targets[j+1]?.[0]??ticks,ticks);
+       if(j)line(X(start),Y(targets[j-1][1]),X(start),Y(v),'#65869b');
+       line(X(start),Y(v),X(end),Y(v),'#65869b')
+     }
+     ctx.setLineDash([]);
+     if(!progress)line(left,Y(0),right,Y(0),'#d7e4ed');
+     line(X(t),top,X(t),bottom,'#819fb2');
+     for(let k=0;k<2;k++){
+       const rows=clips[k].rows,n=Math.min(t,rows.length-1);
+       ctx.beginPath();ctx.setLineDash(k?[6,4]:[]);
+       for(let i=0;i<=n;i++)ctx.lineTo(X(i),Y(clamp(rows[i][key],lo,hi)));
+       ctx.strokeStyle=colors[k];ctx.lineWidth=k?2.2:2.7;ctx.stroke();ctx.setLineDash([]);
+       rect(X(n)-4,Y(rows[n][key])-4,8,8,colors[k],4)
+     }
+   }
+   let tick=0,playing=false,raf;
+   function draw(){
+     rect(0,0,1240,59,ink);text('D1',19,30,30,'#79edce','left',760);
+     text('#'+meta.seed+' · '+meta.title,85,30,21,'white');
+     text((meta.switches.length?'变速目标 ':'目标 ')+num(target(tick))+' m/s',340,30,18,'#beefe4');
+     const marker=meta.events.filter(e=>e.tick<=tick).pop();
+     const caption=tick-marker.tick<23?marker.name:'双车同步回放';
+     text(caption,630,30,18,'#c2d8e3');
+     text(sec(tick)+' / '+sec(ticks)+' s',1218,30,21,'white','right');
+     clips.forEach((c,k)=>vehicle(c,k,tick));
+     plot(tick,0,true);plot(tick,w,false);line(w,59,w,812,'#b7cbd5',2);
+     $('track').value=tick;
+     for(const b of $('events').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.tick===marker.tick))
+   }
+__PLAYBACK__
+   const report=clips[1].report;
+   $('detail').textContent=clips.map((c,k)=>labels[k]+'  '+sec(c.report.ticks)+' s · '+status(c)).join('     /     ');
+   $('cause').textContent=report.audit.terminal==='stall'?
+     '上轮最后 2.5 秒只前进 '+num(report.advance_2_5_m*100,2)+' cm，低于 4 cm 的卡住判定阈值。':
+     '上轮在 '+num(xStop)+' m 处触发仿真终止条件（'+status(clips[1])+'）。';
+   document.title='本末科技 D1 · #'+meta.seed+' · '+meta.title+' '+(meta.switches.length?'变速':num(meta.request)+' m/s');
+   dispose=()=>{
+     pause();
+     for(const {mesh} of terrain){
+       scene.remove(mesh);mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()})
+     }
+     tex.dispose()
+   };
+   window.quad={select,play,pause,seek:t=>{
+     if(typeof t==='object'){select(t.index);window.quad.seek(t.tick)}else seek(t)
+   }};
+   seek(0)
+ }
+ for(const [i,route] of routes.entries()){
+   const b=document.createElement('button');
+   b.textContent=route.title+' · '+(route.switches.length?'变速 0.68 ⇄ 0.52':num(route.request))+' m/s';
+   b.onclick=()=>select(i);$('routes').appendChild(b)
+ }
+ select(0);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)window.quad.play()
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

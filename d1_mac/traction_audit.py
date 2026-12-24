@@ -47,7 +47,8 @@ class Slip:
             self.impulse+=fn
 
 
-def run(name,seed=0,speed=.6,*,mode='new',weights=None,callback=None,detail=True):
+def run(name,seed=0,speed=.6,*,mode='new',weights=None,callback=None,detail=True,
+        relay=False,relay_weights=None,switches=()):
     if mode not in ('old','new','no_contact','init'):
         raise ValueError('Unknown policy')
     stone=name in ('quad_cross','quad_rocks')
@@ -66,7 +67,8 @@ def run(name,seed=0,speed=.6,*,mode='new',weights=None,callback=None,detail=True
                 slip.sample(p)
         corrections.append(tuple(s.quad.correction))
     r=quad_audit.run(name,seed,speed,traction=mode!='old',feedback=mode!='no_contact',
-                     traction_weights=INIT if mode=='init' else weights,callback=record)
+                     traction_weights=INIT if mode=='init' else weights,callback=record,
+                     relay=relay,relay_weights=relay_weights,switches=switches)
     mm=1000*np.abs(corrections)
     r.update(early=sum(e['early'] for e in r['events']),
              lateral_rms_mps=math.sqrt(sum(vy2)/len(vy2)) if vy2 else None,

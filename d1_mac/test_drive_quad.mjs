@@ -12,18 +12,20 @@ const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
-const {routes,arms,policy,initial,radius,speed,traction}=JSON.parse(readFileSync(0));
+const {routes,arms,policy,initial,radius,speed,traction,relay,options}=JSON.parse(readFileSync(0));
 assert.deepEqual(weights.quad,policy);
 const {TractionMetrics}=traction?await import('./test_drive_traction.mjs'):{};
 if(traction)assert.deepEqual(weights.traction,traction);
+if(relay)assert.deepEqual(weights.relay,relay);
 const deg=180/Math.PI,mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const peak=a=>Math.max(...a.map(Math.abs));
 
 function run(route,arm){
   const summit=arm==='summit',disabled=arm==='no_depth';
-  const params=arm==='initial'?{...weights,quad:initial}:weights;
-  const metrics=traction?new TractionMetrics():null;
-  const mode=traction&&arm!=='old'?'traction':summit?'fusion':'quad';
+  const params=options?{...weights,relay:options[arm]}:arm==='initial'?{...weights,quad:initial}:weights;
+  const metrics=traction&&!options?new TractionMetrics():null;
+  const mode=options?'relay':relay?(arm==='old'?'traction':'relay'):
+             traction&&arm!=='old'?'traction':summit?'fusion':'quad';
   const nav=new Navigator(params,mode,{feedback:arm!=='no_contact'});
   // Keep the published camera and drivetrain settings of each policy.
   const sim=new Physics(M,makeXML(xml,route),summit?34:20,summit?true:'quad');
@@ -102,12 +104,22 @@ function run(route,arm){
 }
 
 for(const route of routes){
-  const stress=traction&&route.seed===44112&&route.id==='quad_cross';
+  const pressure={'quad_cross:44112':'quad_44112','quad_cross:43202':'quad_43202',
+                  'quad_split:43202':'quad_43202_slow','quad_split:44111':'quad_44111'};
+  const stress=relay?pressure[route.id+':'+route.seed]:
+               traction&&route.seed===44112&&route.id==='quad_cross'?'quad_44112':null;
   if(!route.seed||stress){
-    const packed=courses.find(c=>c.id===(stress?'quad_44112':route.id));
+    const packed=courses.find(c=>c.id===(stress||route.id));
     for(const k of ['goal','width','pieces'])assert.deepEqual(packed[k],route[k]);
   }
-  const row=Object.fromEntries(arms.map(arm=>[arm,run(route,arm)]));
+  const row=Object.fromEntries(arms.map(arm=>{
+    const r=run(route,arm);
+    if(options){
+      r.early=r.events.filter(e=>e.early).length;
+      delete r.events;
+    }
+    return [arm,r];
+  }));
   console.log(JSON.stringify(row,(_,n)=>typeof n==='number'?+n.toFixed(7):n));
   console.error(route.id,route.seed,arms.map(k=>k+'='+row[k].terminal).join(' '));
 }
