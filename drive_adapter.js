@@ -1,12 +1,12 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=9fe506923161';
-import {Pilot} from './drive_policy.js?v=9fe506923161';
-import {VectorPolicy} from './vector_policy.js?v=9fe506923161';
-import {Obstacle} from './vector_obstacle.js?v=9fe506923161';
-import {Fusion} from './fusion_policy.js?v=9fe506923161';
-import {Recovery} from './recovery_policy.js?v=9fe506923161';
-import {Summit} from './summit_policy.js?v=9fe506923161';
-import {Quad} from './quad_policy.js?v=9fe506923161';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=4f004c991d94';
+import {Pilot} from './drive_policy.js?v=4f004c991d94';
+import {VectorPolicy} from './vector_policy.js?v=4f004c991d94';
+import {Obstacle} from './vector_obstacle.js?v=4f004c991d94';
+import {Fusion} from './fusion_policy.js?v=4f004c991d94';
+import {Recovery} from './recovery_policy.js?v=4f004c991d94';
+import {Summit} from './summit_policy.js?v=4f004c991d94';
+import {Quad} from './quad_policy.js?v=4f004c991d94';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -132,7 +132,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=9fe506923161').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=4f004c991d94').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
