@@ -223,7 +223,7 @@ const controls=[...document.querySelectorAll('[data-key]')];
 const held=k=>keys[k].size>0;
 const session=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiting=false;
-let course='fusion',api,retry,dirty=true,invalidate=0,lastPacket=-1;
+let course=new URLSearchParams(location.search).get('route')||'fusion',api,retry,dirty=true,invalidate=0,lastPacket=-1;
 let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
 const fastCourse=()=>course==='flat'||mixed(course);
