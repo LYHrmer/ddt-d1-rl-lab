@@ -1,7 +1,7 @@
 // Command variation and load-dependent axle handovers over the frozen Stride policy.
 // The driver alone knows the requested sequence, not the policy.
-import {Stride} from './stride_policy.js?v=1a1681a3d3d2';
-import {clip} from './quad_policy.js?v=1a1681a3d3d2';
+import {Stride} from './stride_policy.js?v=e30e7d7fb944';
+import {clip} from './quad_policy.js?v=e30e7d7fb944';
 
 export class Tempo extends Stride {
   constructor(base,traction,relay,stride,tempo,feedback=true){
@@ -33,7 +33,7 @@ export class Tempo extends Stride {
     const out=super.step(depth,rot,gyro,speed,cmd,action,velocity);
     const p=this.p;
     // Transfer weight from the low rear only when its front partner is loaded.
-    if(p.fold && this.handover){
+    if(this.feedback && p.fold && this.handover){
       for(let j=0;j<2;j++){
         const support=Math.min(1,Math.max(0,(this.force[j]-20)/120));
         const phase=this.gate[1]*this.low[j+2]*Math.min(1,Math.max(0,this.flex[j+2]*10));

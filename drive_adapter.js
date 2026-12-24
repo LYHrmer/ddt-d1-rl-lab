@@ -1,16 +1,16 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=1a1681a3d3d2';
-import {Pilot} from './drive_policy.js?v=1a1681a3d3d2';
-import {VectorPolicy} from './vector_policy.js?v=1a1681a3d3d2';
-import {Obstacle} from './vector_obstacle.js?v=1a1681a3d3d2';
-import {Fusion} from './fusion_policy.js?v=1a1681a3d3d2';
-import {Recovery} from './recovery_policy.js?v=1a1681a3d3d2';
-import {Summit} from './summit_policy.js?v=1a1681a3d3d2';
-import {Quad} from './quad_policy.js?v=1a1681a3d3d2';
-import {Traction} from './traction_policy.js?v=1a1681a3d3d2';
-import {Relay} from './relay_policy.js?v=1a1681a3d3d2';
-import {Stride} from './stride_policy.js?v=1a1681a3d3d2';
-import {Tempo} from './tempo_policy.js?v=1a1681a3d3d2';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=e30e7d7fb944';
+import {Pilot} from './drive_policy.js?v=e30e7d7fb944';
+import {VectorPolicy} from './vector_policy.js?v=e30e7d7fb944';
+import {Obstacle} from './vector_obstacle.js?v=e30e7d7fb944';
+import {Fusion} from './fusion_policy.js?v=e30e7d7fb944';
+import {Recovery} from './recovery_policy.js?v=e30e7d7fb944';
+import {Summit} from './summit_policy.js?v=e30e7d7fb944';
+import {Quad} from './quad_policy.js?v=e30e7d7fb944';
+import {Traction} from './traction_policy.js?v=e30e7d7fb944';
+import {Relay} from './relay_policy.js?v=e30e7d7fb944';
+import {Stride} from './stride_policy.js?v=e30e7d7fb944';
+import {Tempo} from './tempo_policy.js?v=e30e7d7fb944';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -156,7 +156,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=1a1681a3d3d2').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=e30e7d7fb944').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 

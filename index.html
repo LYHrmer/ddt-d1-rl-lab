@@ -755,7 +755,7 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=1a1681a3d3d2'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=e30e7d7fb944'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();

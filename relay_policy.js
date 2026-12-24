@@ -1,7 +1,7 @@
 // Continuous axle coordination residual over the frozen contact-feedback actor.
 // Inputs are odometry-aligned camera strips, measured wheel loads and body motion.
-import {Traction} from './traction_policy.js?v=1a1681a3d3d2';
-import {axle,clip} from './quad_policy.js?v=1a1681a3d3d2';
+import {Traction} from './traction_policy.js?v=e30e7d7fb944';
+import {axle,clip} from './quad_policy.js?v=e30e7d7fb944';
 const unit=x=>Math.max(0,Math.min(1,x));
 
 export class Relay extends Traction {
