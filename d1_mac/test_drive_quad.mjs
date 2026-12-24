@@ -12,10 +12,11 @@ const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
-const {routes,arms,policy,initial,radius,speed,traction,relay,options,stride,searchStride,tempo,searchTempo,support,searchSupport,range,searchRange,switches=[]}=JSON.parse(readFileSync(0));
+const {routes,arms,policy,initial,radius,speed,traction,relay,options,stride,searchStride,tempo,searchTempo,support,searchSupport,range,searchRange,flow,searchFlow,switches=[]}=JSON.parse(readFileSync(0));
 assert.deepEqual(weights.quad,policy);
 const {TractionMetrics}=traction?await import('./test_drive_traction.mjs'):{};
 if(traction)assert.deepEqual(weights.traction,traction);
+if(flow)assert.deepEqual(weights.flow,flow);
 if(range)assert.deepEqual(weights.range,range);
 if(support)assert.deepEqual(weights.support,support);
 if(tempo)assert.deepEqual(weights.tempo,tempo);
@@ -26,9 +27,10 @@ const peak=a=>Math.max(...a.map(Math.abs));
 
 function run(route,arm){
   const summit=arm==='summit',disabled=arm==='no_depth';
-  const params=searchRange?{...weights,range:options[arm]}:searchSupport?{...weights,support:options[arm]}:searchTempo?{...weights,tempo:options[arm]}:searchStride?{...weights,stride:options[arm]}:options?{...weights,relay:options[arm]}:arm==='initial'?{...weights,quad:initial}:weights;
+  const params=searchFlow?{...weights,flow:options[arm]}:searchRange?{...weights,range:options[arm]}:searchSupport?{...weights,support:options[arm]}:searchTempo?{...weights,tempo:options[arm]}:searchStride?{...weights,stride:options[arm]}:options?{...weights,relay:options[arm]}:arm==='initial'?{...weights,quad:initial}:weights;
   const metrics=traction&&!options?new TractionMetrics():null;
-  const mode=searchRange?'range':range?(arm==='old'?'support':'range'):
+  const mode=searchFlow?'flow':flow?(arm==='old'?'range':'flow'):
+             searchRange?'range':range?(arm==='old'?'support':'range'):
              searchSupport?'support':support?(arm==='old'?'tempo':'support'):
              searchTempo?'tempo':tempo?(arm==='old'?'stride':'tempo'):
              searchStride?'stride':stride?(arm==='old'?'relay':'stride'):options?'relay':relay?(arm==='old'?'traction':'relay'):
@@ -44,12 +46,14 @@ function run(route,arm){
     const {id:name,seed,layout,goal}=route;
     const {d}=sim,stones=d.qpos.slice(23),slide_mm=Array(sim.rockCount).fill(0);
     const q=[],wh=[],peak_flex=[0,0,0,0];
+    let reach=0,rebound=0;
     let terminal='timeout',max_split_rad=0,smooth=0,valid_ticks=0;
     const limit=Math.ceil((goal/Math.min(speed,...switches.map(t=>t[1]))*1.6+3)/.02);
     let command=speed,next=0;
     for(let i=0;i<=limit;i++){
       if(next<switches.length&&i>Math.ceil(switches[next][0]/.02))command=switches[next++][1];
       if(i)nav.step(sim,{speed:command});
+      if(searchFlow){reach=Math.max(reach,nav.quad.reach||0);rebound=Math.max(rebound,nav.quad.rebound||0)}
       metrics?.record(route,sim,nav);
       globalThis.recordStrideFrame?.(arm,sim,nav);
       const [x,y]=d.qpos;
@@ -68,7 +72,7 @@ function run(route,arm){
       }
       if(Math.cos(sim.pitch)*Math.cos(sim.roll)<Math.cos(.9))terminal='fallen';
       else if(x< -2.4||Math.abs(y)>route.width/2-.32)terminal='outside';
-      else if(x>=goal)terminal='finish';
+      else if(x>=goal||(searchFlow&&x>=Number(process.env.D1_FLOW_LIMIT)))terminal='finish';
       else if(i>=125&&x-q[i-125].x<.04)terminal='stall';
       else continue;
       break;
@@ -105,7 +109,13 @@ function run(route,arm){
     }
     if(disabled)assert.equal(valid_ticks,0);
     assert.ok(Number.isFinite(final.x+roll_deg+pitch_deg+yaw_deg));
-    return {...metrics?.finish(events),name,seed,layout,goal,speed,...(switches.length?{switches}:{}),terminal,passed,stable,time_s:(q.length-1)*.02,x:final.x,
+    const recovery=searchFlow&&switches.length?{
+      reach,rebound,
+      // Velocity reversal and weakest one-second progress after the start.
+      rollback:q.slice(1).reduce((r,t,i)=>r+Math.max(0,q[i].x-t.x),0),
+      slowest:Math.min(...q.slice(50).map((t,i)=>t.x-q[i].x))
+    }:{};
+    return {...recovery,...metrics?.finish(events),name,seed,layout,goal,speed,...(switches.length?{switches}:{}),terminal,passed,stable,time_s:(q.length-1)*.02,x:final.x,
             max_y_m,roll_deg,pitch_deg,yaw_deg,roll_rms_deg:Math.sqrt(mean(q.map(t=>t.roll*t.roll))),
             mean_mps:mean(v),speed_rmse:Math.sqrt(mean(v.map((x,k)=>(x-q[k+Math.min(50,q.length-1)].command)**2))),min_mps:Math.min(...v),
             slide_mm,peak_flex,max_split_rad,smooth:smooth/(4*(q.length-1)),valid_ticks,events,
@@ -143,7 +153,7 @@ for(const route of routes){
     const r=run(route,arm);
     if(options){
       r.early=r.events.filter(e=>e.early).length;
-      if(searchStride||searchTempo||searchSupport||searchRange)r.rear_early=r.events.filter(e=>e.early&&e.leg>=2).length;
+      if(searchFlow||searchStride||searchTempo||searchSupport||searchRange)r.rear_early=r.events.filter(e=>e.early&&e.leg>=2).length;
       delete r.events;
     }
     return [arm,r];

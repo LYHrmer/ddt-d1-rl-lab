@@ -1,0 +1,811 @@
+{
+  "command": "constant forward speed from rest",
+  "physics_hz": 500,
+  "control_hz": 50,
+  "stall": "less than 0.04 m in 2.5 s",
+  "trajectory": "SHA-256 of little-endian float64 qpos, qvel and ctrl at t=0 and every control tick",
+  "mac_pair": "Archived Range then current Range",
+  "web_pair": "Range then Flow Pages builds",
+  "specs": [
+    {
+      "name": "fusion",
+      "speed": 2.2,
+      "goal": 16.35,
+      "ticks": 2250
+    },
+    {
+      "name": "fusion_70",
+      "speed": 2.2,
+      "goal": 16.35,
+      "ticks": 2250
+    },
+    {
+      "name": "fusion_80",
+      "speed": 2.2,
+      "goal": 16.35,
+      "ticks": 2250
+    },
+    {
+      "name": "fusion_trail",
+      "speed": 2.2,
+      "goal": 30.9,
+      "ticks": 4500
+    },
+    {
+      "name": "fusion_ridge",
+      "speed": 2.2,
+      "goal": 36.9,
+      "ticks": 4500
+    },
+    {
+      "name": "stairs_50",
+      "speed": 0.6,
+      "goal": 3.5999999999999996,
+      "ticks": 2250
+    },
+    {
+      "name": "stairs_60",
+      "speed": 0.6,
+      "goal": 3.5999999999999996,
+      "ticks": 2250
+    },
+    {
+      "name": "stairs_70",
+      "speed": 0.6,
+      "goal": 3.5999999999999996,
+      "ticks": 2250
+    },
+    {
+      "name": "stairs_80",
+      "speed": 0.6,
+      "goal": 3.5999999999999996,
+      "ticks": 2250
+    },
+    {
+      "name": "mixed_60",
+      "speed": 0.6,
+      "goal": 7.8999999999999995,
+      "ticks": 2250
+    },
+    {
+      "name": "uneven",
+      "speed": 0.6,
+      "goal": 3.5949999999999998,
+      "ticks": 2250
+    },
+    {
+      "name": "slalom",
+      "speed": 0.6,
+      "goal": 6.2,
+      "ticks": 2250
+    },
+    {
+      "name": "rollers",
+      "speed": 0.6,
+      "goal": 5.3,
+      "ticks": 2250
+    },
+    {
+      "name": "bumps",
+      "speed": 0.6,
+      "goal": 4.78,
+      "ticks": 2250
+    },
+    {
+      "name": "dip",
+      "speed": 0.6,
+      "goal": 5.0600000000000005,
+      "ticks": 2250
+    },
+    {
+      "name": "slope",
+      "speed": 0.6,
+      "goal": 7.2,
+      "ticks": 2250
+    },
+    {
+      "name": "slope_inv",
+      "speed": 0.6,
+      "goal": 7.2,
+      "ticks": 2250
+    }
+  ],
+  "mac": {
+    "fusion": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 21.92,
+        "x": 16.361416851515234,
+        "max_y_m": 0.6461568270471232,
+        "roll_deg": 4.651222484996965,
+        "pitch_deg": 13.534076426847543,
+        "trajectory_sha256": "0ad5dd11e3bc5450420f7518a92c39d62b29708c1bd702a7d268bf72db5c2aa8"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 21.92,
+        "x": 16.361416851515234,
+        "max_y_m": 0.6461568270471232,
+        "roll_deg": 4.651222484996965,
+        "pitch_deg": 13.534076426847543,
+        "trajectory_sha256": "0ad5dd11e3bc5450420f7518a92c39d62b29708c1bd702a7d268bf72db5c2aa8"
+      }
+    },
+    "fusion_70": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 22.36,
+        "x": 16.358806303655214,
+        "max_y_m": 0.6599498085334378,
+        "roll_deg": 5.601782407975775,
+        "pitch_deg": 14.67408582788864,
+        "trajectory_sha256": "6f546e40fe85d22849246c7886adb5b7370b6859d62ab1df252169af6f6fd642"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 22.36,
+        "x": 16.358806303655214,
+        "max_y_m": 0.6599498085334378,
+        "roll_deg": 5.601782407975775,
+        "pitch_deg": 14.67408582788864,
+        "trajectory_sha256": "6f546e40fe85d22849246c7886adb5b7370b6859d62ab1df252169af6f6fd642"
+      }
+    },
+    "fusion_80": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 21.76,
+        "x": 16.358571590906223,
+        "max_y_m": 0.6448008070065859,
+        "roll_deg": 4.588582290388998,
+        "pitch_deg": 19.178113162760244,
+        "trajectory_sha256": "523671f1dd96f88a00e5a2bda1837f8c1cdfbfced9ade751b008393dd23812f7"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 21.76,
+        "x": 16.358571590906223,
+        "max_y_m": 0.6448008070065859,
+        "roll_deg": 4.588582290388998,
+        "pitch_deg": 19.178113162760244,
+        "trajectory_sha256": "523671f1dd96f88a00e5a2bda1837f8c1cdfbfced9ade751b008393dd23812f7"
+      }
+    },
+    "fusion_trail": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 43.68,
+        "x": 30.903813242208006,
+        "max_y_m": 0.6568499535929581,
+        "roll_deg": 5.380657624471894,
+        "pitch_deg": 16.632921990439673,
+        "trajectory_sha256": "2973f4f75e94c96eb33fc5a95a0be13c8c719ed902f6e693eabe4ec91902bd77"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 43.68,
+        "x": 30.903813242208006,
+        "max_y_m": 0.6568499535929581,
+        "roll_deg": 5.380657624471894,
+        "pitch_deg": 16.632921990439673,
+        "trajectory_sha256": "2973f4f75e94c96eb33fc5a95a0be13c8c719ed902f6e693eabe4ec91902bd77"
+      }
+    },
+    "fusion_ridge": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 53.44,
+        "x": 36.91251052042276,
+        "max_y_m": 0.6539946593463827,
+        "roll_deg": 5.389017558105438,
+        "pitch_deg": 14.250560579349711,
+        "trajectory_sha256": "f024385761ad23cf12aba17ff42539d7dc4eb29325a321ce755a5798a98d769d"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 53.44,
+        "x": 36.91251052042276,
+        "max_y_m": 0.6539946593463827,
+        "roll_deg": 5.389017558105438,
+        "pitch_deg": 14.250560579349711,
+        "trajectory_sha256": "f024385761ad23cf12aba17ff42539d7dc4eb29325a321ce755a5798a98d769d"
+      }
+    },
+    "stairs_50": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.16,
+        "x": 3.6044133795684803,
+        "max_y_m": 3.264392076723529e-05,
+        "roll_deg": 0.002021080230703542,
+        "pitch_deg": 12.26614556077257,
+        "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.16,
+        "x": 3.6044133795684803,
+        "max_y_m": 3.264392076723529e-05,
+        "roll_deg": 0.002021080230703542,
+        "pitch_deg": 12.26614556077257,
+        "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+      }
+    },
+    "stairs_60": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.12,
+        "x": 3.600024129382153,
+        "max_y_m": 2.7153334526541368e-05,
+        "roll_deg": 0.0034009866830667494,
+        "pitch_deg": 12.958117961239026,
+        "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.12,
+        "x": 3.600024129382153,
+        "max_y_m": 2.7153334526541368e-05,
+        "roll_deg": 0.0034009866830667494,
+        "pitch_deg": 12.958117961239026,
+        "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+      }
+    },
+    "stairs_70": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.12,
+        "x": 3.6116647524451895,
+        "max_y_m": 0.0001327959035599201,
+        "roll_deg": 0.012594606187089427,
+        "pitch_deg": 15.62325729788978,
+        "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.12,
+        "x": 3.6116647524451895,
+        "max_y_m": 0.0001327959035599201,
+        "roll_deg": 0.012594606187089427,
+        "pitch_deg": 15.62325729788978,
+        "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+      }
+    },
+    "stairs_80": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.62,
+        "x": 3.6049423809496894,
+        "max_y_m": 0.005804877036588748,
+        "roll_deg": 0.07221790439045878,
+        "pitch_deg": 14.300458985220034,
+        "trajectory_sha256": "c22a420e8cee68004eddf4f1bb7c722e63e4e87fc533dd33310d3cf0c603331b"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.62,
+        "x": 3.6049423809496894,
+        "max_y_m": 0.005804877036588748,
+        "roll_deg": 0.07221790439045878,
+        "pitch_deg": 14.300458985220034,
+        "trajectory_sha256": "c22a420e8cee68004eddf4f1bb7c722e63e4e87fc533dd33310d3cf0c603331b"
+      }
+    },
+    "mixed_60": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 13.3,
+        "x": 7.903418477593073,
+        "max_y_m": 0.0001875793242479013,
+        "roll_deg": 0.00923998986522885,
+        "pitch_deg": 14.205980962410111,
+        "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 13.3,
+        "x": 7.903418477593073,
+        "max_y_m": 0.0001875793242479013,
+        "roll_deg": 0.00923998986522885,
+        "pitch_deg": 14.205980962410111,
+        "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+      }
+    },
+    "uneven": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.08,
+        "x": 3.599422728312204,
+        "max_y_m": 0.00014031389479828618,
+        "roll_deg": 0.01535131030662577,
+        "pitch_deg": 16.81561119783163,
+        "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.08,
+        "x": 3.599422728312204,
+        "max_y_m": 0.00014031389479828618,
+        "roll_deg": 0.01535131030662577,
+        "pitch_deg": 16.81561119783163,
+        "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+      }
+    },
+    "slalom": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 16.12,
+        "x": 6.20315321414999,
+        "max_y_m": 0.6985488535078334,
+        "roll_deg": 3.032983891960889,
+        "pitch_deg": 3.029746399288783,
+        "trajectory_sha256": "f36f60d397eed86be0211d8a12053ec3072c07c0e3185285ca5a3a0ed06f4401"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 16.12,
+        "x": 6.20315321414999,
+        "max_y_m": 0.6985488535078334,
+        "roll_deg": 3.032983891960889,
+        "pitch_deg": 3.029746399288783,
+        "trajectory_sha256": "f36f60d397eed86be0211d8a12053ec3072c07c0e3185285ca5a3a0ed06f4401"
+      }
+    },
+    "rollers": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 9.34,
+        "x": 5.3023458559997625,
+        "max_y_m": 2.1215804793586197e-05,
+        "roll_deg": 0.0005077277459498878,
+        "pitch_deg": 11.995290238464868,
+        "trajectory_sha256": "8780836de818d8a242fdb40119a075310a015dea3de925d5f7764ef01f658b85"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 9.34,
+        "x": 5.3023458559997625,
+        "max_y_m": 2.1215804793586197e-05,
+        "roll_deg": 0.0005077277459498878,
+        "pitch_deg": 11.995290238464868,
+        "trajectory_sha256": "8780836de818d8a242fdb40119a075310a015dea3de925d5f7764ef01f658b85"
+      }
+    },
+    "bumps": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 8.3,
+        "x": 4.786361704357739,
+        "max_y_m": 5.370509518121964e-05,
+        "roll_deg": 0.0023386525082348965,
+        "pitch_deg": 12.85747239367704,
+        "trajectory_sha256": "532c452d15f49e4bf1e0b15f33e6566a410ba545e5c8914933e841b5b24af64c"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 8.3,
+        "x": 4.786361704357739,
+        "max_y_m": 5.370509518121964e-05,
+        "roll_deg": 0.0023386525082348965,
+        "pitch_deg": 12.85747239367704,
+        "trajectory_sha256": "532c452d15f49e4bf1e0b15f33e6566a410ba545e5c8914933e841b5b24af64c"
+      }
+    },
+    "dip": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 8.78,
+        "x": 5.064623169543964,
+        "max_y_m": 0.0001300948499984877,
+        "roll_deg": 0.0012778286625637946,
+        "pitch_deg": 15.485632501444702,
+        "trajectory_sha256": "14e50c12fad41584f1642690ea42254765298e38515e69d95b99f150de9bb414"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 8.78,
+        "x": 5.064623169543964,
+        "max_y_m": 0.0001300948499984877,
+        "roll_deg": 0.0012778286625637946,
+        "pitch_deg": 15.485632501444702,
+        "trajectory_sha256": "14e50c12fad41584f1642690ea42254765298e38515e69d95b99f150de9bb414"
+      }
+    },
+    "slope": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 11.68,
+        "x": 7.203763829376195,
+        "max_y_m": 0.01589377417797728,
+        "roll_deg": 0.42681589406257475,
+        "pitch_deg": 24.120786990316926,
+        "trajectory_sha256": "e6fe5a0167f2bdf3f0d0ef071beb772b016859a6e9faadb76cbc02b0b2eaac16"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 11.68,
+        "x": 7.203763829376195,
+        "max_y_m": 0.01589377417797728,
+        "roll_deg": 0.42681589406257475,
+        "pitch_deg": 24.120786990316926,
+        "trajectory_sha256": "e6fe5a0167f2bdf3f0d0ef071beb772b016859a6e9faadb76cbc02b0b2eaac16"
+      }
+    },
+    "slope_inv": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 11.86,
+        "x": 7.210924557879325,
+        "max_y_m": 0.014613373296104652,
+        "roll_deg": 0.39773593931984563,
+        "pitch_deg": 24.06162771847768,
+        "trajectory_sha256": "6887a12b2861058e36b434d990a0262f7cb6493634f28a3d31968de6cb8ea4c9"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 11.86,
+        "x": 7.210924557879325,
+        "max_y_m": 0.014613373296104652,
+        "roll_deg": 0.39773593931984563,
+        "pitch_deg": 24.06162771847768,
+        "trajectory_sha256": "6887a12b2861058e36b434d990a0262f7cb6493634f28a3d31968de6cb8ea4c9"
+      }
+    }
+  },
+  "web": {
+    "fusion": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 22.04,
+        "x": 16.358345669915295,
+        "max_y_m": 0.6461568270479915,
+        "roll_deg": 4.651222484994306,
+        "pitch_deg": 13.389605399860585,
+        "trajectory_sha256": "1c4d61c993252f7168b07472ee353a9b780d1421b7db0eb3b605229b098c97e5"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 22.04,
+        "x": 16.358345669915295,
+        "max_y_m": 0.6461568270479915,
+        "roll_deg": 4.651222484994306,
+        "pitch_deg": 13.389605399860585,
+        "trajectory_sha256": "1c4d61c993252f7168b07472ee353a9b780d1421b7db0eb3b605229b098c97e5"
+      }
+    },
+    "fusion_70": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 22.66,
+        "x": 16.362037957567836,
+        "max_y_m": 0.6599498085340749,
+        "roll_deg": 5.601782407980148,
+        "pitch_deg": 14.633328167334493,
+        "trajectory_sha256": "b75b210047497e1b3d1909fe575603b2ff2cf183ccb5b3269f9294bce2ede1e3"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 22.66,
+        "x": 16.362037957567836,
+        "max_y_m": 0.6599498085340749,
+        "roll_deg": 5.601782407980148,
+        "pitch_deg": 14.633328167334493,
+        "trajectory_sha256": "b75b210047497e1b3d1909fe575603b2ff2cf183ccb5b3269f9294bce2ede1e3"
+      }
+    },
+    "fusion_80": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 22.080000000000002,
+        "x": 16.353054321111916,
+        "max_y_m": 0.6448008070065935,
+        "roll_deg": 4.5885822903893665,
+        "pitch_deg": 17.200755690706657,
+        "trajectory_sha256": "bb13b66fbefc6e3dc5889b327aefd2c84287562e704f9b91847639d42f68d5e9"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 22.080000000000002,
+        "x": 16.353054321111916,
+        "max_y_m": 0.6448008070065935,
+        "roll_deg": 4.5885822903893665,
+        "pitch_deg": 17.200755690706657,
+        "trajectory_sha256": "bb13b66fbefc6e3dc5889b327aefd2c84287562e704f9b91847639d42f68d5e9"
+      }
+    },
+    "fusion_trail": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 44.34,
+        "x": 30.901776370754842,
+        "max_y_m": 0.6568499535930693,
+        "roll_deg": 5.380657624470459,
+        "pitch_deg": 16.744918893454535,
+        "trajectory_sha256": "4be7f89fd43505aed651d992280054a64c75facc68808ed1c46094ee35167afd"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 44.34,
+        "x": 30.901776370754842,
+        "max_y_m": 0.6568499535930693,
+        "roll_deg": 5.380657624470459,
+        "pitch_deg": 16.744918893454535,
+        "trajectory_sha256": "4be7f89fd43505aed651d992280054a64c75facc68808ed1c46094ee35167afd"
+      }
+    },
+    "fusion_ridge": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 54.54,
+        "x": 36.91020463647973,
+        "max_y_m": 0.6539946593466126,
+        "roll_deg": 5.389017558102683,
+        "pitch_deg": 14.049462079817058,
+        "trajectory_sha256": "eede731a82c393dd55433e8069d0e635a89c166a8ca7d387d04e388ac5af1abe"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 54.54,
+        "x": 36.91020463647973,
+        "max_y_m": 0.6539946593466126,
+        "roll_deg": 5.389017558102683,
+        "pitch_deg": 14.049462079817058,
+        "trajectory_sha256": "eede731a82c393dd55433e8069d0e635a89c166a8ca7d387d04e388ac5af1abe"
+      }
+    },
+    "stairs_50": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.2,
+        "x": 3.6048544449365756,
+        "max_y_m": 0.001164244604574487,
+        "roll_deg": 0.022165101186716597,
+        "pitch_deg": 11.17269608924421,
+        "trajectory_sha256": "7d56b3d5c3bbb69cc7cec94341a224e4dfd2943a5e4d69af48240ef672b89f97"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.2,
+        "x": 3.6048544449365756,
+        "max_y_m": 0.001164244604574487,
+        "roll_deg": 0.022165101186716597,
+        "pitch_deg": 11.17269608924421,
+        "trajectory_sha256": "7d56b3d5c3bbb69cc7cec94341a224e4dfd2943a5e4d69af48240ef672b89f97"
+      }
+    },
+    "stairs_60": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6,
+        "x": 3.610265557744636,
+        "max_y_m": 2.500619157907821e-05,
+        "roll_deg": 0.0030609469211695006,
+        "pitch_deg": 11.432709182457904,
+        "trajectory_sha256": "92cf63703e5e0fa5d9e7228aec0f5a14c02edc2db2ef296cb51812e8266f4d84"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6,
+        "x": 3.610265557744636,
+        "max_y_m": 2.500619157907821e-05,
+        "roll_deg": 0.0030609469211695006,
+        "pitch_deg": 11.432709182457904,
+        "trajectory_sha256": "92cf63703e5e0fa5d9e7228aec0f5a14c02edc2db2ef296cb51812e8266f4d84"
+      }
+    },
+    "stairs_70": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.16,
+        "x": 3.6045932503119706,
+        "max_y_m": 5.981408909443115e-05,
+        "roll_deg": 0.005104247773126922,
+        "pitch_deg": 19.900371911192,
+        "trajectory_sha256": "77edef7824499b4b3a3e4d6ed3c4d60a62efce3f5087953632b9922a0ed0e49f"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.16,
+        "x": 3.6045932503119706,
+        "max_y_m": 5.981408909443115e-05,
+        "roll_deg": 0.005104247773126922,
+        "pitch_deg": 19.900371911192,
+        "trajectory_sha256": "77edef7824499b4b3a3e4d6ed3c4d60a62efce3f5087953632b9922a0ed0e49f"
+      }
+    },
+    "stairs_80": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6.18,
+        "x": 3.6009985366465678,
+        "max_y_m": 5.490512405921057e-05,
+        "roll_deg": 0.006343488754853162,
+        "pitch_deg": 18.1704485727007,
+        "trajectory_sha256": "077b4998068d3b282bfd976570c4599962a5659881447902ae35a20dc5b970ec"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6.18,
+        "x": 3.6009985366465678,
+        "max_y_m": 5.490512405921057e-05,
+        "roll_deg": 0.006343488754853162,
+        "pitch_deg": 18.1704485727007,
+        "trajectory_sha256": "077b4998068d3b282bfd976570c4599962a5659881447902ae35a20dc5b970ec"
+      }
+    },
+    "mixed_60": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 13.42,
+        "x": 7.9050094968131805,
+        "max_y_m": 0.0001576774944926907,
+        "roll_deg": 0.0029008266527820997,
+        "pitch_deg": 10.642512065552944,
+        "trajectory_sha256": "cfc2a170e563007e918dc1ba9c0abe54850b6b96bd9c668e198f15c1f2be0dec"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 13.42,
+        "x": 7.9050094968131805,
+        "max_y_m": 0.0001576774944926907,
+        "roll_deg": 0.0029008266527820997,
+        "pitch_deg": 10.642512065552944,
+        "trajectory_sha256": "cfc2a170e563007e918dc1ba9c0abe54850b6b96bd9c668e198f15c1f2be0dec"
+      }
+    },
+    "uneven": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 6,
+        "x": 3.605691461614077,
+        "max_y_m": 0.0005091085798896273,
+        "roll_deg": 0.08378233329007602,
+        "pitch_deg": 13.070788890512546,
+        "trajectory_sha256": "34a1a1aa81eddc62de811878c18e067051507e3cd5ee7ce545820ccbfa4d9661"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 6,
+        "x": 3.605691461614077,
+        "max_y_m": 0.0005091085798896273,
+        "roll_deg": 0.08378233329007602,
+        "pitch_deg": 13.070788890512546,
+        "trajectory_sha256": "34a1a1aa81eddc62de811878c18e067051507e3cd5ee7ce545820ccbfa4d9661"
+      }
+    },
+    "slalom": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 16.12,
+        "x": 6.203153214149621,
+        "max_y_m": 0.6985488535078945,
+        "roll_deg": 3.0329838919471652,
+        "pitch_deg": 3.02974639928882,
+        "trajectory_sha256": "e28ac20845e39d92ecbb4ef78b1db8e81a09e39260e59ec66165800605425b30"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 16.12,
+        "x": 6.203153214149621,
+        "max_y_m": 0.6985488535078945,
+        "roll_deg": 3.0329838919471652,
+        "pitch_deg": 3.02974639928882,
+        "trajectory_sha256": "e28ac20845e39d92ecbb4ef78b1db8e81a09e39260e59ec66165800605425b30"
+      }
+    },
+    "rollers": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 9.84,
+        "x": 5.303652100959226,
+        "max_y_m": 2.7169339751060365e-05,
+        "roll_deg": 0.0015865217224555832,
+        "pitch_deg": 11.140183185837081,
+        "trajectory_sha256": "9e02992794acd4974d0eb50944e6e599b30bba204ce77d51614b439d14938b7e"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 9.84,
+        "x": 5.303652100959226,
+        "max_y_m": 2.7169339751060365e-05,
+        "roll_deg": 0.0015865217224555832,
+        "pitch_deg": 11.140183185837081,
+        "trajectory_sha256": "9e02992794acd4974d0eb50944e6e599b30bba204ce77d51614b439d14938b7e"
+      }
+    },
+    "bumps": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 8.92,
+        "x": 4.784138125627388,
+        "max_y_m": 0.00015169371113600303,
+        "roll_deg": 0.007218683218355315,
+        "pitch_deg": 12.296410714535284,
+        "trajectory_sha256": "d2408ec7843a52de8bf3cd7c4c112dcc165a8f23362ff50f37d6c42cb1ffb0eb"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 8.92,
+        "x": 4.784138125627388,
+        "max_y_m": 0.00015169371113600303,
+        "roll_deg": 0.007218683218355315,
+        "pitch_deg": 12.296410714535284,
+        "trajectory_sha256": "d2408ec7843a52de8bf3cd7c4c112dcc165a8f23362ff50f37d6c42cb1ffb0eb"
+      }
+    },
+    "dip": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 9.26,
+        "x": 5.065102573014158,
+        "max_y_m": 4.640929644833434e-05,
+        "roll_deg": 0.0009967457864158411,
+        "pitch_deg": 15.186469143414472,
+        "trajectory_sha256": "fff1a6b1e94e6573cc5b3a58c8e95f8148adec93285c02af32ba95666e00379f"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 9.26,
+        "x": 5.065102573014158,
+        "max_y_m": 4.640929644833434e-05,
+        "roll_deg": 0.0009967457864158411,
+        "pitch_deg": 15.186469143414472,
+        "trajectory_sha256": "fff1a6b1e94e6573cc5b3a58c8e95f8148adec93285c02af32ba95666e00379f"
+      }
+    },
+    "slope": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 11.92,
+        "x": 7.2080677970477645,
+        "max_y_m": 4.598756709372757e-05,
+        "roll_deg": 0.004166268298433395,
+        "pitch_deg": 21.558052663165622,
+        "trajectory_sha256": "938d03176a2c7e084ee53b8e7ecc8a696c81f143282619471d02fedaada3afe7"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 11.92,
+        "x": 7.2080677970477645,
+        "max_y_m": 4.598756709372757e-05,
+        "roll_deg": 0.004166268298433395,
+        "pitch_deg": 21.558052663165622,
+        "trajectory_sha256": "938d03176a2c7e084ee53b8e7ecc8a696c81f143282619471d02fedaada3afe7"
+      }
+    },
+    "slope_inv": {
+      "old": {
+        "terminal": "finish",
+        "time_s": 11.96,
+        "x": 7.204623271246922,
+        "max_y_m": 0.000425390552014277,
+        "roll_deg": 0.017480877246049378,
+        "pitch_deg": 21.63919664304771,
+        "trajectory_sha256": "58f2d16231f5a205843f2eb087f38e4cda01429be40e59451f89ba72539e3149"
+      },
+      "new": {
+        "terminal": "finish",
+        "time_s": 11.96,
+        "x": 7.204623271246922,
+        "max_y_m": 0.000425390552014277,
+        "roll_deg": 0.017480877246049378,
+        "pitch_deg": 21.63919664304771,
+        "trajectory_sha256": "58f2d16231f5a205843f2eb087f38e4cda01429be40e59451f89ba72539e3149"
+      }
+    }
+  },
+  "summary": {
+    "mac": {
+      "n": 17,
+      "identical": 17,
+      "old": 17,
+      "new": 17
+    },
+    "web": {
+      "n": 17,
+      "identical": 17,
+      "old": 17,
+      "new": 17
+    }
+  }
+}

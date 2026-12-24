@@ -1,0 +1,318 @@
+__SHELL__
+<style>
+ #routes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px 7px}
+ #routes button{grid-column:span 2}
+ #routes button:nth-last-child(-n+2){grid-column:span 3}
+ #routes small{display:none}
+ #routes button{font-size:14px;text-align:left;display:flex;align-items:baseline;padding:6px 10px;gap:7px}
+ #routes button strong{color:#668191;font-size:12px}
+ #routes button span{font-weight:680}
+ #routes button em{font-style:normal;font-variant-numeric:tabular-nums;margin-left:auto;font-size:13px}
+ #routes button[aria-pressed=true]{background:#086353;color:white;border-color:#086353}
+ #routes button[aria-pressed=true] strong{color:#98e8cd}
+ #window{color:#315269;font-size:14px}
+ #summary section span{display:inline-block;padding-right:12px}
+ #summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+ #summary section{background:white;border-radius:12px;padding:12px 15px;line-height:1.45}
+ #summary section b{display:block;font-size:16px;padding-bottom:3px}
+ #events button{font-size:13px;padding:3px 7px}
+ #events button[aria-pressed=true]{background:#086353;color:white}
+ @media(max-width:1080px){
+   #routes{grid-template-columns:repeat(2,minmax(0,1fr))}
+   #routes button,#routes button:nth-last-child(-n+2){grid-column:auto}
+   #routes button:last-child{grid-column:span 2}
+ }
+ @media(max-width:720px){
+   #routes button{display:block;font-size:12px;padding:4px 7px}
+   #routes button strong{display:none}
+   #routes button em{display:block;font-size:11px}
+   #summary section{padding:8px 9px;font-size:12px}
+   #summary section b{font-size:13px}
+ }
+</style>
+<div id="summary"></div>
+<p id="cause"></p>
+<p id="window"></p>
+<p>网页轻量版在相同地形、初始姿态和速度指令下各自运行。原厂 3D 模型按 MuJoCo WASM 实测关节与石块位姿每 20 ms 回放。一侧先结束后只保留末帧，停止更新对应曲线和统计量。</p>
+<p>推进为最近 2.5 秒沿路线纵轴的净位移，起步时取已有时段。行驶中若推进不足 4 cm 且已满 2.5 秒则判为卡住。底图的蓝色区间为上轮的停滞判定窗口，#52124 则覆盖第三次减速和随后加速。累计后退取各采样间隔后退距离的总和，最慢一秒取全部连续一秒窗口中的最小净推进。</p>
+<p>速度为纵轴瞬时速度。小图实线为实测，灰色虚线为目标。误差等于实测减目标，速度 RMSE 为从第 1 秒开始的均方根误差。切换目标时，顶栏立即显示新指令，下一帧才计入该指令执行后的实测速度。</p>
+<p>横偏和偏航向左为正，俯仰以抬头为正。红色虚线表示稳定性界限。到达终点且全程横偏小于 20 cm、偏航小于 15°、俯仰和横滚均小于 12° 才算稳定通过，各项取绝对值。</p>
+<p>金色障碍的距离按初始前沿计算。收腿超过 0.05 rad 且轮心高出起始平地 10 mm 时高亮。满足两项条件时距前沿 87 至 240 mm 且轮子最终对准并越过边界，才记作提前抬轮。轮载显示轮地接触力的竖直分量，前轮为蓝色，后轮为紫色。</p>
+<p id="rockNote">金色石块有质量、摩擦和自由关节。两辆车各自推动石块。轮心抬升以起始平地为基准，在横坡上可能为负。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=620,h=304;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const ink='#102e44',muted='#48687a',colors=['#006c61','#a24b24'],pale=['#dcf4ee','#fff0e4'];
+const labels=['本轮 Flow','上轮 Range'],legs=['左前','右前','左后','右后'];
+const front='#216db0',rear='#804ca0';
+__COMMON__
+const signed=(v,n=2)=>(v>=.5*10**(-n)?'+':'')+num(v,n);
+__ENGINE__
+ const routes=meta.scenes;
+ let active=-1,dispose;
+ function select(index){
+   if(index===active)return;
+   if(dispose)dispose();
+   active=index;
+   const meta=routes[index];
+   $('routes').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===index)));
+   $('events').querySelectorAll('button').forEach(b=>b.remove());
+__RENDER__
+   const command=v=>num(v,meta.split?2:4);
+   const allRows=clips.flatMap(c=>c.rows);
+   const extent=key=>Math.max(...allRows.map(r=>Math.abs(r[key])));
+   const maxV=Math.ceil(4*Math.max(.8,...allRows.map(r=>r.speed)))/4;
+   const minV=Math.floor(4*Math.min(-.1,...allRows.map(r=>r.speed)))/4;
+   const xStop=clips[1].report.audit.x;
+   const targets=[[0,meta.request],...meta.clock];
+   const status=({report:{audit:a}})=>a.stable?'稳定通过':!a.passed?
+     ({stall:'卡住',fallen:'失稳终止',outside:'越界'}[a.terminal]||'未通过'):
+     a.pitch_deg>=12?'到达 · 俯仰超限':'到达 · 未达稳定标准';
+   const panel=$('trace');
+   const metrics={
+     pitch:['俯仰角 · °',12,1],yaw:['偏航角 · °',15,1],y:['横偏 · cm',20,2],
+     speed:['纵向车速 · m/s',null,2],error:['速度误差 · m/s',null,3],
+     rmse:['速度 RMSE · m/s',null,3],progress:['近 2.5 s 推进 · m',null,3]
+   };
+   const scales=Object.fromEntries(Object.entries(metrics).map(([k,[,threshold]])=>{
+     const top=Math.max((k==='y'?100:1)*extent(k),threshold||.01);
+     const step=threshold?2:.1;
+     return [k,Math.ceil(top*1.06/step)*step]
+   }));
+   const zoomAt=meta.split?6.10:4.22;
+   const bad='#b93020';
+   const target=t=>targets.findLast(([start])=>start<=t)[1];
+   const maxLoad=Math.max(...clips.flatMap(c=>c.rows.map(r=>Math.max(...r.load))));
+   function zoom(i){
+     const r=clips[0].rows[Math.min(i,clips[0].rows.length-1)];
+     const d=clamp((1.8-Math.abs(r.x-zoomAt))/1.1,0,1);
+     return .55*d*d*(3-2*d)
+   }
+   function telemetry(c,x,i,k){
+     const r=c.rows[i],color=colors[k];
+     rect(x,409,w,235,'white');
+     text(num(r.speed,2)+' m/s',x+17,434,21,color,'left',740);
+     text('横偏 '+signed(100*r.y,2)+' cm',x+145,434,17,Math.abs(r.y)>=.20?bad:color);
+     text('偏航 '+signed(r.yaw,1)+'°',x+325,434,17,Math.abs(r.yaw)>=15?bad:color);
+     text('俯仰 '+signed(r.pitch,1)+'°',x+478,434,17,Math.abs(r.pitch)>=12?bad:color);
+     line(x+16,455,x+w-16,455);
+     line(x+334,467,x+334,629);
+     text('收腿 rad',x+105,477,15,muted,'right');
+     text('抬升 mm',x+176,477,15,muted,'right');
+     text('轮速 rad/s',x+255,477,15,muted,'right');
+     text('轮载 N',x+319,477,15,muted,'right');
+     for(let j=0;j<4;j++){
+       const y=511+j*33;
+       if(r.hub[j]>10&&r.lift[j]>.05)rect(x+10,y-14,179,28,pale[k],5);
+       text(legs[j],x+12,y,15,j<2?front:rear);
+       text(num(r.lift[j],3),x+105,y,16,color,'right',700);
+       text(signed(r.hub[j],1),x+176,y,16,ink,'right');
+       text(num(r.wheel[j],1),x+254,y,16,ink,'right');
+       rect(x+265,y-12,57,24,'#f1f5f7',4);
+       rect(x+265,y-12,57*Math.min(1,r.load[j]/maxLoad),24,j<2?'#cbe5fa':'#e5d6f1',4);
+       text(num(r.load[j],0),x+318,y,16,ink,'right')
+     }
+     const a=x+351;
+     text('车速 · m/s',a,477,16,ink);
+     text('误差 '+signed(r.error,3),a+251,477,15,color,'right');
+     rect(a,495,252,91,'#f1f5f7',5);
+     const Y=v=>582-(v-minV)*83/(maxV-minV),X=t=>a+252-(i-t)*252/125;
+     line(a,Y(0),a+252,Y(0),'#b4c7d5',1);
+     for(const f of ['target','speed']){
+       ctx.beginPath();
+       for(let q=Math.max(0,i-125);q<=i;q++)ctx.lineTo(X(q),Y(c.rows[q][f]));
+       ctx.lineWidth=2;ctx.strokeStyle=f==='target'?'#717e8a':color;
+       ctx.setLineDash(f==='target'?[6,3]:[]);ctx.stroke();ctx.setLineDash([])
+     }
+     text('速度 RMSE',a,616,15,muted);
+     text(r.rmse===null?'1 秒后统计':num(r.rmse,3)+' m/s',a+252,616,18,color,'right',700);
+   }
+   function vehicle(c,k,t){
+     const x=k*w,end=c.rows.length-1,i=Math.min(end,t),r=c.rows[i],cl=colors[k];
+     const terminal=i===end;
+     rect(x,59,w,46,pale[k]);
+     text(labels[k],x+17,81,21,cl,'left',750);
+     const period=i<125?'起步至今':'近 2.5 s';
+     text(period+' 推进 '+signed(r.progress,3)+' m',x+299,81,17,i>=125&&r.progress<.04?bad:cl,'center',680);
+     text(num(r.x)+' / '+num(goal)+' m',x+601,81,19,cl,'right');
+     draw3d(c,i,r,x);
+     const j=meta.front+(r.ahead[meta.front]<-112?2:0);
+     const warn=Math.abs(r.pitch)>=12?'俯仰超限':Math.abs(r.yaw)>=15?'偏航超限':
+                Math.abs(r.y)>=.2?'横偏超限':'';
+     if(warn){
+       rect(x+494,117,109,33,'#b93020f5',7);
+       text(warn,x+548,134,16,'white','center',710)
+     }else if(Math.abs(r.ahead[j])<=400){
+       rect(x+451,117,155,51,'#173951eb',7);
+       const label=legs[j]+(meta.split?'距高侧台沿':'距第 4 石初始前沿');
+       text(label,x+528,132,13,'white','center');
+       text(signed(r.ahead[j],0)+' mm',x+528,153,17,'#b1f4ec','center',740)
+     }
+     const stage=segments.filter(s=>s.x<=r.x).pop()||segments[0];
+     rect(x+13,117,terminal?264:118,33,terminal?(c.report.audit.stable?'#006a5eef':'#963f24ee'):'#ffffffeb',7);
+     if(terminal)text(status(c)+' · '+sec(end)+' s'+(t>end?' · 停帧':''),x+145,134,15,'white','center');
+     else text(stage.name,x+26,134,17,cl);
+     telemetry(c,x,i,k)
+   }
+   function plot(t,x,progress){
+     const left=x+63,right=x+597,top=694,bottom=775;
+     const auto=meta.key==='split23'?'speed':'y';
+     const key=progress?'x':panel.value==='auto'?auto:panel.value;
+     const [label,threshold,places]=progress?['行进距离 · m',xStop,2]:metrics[key];
+     const value=r=>key==='y'?r.y*100:r[key];
+     const hi=progress?goal:key==='speed'?maxV:scales[key];
+     const lo=progress||key==='rmse'?0:key==='speed'?minV:-hi;
+     const X=i=>left+(right-left)*i/ticks,Y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+     rect(x,644,w,168,'#f2f7fa');
+     text(label,x+18,670,18);
+     const hints={speed:'虚线为指令',error:'实测减指令',rmse:'自 1 秒起',progress:'停滞线 0.04 m'};
+     const subtitle=threshold?'阈值 ±'+threshold+(key==='y'?' cm':'°'):hints[key];
+     text(progress?'上轮终点 '+num(xStop):subtitle,x+208,670,15,muted);
+     for(let k=0;k<2;k++){
+       const a=x+390+112*k;
+       rect(a,665,10,10,colors[k],5);
+       const v=value(clips[k].rows[Math.min(t,clips[k].rows.length-1)]);
+       text(v===null?'—':num(v,places),a+17,670,17,colors[k])
+     }
+     rect(left,top,right-left,bottom-top,'white');
+     const handoff=clips[0].report.handoff;
+     const begin=X(handoff.start_s*1000/meta.dt),end=X(handoff.stop_s*1000/meta.dt);
+     rect(begin,top,end-begin,bottom-top,'#d9edf8');
+     for(const v of [lo,hi])text(num(v,1),left-8,Y(v),14,muted,'right');
+     for(let j=0;j<=4;j++){
+       const i=ticks*j/4,xx=X(i);
+       line(xx,top,xx,bottom);text(num(i*meta.dt/1000,1)+' s',xx,795,14,muted,j===4?'right':'center')
+     }
+     ctx.setLineDash([4,3]);
+     if(progress)line(left,Y(threshold),right,Y(threshold),'#87a6b7');
+     else if(threshold)for(const sign of [1,-1])line(left,Y(threshold*sign),right,Y(threshold*sign),'#d67669',1.3);
+     else if(key==='progress')line(left,Y(.04),right,Y(.04),'#d67669',1.3);
+     else if(key==='speed'){
+       ctx.beginPath();
+       for(let i=0;i<=ticks;i++)ctx.lineTo(X(i),Y(target(Math.max(0,i-1))));
+       ctx.strokeStyle='#717e8a';ctx.lineWidth=1.7;ctx.stroke()
+     }
+     ctx.setLineDash([]);
+     if(!progress)line(left,Y(0),right,Y(0),'#a1b6c8');
+     line(X(t),top,X(t),bottom,'#819fb2');
+     for(let k=0;k<2;k++){
+       const rows=clips[k].rows,n=Math.min(t,rows.length-1);
+       ctx.beginPath();ctx.setLineDash(k?[6,4]:[]);
+       const first=key==='rmse'?50:0;
+       if(n<first){ctx.setLineDash([]);continue}
+       for(let i=first;i<=n;i++)ctx.lineTo(X(i),Y(clamp(value(rows[i]),lo,hi)));
+       ctx.strokeStyle=colors[k];ctx.lineWidth=k?2.2:2.7;ctx.stroke();ctx.setLineDash([]);
+       rect(X(n)-4,Y(clamp(value(rows[n]),lo,hi))-4,8,8,colors[k],4)
+     }
+   }
+   let tick=0,playing=false,raf;
+   function draw(){
+     rect(0,0,1240,59,ink);text('D1',19,30,30,'#79edce','left',760);
+     text('#'+meta.seed+' · '+meta.title+' / '+meta.platform,78,30,18,'white');
+     text((meta.switches.length?'变速目标 ':'目标 ')+command(target(tick))+' m/s',331,30,18,'#beefe4');
+     const marker=meta.events.findLast(e=>e.tick<=tick);
+     const caption=tick-marker.tick<23?marker.name:'双车同步回放';
+     const focus=meta.split?(meta.front?'右高左低':'左高右低')+' · 第 4 组错台':'松散石阵 → 左右错台 → 横坡';
+     const label=caption==='双车同步回放'?focus:caption;
+     text(label,616,30,Math.min(18,Math.floor(407/label.length)),'#c2d8e3');
+     text(sec(tick)+' / '+sec(ticks)+' s',1218,30,21,'white','right');
+     clips.forEach((c,k)=>vehicle(c,k,tick));
+     plot(tick,0,true);plot(tick,w,false);line(w,59,w,812,'#b7cbd5',2);
+     $('track').value=tick;
+     if(playing&&tick===ticks&&sequence.checked&&index+1<routes.length){
+       // Manual seeks stop playback before drawing. Only advance at a natural end.
+       setTimeout(()=>{
+         if(active!==index||tick!==ticks||playing||!sequence.checked)return;
+         select(index+1);
+         window.quad.play()
+       },1200)
+     }
+     for(const b of $('events').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.tick===marker.tick))
+   }
+__PLAYBACK__
+   panel.onchange=draw;
+   const report=clips[1].report;
+   $('summary').replaceChildren(...clips.map((c,k)=>{
+     const item=document.createElement('section'),h=document.createElement('b');
+     const a=c.report.audit;
+     h.style.color=colors[k];
+     h.textContent=labels[k]+'　'+status(c)+' · '+sec(c.report.ticks)+'s';
+     const motion=c.report.propulsion;
+     item.append(h);
+     for(const metric of [
+       '最大横偏 '+num(a.max_y_m*100,2)+' cm','速度 RMSE '+num(a.speed_rmse,3)+' m/s',
+       '提前抬轮 '+a.early+'/'+a.targets,'累计后退 '+num(100*motion.rollback_m,1)+' cm',
+       '最慢一秒推进 '+signed(100*motion.slowest_1s_m,1)+' cm',
+       '俯仰峰值 '+num(a.pitch_deg,2)+'°','偏航峰值 '+num(a.yaw_deg,2)+'°'
+     ]){
+       const span=document.createElement('span');
+       span.textContent=metric;item.append(span)
+     }
+     return item;
+   }));
+   for(const b of $('events').querySelectorAll('button'))b.title='跳至 '+sec(+b.dataset.tick)+' s';
+   $('detail').textContent='网页轻量版 · '+(meta.split?'第 4 组错台':'第 4 块松石')+
+      ' · '+(meta.front?'右':'左')+'侧轮迹　'+(meta.switches.length?'起步 ':'恒速 ')+command(meta.request)+' m/s';
+   const stop='上轮在 '+num(xStop)+' m 处卡住。最后 2.5 秒净推进 '+num(report.advance_2_5_m*100,2)+' cm。';
+   if(meta.key==='track24'){
+     $('cause').textContent='第 9.18 秒从 0.66 降到 0.53 m/s，第 11.72 秒恢复加速。上轮最大横偏出现在第 '+
+       sec(report.attitude.y.tick)+' 秒。可在时间轴旁切换速度、误差与俯仰曲线。';
+   }else if(meta.split){
+     $('cause').textContent='上轮左后轮未越过第四组错台的高侧前沿。'+stop;
+   }else{
+     $('cause').textContent='上轮在第 4 块松石附近偏航达到 '+num(report.audit.yaw_deg,2)+
+       '°，随后横偏达到 '+num(100*report.audit.max_y_m,2)+' cm。'+stop;
+   }
+   $('rockNote').hidden=meta.split;
+   const span=report.handoff;
+   $('window').textContent='蓝色区间 '+num(span.start_s)+' 至 '+num(span.stop_s)+' s　'+clips.map((c,k)=>{
+     const u=c.report.handoff;
+     return labels[k]+' 推进 '+signed(u.progress_m,3)+' m，RMSE '+num(u.speed_rmse,3)+' m/s，低于 0.05 m/s 共 '+u.below_005_mps_ms+' ms'
+   }).join('　/　');
+   document.title='本末科技 D1 · #'+meta.seed+' · '+meta.title+' '+command(meta.request)+' m/s';
+   dispose=()=>{
+     pause();
+     for(const {mesh} of terrain){
+       scene.remove(mesh);mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()})
+     }
+     tex.dispose()
+   };
+   window.quad={select,play,pause,seek:t=>{
+     if(typeof t==='object'){select(t.index);window.quad.seek(t.tick)}else seek(t)
+   }};
+   seek(0)
+ }
+ for(const [i,route] of routes.entries()){
+   const b=document.createElement('button');
+   const tag=document.createElement('strong'),name=document.createElement('span'),speed=document.createElement('em');
+   tag.textContent=String(i+1).padStart(2,'0');
+   name.textContent='#'+route.seed+' · '+route.title;
+   speed.textContent=num(route.request,route.split?2:4)+(route.switches.length?' ⇄ '+num(route.switches[0][1]):'')+' m/s';
+   b.append(tag,name,speed);
+   b.onclick=()=>{
+     if(active===i){window.quad.seek(0)}else select(i);
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)window.quad.play()
+   };$('routes').appendChild(b)
+ }
+ const sequence=document.createElement('input'),label=document.createElement('label');
+ sequence.type='checkbox';
+ sequence.style.minWidth='auto';
+ sequence.checked=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ label.append(sequence,'连播');
+ $('track').after(label);
+ const trace=document.createElement('select');
+ trace.id='trace';trace.setAttribute('aria-label','曲线对比');
+ for(const [key,label] of [['auto','自动'],['y','横偏'],['speed','实际车速'],['progress','水平推进'],['error','速度误差'],['rmse','速度 RMSE'],['pitch','俯仰角'],['yaw','偏航角']]){
+   trace.add(new Option('曲线 · '+label,key))
+ }
+ $('rate').before(trace);
+ const hashes=['52101-6075','52101-6175','52101-6325','56123','52124'];
+ const selected=hashes.indexOf(location.hash.slice(1));
+ select(selected<0?0:selected);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)window.quad.play()
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

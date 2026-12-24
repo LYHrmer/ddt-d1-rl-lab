@@ -33,7 +33,7 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),37)
+        self.assertEqual(len(drive.config()['courses']),41)
 
     def test_support_speed_schedule(self):
         from .support_policy import Support
@@ -64,9 +64,14 @@ assert s.snapshot()['t'] > 0.
         from .range_policy import Range
         from .support_policy import Support,load
         from .support_audit import SHIFT_CLOCK
+        from .range_audit import TEST_TIMES
         for route,name,seed,speed,other in [
                 ('quad_52101_058','quad_cross',52101,.58,.58),
                 ('quad_52101_062','quad_cross',52101,.62,.62),
+                ('quad_52101_6075','quad_cross',52101,.6075,.6075),
+                ('quad_52101_6175','quad_cross',52101,.6175,.6175),
+                ('quad_52101_6325','quad_cross',52101,.6325,.6325),
+                ('quad_56123_split','quad_split',56123,.64,.55),
                 ('quad_54122_split','quad_split',54122,.65,.54),
                 ('quad_54123_split','quad_split',54123,.65,.54),
                 ('quad_54123_cross','quad_cross',54123,.54,.65)]:
@@ -74,7 +79,8 @@ assert s.snapshot()['t'] > 0.
             self.assertIs(s.world,drive.world_for(name,seed))
             self.assertIs(type(s.quad),Range)
             offset = s.p.tick
-            for i,t in enumerate(SHIFT_CLOCK):
+            clock = TEST_TIMES if route=='quad_56123_split' else SHIFT_CLOCK
+            for i,t in enumerate(clock):
                 s.p.tick = offset + math.ceil(t/drive.DT)-1
                 self.assertEqual(s._pace(speed,0.,0.),other if i%2 else speed)
                 s.p.tick += 1

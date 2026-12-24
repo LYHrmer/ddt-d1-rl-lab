@@ -2,6 +2,8 @@
 
 Run from the repository root with the previous and current Pages builds.
 Default compares Tempo with Support. --range compares Support with Range.
+--flow compares Range and Flow Pages, plus fresh native Range against the
+previously measured native Range records (no new native motion policy).
 """
 import argparse
 from hashlib import sha256
@@ -75,7 +77,7 @@ def summarize(pairs):
                 **{arm:sum(row[arm]['terminal']=='finish' for row in rows) for arm in ('old','new')})
 
 
-def evaluate(old, new, out, *, use_range=False):
+def evaluate(old, new, out, *, use_range=False, flow=False):
     specs = list(scenarios())
     expected = {k for k in COURSES if k!='flat' and not k.startswith('quad_')}
     if len(expected)!=17 or expected!={r['name'] for r in specs}:
@@ -83,23 +85,32 @@ def evaluate(old, new, out, *, use_range=False):
     native_rows = {}
     # One native rollout and one WASM rollout at a time.
     cmd = ['node',str(HERE/'test_support_terrain.mjs'),str(old),str(new)]
-    if use_range:
+    if flow:
+        cmd.append('--flow')
+        prior = json.loads((HERE/'results/range/terrain.json').read_bytes())
+        if specs != prior['specs']:
+            raise ValueError('Range scenarios changed')
+    elif use_range:
         cmd.append('--range')
     with subprocess.Popen(cmd,
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as wasm:
         wasm.stdin.write(json.dumps(specs))
         wasm.stdin.close()
         for spec in specs:
-            a,b = native(spec,use_range),native(spec,True,use_range=use_range)
+            a = prior['mac'][spec['name']]['new'] if flow else native(spec,use_range)
+            b = native(spec,True,use_range=use_range or flow)
             native_rows[spec['name']] = dict(old=a,new=b)
             print('mac',spec['name'],a['terminal'],b['terminal'],a==b,flush=True)
         records = wasm.stdout.read()
         if wasm.wait():
             raise RuntimeError('WASM rollout failed')
-    save_report(specs,native_rows,json.loads(records),out,use_range=use_range)
+    web_rows = json.loads(records)
+    if flow and any(pair['old']!=prior['web'][name]['new'] for name,pair in web_rows.items()):
+        raise ValueError('Range Pages baseline changed')
+    save_report(specs,native_rows,web_rows,out,use_range=use_range,flow=flow)
 
 
-def save_report(specs,native_rows,web_rows,out, *, use_range=False):
+def save_report(specs,native_rows,web_rows,out, *, use_range=False, flow=False):
     if set(native_rows)!={s['name'] for s in specs} or set(native_rows)!=set(web_rows):
         raise ValueError('Unexpected courses')
     report = dict(command='constant forward speed from rest',physics_hz=500,control_hz=50,
@@ -108,6 +119,9 @@ def save_report(specs,native_rows,web_rows,out, *, use_range=False):
                   mac_pair='Session use_range=False then True' if use_range else 'Session support=False then True',
                   web_pair='Support then Range Pages builds' if use_range else 'Tempo then Support Pages builds',
                   specs=specs,mac=native_rows,web=web_rows)
+    if flow:
+        report.update(mac_pair='Archived Range then current Range',
+                      web_pair='Range then Flow Pages builds')
     report['summary'] = {key:summarize(report[key]) for key in ('mac','web')}
     print(report['summary'])
     out.parent.mkdir(exist_ok=True,parents=True)
@@ -120,8 +134,10 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('old',type=Path)
     parser.add_argument('new',type=Path)
-    parser.add_argument('--range',dest='use_range',action='store_true',help='compare Support and Range')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--range',dest='use_range',action='store_true',help='compare Support and Range')
+    group.add_argument('--flow',action='store_true',help='compare Range and Flow')
     parser.add_argument('--out',type=Path)
     args=parser.parse_args()
-    name='range' if args.use_range else 'support'
-    evaluate(args.old,args.new,args.out or HERE/'results'/name/'terrain.json',use_range=args.use_range)
+    name='flow' if args.flow else 'range' if args.use_range else 'support'
+    evaluate(args.old,args.new,args.out or HERE/'results'/name/'terrain.json',use_range=args.use_range,flow=args.flow)

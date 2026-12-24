@@ -43,13 +43,19 @@ REPLAYS = {'quad_44112':('quad_cross',44112), 'quad_43202':('quad_cross',43202),
            'quad_52101':('quad_cross',52101), 'quad_52124':('quad_split',52124),
            'quad_52101_058':('quad_cross',52101), 'quad_52101_062':('quad_cross',52101),
            'quad_54122_split':('quad_split',54122), 'quad_54123_split':('quad_split',54123),
-           'quad_54123_cross':('quad_cross',54123)}
+           'quad_54123_cross':('quad_cross',54123),
+           'quad_52101_6075':('quad_cross',52101), 'quad_52101_6175':('quad_cross',52101),
+           'quad_52101_6325':('quad_cross',52101), 'quad_56123_split':('quad_split',56123)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
           **LONG_COURSES, **quad_world.COURSES,
            'quad_44112':'复合越野道 · #44112', 'quad_43202':'复合越野道 · #43202',
            'quad_43202_slow':'左右错台 · #43202', 'quad_44111':'左右错台 · #44111',
            'quad_48131':'变速错台 · #48131', 'quad_48108':'复合越野道 · #48108',
            'quad_50123':'变速复合道 · #50123', 'quad_48131_slow':'低速起步错台 · #48131',
+           'quad_56123_split':'变速错台 · #56123',
+           'quad_52101_6075':'复合道 · #52101 · 0.6075 m/s',
+           'quad_52101_6175':'复合道 · #52101 · 0.6175 m/s',
+           'quad_52101_6325':'复合道 · #52101 · 0.6325 m/s',
            'quad_52101_058':'复合道 · #52101 · 0.58 m/s',
            'quad_52101_062':'复合道 · #52101 · 0.62 m/s',
            'quad_54122_split':'变速错台 · #54122', 'quad_54123_split':'变速错台 · #54123',
@@ -65,7 +71,8 @@ PACED = {'quad_48131':(.68,.52,PACE_SPLIT), 'quad_48131_slow':(.52,.68,PACE_SPLI
          'quad_50123':(.67,.54,(138,313,442,608,790,1015,1305)),
          'quad_52124':(.66,.53,(122,289,459,586,823,1026,1343)),
          'quad_54122_split':(.65,.54,PACE_SHIFT), 'quad_54123_split':(.65,.54,PACE_SHIFT),
-         'quad_54123_cross':(.54,.65,PACE_SHIFT)}
+         'quad_54123_cross':(.54,.65,PACE_SHIFT),
+         'quad_56123_split':(.64,.55,(128,287,456,585,802,1038,1342))}
 OFFROAD = quad_world.COURSES.keys() | REPLAYS.keys()
 FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45

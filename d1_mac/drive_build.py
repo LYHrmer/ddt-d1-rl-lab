@@ -5,6 +5,7 @@ import hashlib
 import importlib.metadata
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import shutil
 import tarfile
@@ -28,7 +29,7 @@ CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSoc
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
     # Keep model, obstacle layout and imports on the same cache revision.
-    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js','recovery_policy.js','summit_policy.js','quad_policy.js','traction_policy.js','relay_policy.js','stride_policy.js','tempo_policy.js','support_policy.js','range_policy.js')
+    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js','recovery_policy.js','summit_policy.js','quad_policy.js','traction_policy.js','relay_policy.js','stride_policy.js','tempo_policy.js','support_policy.js','range_policy.js','flow_approach.js','flow_policy.js')
     data = {}
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
@@ -45,6 +46,7 @@ def build(out,archive=None):
     data['tempo'] = json.loads((HERE/'results/tempo/web-policy.json').read_text())
     data['support'] = json.loads((HERE/'results/support/web-policy.json').read_text())
     data['range'] = json.loads((HERE/'results/range/web-policy.json').read_text())
+    data['flow'] = json.loads(Path(os.environ.get('D1_FLOW_POLICY',HERE/'results/flow/web-policy.json')).read_text())
     data['courses'] = []
     for k,v in COURSES.items():
         world = world_for(k)

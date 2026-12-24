@@ -56,7 +56,10 @@ function run(env,route,spec){
 }
 
 const before=await build(process.argv[2]),after=await build(process.argv[3]),rows={};
-if(process.argv[4]==='--range'){
+if(process.argv[4]==='--flow'){
+  assert.ok(before.params.range&&!before.params.flow&&after.params.flow);
+  assert.deepEqual(before.params.range,after.params.range);
+}else if(process.argv[4]==='--range'){
   assert.ok(before.params.support&&!before.params.range&&after.params.range);
   assert.deepEqual(before.params.support,after.params.support);
 }else{

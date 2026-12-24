@@ -18,16 +18,17 @@ try{
   const {courses,dt}=await config();
   assert.equal(dt,.02);
   for(const id of ['quad_48131','quad_48108','quad_48131_slow','quad_50123','quad_52101','quad_52124',
-                   'quad_52101_058','quad_52101_062','quad_54122_split','quad_54123_split','quad_54123_cross'])assert.ok(courses.some(c=>c.id===id));
+                   'quad_52101_058','quad_52101_062','quad_54122_split','quad_54123_split','quad_54123_cross',
+                   'quad_52101_6075','quad_52101_6175','quad_52101_6325','quad_56123_split'])assert.ok(courses.some(c=>c.id===id));
 }finally{globalThis.fetch=fetchAsset}
 
 
 // A disabled load sensor must not leak into the rear fold correction.
 // Feed identical synthetic split heights and commands with opposite loads.
 {
-  const {Range}=await import(pathToFileURL(resolve(dir,'range_policy.js')).href);
-  const {quad,traction,relay,stride,tempo,support,range}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-  const actors=[0,1].map(()=>new Range(quad,traction,relay,stride,tempo,support,range,false));
+  const {Flow}=await import(pathToFileURL(resolve(dir,'flow_policy.js')).href);
+  const {quad,traction,relay,stride,tempo,support,range,flow}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+  const actors=[0,1].map(()=>new Flow(quad,traction,relay,stride,tempo,support,range,flow,false));
   const rot=[1,0,0,0,1,0,0,0,1];
   let exercised=false;
   for(let t=0;t<220;t++){
@@ -98,6 +99,10 @@ try{
     {course:'quad_52101',speed:.60,times:[],until:12000},
     {course:'quad_52101_058',speed:.58,times:[],until:9000},
     {course:'quad_52101_062',speed:.62,times:[],until:9000},
+    {course:'quad_52101_6075',speed:.6075,times:[],until:9000},
+    {course:'quad_52101_6175',speed:.6175,times:[],until:9000},
+    {course:'quad_52101_6325',speed:.6325,times:[],until:9000},
+    {course:'quad_56123_split',speed:.64,alternate:.55,times:[2560,5740,9120,11700]},
     {course:'quad_54122_split',speed:.65,alternate:.54,times:shift.slice(0,4)},
     {course:'quad_54123_split',speed:.65,alternate:.54,times:shift.slice(0,4)},
     {course:'quad_54123_cross',speed:.54,alternate:.65,times:shift}
