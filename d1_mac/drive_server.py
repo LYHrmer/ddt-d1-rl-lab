@@ -29,7 +29,7 @@ from .step_env import DT, START, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
 
-WEIGHTS = Path(__file__).parent/'results/curriculum/refine/final.npz'
+WEIGHTS = Path(__file__).parent/'results/terrain/final.npz'
 COURSES = {'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'rollers':'连续起伏',
@@ -134,6 +134,20 @@ def template(weights):
     return TimingDriver(42,weights,d435=True)
 
 
+def manual_climb(cmd,speed,delta,edges):
+    """Small, camera-gated front swing and wheel assist for sustained key presses."""
+    load = max((min(1.,(h-.055)/.010,(.58-d)/.12,(d+.32)/.10)
+                for d,h in edges if .055<h<=.125),default=0.)
+    if load<=0.:
+        return delta
+    scale = load*(1.-.70*np.clip((cmd-.60)/.20,0.,1.))
+    correction = 1.5*scale*np.clip((.84+.4*(cmd-.60)-speed)*4.,0.,1.)
+    out = delta.copy()
+    out[2::3] = np.clip(delta[2::3]+correction,-5.,5.)
+    out[1] = np.clip(delta[1]*(1.+.20*scale),-.40,.40)
+    return out
+
+
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS):
@@ -185,7 +199,9 @@ class Session:
         if self.started and (self.turn or abs(rot[1,0])>.04 or rot[0,0]<0.):
             body[1:3] = speed,cmd-speed
         base = p.base_action(cmd,0.)
-        wheel,delta,_ = self.driver.step(p.tick,body,speed,-rot[2],depth,base)
+        wheel,delta,edges = self.driver.step(p.tick,body,speed,-rot[2],depth,base)
+        if cmd>0. and not self.turn and hasattr(self.driver,'grade'):
+            delta = manual_climb(cmd,speed,delta,edges)
         if self.target<0.:
             # No rear depth camera. Reverse is bounded manual rolling only.
             wheel = self.target*.689-.019

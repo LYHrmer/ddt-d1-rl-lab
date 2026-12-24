@@ -12,10 +12,12 @@ from urllib.request import urlopen
 import numpy as np
 
 from .drive_ui import page
-from .drive_server import WEIGHTS, COURSES, world_for
+from .drive_server import COURSES, world_for
 
 
 HERE = Path(__file__).parent
+# The lightweight JS pilot consumes the grid and balance heads only.
+WEB_WEIGHTS = HERE/'results/curriculum/refine/final.npz'
 VERSION = '3.12.0'
 URL = f'https://registry.npmjs.org/@mujoco/mujoco/-/mujoco-{VERSION}.tgz'
 CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSocWRP9UmdV/I5+cZA=='
@@ -23,12 +25,18 @@ CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSoc
 
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
-    (out/'index.html').write_bytes(page(wasm=True))
+    # A new HTML response must never run an older cached control module.
+    token = hashlib.sha256(b''.join((HERE/f).read_bytes() for f in
+                            ('drive_adapter.js','drive_policy.js'))).hexdigest()[:12]
+    html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
+    (out/'index.html').write_bytes(html)
     (out/'.nojekyll').touch()
-    for f in ('drive_wasm.js','drive_adapter.js','drive_policy.js'):
+    adapter = (HERE/'drive_adapter.js').read_text()
+    (out/'drive_adapter.js').write_text(adapter.replace('./drive_policy.js',f'./drive_policy.js?v={token}'))
+    for f in ('drive_wasm.js','drive_policy.js'):
         shutil.copyfile(HERE/f,out/f)
     data = {}
-    for archive_file in (WEIGHTS,HERE/'results/p1-42.npz'):
+    for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
     data['courses'] = [dict(id=k,name=v,profile=world_for(k).profile,

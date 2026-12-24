@@ -79,7 +79,7 @@ export class Pilot {
   constructor(params){
     this.p=params;this.surface=new Surface();this.last=this.raw=zero();
     this.hist=Array.from({length:3},()=>[0,0,0]);this.fold=this.steer=this.avg=this.error=0;
-    this.brake=null;this.rot=0;
+    this.brake=null;this.rot=0;this.grade=new GradeAssist();
   }
   get grid(){return this.surface.grid}
   plan(e,prev,next,body,speed){
@@ -111,6 +111,11 @@ export class Pilot {
     // 20 mm lead correction to zero at the neighbouring 5 and 7 cm rises.
     const shoulder=u*gate((.070-e.h)/.007);
     e.trigger[0]=clip(e.trigger[0]-.020*shoulder,.06,.255);
+    // In a slow approach, the old rear lift can finish before the rear
+    // axle reaches the edge. Blend toward a shorter optical lead while
+    // retaining the learned timing at higher approach speeds.
+    const retime=.5*gate((e.h-.052)/.011)*gate((.75-v)/.20);
+    e.trigger[1]+=retime*(.18-e.trigger[1]);
     e.drive=[a[4]+b[4],a[6]+b[5]];
   }
   gait(edges,body,base,speed){
@@ -169,6 +174,20 @@ export class Pilot {
         out[j]=clip(out[j],-5,5);
       }
     }
+    // A position-based gait can freeze mid-flexion when the front wheel
+    // stalls against a tall lip. Use the largest nearby *measured* rise
+    // to reserve traction on both axles and scale the front knee impulse.
+    // Fade the correction behind the rear axle and at high approach speed.
+    let load=0;
+    for(const e of edges){
+      const envelope=gate(Math.min((.58-e.x+x)/.12,(e.x-x+.32)/.10));
+      load=Math.max(load,gate((e.h-.040)/.023)*envelope);
+    }
+    const momentum=gate((v-.60)/.20)*gate((load-.90)/.10);
+    const deficit=gate((.84+.4*(v-.60)-speed)*4);
+    const assist=load*4*deficit*(1-.75*momentum);
+    for(const j of [2,5])out[j]=clip(out[j]+assist,-5,5);
+    out[1]=clip(out[1]*(1+.25*load*(1-.50*momentum)),-.40,.40);
     return out;
   }
   act(obs,speed,turn){
@@ -193,6 +212,81 @@ export class Pilot {
     this.steer+=clip(turn-this.steer,-.18,.18);
     for(const j of [0,3])delta[j]=clip(delta[j]+(j?-.25:.25)*this.fold,-.25,.25);
     this.last=delta;
-    return {base,delta,steer:this.steer*5};
+    return this.grade.apply(obs,speed,turn,this.surface,{base,delta,steer:this.steer*5});
+  }
+}
+
+// Estimate grade from within-frame differences so heave cancels. Track the
+// supporting cells with integrated velocity after they enter the blind zone.
+export class GradeAssist {
+  constructor(){
+    this.positive=new Map();
+    this.negative=new Map();
+    this.reset();
+  }
+  reset(){
+    this.mix=this.extend=0;
+    this.up=this.down=false;
+    this.surface=null;
+    this.last=-Infinity;
+    this.positive.clear();
+    this.negative.clear();
+  }
+  sustained(cells,votes,s){
+    for(const [i,n] of votes)if(n>=2)cells.set(i,s.t);
+    const origin=Math.floor(s.x/.025);
+    for(const [i,t] of cells)if(i<origin-16||s.t-t>300)cells.delete(i);
+    let count=0;
+    // Need 10 of 12 consecutive rows and agreement across two or more lanes.
+    for(let i=origin-16;i<origin+48;i++){
+      count+=Number(cells.has(i))-Number(cells.has(i-12));
+      if(count>=10)return true;
+    }
+    return false;
+  }
+  scan(points,s){
+    const lanes=[new Map(),new Map(),new Map()];
+    for(const [x,y,z] of points){
+      if(x<.52||x>2.3||Math.abs(y)>.50||z<-1.45||z>-.08)continue;
+      const row=Math.floor((s.x+x)/.025), lane=lanes[y<-.085?0:y>.085?2:1];
+      const bin=lane.get(row)||[0,0];
+      bin[0]+=z;bin[1]++;lane.set(row,bin);
+    }
+    const positive=new Map(), negative=new Map();
+    for(const lane of lanes)for(const [i,[z,n]] of lane){
+      const prev=lane.get(i-4);
+      if(!prev)continue;
+      const grade=(z/n-prev[0]/prev[1])/.10;
+      if(Math.abs(grade)<=.33||Math.abs(grade)>=.56)continue;
+      const votes=grade>0?positive:negative;
+      votes.set(i-2,(votes.get(i-2)||0)+1);
+    }
+    this.up=this.sustained(this.positive,positive,s);
+    this.down=this.sustained(this.negative,negative,s);
+    this.last=s.t;
+  }
+  apply(obs,cmd,turn,s,a){
+    if(cmd<=0||turn){this.reset();return a}
+    if(s!==this.surface){this.reset();this.surface=s}
+    if(obs.depth?.length)this.scan(obs.depth,s);
+    if(s.faces.some(e=>e.n>=2&&e.x-s.x>-.38&&e.x-s.x<.72)){
+      this.mix=this.extend=0;
+      return a;
+    }
+    const active=(this.up||this.down)&&s.t-this.last<=15;
+    this.mix+=clip(Number(active)-this.mix,-.08,.08);
+    if(!this.mix){this.extend=0;return a}
+    const tilt=gate(-obs.body[3]/3.5);
+    const load=gate((tilt-.45)*2),demand=gate((cmd+.40-obs.speed)*3);
+    this.extend+=clip(load*demand-this.extend,-.03,.03);
+    // Widen the stance for both directions, add extension on the way up.
+    const stance=[-.25,-.39*this.extend,0,.25,.40*this.extend,0];
+    const approach=Math.min(.81,cmd+.025);
+    const downhill=gate(obs.body[3]/3.5);
+    const brake=downhill*(.35-.16*(cmd-.6));
+    const target=this.down?a.base-brake:approach+(1-approach)*gate((tilt-.02)*6);
+    a.base+=this.mix*(target-a.base);
+    for(let j=0;j<6;j++)a.delta[j]+=this.mix*(stance[j]-a.delta[j]);
+    return a;
   }
 }

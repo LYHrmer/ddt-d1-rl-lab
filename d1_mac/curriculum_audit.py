@@ -95,7 +95,7 @@ def route_world(m):
     return world,audit
 
 
-def pair(task):
+def pair(task,*,baseline=BASELINE):
     path,m = task
     history = 'suite' in m
     if history:
@@ -104,7 +104,7 @@ def pair(task):
         world,audit = route_world(m)
         meta = dict(m,scenario='sensor' if 'sensor_seed' in m else 'clean',noise_seed=m['layout'])
     episodes,risers = [],[]
-    for mode,w in zip(MODES,(BASELINE,path),strict=True):
+    for mode,w in zip(MODES,(baseline,path),strict=True):
         run = begin(meta,audit,world=world,drive_m=m.get('drive_m',5.),template=partial(_template,w))
         if not history and run.brake!=m['brake_tick']:
             raise ValueError('Different brake schedule')

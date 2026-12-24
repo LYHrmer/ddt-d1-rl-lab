@@ -87,7 +87,10 @@ class ConfidenceLift(TransferLift):
         self.pending_speed = None
         self.decisions = []
         self.handover = None
-        if 'balance' in data:
+        if 'traction' in data:
+            from .terrain_policy import Traction
+            self.handover = Traction(data)
+        elif 'balance' in data:
             from .curriculum_balance import Balance
             self.handover = Balance(data['curriculum'],str(data['curriculum_version']),
                                     data['balance'],str(data['balance_version']),embedded=data['continuous'])

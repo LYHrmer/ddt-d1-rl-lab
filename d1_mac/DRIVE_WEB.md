@@ -1,6 +1,6 @@
 # 本末科技 D1 实时驾驶
 
-[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [训练与双车回放](CURRICULUM.md)
+[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [地形优化与双车回放](TERRAIN_CONTROL.md)
 
 进入页面后等右上角出现「浏览器仿真」。保持默认的四级 5 cm 台阶和 0.60 m/s，按 **C** 切成侧视，按住 **W** 或屏幕上的前进键约 7 秒。下方高程图由模拟相机逐帧生成，前后轮指示灯显示收腿指令。指示灯不代表车轮一定离地。
 
@@ -11,9 +11,11 @@
 交互参考了 [RMUC 在线驾驶的实现](https://github.com/liuskywalkerjskd/RMUC-Perceptive-Locomotion/blob/main/drive_web.py)和 [RM-Drive](https://huggingface.co/spaces/liuskywalkerjskd/RM-Drive)。这里用 GitHub Pages 分发静态文件，访客各自在浏览器内运行 MuJoCo 3.12 WebAssembly 和 Three.js。驾驶指令留在当前页面，关闭 Mac 服务不影响公开版。两版都只运行仿真。
 
 - 使用支持 WebGL 2 和 WebAssembly 的现代浏览器。首次加载需下载约 10 MB 的物理引擎，并从 [DDTRobot](https://github.com/DDTRobot/ddt_ros2_control/blob/e7b32d9746df900680641ff2845ffb0b5ffe99ed/urdfs/d1_description/mujoco/robot.xml) 获取固定版本的 D1 动力学模型，校验 SHA-256。外观用简化零件绘制。若提示模型加载失败，请检查网络能否访问 GitHub 原始文件或 jsDelivr。
-- [仿真](drive_wasm.js)以 500 Hz 积分，保留轮电机 4 N·m 限幅。每 20 ms 输出控制，每 100 ms 从相机位姿投射 5 × 120 条射线。[浏览器控制器](drive_policy.js)用稀疏深度连续观测估计台沿与高度，结合本体状态、P1 网络和本轮部分策略参数调节腿和轮速。控制器不接收地形名称、路线剖面或台沿真值。
-- 轻量版省略了完整支撑带估计，使用人工校准的前轮提前量修正。对相机测到的约 6 cm 高差，最多将抬腿起点向台沿移近 20 mm，向 5 和 7 cm 平滑退回零修正。转向和倒车有人工辅助。网页试驾不能直接代替[完整策略的配对评估](CURRICULUM.md)。
-- 固定起点按住前进键的试验中，0.60 m/s 可越过 5 cm、6 cm 和碎路缓坡后的 6 cm 四级台阶，7、8 cm 在第一级受阻。0.80 m/s 在该起点可以通过 7、8 cm，0.45 m/s 在 5 cm 也可能卡住。这里只检查驶过最后一级，未逐轮检查主动离地、停车或速度误差。更换速度、转向或中途松键都会改变结果。
+- [仿真](drive_wasm.js)以 500 Hz 积分，保留轮电机 4 N·m 限幅。每 20 ms 输出控制，每 100 ms 从相机位姿投射 5 × 120 条射线。[浏览器控制器](drive_policy.js)用稀疏深度连续观测估计台沿与高度，结合本体状态、P1 网络和原课程策略参数调节腿和轮速。控制器不接收地形名称、路线剖面或台沿真值。
+- 轻量版省略了完整支撑带估计，使用人工校准的前轮提前量修正。对相机测到的约 6 cm 高差，最多将抬腿起点向台沿移近 20 mm，向 5 和 7 cm 平滑退回零修正。转向和倒车有人工辅助。网页试驾不能直接代替[完整策略的配对评估](TERRAIN_CONTROL.md)。
+- 本轮利用相机测得的高差和车速缺口，调整前膝收腿幅度、后轮时机与推进力。检测连续陡坡时增大前后轮间距，上坡调整承重，下坡制动。使用同一份基础网络，新增的辅助参数由仿真试验校准。
+- 选择 **四级 8 cm**，保持 0.60 m/s 和正向直行，按住 W 约 6 秒。原先在首级卡住的 7、8 cm 路线都能驶过，分别有 3 级满足四轮主动抬腿要求。再切到 ATEC 正坡或反坡，持续按住 W 约 13 秒。两条坡均为短段。
+- [独立速度测试](results/terrain/web/optimized_holdout.json)中 42 组有 40 组驶过，其中 21 组同时达成四级主动抬腿和速度目标。7 cm 在 0.52 m/s 失稳，不等高楼梯在 0.57 m/s 未在时限内到达。转向、中途停车、改变速度都会影响结果。[完整对照与限制](TERRAIN_CONTROL.md)
 
 ## Mac 完整版
 
@@ -34,7 +36,7 @@ python3.12 -m venv .venv_mac
 ./run_drive_web.command
 ```
 
-可用 `D1_PYTHON` 指定其他解释器的路径。仅驾驶时用 NumPy 加载[课程策略](results/curriculum/refine/final.npz)，无需 PyTorch 和 Stable-Baselines3。首次运行会联网下载并校验 D1 模型、原厂外观网格、D435 外壳和 Three.js，资源缓存到 `.d1-mjcf` 和 `.mac-cache`。
+可用 `D1_PYTHON` 指定其他解释器的路径。仅驾驶时用 NumPy 加载[本轮候选策略](results/terrain/final.npz)，无需 PyTorch 和 Stable-Baselines3。首次运行会联网下载并校验 D1 模型、原厂外观网格、D435 外壳和 Three.js，资源缓存到 `.d1-mjcf` 和 `.mac-cache`。
 
 ## 控制和观察
 
@@ -53,18 +55,20 @@ python3.12 -m venv .venv_mac
 
 Mac 在本机 CPU 上运行 MuJoCo，物理频率为 500 Hz，控制频率为 50 Hz。浏览器显示 36 个外观部件的姿态，包含摄像头、支架和螺钉。模拟前置 D435 以 10 Hz 采样稀疏深度。地图为 128 × 20 格，每格纵向 2.5 cm、横向 5 cm。空白表示尚无有效观测。较大转向后会清除旧方向的地形记录，重新感知。
 
-前进时驾驶员指定速度，策略依据深度观测、局部高程和机身状态调节抬腿与轮速。转向使用左右轮差速和腿部姿态辅助，倒车采用手动轮速控制。训练重点是正向行驶，后方没有深度相机。急转、倒车和斜向过阶仍可能卡住或翻倒，可按 **R** 重试。此页面只控制仿真，不连接实机。
+Mac 驾驶台的直行模式另有前膝和推力辅助，用于持续按键。独立训练评估和双车回放关闭此辅助。前进时驾驶员指定速度，策略依据深度观测、局部高程和机身状态调节抬腿与轮速。转向使用左右轮差速和腿部姿态辅助，倒车采用手动轮速控制。训练重点是正向行驶，后方没有深度相机。急转、倒车和斜向过阶仍可能卡住或翻倒，可按 **R** 重试。此页面只控制仿真，不连接实机。
 
 完成首次启动后，可在仓库根目录执行 `.venv_mac/bin/python -m unittest d1_mac.test_drive_server`，检查场景、动作、制动、会话隔离和 5 cm 台阶通过情况。
 
 ## 复现浏览器版
 
-按上面的 Mac 环境说明配置 ATEC 和 Python，进入仓库根目录。构建时读取相同权重和场地配置，校验固定版本的 MuJoCo 发布包。测试使用 Node.js 22.18 或更新版本。
+按上面的 Mac 环境说明配置 ATEC 和 Python，进入仓库根目录。构建时使用原始课程网络与当前场地配置，校验固定版本的 MuJoCo 发布包。测试使用 Node.js 22.18 或更新版本。
 
 ```sh
 .venv_mac/bin/python -m d1_mac.fetch_assets
 .venv_mac/bin/python -m d1_mac.drive_build .mac-cache/site
 node d1_mac/test_drive_browser.mjs .mac-cache/site
+node d1_mac/test_drive_terrain.mjs .mac-cache/site
+node d1_mac/test_drive_slopes.mjs .mac-cache/site
 .venv_mac/bin/python -m http.server 7871 --bind 127.0.0.1 --directory .mac-cache/site
 ```
 

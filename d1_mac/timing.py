@@ -30,6 +30,11 @@ class TimingDriver(Driver):
         actor = self.lift.actor
         if d435:
             with np.load(weights, allow_pickle=False) as data:
+                if 'grade_version' in data:
+                    from .terrain_grade import GradeAssist
+                    if str(data['grade_version'])!='D1-grade-v1' or 'traction' not in data:
+                        raise ValueError('Unsupported slope policy')
+                    self.grade = GradeAssist()
                 if 'rear_calf_gain' in data:
                     low = data.get('rear_calf_low_slope')
                     actor = scaled_actor(actor, data['rear_calf_gain'].item(),
@@ -82,4 +87,7 @@ class TimingDriver(Driver):
     def step(self, tick, body, speed, gravity, depth, base):
         if hasattr(self.lift, 'inertial'):
             self.lift.inertial = speed
-        return super().step(tick, body, speed, gravity, depth, base)
+        wheel, action, edges = super().step(tick, body, speed, gravity, depth, base)
+        if hasattr(self,'grade') and self.mode=='auto':
+            wheel,action = self.grade.apply(body,speed,self.map,wheel,action,edges)
+        return wheel,action,edges

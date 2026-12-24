@@ -64,13 +64,13 @@ def run(task):
                   'nonwheel','front_flex_count','rear_flex_count')})
 
 
-def evaluate(out,weights,jobs):
+def evaluate(out,weights,jobs,*,baseline=BASELINE):
     if not 1<=jobs<=8:
         raise ValueError('Use 1 to 8 workers')
     out.mkdir(exist_ok=True,parents=True)
     t = perf_counter()
-    hashes = [digest(w) for w in (BASELINE,weights)]
-    tasks = [(m,k,w) for m in cases() for k,w in (('before',BASELINE),('after',weights))]
+    hashes = [digest(w) for w in (baseline,weights)]
+    tasks = [(m,k,w) for m in cases() for k,w in (('before',baseline),('after',weights))]
     tasks.sort(key=lambda t:(not t[0]['kind'].startswith('hf_'),t[0]['short'],-t[0]['distance']))
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         rows = []
@@ -78,7 +78,7 @@ def evaluate(out,weights,jobs):
             rows.append(item)
             if i%16==1:
                 print(i+1,'/',len(tasks),'elapsed',round(perf_counter()-t,1),flush=True)
-    if hashes!=[digest(w) for w in (BASELINE,weights)]:
+    if hashes!=[digest(w) for w in (baseline,weights)]:
         raise ValueError('Checkpoint changed during test')
     rows.sort(key=lambda r:(r['group'],r['tile'],r['mode']=='after'))
     for a,b in zip(rows[::2],rows[1::2],strict=True):

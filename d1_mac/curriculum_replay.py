@@ -250,10 +250,11 @@ if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
     p.add_argument('--weights',type=Path,required=True)
+    p.add_argument('--baseline',type=Path,default=BASELINE)
     p.add_argument('--audit',type=Path,required=True)
     p.add_argument('--html-only',action='store_true')
     p.add_argument('--atec',action='store_true',help='Include short ATEC slope probes')
     args = p.parse_args()
-    recorded = demo(args.out,args.weights,args.audit,atec=args.atec)
+    recorded = demo(args.out,args.weights,args.audit,baseline=args.baseline,atec=args.atec)
     if not args.html_only:
         capture(args.out,recorded)
