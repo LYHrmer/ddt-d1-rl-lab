@@ -54,6 +54,15 @@ function ground(terrain) {
   return xml;
 }
 
+function obstacles(boxes=[]){
+  return boxes.map(({x,y,z,hx,hy,hz},i)=>{
+    if(![x,y,z,hx,hy,hz].every(Number.isFinite)||Math.min(hx,hy,hz)<=0)
+      throw Error('Invalid obstacle');
+    return '<geom name="barrier_'+i+'" type="box" group="0" pos="'+[x,y,z].join(' ')+
+           '" size="'+[hx,hy,hz].join(' ')+'"/>';
+  }).join('');
+}
+
 // Same accessory inertia and collision proxies as d435.install, without visual meshes.
 const RIG = '<body name="d435_adapter">'+
  '<inertial mass=".05466891569" pos=".300181475 -.024595318 .096824494" fullinertia="2.77088523e-5 .000139112588 .000160168627 -9.965887e-6 -1.881555e-5 -1.596104e-6"/>'+
@@ -76,7 +85,7 @@ export function makeXML(raw,terrain=[]) {
     .replace(/<geom\b(?=[^>]*type="cylinder")(?=[^>]*class="collision")/g,
              ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
     .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
-    .replace('<worldbody>',()=>'<worldbody>'+ground(terrain))
+    .replace('<worldbody>',()=>'<worldbody>'+ground(terrain)+obstacles(terrain.boxes))
     .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body></worldbody>');
   if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
     throw Error('Unexpected D1 model layout');
@@ -90,7 +99,9 @@ const types=['plane','hfield','sphere','capsule','ellipsoid','cylinder','box','m
 const mul=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 
 export class Physics {
-  constructor(Module,xml) {
+  constructor(Module,xml,wheelScale=20) {
+    if(wheelScale!==20&&wheelScale!==34)throw Error('Unexpected wheel speed limit');
+    this.wheelScale=wheelScale;
     this.M=Module;
     const m=this.m=Module.MjModel.from_xml_string(xml);
     try {
@@ -103,6 +114,7 @@ export class Physics {
         name:Module.mj_id2name(m,5,i)||'', body:this.names[m.geom_bodyid[i]],
         type:types[m.geom_type[i]], size:slice(m.geom_size,i*3)
       }));
+      this.barriers=new Set(this.geometry.flatMap((g,i)=>g.name.startsWith('barrier_')?[i]:[]));
       this.wheels=this.geometry.flatMap((g,i)=>g.name.endsWith('_foot_collision')?[i]:[]);
       if(this.wheels.length!==4||this.base<0||this.cam<0) throw Error('Missing D1 wheel or camera');
       this.jac=new Module.DoubleBuffer(3*m.nv);
@@ -129,6 +141,7 @@ export class Physics {
     }));
     d.qpos[2]+=.002-gap;
     M.mj_forward(m,d);
+    this.obstacleHit=false;
     this.last=new Float64Array(16);
     this.tick=this.speed=this.v=this.ax=this.ay=0;
     return this.state();
@@ -145,17 +158,30 @@ export class Physics {
       next[k+1]=clamp(delta[a]*4,1);
       next[k+2]=clamp(delta[a+1]/.4,1);
       if(legs)for(let i=0;i<3;i++)next[k+i]=clamp(legs[3*j+i]/scales[i],1);
-      next[k+3]=clamp(base+delta[a+2]/20+(j%2?steer:-steer)/20,1);
+      // Controllers retain the 20 rad/s command unit, including on the fast flat track.
+      const wheel=base+delta[a+2]/20+(j%2?steer:-steer)/20;
+      next[k+3]=clamp(wheel*(20/this.wheelScale),1);
     }
     for(let s=0;s<5;s++){
       const q=d.qpos,v=d.qvel,ctrl=d.ctrl;
       for(let j=0;j<16;j++){
-        const k=j%4, u=prev[j]*scales[k];
+        const k=j%4, u=prev[j]*(k===3?this.wheelScale:scales[k]);
         ctrl[j]=k===3 ? clamp(.5*(u-v[6+j]),4) :
            clamp(450*(rest[k]+u-q[7+j])-12*v[6+j],80);
       }
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
+        if(this.barriers.size && !this.obstacleHit && d.ncon){
+          // Catch even brief contacts between control ticks. This is an
+          // evaluation signal only and is never fed to the avoidance policy.
+          const contacts=d.contact;
+          for(let j=0;j<d.ncon;j++){
+            const c=contacts.get(j);
+            this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
+            c.delete();
+          }
+          contacts.delete();
+        }
         const acc=mul(d.xmat.subarray(9*this.base),d.sensordata);
         this.ax+=acc[0]*.002;
         this.ay+=acc[1]*.002;
@@ -184,6 +210,10 @@ export class Physics {
     this.v+=clamp(.5*(speeds[1]+speeds[2])-this.v,.11);
   }
 
+  get lateralSpeed(){
+    const r=this.rot;
+    return (r[1]*this.ax+r[4]*this.ay)/Math.max(.25,Math.hypot(r[1],r[4]));
+  }
   get rot(){return this.d.xmat.subarray(9*this.base,9*this.base+9);}
   get yaw(){return Math.atan2(this.rot[3],this.rot[0]);}
   get pitch(){return Math.atan2(-this.rot[6],Math.hypot(this.rot[0],this.rot[3]));}
@@ -203,10 +233,11 @@ export class Physics {
   }
 
   initDepth(){
-    // Rectified optical Z at five columns. Y points left and image rows point down.
+    // Rectified optical Z at five columns (nine for lateral avoidance). Y points left and image rows point down.
     const rays=this.rays=[];
     this.cos=[];
-    for(const u of [208,264,320,376,432]){
+    const columns=this.barriers.size?[96,152,208,264,320,376,432,488,544]:[208,264,320,376,432];
+    for(const u of columns){
       for(let v=3;v<480;v+=4) {
         const y=(319.2182922363281-u)/385.240478515625;
         const z=(236.77352905273438-v)/385.240478515625;
@@ -241,7 +272,7 @@ export class Physics {
   observe(cmd=0){
     const v=this.d.qvel;
     const body=[cmd,this.v,cmd-this.v,this.pitch*10,v[4]*.3,
-                (v[9]+v[13]+v[17]+v[21])/60,this.last[3],this.last[11]];
+                (v[9]+v[13]+v[17]+v[21])/60,this.last[3]*(this.wheelScale/20),this.last[11]*(this.wheelScale/20)];
     return {body,speed:this.speed,gravity:Array.from(this.rot.subarray(6),x=>-x),
             depth:this.tick%5===0 ? this.depth() : null};
   }

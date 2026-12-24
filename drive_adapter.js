@@ -1,10 +1,12 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=f83cf2b6840d';
-import {Pilot} from './drive_policy.js?v=f83cf2b6840d';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=5ea6c1a9d1ad';
+import {Pilot} from './drive_policy.js?v=5ea6c1a9d1ad';
+import {VectorPolicy} from './vector_policy.js?v=5ea6c1a9d1ad';
+import {Obstacle} from './vector_obstacle.js?v=5ea6c1a9d1ad';
 
-let gait, assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
+let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
-// Same 50 Hz flat-ground lateral pace as sidestep.py. Wheel targets are zero.
+// Retain the original hand-tuned gait as a test baseline only.
 export class SideStep {
   level=0;
   phase=0;
@@ -30,13 +32,73 @@ export class SideStep {
     return pair.concat(pair);
   }
 }
+// Unlike the straight-line map, this HUD uses only the current depth
+// frame. A sidestep or yaw change would invalidate historical straight tracks.
+function opticalGrid(points){
+  const z=points.map(p=>p[2]).sort((a,b)=>a-b);
+  const floor=z[Math.floor(z.length*.1)];
+  const grid=Array(2560).fill(null);
+  for(const [x,y,h] of points){
+    if(x<-.6||x>=2.6||Math.abs(y)>=.5||h<floor-.15)continue;
+    const k=Math.floor((x+.6)/.025)*20+Math.floor((y+.5)/.05);
+    grid[k]=Math.max(grid[k]??-100,Math.round((h-floor)*100));
+  }
+  return grid;
+}
+
+export class Navigator {
+  constructor({courses,vector,...weights},assist=false){
+    this.terrain=new Pilot(weights);
+    this.vector=new VectorPolicy(vector);
+    this.obstacle=assist?new Obstacle():null;
+    this.resetTargets();
+  }
+  resetTargets(){
+    this.vx=this.vy=this.yawRate=0;
+    this.detected=this.avoiding=false;
+  }
+  step(sim,{speed=0,vy=0,yaw_rate=0}={}){
+    const obs=sim.observe(Math.max(0,speed));
+    if(this.obstacle){
+      // Only the sparse camera and IMU cross the policy boundary.
+      const advice=this.obstacle.step({depth:obs.depth,yaw:sim.yaw,ax:sim.ax,ay:sim.ay},speed);
+      this.detected=!!advice.detected;
+      this.avoiding=speed>0&&!vy&&!yaw_rate;
+      if(this.avoiding)({vx:speed,vy,yaw_rate}=advice);
+    }
+    this.vx=speed;
+    this.vy=vy;
+    this.yawRate=yaw_rate;
+    // Continue braking or bringing the feet down, then hand sustained
+    // straight driving back to the depth-guided terrain controller.
+    const settling=this.vector.active&&(!speed||this.vector.level||this.vector.turn||this.vector.vx>.8);
+    if(vy||yaw_rate||speed>.8||settling||(this.obstacle&&sim.tick>=10)){
+      const action=this.vector.step(speed,vy,yaw_rate,sim.speed,sim.lateralSpeed,sim.yaw,sim.d.qvel[5]);
+      if(obs.depth)this.grid=opticalGrid(obs.depth);
+      this.front=this.rear=!!this.vector.swing;
+      this.resetMap=true;
+      return sim.step(action);
+    }
+    if(this.resetMap){
+      this.vector.reset();
+      this.terrain=new Pilot(this.terrain.p);
+      this.resetMap=false;
+    }
+    const action=this.terrain.act(obs,speed,0);
+    this.grid=this.terrain.grid;
+    this.front=this.terrain.last[1]<-.05;
+    this.rear=this.terrain.last[4]<-.05;
+    return sim.step(action);
+  }
+}
+
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=5ea6c1a9d1ad').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
-export async function drive({course,speed=0,turn=0,side=0,stop,reset,paused}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
   const [M,robot,params]=assets;
   const now=performance.now();
   const fresh=!sim || course!==route.id || reset;
@@ -46,37 +108,38 @@ export async function drive({course,speed=0,turn=0,side=0,stop,reset,paused}){
     if(sim)sim.dispose();
     sim=null;
     route=spec;
-    sim=new Physics(M,makeXML(robot,spec));
-    // Course layout is used only by the physical world and by the view.
-    const {courses,...weights}=params;
-    actor=new Pilot(weights);
-    gait=new SideStep();
-    for(let i=0;i<10;i++) state=sim.step(actor.act(sim.observe(0),0,0));
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'?34:20);
+    actor=new Navigator(params,course==='slalom');
+    for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
-  if(terminal || paused || stop || fresh || now-lastTime>450) side=speed=turn=0;
-  if(side)speed=turn=0;
-  started ||= !!(turn || speed || side);
+  if(terminal || paused || stop || fresh || now-lastTime>450){
+    side=speed=turn=vy=yaw_rate=0;
+    actor.resetTargets();
+  }
+  if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
+  speed=Math.max(-.45,Math.min(course==='flat'&&!vy&&!yaw_rate?2.2:.8,speed));
+  vy=Math.max(-.25,Math.min(.25,vy));
+  yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
+  started ||= !!(vy || speed || yaw_rate);
   // Hold the settled initial state until the first input.
   carry=paused || !started ? 0 : Math.min(80,carry+now-lastTime);
   lastTime=now;
   while(carry>=20 && !terminal){
-    const legs=gait.step(side);
-    if(legs){
-      // Retire straight-line terrain tracks before driving in a new lane.
-      if(!gait.level)actor=new Pilot(actor.p);
-      state=sim.step({legs});
-    }else{
-      state=sim.step(actor.act(sim.observe(Math.max(0,speed)),speed,turn));
-    }
+    state=actor.step(sim,{speed,vy,yaw_rate});
     carry-=20;
-    if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
+    if(sim.obstacleHit)terminal='collision';
+    else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
     else if(state.x < -2.4 || state.x > 19.2 || Math.abs(state.y)>route.width/2-.32)terminal='finish';
+    else if(course==='slalom'&&state.x>=6.2)terminal='finish';
+    if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;
-  return {course,x,y,z,bodies,t:(tick-10)*.02,target:speed,turn,side,stepping:!!gait.level,speed:state.speed,
-    pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,
-    front:gait.level?gait.swing:actor.last[1]<-.05,rear:gait.level?gait.swing:actor.last[4]<-.05,
-    status:terminal||(paused?'paused':speed||turn||side||gait.level?'driving':started?'stopped':'ready'),
-    grid:gait.level?Array(2560).fill(null):actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
+  const moving=speed||vy||yaw_rate||actor.vector.active;
+  return {course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
+    turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
+    pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,front:actor.front,rear:actor.rear,
+    status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
+    detected:actor.detected,avoiding:actor.avoiding,boxes:route.boxes||[],
+    grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }
