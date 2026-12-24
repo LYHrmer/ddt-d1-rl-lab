@@ -1,6 +1,6 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
 import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js';
-import {Pilot} from './drive_policy.js';
+import {Pilot} from './drive_policy.js?v=54a751097154';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;

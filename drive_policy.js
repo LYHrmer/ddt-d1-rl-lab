@@ -111,6 +111,11 @@ export class Pilot {
     // 20 mm lead correction to zero at the neighbouring 5 and 7 cm rises.
     const shoulder=u*gate((.070-e.h)/.007);
     e.trigger[0]=clip(e.trigger[0]-.020*shoulder,.06,.255);
+    // In a slow approach, the old rear lift can finish before the rear
+    // axle reaches the edge. Blend toward a shorter optical lead while
+    // retaining the learned timing at higher approach speeds.
+    const retime=.5*gate((e.h-.052)/.011)*gate((.75-v)/.20);
+    e.trigger[1]+=retime*(.18-e.trigger[1]);
     e.drive=[a[4]+b[4],a[6]+b[5]];
   }
   gait(edges,body,base,speed){
@@ -169,6 +174,20 @@ export class Pilot {
         out[j]=clip(out[j],-5,5);
       }
     }
+    // A position-based gait can freeze mid-flexion when the front wheel
+    // stalls against a tall lip. Use the largest nearby *measured* rise
+    // to reserve traction on both axles and scale the front knee impulse.
+    // Fade the correction behind the rear axle and at high approach speed.
+    let load=0;
+    for(const e of edges){
+      const envelope=gate(Math.min((.58-e.x+x)/.12,(e.x-x+.32)/.10));
+      load=Math.max(load,gate((e.h-.040)/.023)*envelope);
+    }
+    const momentum=gate((v-.60)/.20)*gate((load-.90)/.10);
+    const deficit=gate((.84+.4*(v-.60)-speed)*4);
+    const assist=load*4*deficit*(1-.75*momentum);
+    for(const j of [2,5])out[j]=clip(out[j]+assist,-5,5);
+    out[1]=clip(out[1]*(1+.25*load*(1-.50*momentum)),-.40,.40);
     return out;
   }
   act(obs,speed,turn){
