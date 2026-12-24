@@ -1,8 +1,10 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> **[换乘枢纽 · 对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=5241b85869e3)**　66 × 42 米，5 个厅区、14 条通道。在同一起点和目标间对比 6 种规划方式，或从「试走路面」选择门槛、盲道、减速带等 7 类地形。[144 次导航记录](d1_mac/results/nav/hub.csv)
+> **[强化学习导航 · 与 A* 同图对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=f965ca507c91)**　点选目的地，切换 Q-learning 和 Expected SARSA，再点「沿所选路线出发」。[训练方法、400 组新起终点和仿真记录](d1_mac/NAV_RL.md)
 >
-> **[原站厅点选导航](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=5241b85869e3)**　点击地图空地，D1 自动绕行、减速和停车。可先选「A 东厅」，途中再点「C 南厅」换目标。Mac 双击 `run_nav.command` 默认打开新枢纽和原厂外观模型。[原理与仿真验证](d1_mac/NAVIGATION.md)
+> **[换乘枢纽 · 对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=f965ca507c91)**　66 × 42 米，5 个厅区、14 条通道。在同一起点和目标间对比 8 种规划方式，或从「试走路面」选择门槛、盲道、减速带等 7 类地形。[传统规划的 144 次导航记录](d1_mac/results/nav/hub.csv)
+>
+> **[原站厅点选导航](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=f965ca507c91)**　点击地图空地，D1 自动绕行、减速和停车。可先选「A 东厅」，途中再点「C 南厅」换目标。Mac 双击 `run_nav.command` 默认打开新枢纽和原厂外观模型。[原理与仿真验证](d1_mac/NAVIGATION.md)
 >
 > **越野试驾**　[变速错台 #56123](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_56123_split&v=5241b85869e3) · [复合道 #52101 · 0.6075](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6075&v=5241b85869e3) · [0.6175](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6175&v=5241b85869e3) · [0.6325 m/s](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6325&v=5241b85869e3) · [变速错台 #52124](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52124&v=5241b85869e3)
 >
@@ -34,7 +36,7 @@
 >
 > [驾驶 20.6 m 复合越野道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_cross&v=5241b85869e3) · 保持 0.60 m/s，按住 **W**，观察 D1 四条腿怎样分别应对松散石阵、左右错台和交替横坡。[训练报告](d1_mac/QUAD.md) · [双车 3D 动图](d1_mac/results/quad/replay/D1-Quad.gif) · 双击 `run_quad.command` 在 Mac 上回放。
 >
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=5241b85869e3) · 在 43 个场景里选[碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=5241b85869e3)或[起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=5241b85869e3)，按住 **W** 自动绕障、过坡和爬阶。新道长 30.9 m 和 36.9 m，宽 5.6 m。[操作说明](d1_mac/DRIVE_WEB.md)
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=f965ca507c91) · 在 43 个场景里选[碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=f965ca507c91)或[起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=f965ca507c91)，按住 **W** 自动绕障、过坡和爬阶。新道长 30.9 m 和 36.9 m，宽 5.6 m。[操作说明](d1_mac/DRIVE_WEB.md)
 >
 > [四级 8 cm 与长场地训练](d1_mac/SUMMIT.md) · [#30211 双车对照](d1_mac/results/summit/replay/D1-Balance.gif) · 双击 `run_summit.command` 生成三组原厂 3D 回放。#30211 末级后轮有效离地从 2 ms 提高到 100 ms，俯仰峰值从 20.91° 降至 16.37°。
 >

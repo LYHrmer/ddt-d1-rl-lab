@@ -220,10 +220,10 @@ body.nav #navPanel{gap:9px}
 #navPanel #compare{padding:4px 12px}
 #surfaceBadge{position:absolute;left:15px;bottom:14px;background:#43341bee;color:#ffd48f;pointer-events:none}
 #plannerNote{font-size:12px;color:#bcd4df}
-#planDialog{width:min(1240px,96vw);max-width:none;max-height:95svh;padding:20px;background:#0f202e;color:var(--ink);border:1px solid #436076;border-radius:20px;box-shadow:0 20px 100px #020c16ba}
+#planDialog{width:min(1240px,96vw);max-width:none;max-height:95svh;padding:20px;background:#0f202e;color:var(--ink);border:1px solid #436076;border-radius:20px;box-shadow:0 20px 100px #020c16ba;overflow:auto;scroll-padding-bottom:56px}
 #planDialog::backdrop{background:#020c16bb;backdrop-filter:blur(5px)}
 #planDialog h2{font-size:19px}
-#planLayout{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:22px;margin-top:16px}
+#planLayout{display:grid;grid-template-columns:minmax(0,1fr) 365px;gap:22px;margin-top:16px}
 #planLayout>div{min-width:0}
 #planMap{display:block;width:100%;height:auto;aspect-ratio:22/14;cursor:crosshair;border-radius:11px;outline:1px solid #375064}
 #planChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:6px;margin:10px 0}
@@ -234,22 +234,26 @@ body.nav #navPanel{gap:9px}
 #floorChoices button{border-color:#67563f;background:#2d3031;color:#ffcf8f;padding:3px 10px;min-height:30px;font-size:12px}
 #floorChoices button:hover,#floorChoices button[aria-pressed=true]{color:#302419;background:#ffc276}
 #planSelect{display:flex;flex-direction:column;gap:6px}
+#planFilter button{flex:1}
 #planList{display:grid;gap:5px}
-#planList button,.planHead{display:grid;grid-template-columns:minmax(0,1.55fr) 1fr .8fr .85fr;gap:3px;text-align:right;align-items:center;font-size:13px;min-height:41px;padding:6px 8px}
+#planList button,.planHead{display:grid;grid-template-columns:minmax(0,1fr) 56px 44px 58px;gap:3px;text-align:right;align-items:center;font-size:13px;min-height:36px;padding:5px 8px}
 .planHead{min-height:24px;color:var(--muted);font-size:12px;padding:0 8px}
-#planList button span:first-child,.planHead span:first-child{text-align:left}
+#planList button span:first-child,.planHead span:first-child{text-align:left;white-space:normal}
 #planList button i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+#planList .rlLabel{display:inline-block;margin-left:5px;font-size:10px;line-height:1.4;border:1px solid #45988d;border-radius:4px;color:#89edda;padding:0 3px;vertical-align:1px}
 #planList button[aria-pressed=true]{border-color:#58d5c0;color:var(--cyan);background:#154048}
 #planList button:disabled,#runCompare:disabled{opacity:.45;cursor:default}
-#planDetails{padding:10px 3px;font-size:13px;color:#b9cddd;line-height:1.7}
+#planDetails{padding:5px 3px;font-size:13px;color:#b9cddd;line-height:1.6}
 #planDetails strong{color:#fff;display:block;margin-bottom:4px}
-#runCompare{width:100%;margin-top:auto}
+#planDetails .policyCount{display:block;color:var(--cyan)}
+#runCompare{width:100%;margin-top:auto;position:sticky;bottom:0;box-shadow:0 0 0 4px #0f202e}
 #planNote{font-size:12px;color:#b3cbdc;line-height:1.6}
 #planNote.warn{color:#ffae90}
 #planLegend{font-size:13px;color:#bdd0df;margin:12px 0}
 @media(max-width:1050px){body.nav .shell{grid-template-columns:minmax(0,1fr) 355px}
  #navPanel .legend{gap:9px}#navPanel .preset button{font-size:12px}
- #planLayout{grid-template-columns:minmax(0,1fr) 298px;gap:14px}}
+ #planLayout{grid-template-columns:minmax(0,1fr) 316px;gap:14px}
+ #planList button,.planHead{grid-template-columns:minmax(0,1fr) 48px 40px 48px}}
 @media(max-width:870px){
  #planLayout{display:block;margin-top:10px}#planSelect{margin-top:8px}#planDialog{padding:12px}
  #planList button{min-height:33px;padding:4px 8px}#planList{gap:4px}#planDetails{padding:4px 0}
@@ -258,13 +262,13 @@ body.nav #navPanel{gap:9px}
  #navPanel .legend{flex-wrap:wrap}#navPanel h2{font-size:14px}
  #surfaceBadge{left:8px;bottom:9px}
 }
-@media(max-width:385px){#planChoices{grid-template-columns:repeat(3,1fr)}#navPanel .legend{gap:5px}#navPanel.hub .preset button{font-size:11px}}
+@media(max-width:385px){#planChoices{grid-template-columns:repeat(3,1fr)}#navPanel .legend{gap:5px}#navPanel.hub .preset button{font-size:11px}
+ .plannerRow label{display:none}#planDialog>.row{flex-wrap:wrap}}
 @media(max-width:600px){
  #planLegend,#planSelect small{display:none}
  #planNote{margin-top:6px}
  #floorChoices button{padding:3px 6px}
  #planList button{min-height:31px}
- #runCompare{position:sticky;bottom:0;box-shadow:0 0 0 4px #0f202e}
 }
 </style>
 </head>
@@ -359,15 +363,19 @@ body.nav #navPanel{gap:9px}
 <div class="row"><h2 id="planTitle">路线对比</h2>
 <div class="mapTools"><button id="bigOut" aria-label="缩小对比地图">−</button><button id="bigIn" aria-label="放大对比地图">＋</button><button id="bigReset">全图</button><button id="closeCompare">关闭</button></div></div>
 <div id="planLayout"><div>
-<canvas id="planMap" width="880" height="560" aria-label="点击新目的地，预览六种规划方案"></canvas>
+<canvas id="planMap" width="880" height="560" aria-label="点击新目的地，预览不同规划方案"></canvas>
 <div id="planChoices"></div>
 <div id="floorChoices"><small>试走路面</small></div>
 <div id="planLegend">实线为所选路线，虚线为其他路线。点击地图可换目标，放大后可拖动地图。</div>
 <div id="planNote" role="status"></div>
 </div><div id="planSelect">
+<div class="tabs" id="planFilter" role="group" aria-label="对比算法范围">
+<button id="allPlans" aria-pressed="true">全部算法</button>
+<button id="rlOnly" aria-pressed="false">强化学习 + A*</button>
+</div>
 <div class="planHead"><span>算法</span><span>长度 m</span><span>转折点</span><span>用时 ms</span></div>
 <div id="planList"></div>
-<div id="planDetails"></div>
+<div id="planDetails" aria-live="polite"></div>
 <small>比较时暂停仿真。用时为本次浏览器规划耗时，包含首次建图或路网初始化。</small>
 <button id="runCompare">沿所选路线出发</button>
 </div></div>
@@ -451,7 +459,18 @@ const meter=p=>'('+oneDecimal(p.x)+', '+oneDecimal(p.y)+') m';
 const timing=t=>t<.1?'<0.1':t.toFixed(1);
 const planDialog=$('planDialog');
 let nav=null,preview=null;
-for(const [key,m] of Object.entries(navMethods))$('algorithm').add(new Option(m.name,key));
+const isPolicy=method=>method==='qlearn'||method==='sarsa';
+for(const learned of [false,true]){
+ const group=document.createElement('optgroup');
+ group.label=learned?'强化学习 · 已训练路网策略':'传统规划';
+ for(const [key,m] of Object.entries(navMethods))
+   if(isPolicy(key)===learned)group.append(new Option((learned?'RL · ':'')+m.name,key));
+ $('algorithm').append(group);
+}
+function policyCount(result){
+ if(!isPolicy(result.method)||!result.path||!Number.isInteger(result.learnedSteps))return '';
+ return '策略选路 '+result.learnedSteps+' 次'+(result.learnedSteps===0?' · 直连或局部接驳':'');
+}
 function showMap(){
  if(!nav||!isNav(packet?.course))return;
  const {path,trace,goal,invalid,planner}=nav;
@@ -506,7 +525,9 @@ function navReadout(r){
  $('surfaceBadge').hidden=!floor;
  if(floor)$('surfaceBadge').textContent=navTerrainNames[floor.kind]+(active?' · 减速通行':'');
  $('plannerNote').textContent=result&&goal?
-    navMethods[result.method].name+'  ·  '+result.length.toFixed(1)+' m  ·  '+timing(result.ms)+' ms  ·  '+(result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地'):
+    [navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
+     result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地',policyCount(result)].filter(Boolean).join(' · '):
+    isPolicy($('algorithm').value)?'强化学习 · 点选目的地后，使用已训练的路网策略选路。':
     course==='nav_hub'?'5 个厅区  ·  14 个通道  ·  点「对比路线」可试走 7 类路面':'已知静态地图  ·  可滚轮或双指缩放';
  for(const b of presets){
    const target=destinations()[b.dataset.waypoint];
@@ -522,9 +543,23 @@ function navReadout(r){
 
 // Compare from one frozen pose, including when opened mid-drive. Previewing
 // another goal must never issue a motion command or replace an existing trip.
+const inPolicyGroup=method=>method==='astar'||isPolicy(method);
+function visiblePlans(){
+ return preview.rlOnly?preview.results.filter(r=>inPolicyGroup(r.method)):preview.results;
+}
+function filterPlans(rlOnly){
+ if(!preview)return;
+ preview.rlOnly=rlOnly;
+ if(rlOnly&&!inPolicyGroup(preview.selected))preview.selected='astar';
+ $('rlOnly').setAttribute('aria-pressed',String(rlOnly));
+ $('allPlans').setAttribute('aria-pressed',String(!rlOnly));
+ showResults();
+}
+$('allPlans').onclick=()=>filterPlans(false);
+$('rlOnly').onclick=()=>filterPlans(true);
 function drawPreview(){
  if(!preview?.start||!nav||!packet)return;
- const {start,goal,results,selected}=preview;
+ const {start,goal,selected}=preview,results=visiblePlans();
  const pick=results.find(s=>s.method===selected);
  drawNavMap($('planMap'),{course,boxes:packet.boxes,surfaces:packet.surfaces,robot:start,
    goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,
@@ -532,7 +567,7 @@ function drawPreview(){
 }
 function showResults(){
  if(!preview?.start)return;
- const {start,goal,results,selected}=preview;
+ const {start,goal,selected}=preview,results=visiblePlans();
  for(const b of $('planChoices').children)
    b.setAttribute('aria-pressed',String(navDistance(destinations()[b.dataset.waypoint],goal)<.05));
  const pick=results.find(s=>s.method===selected);
@@ -549,7 +584,14 @@ function showResults(){
    }
    const dot=document.createElement('i');
    dot.style.backgroundColor=r===pick?'#62ead0':m.color;b.firstChild.prepend(dot);
-   b.onclick=()=>{preview.selected=r.method;showResults()};
+   if(isPolicy(r.method)){
+     const tag=document.createElement('span');
+     tag.className='rlLabel';tag.textContent='RL';tag.title='强化学习';b.firstChild.append(tag);
+   }
+   b.onclick=()=>{
+     preview.selected=r.method;showResults();
+     $('planList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   };
    $('planList').append(b);
  }
  $('planNote').classList.toggle('warn',!pick?.path);
@@ -560,7 +602,18 @@ function showResults(){
  if(pick?.path){
    const strong=document.createElement('strong');
    strong.textContent='途经 '+(pick.kinds.map(k=>navTerrainNames[k]).join('、')||'平地');
-   details.append(strong,navMethods[selected].hint);
+   details.append(strong);
+   const count=policyCount(pick);
+   if(count){
+     const note=document.createElement('span');
+     note.className='policyCount';note.textContent=count;details.append(note);
+   }
+   if(nav.planner.surfaces.length){
+     const terrain=document.createElement('div');
+     terrain.textContent='路面代价 '+pick.penalty.toFixed(2)+' · 按起伏类型和穿越长度估算，越低越平缓';
+     details.append(terrain);
+   }
+   details.append(navMethods[selected].hint);
  }
  $('runCompare').disabled=!pick?.path;
  drawPreview();
@@ -594,6 +647,7 @@ $('compare').onclick=()=>{
  if(!online||!nav||reset||brake||ended(packet)||preview)return;
  preview={wasPaused:paused,goal:nav.active?nav.goal:destinations().A,
    start:null,selected:$('algorithm').value,results:[]};
+ filterPlans(false);
  $('planChoices').replaceChildren();
  $('floorChoices').hidden=course!=='nav_hub';
  for(const b of presets){
@@ -607,7 +661,7 @@ $('compare').onclick=()=>{
  $('planTitle').textContent=course==='nav_hub'?'换乘枢纽 · 路线对比':'站厅 · 路线对比';
  $('planList').replaceChildren();$('planDetails').replaceChildren();
  $('planNote').textContent='正在冻结当前位置…';$('runCompare').disabled=true;
- planDialog.showModal();bigControl.reset();pause(true);
+ planDialog.showModal();planDialog.scrollTop=0;bigControl.reset();pause(true);
 };
 function closePlans(go=false){
  if(!preview)return;
@@ -1166,7 +1220,10 @@ async function run(){
  api=endpoint;
  requestAnimationFrame(render);
  await send();
- if(nav&&query.get('compare')==='1')$('compare').click();
+ if(nav&&['1','rl'].includes(query.get('compare'))){
+   $('compare').click();
+   if(query.get('compare')==='rl')filterPlans(true);
+ }
 }
 run().catch(e=>{
  signal('未连接','err');

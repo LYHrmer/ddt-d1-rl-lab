@@ -1,4 +1,5 @@
-// From repo root: node d1_mac/test_nav_native.mjs
+// From repo root: node d1_mac/test_nav_native.mjs [--method=qlearn|sarsa]
+// Hub: node d1_mac/test_nav_native.mjs --hub [--rl-only] [--novel|--floors]
 // Optional NAV_SEED=42 replaces the repeating jitter pattern with seeded delays.
 // One continuous four-stop trip per schedule, in simulated time.
 import {auditHub} from './test_nav_hub.mjs';
@@ -8,6 +9,9 @@ import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {PointNavigator} from './nav_control.js';
 import {makePlanner} from './nav_planner.js';
+
+if(process.argv.includes('--rl-only')||process.argv.includes('--novel'))
+  assert.ok(process.argv.includes('--hub'),'Use --hub with --rl-only or --novel');
 
 // Exercise the real native command, integration and snapshot paths. The Python
 // side has no goal or waypoints. It holds each command for N control ticks.
@@ -53,7 +57,7 @@ async function trip(schedule,delay){
   let r=await exchange({reset:true});
   const {boxes}=r;
   const planner=makePlanner(boxes);
-  const nav=new PointNavigator(planner);
+  const nav=new PointNavigator(planner,process.argv.find(s=>s.startsWith('--method='))?.slice(9));
   const errors=[],times=[];
   let clearance=Infinity;
   for(const [x,y] of [[16,0],[16.5,4.5],[12,-4.8],[0,0]]){

@@ -1,10 +1,12 @@
 # 本末科技 D1 实时驾驶
 
-[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=5241b85869e3) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
+[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=f965ca507c91) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
 
-**[换乘枢纽 · 对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=5241b85869e3)**　66 × 42 米，5 个厅区、14 条通道。在同一起点和目标间对比 6 种规划方式，或从「试走路面」选择门槛、盲道、减速带等 7 类地形。[144 次导航记录](results/nav/hub.csv)
+**[强化学习导航 · 与 A* 同图对比](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=rl&method=qlearn&v=f965ca507c91)**　点选目的地，切换 Q-learning 和 Expected SARSA，再点「沿所选路线出发」。[训练方法、400 组新起终点和仿真记录](NAV_RL.md)
 
-**[原站厅点选导航](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=5241b85869e3)**　点击地图空地即可出发。再次点击会更换目的地，空格取消并制动。Mac 可双击 [run_nav.command](../run_nav.command)，自动选择可用端口并进入新枢纽。两张地图使用静态地图和仿真定位。[查看导航设计与实测](NAVIGATION.md)
+**[换乘枢纽 · 对比路线](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&compare=1&v=f965ca507c91)**　66 × 42 米，5 个厅区、14 条通道。在同一起点和目标间对比 8 种规划方式，或从「试走路面」选择门槛、盲道、减速带等 7 类地形。[传统规划的 144 次导航记录](results/nav/hub.csv)
+
+**[原站厅点选导航](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav&v=f965ca507c91)**　点击地图空地即可出发。再次点击会更换目的地，空格取消并制动。Mac 可双击 [run_nav.command](../run_nav.command)，自动选择可用端口并进入新枢纽。两张地图使用静态地图和仿真定位。[查看导航设计与实测](NAVIGATION.md)
 
 **越野试驾**　[变速错台 #56123](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_56123_split&v=5241b85869e3) · [复合道 #52101 · 0.6075](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6075&v=5241b85869e3) · [0.6175](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6175&v=5241b85869e3) · [0.6325 m/s](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52101_6325&v=5241b85869e3) · [变速错台 #52124](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=quad_52124&v=5241b85869e3)
 
@@ -65,7 +67,7 @@
 
 选择四级 5 cm 台阶，设为 0.60 m/s，按 **C** 切成侧视，按住 **W** 或屏幕上的前进键约 7 秒。下方高程图由模拟相机逐帧生成，前后轮指示灯显示收腿指令。指示灯不代表车轮一定离地。
 
-[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=5241b85869e3)
+[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=f965ca507c91)
 
 ## 浏览器轻量版
 

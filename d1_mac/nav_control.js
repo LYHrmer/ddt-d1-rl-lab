@@ -112,7 +112,7 @@ export class PointNavigator {
       // The large map has multiple passages connecting the same rooms.
       // Blend one bend at a time and retain the planner's chosen corridor.
       if(this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
-      if(this.method==='calm'&&this.planner.exposure(r,this.path[j])>.06){
+      if((this.method==='calm'||this.method==='sarsa')&&this.planner.exposure(r,this.path[j])>.06){
         let via=0;
         for(let k=this.index;k<=j;k++)via+=this.planner.exposure(k===this.index?r:this.path[k-1],this.path[k]);
         if(this.planner.exposure(r,this.path[j])>via+.12&&navDistance(r,this.path[this.index])>.16)continue;

@@ -1,4 +1,5 @@
-// node d1_mac/test_nav_wasm.mjs SITE [--stress]
+// node d1_mac/test_nav_wasm.mjs SITE [--stress] [--method=qlearn|sarsa]
+// node d1_mac/test_nav_wasm.mjs SITE --hub [--rl-only] [--novel|--floors]
 // Browser clock and fetch are local substitutes. Drive real MuJoCo WASM.
 import {auditHub} from './test_nav_hub.mjs';
 import assert from 'node:assert/strict';
@@ -8,6 +9,9 @@ import {pathToFileURL} from 'node:url';
 import {PointNavigator} from './nav_control.js';
 import {makePlanner} from './nav_planner.js';
 import {navDestinations,navPoint} from './nav_map.js';
+
+if(process.argv.includes('--rl-only')||process.argv.includes('--novel'))
+  assert.ok(process.argv.includes('--hub'),'Use --hub with --rl-only or --novel');
 
 const dir=resolve(process.argv[2]||'.mac-cache/site');
 const {drive,config}=await import(pathToFileURL(resolve(dir,'drive_adapter.js')).href);
@@ -32,7 +36,7 @@ Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
 let r,nav;
 async function reset(){
   r=await go({reset:true});
-  nav=new PointNavigator(makePlanner(r.boxes));
+  nav=new PointNavigator(makePlanner(r.boxes),process.argv.find(s=>s.startsWith('--method='))?.slice(9));
   assert.equal(r.status,'ready');
 }
 async function trip(goal,interval){
@@ -81,20 +85,22 @@ try{
       for(const goal of Object.values(navDestinations))await trip(goal,()=>dt);
     }
   }
-  await reset();
-  assert.ok(nav.select(r,navDestinations.A));
-  assert.ok(nav.path.length>2);
-  for(let i=0;i<45;i++)r=await go(nav.step(r));
-  assert.ok(r.x>0);
-  assert.ok(nav.select(r,navDestinations.C));
-  assert.deepEqual(nav.path[0],{x:r.x,y:r.y});
-  assert.equal(nav.select(r,{x:5,y:0}),false);
-  assert.equal(nav.state,'invalid');
-  assert.equal(nav.goal,null);
-  for(let i=0;i<25;i++)r=await go(nav.step(r));
-  assert.equal(r.status,'stopped');
-  assert.ok(Math.abs(r.speed)<.05);
-  console.log('PASS navigation, replacement and cancellation');
+  if(!process.argv.includes('--rl-only')){
+    await reset();
+    assert.ok(nav.select(r,navDestinations.A));
+    assert.ok(nav.path.length>2);
+    for(let i=0;i<45;i++)r=await go(nav.step(r));
+    assert.ok(r.x>0);
+    assert.ok(nav.select(r,navDestinations.C));
+    assert.deepEqual(nav.path[0],{x:r.x,y:r.y});
+    assert.equal(nav.select(r,{x:5,y:0}),false);
+    assert.equal(nav.state,'invalid');
+    assert.equal(nav.goal,null);
+    for(let i=0;i<25;i++)r=await go(nav.step(r));
+    assert.equal(r.status,'stopped');
+    assert.ok(Math.abs(r.speed)<.05);
+    console.log('PASS navigation, replacement and cancellation');
+  }
 }finally{
   if(originalNow)Object.defineProperty(performance,'now',originalNow);
   else delete performance.now;
