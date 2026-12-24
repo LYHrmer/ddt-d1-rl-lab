@@ -912,6 +912,7 @@ const navPPOWeights={"version":1,"iteration":180,"layers":[{"w":[[-0.2893461,0.2
 
 const localSat=x=>Math.max(0,Math.min(1,x));
 function localMean(obs,weights=navPPOWeights){
+  if(obs.length!==weights.layers[0].w[0].length)throw Error('PPO observation size mismatch');
   let x=obs;
   for(const [index,{w,b}] of weights.layers.entries()){
     x=w.map((row,i)=>{
@@ -1036,7 +1037,6 @@ class MotionPilot extends DepthPilot {
       }
     }
     this.mix=motionSat((dist-.45)/.60)*motionSat((1.1-Math.abs(error))/.45);
-    obs.push(this.mix);
     // Keep the first asymmetric return on the same side of the network's
     // input. Reflect the entire encounter, not individual scans: changing
     // frame midway would reverse the apparent direction of motion.
