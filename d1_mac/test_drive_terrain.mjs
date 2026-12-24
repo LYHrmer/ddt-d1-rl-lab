@@ -22,7 +22,7 @@ const round=v=>Math.round(v*10000)/10000;
 for(const route of courses){
   // This comparison covers the original six four-step tracks. Fusion has
   // two blocking obstacles and is exercised by test_drive_fusion instead.
-  if(route.id==='fusion')continue;
+  if(route.id.startsWith('fusion'))continue;
   if(process.argv[5] && route.id!==process.argv[5])continue;
   const edges=route.profile.flatMap(([x,top],i,arr)=>{
     const prev=arr[i-1];

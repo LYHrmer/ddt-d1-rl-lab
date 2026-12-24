@@ -30,7 +30,7 @@ p{margin:.6em 2px;color:#4a6272}#notice{color:#964016}#detail{color:#17354a;font
 <button id="end">末帧</button><select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></nav>
 </article>
 <p id="notice">正在载入原厂外观模型与仿真轨迹…</p><p id="detail"></p>
-<p>两车持续收到 W 键的 2.2 m/s 请求。本轮按感知结果减速、绕障和切换地形控制。上轮沿用原绕障模式，纵向指令上限为 0.48 m/s。这里比较两套完整驾驶系统。</p>
+<p id="comparison"></p>
 <p>两侧从相同起点出发，独立使用模拟相机与惯导。上方指令是控制器下发的纵向、横向速度与偏航角速度。实测车速按过去最多 0.20 秒的位移和平均航向计算。轮载为每轴两轮在前 20 ms 的平均向上接触力。</p>
 <p>四个轮心都越过台沿才计一级。“主动”要求每个车轮在越沿前都发出过收腿指令，且随后的轮底离地超过 10 mm 持续至少 20 ms。计分数据仅用于评估。</p>
 <p>轨迹图采用场地坐标，X 向前，Y 向左。下方剖面为同一场地的真实纵向轮廓，高度已放大。轨迹与剖面各轴独立缩放。先结束的一侧保持最后一帧，曲线也在该点结束。回放展示仿真过程，不评估真机能力。</p>
@@ -40,7 +40,8 @@ p{margin:.6em 2px;color:#4a6272}#notice{color:#964016}#detail{color:#17354a;font
 const meta=__META__,data='__DATA__',w=620,h=310;
 const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
 const navy='#102e44',muted='#4a697a',grid='#cddde5',teal='#006e63',clay='#a64a20';
-const colors=[teal,clay],labels=['本轮策略','上轮策略'],pale=['#dcf4ee','#fff0e4'];
+const colors=[teal,clay],labels=meta.labels||['本轮策略','上轮策略'],pale=['#dcf4ee','#fff0e4'];
+$('comparison').textContent=meta.comparison;
 function text(s,x,y,size=18,color=navy,align='left',weight=610){
  ctx.font=weight+' '+size+'px system-ui,"PingFang SC",sans-serif';ctx.textBaseline='middle';ctx.textAlign=align;
  ctx.fillStyle=color;ctx.fillText(s,x,y)
@@ -116,9 +117,10 @@ __ENGINE__
    const mode=$('focus').value;
    let mix=clamp((r.x-(x0-2.9))/1.5,0,1);
    mix=mix*mix*(3-2*mix);
-   let span=2.74-.83*mix,dir=V(-.84+.54*mix,-3.3,2.85-1.95*mix);
+   const close=1.91+.25*clamp((edges[0][1]-.05)/.03,0,1);
+   let span=2.74+(close-2.74)*mix,dir=V(-.84+.54*mix,-3.3,2.85-1.95*mix);
    if(mode==='top'){span=3.5;dir=V(0,-.001,5)}
-   if(mode==='side'){span=1.88;dir=V(.21,-3.3,.92)}
+   if(mode==='side'){span=close;dir=V(.21,-3.3,.92)}
    if(mode==='rear'){span=2.85;dir=V(-3.55,-.3,2.22)}
    Object.assign(cam,{left:-span/2,right:span/2,bottom:-span*h/(2*w),top:span*h/(2*w),far:50});
    // Base height follows roll/pitch dynamics, even while straddling an edge.
@@ -146,15 +148,18 @@ __ENGINE__
    }
    rect(x,422,w,111,'white');
    text('实测',x+20,447,18,muted);
-   text(num(r.velocity[0])+' m/s',x+90,447,21,color,'left',750);
-   text('位置 '+num(r.x)+' m',x+247,447,18,navy);
-   text('航向 '+num(r.yaw,1)+'°',x+409,447,18,navy);
-   text('轮载',x+20,487,18,muted);
+   text(num(r.velocity[0])+' m/s',x+75,447,21,color,'left',750);
+   text('位置 '+num(r.x)+' m',x+209,447,18,navy);
+   if(r.gap)text('俯仰 '+num(r.pitch,1)+'°',x+353,447,18,navy);
+   text('航向 '+num(r.yaw,1)+'°',x+485,447,18,navy);
+   if(!r.gap)text('轮载',x+20,487,18,muted);
    for(const j of [0,1]){
-     const a=x+90+j*250,load=r.load[j];
-     text(j===0?'前':'后',a,487,17,navy);rect(a+30,482,111,10,'#e4edf0',4);
-     if(load!==null)rect(a+30,482,111*clamp(load/600,0,1),10,color,4);
-     text((load===null?'—':num(load,0))+' N',a+226,487,17,navy,'right')
+     const a=x+(r.gap?20+j*303:90+j*250),load=r.load[j],axle=j===0?'前':'后';
+     const bar=a+(r.gap?138:30),len=r.gap?62:111;
+     text(r.gap?axle+'轮离地 '+num(r.gap[j],0)+' mm':axle,a,487,16,navy);
+     rect(bar,482,len,10,'#e4edf0',4);
+     if(load!==null)rect(bar,482,len*clamp(load/600,0,1),10,color,4);
+     text((load===null?'—':num(load,0))+' N',bar+len+85,487,17,navy,'right')
    }
    rect(x+17,517,585,6,'#e8eff2',3);rect(x+17,517,585*clamp(r.x/goal,0,1),6,color,3)
  }
@@ -175,6 +180,10 @@ __ENGINE__
      text(num(clips[i].report.peak_vx_mps),1073+i*78,565,17,colors[i])
    }
    rect(X(xmin),Y(ylim),641,116,'white');rect(T(0),P(vhi),409,155,'white');
+   if(meta.approach){
+     const [a,b]=meta.approach.map(d=>X(x0+d));
+     rect(a,Y(ylim),b-a,116,'#dce9f9')
+   }
    for(const y of [ylim,0,-ylim]){
      line(X(xmin),Y(y),X(xmax),Y(y),y===0?'#93acba':grid);
      text(num(y,1),55,Y(y),15,muted,'right')
@@ -204,7 +213,8 @@ __ENGINE__
      line(a,P(vlo),a,P(vhi));text(num(j*ticks*meta.dt/1000,1)+' s',a,783,15,muted,j===1?'right':'center')
    }
    line(T(t),P(vlo),T(t),P(vhi),'#839daa',1.5);
-   for(const k of [1,0]){
+   // Paint the dashed baseline last to keep coincident tracks identifiable.
+   for(const k of [0,1]){
      const c=clips[k],rows=c.rows,last=Math.min(t,rows.length-1),r=rows[last],color=colors[k];
      for(const chart of [false,true]){
        ctx.beginPath();ctx.lineJoin='round';ctx.setLineDash(k?[8,4]:[]);
@@ -212,7 +222,7 @@ __ENGINE__
          const v=rows[i];
          ctx.lineTo(chart?T(i):X(v.x),chart?P(v.velocity[0]):Y(v.y))
        }
-       ctx.strokeStyle=color;ctx.lineWidth=2.7;ctx.stroke();ctx.setLineDash([]);
+       ctx.strokeStyle=color;ctx.lineWidth=k?2.6:3.2;ctx.stroke();ctx.setLineDash([]);
      }
      dot(X(r.x),Y(r.y),color);dot(T(last),P(r.velocity[0]),color,4.2);dot(X(r.x),H(ground(r.x)),color,4.2)
    }
@@ -220,7 +230,8 @@ __ENGINE__
  let tick=0,playing=false,raf,stamp;
  function draw(){
    rect(0,0,1240,62,navy);text('D1',21,31,31,'#79edce','left',790);
-   text('高速混合地形',90,31,23,'white');text('W  持续前进',329,31,18,'#bcf2e6');text('终点 '+num(goal)+' m',625,31,17,'#bed4e0');
+   text(meta.title||'高速混合地形',90,31,23,'white');
+   text('W  2.20 m/s',337,31,18,'#bcf2e6');text('终点 '+num(goal)+' m',625,31,17,'#bed4e0');
    text('纵、横 m/s   ·   转 rad/s',785,31,17,'#bed4e0');
    text(sec(tick)+' / '+sec(ticks)+' s',1218,31,21,'white','right');
    clips.forEach((c,k)=>drawClip(c,k,tick));
@@ -250,6 +261,12 @@ __ENGINE__
  $('rate').onchange=()=>{if(playing){pause();play()}};
  $('notice').hidden=true;
  $('detail').textContent='布局 '+meta.seed+'  ·  四级 '+Math.round(meta.edges[0][1]*100)+' cm  ·  终点 '+num(goal)+' m  ·  '+clips.map((c,i)=>labels[i]+' '+sec(c.report.ticks)+' s '+(c.success?'通过':c.report.hit?'碰撞':terminalLabels[c.report.terminal]||'未完成')).join('    /    ');
+ if(meta.approach){
+   const angles=clips.map(c=>c.report.pose.approach_abs_yaw_deg);
+   $('comparison').textContent+=' 轨迹图浅蓝区为距首阶 '+meta.approach.map(d=>num(-d)).reverse().join('–')+' m 的航向测量段。';
+   if(angles.every(Number.isFinite))
+     $('detail').textContent+='  ·  阶前航向偏差绝对值均值 '+angles.map(a=>num(a)+'°').join(' / ')
+ }
  seek(0);window.fusion={seek,play,pause};
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
 }

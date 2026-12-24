@@ -7,6 +7,8 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
+// This script always reproduces the original fusion benchmark.
+// The paired high-riser experiment lives in test_drive_recovery.mjs.
 const dir=resolve(process.argv[2]||'.mac-cache/site');
 const local=f=>import(pathToFileURL(resolve(dir,f)).href);
 const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
@@ -37,7 +39,7 @@ function run(spec,mode){
   const wrapped=Object.create(M);
   const sim=new Physics(wrapped,makeXML(xml,spec),old?20:34,true);
   const force=new M.DoubleBuffer(6);
-  const nav=new Navigator(params,old?true:'fusion');
+  const nav=new Navigator(params,old?true:'fusion',{recover:false});
   try{
     assert.equal(sim.rays.length,1080);
     if(mode==='blind')sim.depth=()=>[];

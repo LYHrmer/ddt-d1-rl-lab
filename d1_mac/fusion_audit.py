@@ -70,11 +70,12 @@ def _speed(trace,left,right):
     return float((right-left)/(times[1]-times[0]))
 
 
-def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=False,world=None):
+def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=False,world=None,baseline=False):
     if sum((previous,blind,initial,manual))>1:
         raise ValueError('Select just one comparator')
     s = Session('fusion',layout=seed,previous=previous or manual,blind=blind,
-                fusion_weights=INITIAL if initial else None,world=world)
+                fusion_weights=INITIAL if initial else None,world=world,
+                baseline=baseline or previous or initial or blind or manual)
     handoff = None
     p = s.p
     observer = _Trace(s,callback is not None)
@@ -156,7 +157,7 @@ def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=F
 def _task(task):
     seed,key = task
     return run(seed,previous=key=='previous',blind=key=='blind',
-               manual=key=='manual',initial=key=='initial')
+               manual=key=='manual',initial=key=='initial',baseline=True)
 
 
 def summary(arm):

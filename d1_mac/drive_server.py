@@ -34,7 +34,9 @@ from .timing import TimingDriver
 from .visual_model import make_visual_model
 
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
-COURSES = {'fusion':'高速混合越障','stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
+COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
+          'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
@@ -58,7 +60,7 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    cap = 2.2 if name in ('flat','fusion') else .8
+    cap = 2.2 if name=='flat' or name in MIXED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
         value = packet.get(key,0.)
@@ -73,9 +75,10 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
-    if name=='fusion':
+    if name in MIXED:
         from .fusion_world import course as mixed_track
-        return mixed_track(layout)
+        seed,rise = MIXED[name]
+        return mixed_track(layout or seed,rise=rise)
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -189,11 +192,15 @@ def manual_climb(cmd,speed,delta,edges):
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
-                 previous=False,blind=False,fusion_weights=None,world=None):
+                 previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
-        self.fused = name=='fusion' and not previous
+        self.fused = name in MIXED and not previous
+        self.recovery = None
+        if self.fused and not baseline and fusion_weights is None:
+            from .recovery_policy import Recovery
+            self.recovery = Recovery(recovery_weights)
         self.blind = blind
         self.p = Plant(self.world.model,fast_flat=(name=='flat' and not legacy) or self.fused)
         self.actor = VectorPolicy(policy) if not legacy else None
@@ -279,7 +286,11 @@ class Session:
                 self.actor = VectorPolicy(self.actor.w)
             wheel,steer,legs,delta = self._original(p,rot,speed,depth)
             if self.fused and x>0. and plan['terrain']:
-                steer += self.obstacle.trim(math.atan2(rot[1,0],rot[0,0]),p.d.qvel[5])
+                yaw,rate = math.atan2(rot[1,0],rot[0,0]),p.d.qvel[5]
+                trim = self.obstacle.trim(yaw,rate)
+                if self.recovery:
+                    trim = self.recovery.trim(trim,yaw,rate,getattr(self.driver.lift,'visible',()))
+                steer += trim
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         x,y = p.d.qpos[:2]
@@ -290,7 +301,7 @@ class Session:
             self.terminal = 'collision'
         elif not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32 or
                                     (self.name=='slalom' and x>=6.2) or
-                                    (self.name=='fusion' and x>=16.35)):
+                                    (self.name in MIXED and x>=16.35)):
             self.terminal = 'finish'
         if self.terminal:
             self.request = (0.,0.,0.)
@@ -305,6 +316,8 @@ class Session:
                                      (self.target>0. and not self.turn and legs is None))
         if abs(self.rotation)>.125 or returning:
             self.driver = deepcopy(template(self.weights))
+            if self.recovery:
+                self.recovery.events.clear()
             self.driver.map.last_tick = p.tick-1
             self.driver.map.last_v = speed
             self.rotation = 0.
@@ -317,9 +330,12 @@ class Session:
         base = p.base_action(cmd,0.)
         if self.fused:
             self.driver.lift.fusion_lead = self.obstacle.w[17:19]
+            self.driver.lift.recovery = self.recovery
         wheel,delta,edges = self.driver.step(p.tick,body,speed,-rot[2],depth,base)
         if cmd>0. and not self.turn and hasattr(self.driver,'grade'):
             delta = manual_climb(cmd,speed,delta,edges)
+            if self.recovery:
+                delta = self.recovery.drive(self.driver.map,body,speed,delta)
         if self.target<0.:
             # No rear depth camera. Reverse is bounded manual rolling only.
             wheel = self.target*.689-.019

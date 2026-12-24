@@ -12,7 +12,7 @@ const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
 const {Pilot}=await local('drive_policy.js');
 const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,14);
+assert.equal(new Set(courses.map(c=>c.id)).size,16);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -36,11 +36,11 @@ function run(sim,speed,ticks,turn=0,blind=false) {
 }
 
 for(const route of courses) {
-  const sim=new Physics(M,makeXML(xml,route),['flat','fusion'].includes(route.id)?34:20);
+  const sim=new Physics(M,makeXML(xml,route),route.id==='flat'||route.id.startsWith('fusion')?34:20);
   try {
     const smoke=run(sim,0,5);
     assert.ok(smoke.mapped && !smoke.front && !smoke.rear);
-    if(route.id==='fusion'){
+    if(route.id.startsWith('fusion')){
       // A manual lateral or turning command interrupts camera guidance.
       // Releasing the controls must brake in the active controller.
       sim.reset();
@@ -76,4 +76,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 14 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 16 routes, steering, reverse, visual lift commands and default crossings');

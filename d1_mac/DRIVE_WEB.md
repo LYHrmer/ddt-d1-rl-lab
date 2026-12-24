@@ -1,16 +1,18 @@
 # 本末科技 D1 实时驾驶
 
-[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=1ebddb1e0d) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
+[**打开在线驾驶页**](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=e77f68a2bd86) · [操作键位](#控制和观察) · [Mac 完整版](#mac-完整版) · [8 cm 台阶与侧步回放](EIGHT.md)
 
-**先试高速混合越障。** 等右上角出现「浏览器仿真」，保持默认 2.20 m/s 巡航上限，按住 **W** 或触屏前进键。D1 会自己选择绕行方向，减速穿过两个障碍，回正后驶过碎路、上下坡和四级 5 cm 台阶。默认路线约需 22 秒仿真时间。松键制动，按 R 重置。按 Q / E 或 A / D 会接管横移或转向，组合输入限速 0.80 m/s。终点按位置结束仿真，不测试停车。[策略、测量口径和失败案例](FUSION.md)
+**复现 #28704。** 在地形菜单选择「混合 8 cm · #28704」，保持 2.20 m/s 巡航上限，按住 **W**，也可以长按屏幕前进键。D1 绕过两箱后会主动减速、回正并爬四级台阶。用 **C** 切到侧视看前后轮动作。选择「混合 7 cm · #28831」可试另一条路线。两条路线在公开页的实测时间分别为 22.02 和 22.66 秒。[难例对照与限制](RECOVERY.md)
+
+**默认路线。** 等右上角出现「浏览器仿真」，保持默认 2.20 m/s 巡航上限，按住 **W** 或触屏前进键。D1 会自己选择绕行方向，减速穿过两个障碍，回正后驶过碎路、上下坡和四级 5 cm 台阶。默认路线约需 22 秒仿真时间。松键制动，按 R 重置。按 Q / E 或 A / D 会接管横移或转向，组合输入限速 0.80 m/s。终点按位置结束仿真，不测试停车。[策略、测量口径和失败案例](FUSION.md)
 
 选 **平地**，按 Q / E 左右横移，W + Q / E 斜行，W + Q + A 或 W + E + D 同时前进、侧移和转向。三项滑条分别设置纵向、横向和偏航指令。侧步时 Y 表示场地坐标，速度读数沿车身坐标轴。选 **相机绕桩**，保持 0.60 m/s 按住 W，控制器会减速并选择绕行方向。手动侧移或转向会接管这两个方向。
 
-平地纯直行可设 **2.20 m/s**。模拟中松键后约需 1.23 m 才停稳。除高速混合越障外的其他地形及手动组合驾驶的前进指令限制在 0.80 m/s。此功能只经过仿真验证，未核实实物电机的最高允许转速。[训练方法和限制](VECTOR.md) · [对比动图](results/vector/replay/D1-Vector.gif)
+平地纯直行可设 **2.20 m/s**。模拟中松键后约需 1.23 m 才停稳。除三条高速混合路线外的其他地形及手动组合驾驶的前进指令限制在 0.80 m/s。此功能只经过仿真验证，未核实实物电机的最高允许转速。[训练方法和限制](VECTOR.md) · [对比动图](results/vector/replay/D1-Vector.gif)
 
 选择四级 5 cm 台阶，设为 0.60 m/s，按 **C** 切成侧视，按住 **W** 或屏幕上的前进键约 7 秒。下方高程图由模拟相机逐帧生成，前后轮指示灯显示收腿指令。指示灯不代表车轮一定离地。
 
-[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=1ebddb1e0d)
+[![浏览器中相机绕障与三轴速度指令](results/vector/web/slalom.png)](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=e77f68a2bd86)
 
 ## 浏览器轻量版
 
@@ -48,7 +50,7 @@ python3.12 -m venv .venv_mac
 
 | 操作 | 功能 |
 | --- | --- |
-| W / ↑ | 按住前进，平地纯直行和高速混合越障可在 0.45 至 2.20 m/s 调节，其余上限 0.80 m/s |
+| W / ↑ | 按住前进，平地纯直行和三条高速混合路线可在 0.45 至 2.20 m/s 调节，其余上限 0.80 m/s |
 | S / ↓ | 按住倒车，目标速度为 −0.38 m/s |
 | Q、E | 向车身左、右侧迈步，可与前进、倒车、转向组合 |
 | A、D / ←、→ | 左右转向，可与前进组合 |
@@ -56,7 +58,7 @@ python3.12 -m venv .venv_mac
 | P / R | 暂停或继续 / 回到起点 |
 | C | 切换视角 |
 
-网页也支持触屏按键。松开方向键后目标车速归零，连续 0.45 秒没收到新指令也会制动。制动保留物理惯性。切换场景会重置车辆和感知历史。14 种场景包括高速混合越障、平地、相机绕桩、四级 5 至 8 cm 台阶、不等高楼梯、碎路混合地形、连续起伏、减速带、缓坡凹坑，以及 ATEC 正反坡的短段。
+网页也支持触屏按键。松开方向键后目标车速归零，连续 0.45 秒没收到新指令也会制动。制动保留物理惯性。切换场景会重置车辆和感知历史。16 种场景包括三条高速混合路线、平地、相机绕桩、四级 5 至 8 cm 台阶、不等高楼梯、碎路混合地形、连续起伏、减速带、缓坡凹坑，以及 ATEC 正反坡的短段。
 
 ## Mac 仿真范围
 
@@ -68,12 +70,13 @@ Mac 驾驶台的直行模式另有前膝和推力辅助，用于持续按键。�
 
 ## 复现浏览器版
 
-按上面的 Mac 环境说明配置 ATEC 和 Python，进入仓库根目录。构建时使用原始课程网络与当前场地配置，校验固定版本的 MuJoCo 发布包。测试使用 Node.js 22.18 或更新版本。
+按上面的 Mac 环境说明配置 ATEC 和 Python，进入仓库根目录。构建时使用课程网络、当前场地配置、融合策略和单独训练的网页高台阶参数，校验固定版本的 MuJoCo 发布包。测试使用 Node.js 22.18 或更新版本。
 
 ```sh
 .venv_mac/bin/python -m d1_mac.fetch_assets
 .venv_mac/bin/python -m d1_mac.drive_build .mac-cache/site
 node d1_mac/test_drive_browser.mjs .mac-cache/site
+.venv_mac/bin/python -m d1_mac.web_recovery evaluate --site .mac-cache/site
 node d1_mac/test_drive_fusion.mjs .mac-cache/site d1_mac/results/fusion/assessment.json
 node d1_mac/test_drive_vector.mjs .mac-cache/site d1_mac/results/vector/obstacles.json
 node d1_mac/test_drive_terrain.mjs .mac-cache/site
@@ -81,4 +84,4 @@ node d1_mac/test_drive_slopes.mjs .mac-cache/site
 .venv_mac/bin/python -m http.server 7871 --bind 127.0.0.1 --directory .mac-cache/site
 ```
 
-访问 [本地预览](http://127.0.0.1:7871/)。测试覆盖 14 个场景建模、平地速度、正反转向、倒车、默认直行越阶和关闭相机后的动作。正式网页由 `gh-pages` 分支根目录发布，源代码和训练结果保存在 `main`。构建目录中没有原厂 STL 或 XML。
+访问 [本地预览](http://127.0.0.1:7871/)。测试覆盖 16 个场景建模、平地速度、正反转向、倒车、默认直行越阶和关闭相机后的动作。正式网页由 `gh-pages` 分支根目录发布，源代码和训练结果保存在 `main`。构建目录中没有原厂 STL 或 XML。

@@ -4,6 +4,7 @@ import {Pilot} from './drive_policy.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
 import {Fusion} from './fusion_policy.js';
+import {Recovery} from './recovery_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -48,10 +49,12 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,...weights},assist=false){
+  constructor({courses,vector,fusion,recovery,...weights},assist=false,{recover=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     this.fusion=assist==='fusion';
+    // The explicit opt-out replays the published, original fusion policy.
+    this.recovery=this.fusion&&recover?new Recovery(recovery):null;
     this.obstacle=this.fusion?new Fusion(fusion):assist?new Obstacle():null;
     this.resetTargets();
   }
@@ -104,8 +107,12 @@ export class Navigator {
       const w=this.obstacle.w;
       this.terrain.fusionLead=[w.front_lead,w.rear_lead];
     }
+    this.terrain.recovery=terrain?this.recovery:null;
     const action=this.terrain.act(obs,speed,0);
-    if(this.fusion&&terrain)action.steer+=this.obstacle.trim(sim.yaw,sim.d.qvel[5]);
+    if(this.fusion&&terrain){
+      const rate=sim.d.qvel[5],trim=this.obstacle.trim(sim.yaw,rate);
+      action.steer+=this.recovery?this.recovery.trim(trim,sim.yaw,rate,this.terrain.surface):trim;
+    }
     this.grid=this.terrain.grid;
     this.front=this.terrain.last[1]<-.05;
     this.rear=this.terrain.last[4]<-.05;
@@ -122,6 +129,7 @@ export async function config(){
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
   const [M,robot,params]=assets;
   const now=performance.now();
+  const fusion=course.startsWith('fusion');
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
     const spec=params.courses.find(x=>x.id===course);
@@ -129,8 +137,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(sim)sim.dispose();
     sim=null;
     route=spec;
-    sim=new Physics(M,makeXML(robot,spec),course==='flat'||course==='fusion'?34:20,course==='slalom'||course==='fusion');
-    actor=new Navigator(params,course==='fusion'?'fusion':course==='slalom');
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,course==='slalom'||fusion);
+    actor=new Navigator(params,fusion?'fusion':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -139,7 +147,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     actor.resetTargets();
   }
   if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
-  speed=Math.max(-.45,Math.min((course==='flat'||course==='fusion')&&!vy&&!yaw_rate?2.2:.8,speed));
+  speed=Math.max(-.45,Math.min((course==='flat'||fusion)&&!vy&&!yaw_rate?2.2:.8,speed));
   vy=Math.max(-.25,Math.min(.25,vy));
   yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
   started ||= !!(vy || speed || yaw_rate);
@@ -153,7 +161,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
     else if(state.x < -2.4 || state.x > 19.2 || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
-    else if(course==='fusion'&&state.x>=16.35)terminal='finish';
+    else if(fusion&&state.x>=16.35)terminal='finish';
     if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;

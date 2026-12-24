@@ -133,6 +133,8 @@ class ConfidenceLift(TransferLift):
         if hasattr(self,'fusion_lead'):
             # Only applied to an optically confirmed edge in the fusion pilot.
             new = np.clip(new+self.fusion_lead,.070,.300)
+            if getattr(self,'recovery',None) is not None:
+                new,adjusted = self.recovery.plan(self.terrain,self.visible,d,new,adjusted)
         self.decisions.append((self.terrain.last_tick,*quality,*(new-trigger),*delta[2:]))
         return new,adjusted
 

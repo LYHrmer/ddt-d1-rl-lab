@@ -33,7 +33,7 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),14)
+        self.assertEqual(len(drive.config()['courses']),16)
 
     def test_all_courses_load_and_emit_real_map(self):
         for name in drive.COURSES:

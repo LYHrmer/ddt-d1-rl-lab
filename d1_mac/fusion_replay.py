@@ -62,14 +62,15 @@ def markers(lead,boxes,edges):
     return [dict(tick=t,name=label) for t,label in sorted(events.items())]
 
 
-def paired(enc,seed,rise_mm=50):
+def record_pair(enc,seed,rise_mm,arms,observer_class=Observer):
+    """Both policy configurations must occupy the same world at the same time."""
     from . import fusion_audit
     clips = []
     geometry = None
     world = course(seed,rise=rise_mm/1000.)
-    for previous in (False,True):
-        observer = Observer(enc)
-        result = fusion_audit.run(seed=seed,previous=previous,callback=observer.record,world=world)
+    for arm in arms:
+        observer = observer_class(enc)
+        result = fusion_audit.run(seed=seed,callback=observer.record,world=world,**arm)
         if geometry is not None and geometry!=observer.geometry:
             raise ValueError('Different physical layouts')
         geometry = observer.geometry
@@ -84,6 +85,14 @@ def paired(enc,seed,rise_mm=50):
                 events=markers(clips[0],geometry['boxes'],geometry['edges']))
 
 
+def paired(enc,seed,rise_mm=50):
+    # Retain the historical comparison even after the default controller changes.
+    scene = record_pair(enc,seed,rise_mm,({'baseline':True},{'previous':True}))
+    scene['comparison'] = ('两车持续收到 W 键的 2.2 m/s 请求。本轮按感知结果减速、绕障和切换地形控制。'
+                           '上轮沿用原绕障模式，纵向指令上限为 0.48 m/s。这里比较两套完整驾驶系统。')
+    return scene
+
+
 def demo(out,seed=0,rise_mm=50):
     enc = Encoder()
     def hashes():
@@ -93,10 +102,15 @@ def demo(out,seed=0,rise_mm=50):
     scene = paired(enc,seed,rise_mm)
     if checkpoints!=hashes():
         raise ValueError('Policy changed during comparison')
+    return export(out,enc,scene,checkpoints)
+
+
+def export(out,enc,scene,checkpoints,html=HTML):
     stats = {k:c['report'] for k,c in zip(('current','previous'),scene['clips'],strict=True)}
     for k,r in stats.items():
         print(k,r['terminal'],round(r['duration_s'],2),round(r['dx_m'],3),flush=True)
-    summary = dict(**checkpoints,sample_ms=STEP_MS,seed=seed,goal_m=GOAL,request_mps=2.2,
+    summary = dict(**checkpoints,sample_ms=STEP_MS,seed=scene['seed'],goal_m=GOAL,request_mps=2.2,
+                   rise_m=scene['edges'][0][1],comparison=scene['comparison'],
                    peak_vx_definition='Body forward speed averaged over up to 200 ms. Audit uses instantaneous world vx.',
                    events=scene['events'],**stats)
     meta = dict(**scene,parts=enc.parts,meshes=enc.meshes,radius=view.WHEEL_RADIUS,dt=STEP_MS)
@@ -110,8 +124,8 @@ def demo(out,seed=0,rise_mm=50):
             .replace('__META__',json.dumps(meta,allow_nan=False,separators=(',',':')))
             .replace('__DATA__',base64.b64encode(gzip.compress(enc.binary,5,mtime=0)).decode()))
     out.mkdir(exist_ok=True,parents=True)
-    (out/HTML).write_text(page)
-    (out/'metrics.json').write_text(json.dumps(summary,allow_nan=False,indent=2)+'\n')
+    (out/html).write_text(page)
+    (out/'metrics.json').write_text(json.dumps(summary,allow_nan=False,ensure_ascii=False,indent=2)+'\n')
     return scene
 
 
@@ -131,7 +145,7 @@ const [html,dir]=process.argv.slice(1);
    for(const [tick,speed,name] of JSON.parse(readFileSync(join(dir,'index.json')))){
      const png=await p.evaluate(([tick,speed])=>{
        fusion.seek(tick);
-       if(speed>1){
+       if(speed){
          rect(518,14,74,34,'#2d5163',6);text(speed+'×',555,31,19,'white','center');
        }
        return document.getElementById('board').toDataURL().split(',')[1]
@@ -149,34 +163,43 @@ def schedule(scene):
     stops = {c['report']['ticks'] for c in scene['clips']}
     # Same clock for both vehicles. Slow the shared clock near stair crossings.
     ticks = set(range(0,last,16)) | set(events.values()) | stops
-    for c in scene['clips']:
-        for j,r in enumerate(c['rows']):
-            if scene['edges'][0][0]-.6 < r['x'] < scene['edges'][-1][0]+.5 and j%8==0:
-                ticks.add(j)
+    if 'realtime' in scene:
+        first,final = scene['realtime']
+        ticks.update(range(first,final+1,4))
+        ticks.add(final)
+    else:
+        for c in scene['clips']:
+            for j,r in enumerate(c['rows']):
+                if scene['edges'][0][0]-.6 < r['x'] < scene['edges'][-1][0]+.5 and j%8==0:
+                    ticks.add(j)
     ordered = sorted(ticks)
     frames,delays = [],[]
     for index,t in enumerate(ordered):
-        near = any(scene['edges'][0][0]-.6<c['rows'][t]['x']<scene['edges'][-1][0]+.5
-                   for c in scene['clips'] if t<len(c['rows']))
-        speed = 2 if near else 4
+        if 'realtime' in scene:
+            speed = 1 if first<=t<final else 4
+        else:
+            near = any(scene['edges'][0][0]-.6<c['rows'][t]['x']<scene['edges'][-1][0]+.5
+                       for c in scene['clips'] if t<len(c['rows']))
+            speed = 2 if near else 4
         frames.append([t,speed,'f'+str(t)])
         delay = 1000 if t==last else max(10,round((ordered[index+1]-t)*STEP_MS/speed,-1))
         delays.append(delay)
     return frames,delays
 
 
-def capture(out,scene,stills=False):
+def capture(out,scene,stills=False,*,html=HTML,gif=GIF):
     events = {e['name']:e['tick'] for e in scene['events']}
     end = scene['ticks']
     lead = scene['clips'][0]['rows']
     stair = min(range(len(lead)),key=lambda i:abs(lead[i]['x']-scene['edges'][1][0]))
-    shots = [[events.get('绕障 2',events.get('绕障 1',end//4)),1,'preview'],
-             [events.get('坡道',end//2),1,'ramp'],[stair,1,'stairs'],[end,1,'result']]
+    shots = [[events.get('绕障 2',events.get('绕障 1',end//4)),0,'preview'],
+             [events.get('坡道',end//2),0,'ramp'],[stair,0,'stairs'],[end,0,'result']]
+    shots.extend([tick,0,name] for name,tick in scene.get('stills',{}).items())
     animated,delays = schedule(scene)
     with TemporaryDirectory() as folder:
         staging = Path(folder)
         (staging/'index.json').write_text(json.dumps(shots+([] if stills else animated)))
-        subprocess.run(['node','-e',CAPTURE,str((out/HTML).resolve()),folder],check=True)
+        subprocess.run(['node','-e',CAPTURE,str((out/html).resolve()),folder],check=True)
         for *_,name in shots:
             (out/(name+'.png')).write_bytes((staging/(name+'.png')).read_bytes())
         if stills:
@@ -190,16 +213,16 @@ def capture(out,scene,stills=False):
             sample.paste(picture(name),(0,i*609))
         palette = sample.quantize(192,dither=Image.Dither.NONE)
         frames = [picture(name).quantize(palette=palette,dither=Image.Dither.NONE) for *_,name in animated]
-        frames[0].save(out/GIF,save_all=True,append_images=frames[1:],loop=0,disposal=1,
+        frames[0].save(out/gif,save_all=True,append_images=frames[1:],loop=0,disposal=1,
                        duration=delays,optimize=True)
-    with Image.open(out/GIF) as g:
+    with Image.open(out/gif) as g:
         if g.n_frames!=len(delays):
             raise ValueError('Missing frames')
         for i,d in enumerate(delays):
             g.seek(i)
             if g.info['duration']!=d:
                 raise ValueError('Frame timing mismatch')
-    print(f'{len(delays)} frames, {(out/GIF).stat().st_size/1e6:.2f} MB')
+    print(f'{len(delays)} frames, {(out/gif).stat().st_size/1e6:.2f} MB')
 
 
 if __name__=='__main__':

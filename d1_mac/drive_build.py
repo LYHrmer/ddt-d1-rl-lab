@@ -28,13 +28,15 @@ CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSoc
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
     # Keep model, obstacle layout and imports on the same cache revision.
-    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js')
+    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js','recovery_policy.js')
     data = {}
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
     data['vector'] = json.loads(VECTOR.read_text())
     data['fusion'] = json.loads(FUSION.read_text())
+    # The browser's sparse terrain controller has its own transfer weights.
+    data['recovery'] = json.loads((HERE/'results/recovery/web-policy.json').read_text())
     data['courses'] = []
     for k,v in COURSES.items():
         world = world_for(k)

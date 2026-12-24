@@ -196,7 +196,8 @@ const session=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toStrin
 let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiting=false;
 let course='fusion',api,retry,dirty=true,invalidate=0,lastPacket=-1;
 let mode='follow',zoom=1,angle=0,tilt=0;
-const fastCourse=()=>course==='flat'||course==='fusion';
+const mixed=id=>id.startsWith('fusion');
+const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
 const views=[...$('views').children];
@@ -237,16 +238,16 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
 function limits(){
  const max=fastCourse()?2.2:.8;
  $('speed').max=max;
- $('speed').value=course==='fusion'?2.2:Math.min(max,Number($('speed').value));
+ $('speed').value=mixed(course)?2.2:Math.min(max,Number($('speed').value));
  $('speed').oninput();
- $('limit').textContent=(course==='fusion'?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
- $('journey').hidden=course!=='fusion';
- $('hint').textContent=course==='fusion'?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ $('limit').textContent=(mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
+ $('journey').hidden=!mixed(course);
+ $('hint').textContent=mixed(course)?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
 $('route').onchange=()=>{
  const last=course;
  course=$('route').value;
- if(last==='fusion'&&course!=='flat')$('speed').value=.6;
+ if(mixed(last)&&!fastCourse())$('speed').value=.6;
  $('route').blur();limits();
  restart();
 };
@@ -320,8 +321,8 @@ function readout(r){
  }
  $('lateral').hidden=!r.stepping&&Math.abs(r.y)<.005;
  $('lateral').textContent='Y '+(r.y>0?'+':'')+r.y.toFixed(2)+' m · '+r.yaw.toFixed(1)+'°';
- const guided=(r.course==='slalom'||r.course==='fusion')&&(r.avoiding??(held('w')&&!held('q')&&!held('e')&&!held('a')&&!held('d')));
- const fusion=r.course==='fusion';
+ const guided=(r.course==='slalom'||mixed(r.course))&&(r.avoiding??(held('w')&&!held('q')&&!held('e')&&!held('a')&&!held('d')));
+ const fusion=mixed(r.course);
  if(fusion)$('journey').firstChild.style.transform='scaleX('+clamp(r.x/16.35,0,1)+')';
  $('status').dataset.stage=guided&&r.status==='driving'?(r.stage||''):'';
  const moving=guided&&fusion&&stages[r.stage]?
@@ -518,7 +519,7 @@ async function run(){
        part(road,band,mat(0xffefd1),x,y,z+sign*hz*.58);
      }
    }
-   if(r.course==='slalom'||r.course==='fusion'){
+   if(r.course==='slalom'||mixed(r.course)){
      const goal=r.course==='slalom'?6.2:16.35,top=profile.at(-1)[1];
      for(let i=0;i<22;i++)for(let j=0;j<2;j++)
        plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),goal+.075*j,(i-10.5)*width/22,top+.002);
@@ -558,11 +559,11 @@ async function run(){
    }else{
      const tall=mode==='top',side=mode==='side';
      // Keep approaching obstacles inside a narrow phone viewport.
-     const narrow=r.course==='fusion'&&mode==='follow'&&cam.aspect<1.7;
+     const narrow=mixed(r.course)&&mode==='follow'&&cam.aspect<1.7;
      const az=yaw+angle+(side?-1.571:narrow?-2.74:-2.27);
      const el=clamp((tall?1.555:side ? .145 : .394)+tilt,.075,1.556);
-     const span=(r.course==='fusion'?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
-     const look=r.course==='fusion'?(side ? .25 : .8):(side ? .16 : .32);
+     const span=(mixed(r.course)?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
+     const look=mixed(r.course)?(side ? .25 : .8):(side ? .16 : .32);
      const target=position.clone().add(V(look*Math.cos(yaw),look*Math.sin(yaw),-.125));
      cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
      cam.up.set(0,0,1);cam.lookAt(target);cam.fov=43;

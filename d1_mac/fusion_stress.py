@@ -12,7 +12,7 @@ from .fusion_world import HOLDOUT,course
 
 def trial(task):
     seed,rise,overlap=task
-    result=run(seed,world=course(seed,rise=rise,overlap=overlap))
+    result=run(seed,baseline=True,world=course(seed,rise=rise,overlap=overlap))
     return {k:v for k,v in result.items() if k not in ('risers','boxes','profile')}
 
 

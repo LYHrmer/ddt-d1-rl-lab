@@ -1,0 +1,7232 @@
+{
+  "policy": {
+    "version": "D1-recovery-web-v1",
+    "alignment": {
+      "heading": 280,
+      "damping": 5,
+      "steer_limit": 6,
+      "deadband": 0.005
+    },
+    "transfer": [
+      {
+        "front_entry": 0.000518,
+        "front_follow": -0.006446,
+        "rear_entry": -0.003467,
+        "rear_follow": -0.004812,
+        "front_gain": -0.077727,
+        "rear_gain": 0.017131,
+        "pitch_hip": -0.0047,
+        "pitch_knee": -0.005993,
+        "wheel_bias": 0.060809,
+        "load_transfer": -0.03019,
+        "speed_feedback": -0.29074,
+        "gap": 0.006715
+      },
+      {
+        "front_entry": 0.000834,
+        "front_follow": -0.004555,
+        "rear_entry": -0.003969,
+        "rear_follow": -0.002498,
+        "front_gain": -0.084305,
+        "rear_gain": -0.0016,
+        "pitch_hip": -0.002362,
+        "pitch_knee": 0.000246,
+        "wheel_bias": 0.070715,
+        "load_transfer": 0.064446,
+        "speed_feedback": -0.060334,
+        "gap": 0.000267
+      }
+    ]
+  },
+  "input_sha256": "b4f416ad35417f71df6bf85b617aeff6adf89d09dda4ddf63e55bbf88379a504",
+  "requested_mps": 2.2,
+  "goal_m": 16.35,
+  "timeout_s": 45,
+  "demos": {
+    "fusion": {
+      "id": "0-5",
+      "before": {
+        "terminal": "finish",
+        "x": 16.358346,
+        "time": 22.04,
+        "passed": true,
+        "active": 4,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          90,
+          96,
+          84,
+          116
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.367039,
+          1.274391
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": -0.377019,
+        "peakRollDeg": 4.651222,
+        "minStairMps": 0.343619,
+        "highStepCorrection": false
+      },
+      "after": {
+        "terminal": "finish",
+        "x": 16.358346,
+        "time": 22.04,
+        "passed": true,
+        "active": 4,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          90,
+          96,
+          84,
+          116
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.367039,
+          1.274391
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": -0.377019,
+        "peakRollDeg": 4.651222,
+        "minStairMps": 0.343619,
+        "highStepCorrection": false
+      }
+    },
+    "fusion_70": {
+      "id": "28831-7",
+      "before": {
+        "terminal": "finish",
+        "x": 16.361648,
+        "time": 22.66,
+        "passed": true,
+        "active": 3,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          100,
+          0,
+          80,
+          92
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.362137,
+          1.355372
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": 1.569582,
+        "peakRollDeg": 5.601782,
+        "minStairMps": 0.396554,
+        "highStepCorrection": false
+      },
+      "after": {
+        "terminal": "finish",
+        "x": 16.362038,
+        "time": 22.66,
+        "passed": true,
+        "active": 4,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          80,
+          80,
+          92,
+          80
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.362137,
+          1.355372
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": 1.628262,
+        "peakRollDeg": 5.601782,
+        "minStairMps": 0.331004,
+        "highStepCorrection": true
+      }
+    },
+    "fusion_80": {
+      "id": "28704-8",
+      "before": {
+        "terminal": "finish",
+        "x": 16.362967,
+        "time": 22.12,
+        "passed": true,
+        "active": 4,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          94,
+          80,
+          96,
+          102
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.288541,
+          1.262006
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": -2.473009,
+        "peakRollDeg": 4.588582,
+        "minStairMps": 0.29261,
+        "highStepCorrection": false
+      },
+      "after": {
+        "terminal": "finish",
+        "x": 16.355542,
+        "time": 22.02,
+        "passed": true,
+        "active": 4,
+        "crossed": 4,
+        "loaded": 4,
+        "airMs": [
+          74,
+          88,
+          98,
+          102
+        ],
+        "firstSeenMps": 2.243086,
+        "boxCenterMps": [
+          1.288541,
+          1.262006
+        ],
+        "peakMps": 2.299075,
+        "approachYawDeg": -1.106414,
+        "peakRollDeg": 4.588582,
+        "minStairMps": 0.357092,
+        "highStepCorrection": true
+      }
+    }
+  },
+  "cases": {
+    "prior_50": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 16,
+          "active_pass": 16,
+          "loaded_pass": 16,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 0,
+          "mean_time_s": 22.38,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 16,
+          "active_pass": 16,
+          "loaded_pass": 16,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 0,
+          "mean_time_s": 22.38,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28701-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353605,
+            "time": 23.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              94,
+              70,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": -0.802925,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353605,
+            "time": 23.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              94,
+              70,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": -0.802925,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28702-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361518,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              94,
+              58,
+              116
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.354263,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361518,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              94,
+              58,
+              116
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.354263,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28703-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.355063,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              88,
+              86,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.356634,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355063,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              88,
+              86,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.356634,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28704-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359617,
+            "time": 22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              96,
+              82,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.254251,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359617,
+            "time": 22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              96,
+              82,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.254251,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28705-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360591,
+            "time": 23.86,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              90,
+              78,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": -0.682686,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360591,
+            "time": 23.86,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              90,
+              78,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": -0.682686,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28706-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353164,
+            "time": 21.94,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              98,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.376921,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353164,
+            "time": 21.94,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              98,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.376921,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28707-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354762,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              100,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.376515,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354762,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              100,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.376515,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28708-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354863,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              86,
+              76,
+              106
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.157566,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354863,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              86,
+              76,
+              106
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.157566,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28709-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351501,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              102,
+              94,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": 0.343476,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351501,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              102,
+              94,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": 0.343476,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28710-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360504,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              68,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.052387,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360504,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              68,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.052387,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28711-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362848,
+            "time": 22.18,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              92,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.383791,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362848,
+            "time": 22.18,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              94,
+              92,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.383791,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28712-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352217,
+            "time": 22.2,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              82,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.336157,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352217,
+            "time": 22.2,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              82,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.336157,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28713-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360287,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              96,
+              86,
+              120
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.368937,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360287,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              96,
+              86,
+              120
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.368937,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28714-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353772,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              92,
+              88,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.384043,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353772,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              92,
+              88,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.384043,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28715-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              98,
+              90,
+              122
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.355056,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              98,
+              90,
+              122
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.355056,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28716-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360508,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              88,
+              78,
+              118
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.257978,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360508,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              88,
+              78,
+              118
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.257978,
+            "highStepCorrection": false
+          }
+        }
+      ]
+    },
+    "prior_60": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 15,
+          "active_pass": 0,
+          "loaded_pass": 15,
+          "collisions": 0,
+          "falls": 1,
+          "timeouts": 0,
+          "mean_time_s": 22.109333333333332,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 15,
+          "active_pass": 0,
+          "loaded_pass": 15,
+          "collisions": 0,
+          "falls": 1,
+          "timeouts": 0,
+          "mean_time_s": 22.109333333333332,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28701-6",
+          "before": {
+            "terminal": "fallen",
+            "x": 15.028719,
+            "time": 21.74,
+            "passed": false,
+            "active": 1,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              8,
+              66,
+              28,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": -0.78466,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 15.028719,
+            "time": 21.74,
+            "passed": false,
+            "active": 1,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              8,
+              66,
+              28,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": -0.78466,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28702-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353369,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              58,
+              28,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.172785,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353369,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              58,
+              28,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.172785,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28703-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356686,
+            "time": 22.16,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              60,
+              50,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.359403,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356686,
+            "time": 22.16,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              60,
+              50,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.359403,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28704-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360629,
+            "time": 21.74,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              2,
+              70,
+              76,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.399544,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360629,
+            "time": 21.74,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              2,
+              70,
+              76,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.399544,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28705-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.357726,
+            "time": 22.64,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              16,
+              64,
+              20,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": 0.145629,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357726,
+            "time": 22.64,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              16,
+              64,
+              20,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": 0.145629,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28706-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360409,
+            "time": 21.84,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              68,
+              86,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.409354,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360409,
+            "time": 21.84,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              68,
+              86,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.409354,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28707-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.363507,
+            "time": 22.04,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              66,
+              86,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.388075,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.363507,
+            "time": 22.04,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              66,
+              86,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.388075,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28708-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361602,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              62,
+              48,
+              88
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.358904,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361602,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              62,
+              48,
+              88
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.358904,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28709-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356204,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              38,
+              90,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": 0.236219,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356204,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              38,
+              90,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": 0.236219,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28710-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361416,
+            "time": 22.04,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              66,
+              46,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.355575,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361416,
+            "time": 22.04,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              66,
+              46,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.355575,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28711-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.358496,
+            "time": 22.02,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              60,
+              72,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.394223,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358496,
+            "time": 22.02,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              60,
+              72,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.394223,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28712-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.08,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              64,
+              52,
+              80
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.387882,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.08,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              64,
+              52,
+              80
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.387882,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28713-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350759,
+            "time": 21.86,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              68,
+              58,
+              62
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.384897,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350759,
+            "time": 21.86,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              68,
+              58,
+              62
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.384897,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28714-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.355621,
+            "time": 21.88,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              4,
+              62,
+              70,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.382667,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355621,
+            "time": 21.88,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              4,
+              62,
+              70,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.382667,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28715-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352376,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              54,
+              72,
+              110
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.3942,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352376,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              54,
+              72,
+              110
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.3942,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28716-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354634,
+            "time": 22.22,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              44,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.238991,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354634,
+            "time": 22.22,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              44,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.238991,
+            "highStepCorrection": false
+          }
+        }
+      ]
+    },
+    "prior_70": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 11,
+          "active_pass": 9,
+          "loaded_pass": 11,
+          "collisions": 0,
+          "falls": 5,
+          "timeouts": 0,
+          "mean_time_s": 22.265454545454546,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 16,
+          "active_pass": 15,
+          "loaded_pass": 16,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 0,
+          "mean_time_s": 22.18625,
+          "mean_abs_yaw_deg": 0.741228,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28701-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 15.02869,
+            "time": 21.72,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              104,
+              86,
+              84,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": -0.739637,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.35743,
+            "time": 22.3,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              80,
+              84,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.603566,
+            "peakRollDeg": 4.928436,
+            "minStairMps": 0.181428,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28702-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360924,
+            "time": 22.22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              98,
+              68,
+              56,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.401494,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358319,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              76,
+              72,
+              60
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.541538,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.247019,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28703-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 15.258766,
+            "time": 23.16,
+            "passed": false,
+            "active": 3,
+            "crossed": 3,
+            "loaded": 3,
+            "airMs": [
+              102,
+              78,
+              100,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": -0.607324,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350893,
+            "time": 22.28,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              72,
+              86,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.254507,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.326254,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28704-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361066,
+            "time": 22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              98,
+              90,
+              104,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.331256,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360723,
+            "time": 21.94,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              74,
+              78,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.106111,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.352058,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28705-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.674132,
+            "time": 21.42,
+            "passed": false,
+            "active": 1,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              98,
+              86,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": -0.960839,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354052,
+            "time": 22.62,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              74,
+              44,
+              114
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.562976,
+            "peakRollDeg": 5.151259,
+            "minStairMps": 0.206405,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28706-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359109,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              86,
+              90,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.340408,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356841,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              86,
+              90,
+              58
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.408839,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.341034,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28707-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354498,
+            "time": 22.18,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              86,
+              96,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.351281,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362046,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              78,
+              96,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.669048,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.382842,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28708-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350262,
+            "time": 22.46,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              72,
+              94,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.238778,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355516,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              70,
+              92,
+              80
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.431634,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.358056,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28709-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.307866,
+            "time": 20.82,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              102,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": -0.745415,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361719,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              94,
+              102,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.647871,
+            "peakRollDeg": 4.724661,
+            "minStairMps": 0.348621,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28710-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.982302,
+            "time": 21.78,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              102,
+              84,
+              82,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": -0.698267,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357371,
+            "time": 22.2,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              80,
+              20,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.171664,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.218234,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28711-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.35109,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              82,
+              98,
+              114
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.369789,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359174,
+            "time": 22.1,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              78,
+              96,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.38711,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.356434,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28712-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.35614,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              102,
+              80,
+              98,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.348023,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.35544,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              74,
+              64,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.449881,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.350097,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28713-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.358146,
+            "time": 22.1,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              108,
+              98,
+              60,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.203682,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355695,
+            "time": 21.98,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              94,
+              84,
+              56,
+              72
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.427375,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.320593,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28714-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350282,
+            "time": 22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              80,
+              76,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.325014,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358766,
+            "time": 21.96,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              66,
+              100,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.215126,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.336547,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28715-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360168,
+            "time": 23.56,
+            "passed": true,
+            "active": 2,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              108,
+              62,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": -0.026154,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351943,
+            "time": 22.2,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              90,
+              104,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.297188,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.354513,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28716-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350978,
+            "time": 22.16,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              80,
+              78,
+              112
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.355823,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361167,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              72,
+              66,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.685214,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.38568,
+            "highStepCorrection": true
+          }
+        }
+      ]
+    },
+    "prior_80": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 14,
+          "active_pass": 14,
+          "loaded_pass": 14,
+          "collisions": 0,
+          "falls": 2,
+          "timeouts": 0,
+          "mean_time_s": 22.321428571428573,
+          "mean_abs_yaw_deg": 1.461862875,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 16,
+          "active_pass": 11,
+          "loaded_pass": 16,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 0,
+          "mean_time_s": 22.35875,
+          "mean_abs_yaw_deg": 0.7391070625,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28701-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354898,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              68,
+              64,
+              86
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.370194,
+            "peakRollDeg": 4.928436,
+            "minStairMps": 0.302779,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.35977,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              74,
+              78,
+              82
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368247,
+              1.37407
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.603633,
+            "peakRollDeg": 4.928436,
+            "minStairMps": 0.349594,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28702-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360705,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              76,
+              82,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.83375,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.289083,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.363195,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              70,
+              82,
+              20,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.370979,
+              1.362122
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.541598,
+            "peakRollDeg": 5.179955,
+            "minStairMps": 0.331041,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28703-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351054,
+            "time": 22.48,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              94,
+              94,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.966675,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.306764,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355189,
+            "time": 22.4,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              18,
+              100,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362605,
+              1.395624
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.252158,
+            "peakRollDeg": 5.388009,
+            "minStairMps": 0.33307,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28704-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362967,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              94,
+              80,
+              96,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.473009,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.29261,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355542,
+            "time": 22.02,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              88,
+              98,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.288541,
+              1.262006
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.106414,
+            "peakRollDeg": 4.588582,
+            "minStairMps": 0.357092,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28705-8",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.946043,
+            "time": 21.84,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              92,
+              94,
+              52,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.837245,
+            "peakRollDeg": 5.151259,
+            "minStairMps": -0.958448,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351295,
+            "time": 22.66,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              80,
+              40,
+              70
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.368716,
+              1.361781
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.562971,
+            "peakRollDeg": 5.151259,
+            "minStairMps": 0.227319,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28706-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354413,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              78,
+              74,
+              54
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.951492,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.160177,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358527,
+            "time": 22.64,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              76,
+              86,
+              76,
+              50
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.327698,
+              1.401746
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.410123,
+            "peakRollDeg": 3.364892,
+            "minStairMps": 0.025016,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28707-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.358882,
+            "time": 22.28,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              84,
+              90,
+              116
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.365742,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.272481,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353467,
+            "time": 22.26,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              70,
+              98,
+              0,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339429,
+              1.381672
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.687157,
+            "peakRollDeg": 5.216191,
+            "minStairMps": 0.354319,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28708-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.36339,
+            "time": 22.5,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              90,
+              92,
+              104
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.728073,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.32284,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357882,
+            "time": 22.48,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              68,
+              8,
+              100,
+              104
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350506,
+              1.400503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.427397,
+            "peakRollDeg": 5.689694,
+            "minStairMps": 0.360766,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28709-8",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.286204,
+            "time": 21.04,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              92,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.11534,
+            "peakRollDeg": 4.724661,
+            "minStairMps": -0.8906,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362865,
+            "time": 22.76,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              70,
+              50,
+              78,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358987,
+              1.365366
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.647869,
+            "peakRollDeg": 4.724661,
+            "minStairMps": -0.031145,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28710-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352472,
+            "time": 22.3,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              72,
+              76,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.436621,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.295478,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357059,
+            "time": 22.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              76,
+              76,
+              70,
+              58
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.31418,
+              1.345777
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.12576,
+            "peakRollDeg": 3.731759,
+            "minStairMps": 0.140944,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28711-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356577,
+            "time": 22.28,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              90,
+              100,
+              120
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.013642,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.335074,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350772,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              88,
+              86,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355662,
+              1.379282
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.387038,
+            "peakRollDeg": 4.374882,
+            "minStairMps": 0.314733,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28712-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354861,
+            "time": 22.28,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              96,
+              92,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.094011,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.199814,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351125,
+            "time": 22.26,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              14,
+              82,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.289584,
+              1.364872
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.450712,
+            "peakRollDeg": 4.768111,
+            "minStairMps": 0.329482,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28713-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350211,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              70,
+              72,
+              58
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.629465,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.303764,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.363386,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              86,
+              84,
+              62
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.355141,
+              1.333873
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.42726,
+            "peakRollDeg": 4.136556,
+            "minStairMps": 0.298553,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28714-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359577,
+            "time": 22.48,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              88,
+              108,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.260589,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.090012,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360679,
+            "time": 22.12,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              12,
+              102,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.340512,
+              1.377362
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.216538,
+            "peakRollDeg": 4.107998,
+            "minStairMps": 0.317161,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28715-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360151,
+            "time": 22.44,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              84,
+              76,
+              86
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.152314,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.262126,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355532,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              88,
+              90,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.326596,
+              1.337575
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.297233,
+            "peakRollDeg": 5.328434,
+            "minStairMps": 0.298662,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28716-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360162,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              88,
+              88,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.161644,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.299691,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357166,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              94,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.369949,
+              1.377192
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.681852,
+            "peakRollDeg": 4.934806,
+            "minStairMps": 0.363604,
+            "highStepCorrection": true
+          }
+        }
+      ]
+    },
+    "stress_50": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 15,
+          "active_pass": 15,
+          "loaded_pass": 15,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 1,
+          "mean_time_s": 22.496,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 15,
+          "active_pass": 15,
+          "loaded_pass": 15,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 1,
+          "mean_time_s": 22.496,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28831-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359652,
+            "time": 22.72,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              96,
+              78,
+              124
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.322258,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359652,
+            "time": 22.72,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              96,
+              78,
+              124
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.322258,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28832-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.18,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              90,
+              74,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.236848,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352736,
+            "time": 22.18,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              90,
+              74,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.236848,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28833-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350099,
+            "time": 21.94,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              90,
+              76,
+              122
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.352446,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350099,
+            "time": 21.94,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              90,
+              76,
+              122
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.352446,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28834-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362219,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              96,
+              82,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.24266,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362219,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              96,
+              82,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.24266,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28835-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353508,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              76,
+              98,
+              100,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.344363,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353508,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              76,
+              98,
+              100,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.344363,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28836-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.355319,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              92,
+              64,
+              124
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.358261,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355319,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              92,
+              64,
+              124
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.358261,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28837-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.358324,
+            "time": 22.66,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              70,
+              98,
+              132
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.193746,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358324,
+            "time": 22.66,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              70,
+              98,
+              132
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.193746,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28838-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359541,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              100,
+              62,
+              124
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.337769,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359541,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              100,
+              62,
+              124
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.337769,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28839-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353355,
+            "time": 22.44,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              102,
+              88,
+              110
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.343263,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353355,
+            "time": 22.44,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              102,
+              88,
+              110
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.343263,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28840-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351378,
+            "time": 22.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              78,
+              122
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.317766,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351378,
+            "time": 22.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              78,
+              122
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.317766,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28841-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.355515,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              78,
+              110
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.296118,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355515,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              90,
+              78,
+              110
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.296118,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28842-5",
+          "before": {
+            "terminal": "timeout",
+            "x": 14.417643,
+            "time": 45,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": -0.445123,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "timeout",
+            "x": 14.417643,
+            "time": 45,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": -0.445123,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28843-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359441,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              98,
+              100,
+              114
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.357384,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359441,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              98,
+              100,
+              114
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.357384,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28844-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.358943,
+            "time": 22.44,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              96,
+              80,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.262618,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.358943,
+            "time": 22.44,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              96,
+              80,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.262618,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28845-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.357549,
+            "time": 24.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              56,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.834636,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357549,
+            "time": 24.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              56,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.834636,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28846-5",
+          "before": {
+            "terminal": "finish",
+            "x": 16.357337,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              86,
+              74,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.145932,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357337,
+            "time": 22.26,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              86,
+              74,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.145932,
+            "highStepCorrection": false
+          }
+        }
+      ]
+    },
+    "stress_60": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 12,
+          "active_pass": 0,
+          "loaded_pass": 12,
+          "collisions": 0,
+          "falls": 4,
+          "timeouts": 0,
+          "mean_time_s": 22.188333333333333,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 12,
+          "active_pass": 0,
+          "loaded_pass": 12,
+          "collisions": 0,
+          "falls": 4,
+          "timeouts": 0,
+          "mean_time_s": 22.188333333333333,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28831-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354494,
+            "time": 22.54,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              78,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.399518,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354494,
+            "time": 22.54,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              78,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.399518,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28832-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353783,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              64,
+              44,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.341943,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353783,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              64,
+              44,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.341943,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28833-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361204,
+            "time": 21.78,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              4,
+              62,
+              46,
+              82
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.370238,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361204,
+            "time": 21.78,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              4,
+              62,
+              46,
+              82
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.370238,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28834-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351799,
+            "time": 22.02,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              68,
+              58,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.388743,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351799,
+            "time": 22.02,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              68,
+              58,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.388743,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28835-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361309,
+            "time": 22.4,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              68,
+              66,
+              76
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.401508,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361309,
+            "time": 22.4,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              68,
+              66,
+              76
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.401508,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28836-6",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.653106,
+            "time": 21.14,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              10,
+              62,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": -0.839636,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 14.653106,
+            "time": 21.14,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              10,
+              62,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": -0.839636,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28837-6",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.340718,
+            "time": 22.28,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": -0.666726,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 14.340718,
+            "time": 22.28,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": -0.666726,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28838-6",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.618213,
+            "time": 20.82,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              8,
+              70,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": -0.888713,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 14.618213,
+            "time": 20.82,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              8,
+              70,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": -0.888713,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28839-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351519,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              56,
+              76,
+              88
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.404345,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351519,
+            "time": 22.34,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              10,
+              56,
+              76,
+              88
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.404345,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28840-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.357959,
+            "time": 22.24,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              64,
+              48,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.393595,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357959,
+            "time": 22.24,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              6,
+              64,
+              48,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.393595,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28841-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.36184,
+            "time": 22.16,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              52,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.385445,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.36184,
+            "time": 22.16,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              64,
+              52,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.385445,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28842-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360576,
+            "time": 21.92,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              74,
+              60,
+              98
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.361967,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360576,
+            "time": 21.92,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              74,
+              60,
+              98
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.361967,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28843-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362811,
+            "time": 22.42,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              68,
+              72,
+              72
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.350863,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362811,
+            "time": 22.42,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              12,
+              68,
+              72,
+              72
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.350863,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28844-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.35211,
+            "time": 22.24,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              60,
+              52,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.37422,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.35211,
+            "time": 22.24,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              8,
+              60,
+              52,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.37422,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28845-6",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.727918,
+            "time": 21.12,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              8,
+              64,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.800197,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 14.727918,
+            "time": 21.12,
+            "passed": false,
+            "active": 0,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              8,
+              64,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.800197,
+            "highStepCorrection": false
+          }
+        },
+        {
+          "id": "28846-6",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359564,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              14,
+              62,
+              44,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.350327,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359564,
+            "time": 22.1,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              14,
+              62,
+              44,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.350327,
+            "highStepCorrection": false
+          }
+        }
+      ]
+    },
+    "stress_70": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 14,
+          "active_pass": 11,
+          "loaded_pass": 14,
+          "collisions": 0,
+          "falls": 2,
+          "timeouts": 0,
+          "mean_time_s": 22.37,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 15,
+          "active_pass": 12,
+          "loaded_pass": 15,
+          "collisions": 0,
+          "falls": 1,
+          "timeouts": 0,
+          "mean_time_s": 22.369333333333334,
+          "mean_abs_yaw_deg": 0.8088144375,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28831-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361648,
+            "time": 22.66,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              0,
+              80,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.396554,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.362038,
+            "time": 22.66,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              80,
+              80,
+              92,
+              80
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.628262,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.331004,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28832-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362744,
+            "time": 22.16,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              104,
+              82,
+              70,
+              96
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.348472,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352578,
+            "time": 22.16,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              70,
+              58,
+              112
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.331643,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.29436,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28833-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353259,
+            "time": 21.86,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              104,
+              78,
+              66,
+              96
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.345578,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356385,
+            "time": 22.12,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              76,
+              42,
+              0
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.33408,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.199697,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28834-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.362609,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              104,
+              82,
+              102,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.329567,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352395,
+            "time": 22.1,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              68,
+              96,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.386689,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.352809,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28835-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354616,
+            "time": 22.52,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              94,
+              94,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.347508,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359649,
+            "time": 22.48,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              88,
+              94,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.199827,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.323157,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28836-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.355992,
+            "time": 22.3,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              102,
+              82,
+              66,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.356973,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354794,
+            "time": 22.88,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              80,
+              26,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.186901,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.064813,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28837-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.359852,
+            "time": 22.58,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              96,
+              102,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.322596,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354101,
+            "time": 22.56,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              92,
+              6,
+              84
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.144769,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.323055,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28838-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360744,
+            "time": 22.12,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              90,
+              74,
+              100
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.312046,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.357833,
+            "time": 22.1,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              72,
+              54,
+              68
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.512223,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.361948,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28839-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.296295,
+            "time": 21,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              102,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": -0.776261,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355933,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              92,
+              90,
+              92
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.670139,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.340925,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28840-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.354724,
+            "time": 22.4,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              76,
+              60,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.305282,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353183,
+            "time": 22.54,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              62,
+              48,
+              118
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.995457,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.203939,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28841-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356859,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              106,
+              84,
+              86,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.312517,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360714,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              78,
+              92,
+              98
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.387078,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.338602,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28842-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.36101,
+            "time": 22.12,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              0,
+              96,
+              108
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.356055,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350923,
+            "time": 22,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              66,
+              86,
+              100
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.555243,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.369751,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28843-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.352091,
+            "time": 22.52,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              102,
+              94,
+              82,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.321774,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.354768,
+            "time": 22.46,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              88,
+              100,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.915874,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.366221,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28844-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356388,
+            "time": 22.32,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              102,
+              80,
+              88,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.349158,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361246,
+            "time": 22.34,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              64,
+              62,
+              112
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.79741,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.347759,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28845-7",
+          "before": {
+            "terminal": "fallen",
+            "x": 15.028539,
+            "time": 21.84,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              104,
+              80,
+              44,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.742054,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.36036,
+            "time": 22.52,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              70,
+              36,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.267358,
+            "peakRollDeg": 4.585371,
+            "minStairMps": 0.188309,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28846-7",
+          "before": {
+            "terminal": "finish",
+            "x": 16.35193,
+            "time": 23.14,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              100,
+              76,
+              62,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": -0.055754,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "fallen",
+            "x": 14.706953,
+            "time": 21.3,
+            "passed": false,
+            "active": 1,
+            "crossed": 1,
+            "loaded": 1,
+            "airMs": [
+              92,
+              68,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.628078,
+            "peakRollDeg": 5.379164,
+            "minStairMps": -0.772534,
+            "highStepCorrection": true
+          }
+        }
+      ]
+    },
+    "stress_80": {
+      "summary": {
+        "before": {
+          "trials": 16,
+          "passed": 13,
+          "active_pass": 9,
+          "loaded_pass": 13,
+          "collisions": 0,
+          "falls": 3,
+          "timeouts": 0,
+          "mean_time_s": 22.450769230769232,
+          "mean_abs_yaw_deg": 1.373753375,
+          "mean_peak_mps": 2.299075
+        },
+        "after": {
+          "trials": 16,
+          "passed": 16,
+          "active_pass": 6,
+          "loaded_pass": 16,
+          "collisions": 0,
+          "falls": 0,
+          "timeouts": 0,
+          "mean_time_s": 22.4325,
+          "mean_abs_yaw_deg": 0.8078921875,
+          "mean_peak_mps": 2.299075
+        }
+      },
+      "episodes": [
+        {
+          "id": "28831-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.351725,
+            "time": 22.8,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              80,
+              70,
+              66
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.569582,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.319144,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.359418,
+            "time": 22.84,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              76,
+              80,
+              0,
+              60
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.362137,
+              1.355372
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.627944,
+            "peakRollDeg": 5.601782,
+            "minStairMps": 0.272533,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28832-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.36351,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              88,
+              92,
+              94
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.104679,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.249712,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353971,
+            "time": 22.2,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              82,
+              78,
+              86,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365758,
+              1.347503
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.333226,
+            "peakRollDeg": 5.13696,
+            "minStairMps": 0.370426,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28833-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353842,
+            "time": 22.08,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              98,
+              92,
+              56,
+              84
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 2.00267,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.215963,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351678,
+            "time": 22.02,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              90,
+              62,
+              80
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.351909,
+              1.356262
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.333639,
+            "peakRollDeg": 4.867964,
+            "minStairMps": 0.340535,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28834-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361121,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              86,
+              108,
+              74
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.462931,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.237671,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356653,
+            "time": 22.2,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              16,
+              100,
+              90
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.364042,
+              1.380914
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.386706,
+            "peakRollDeg": 4.567851,
+            "minStairMps": 0.378728,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28835-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350982,
+            "time": 22.92,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              84,
+              54,
+              0,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.782983,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.059381,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.361984,
+            "time": 22.82,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              62,
+              50,
+              0,
+              86
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36259,
+              1.361809
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.199782,
+            "peakRollDeg": 5.110207,
+            "minStairMps": 0.065182,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28836-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360645,
+            "time": 22.38,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              82,
+              0,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.401155,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.308052,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.351899,
+            "time": 22.36,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              70,
+              84,
+              70,
+              44
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.318651,
+              1.353627
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.201457,
+            "peakRollDeg": 4.846159,
+            "minStairMps": 0.312177,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28837-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.350841,
+            "time": 22.92,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              88,
+              60,
+              0,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.75644,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.034995,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.35909,
+            "time": 22.66,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              68,
+              92,
+              88,
+              88
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.37213,
+              1.362516
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.13871,
+            "peakRollDeg": 5.492929,
+            "minStairMps": 0.355506,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28838-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.361826,
+            "time": 22.24,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              78,
+              84,
+              88
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.709361,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.273829,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350216,
+            "time": 22.14,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              80,
+              54,
+              64
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.345743,
+              1.39665
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.512303,
+            "peakRollDeg": 4.425265,
+            "minStairMps": 0.363632,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28839-8",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.289523,
+            "time": 20.78,
+            "passed": false,
+            "active": 0,
+            "crossed": 0,
+            "loaded": 0,
+            "airMs": [
+              94,
+              0,
+              0,
+              0
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.042771,
+            "peakRollDeg": 4.689898,
+            "minStairMps": -0.836193,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.353991,
+            "time": 22.58,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              94,
+              14,
+              98
+            ],
+            "firstSeenMps": 2.218052,
+            "boxCenterMps": [
+              1.369837,
+              1.34894
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.670201,
+            "peakRollDeg": 4.689898,
+            "minStairMps": 0.320043,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28840-8",
+          "before": {
+            "terminal": "fallen",
+            "x": 14.996147,
+            "time": 21.78,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              86,
+              88,
+              52,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.726373,
+            "peakRollDeg": 4.070625,
+            "minStairMps": -0.925283,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.356776,
+            "time": 22.48,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              66,
+              12,
+              76,
+              92
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.339371,
+              1.352051
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.974797,
+            "peakRollDeg": 4.070625,
+            "minStairMps": 0.327759,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28841-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.357853,
+            "time": 22.42,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              86,
+              86,
+              94,
+              104
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.164789,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.287662,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.360203,
+            "time": 22.38,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              70,
+              94,
+              106,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.36702,
+              1.335859
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.387134,
+            "peakRollDeg": 5.079509,
+            "minStairMps": 0.358896,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28842-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.360442,
+            "time": 22.2,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              96,
+              98,
+              18,
+              100
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -2.227546,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.320225,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352625,
+            "time": 22.14,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              2,
+              110,
+              104
+            ],
+            "firstSeenMps": 2.280797,
+            "boxCenterMps": [
+              1.350944,
+              1.406171
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.55436,
+            "peakRollDeg": 3.806945,
+            "minStairMps": 0.350405,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28843-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353086,
+            "time": 22.68,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              94,
+              88,
+              94,
+              68
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.154211,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.202452,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.350076,
+            "time": 22.74,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              78,
+              86,
+              10,
+              68
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.306192,
+              1.36759
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 0.91067,
+            "peakRollDeg": 4.920059,
+            "minStairMps": 0.153516,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28844-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.356045,
+            "time": 22.46,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              90,
+              88,
+              94,
+              100
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.913657,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.298773,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.352911,
+            "time": 22.46,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              68,
+              12,
+              84,
+              108
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.365843,
+              1.344748
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.799941,
+            "peakRollDeg": 5.356056,
+            "minStairMps": 0.367541,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28845-8",
+          "before": {
+            "terminal": "fallen",
+            "x": 15.014084,
+            "time": 21.7,
+            "passed": false,
+            "active": 2,
+            "crossed": 2,
+            "loaded": 2,
+            "airMs": [
+              92,
+              86,
+              34,
+              0
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.122832,
+            "peakRollDeg": 4.585371,
+            "minStairMps": -0.936279,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.36171,
+            "time": 22.58,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              74,
+              18,
+              34,
+              78
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.358812,
+              1.347446
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": 1.267311,
+            "peakRollDeg": 4.585371,
+            "minStairMps": 0.128405,
+            "highStepCorrection": true
+          }
+        },
+        {
+          "id": "28846-8",
+          "before": {
+            "terminal": "finish",
+            "x": 16.353228,
+            "time": 22.28,
+            "passed": true,
+            "active": 4,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              92,
+              84,
+              62,
+              106
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -1.838074,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.299045,
+            "highStepCorrection": false
+          },
+          "after": {
+            "terminal": "finish",
+            "x": 16.355808,
+            "time": 22.32,
+            "passed": true,
+            "active": 3,
+            "crossed": 4,
+            "loaded": 4,
+            "airMs": [
+              72,
+              14,
+              68,
+              102
+            ],
+            "firstSeenMps": 2.243086,
+            "boxCenterMps": [
+              1.332799,
+              1.355193
+            ],
+            "peakMps": 2.299075,
+            "approachYawDeg": -0.628094,
+            "peakRollDeg": 5.379164,
+            "minStairMps": 0.354184,
+            "highStepCorrection": true
+          }
+        }
+      ]
+    }
+  }
+}
