@@ -14,6 +14,7 @@ import subprocess
 
 import numpy as np
 
+from .nav_world import COURSES as NAVIGATION
 from .drive_server import COURSES, DT, FUSED, OFFROAD, Session, world_for
 
 HERE = Path(__file__).parent
@@ -21,7 +22,7 @@ HERE = Path(__file__).parent
 
 def scenarios():
     for name in COURSES:
-        if name in OFFROAD or name in ('flat', 'nav'):
+        if name in OFFROAD or name in NAVIGATION or name=='flat':
             continue
         world = world_for(name)
         goal = getattr(world, 'goal', None)
@@ -79,7 +80,7 @@ def summarize(pairs):
 
 def evaluate(old, new, out, *, use_range=False, flow=False):
     specs = list(scenarios())
-    expected = {k for k in COURSES if k not in ('flat', 'nav') and not k.startswith('quad_')}
+    expected = {k for k in COURSES if k not in NAVIGATION and k!='flat' and not k.startswith('quad_')}
     if len(expected)!=17 or expected!={r['name'] for r in specs}:
         raise ValueError('Check the non-quad course list')
     native_rows = {}

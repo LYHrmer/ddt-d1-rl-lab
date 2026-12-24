@@ -1,0 +1,66 @@
+// node d1_mac/test_nav_map.mjs
+import assert from 'node:assert/strict';
+import {bindNavMap,drawNavMap,navPoint,navDestinations,hubDestinations,navTerrainNames} from './nav_map.js';
+
+const rect={left:12,top:40,width:660,height:420};
+let floors=0;
+const noop=()=>{};
+const context=()=>new Proxy({},{get:(obj,key)=>obj[key]??noop});
+const canvas={style:{},setPointerCapture:noop,getBoundingClientRect:()=>rect,getContext:context};
+globalThis.devicePixelRatio=2;
+globalThis.document={createElement:()=>{floors++;return {getContext:context}}};
+const point=(x,y,id=1)=>({clientX:rect.left+x,clientY:rect.top+y,pointerId:id,button:0});
+const at=(x,y)=>navPoint(canvas,point(x,y));
+assert.deepEqual(at(90,210),navDestinations.home);
+
+const selected=[];
+const scene={course:'nav_hub',boxes:[{x:3,y:2,hx:.2,hy:.3,kind:'shop'}],
+  surfaces:Object.keys(navTerrainNames).map((kind,i)=>({x:i*4,y:1,hx:1,hy:1,kind})),
+  alternatives:[{color:'#f80',path:[hubDestinations.home,hubDestinations.A]}]};
+const redraw=()=>drawNavMap(canvas,scene);
+const controls=bindNavMap(canvas,{onSelect:p=>selected.push(p),redraw});
+redraw();
+assert.equal(canvas.width,1320);
+assert.equal(canvas.height,840);
+assert.deepEqual(at(0,0),{x:-6,y:21});
+assert.deepEqual(at(660,420),{x:60,y:-21});
+for(const p of Object.values(hubDestinations))assert.deepEqual(at((p.x+6)*10,210-p.y*10),p);
+assert.equal(floors,1);
+scene.robot={x:1,y:0,yaw:45};
+redraw();
+assert.equal(floors,1);
+controls.zoom(2);
+assert.deepEqual(at(0,0),{x:10.5,y:10.5});
+assert.deepEqual(at(330,210),{x:27,y:0});
+const release=e=>canvas.onpointerup({...e,type:'pointerup'});
+const click=e=>{canvas.onpointerdown(e);release(e);canvas.onclick(e)};
+click(point(330,210));
+const center=at(330,210);
+canvas.onpointerdown(point(330,210));
+canvas.onpointermove(point(430,130));
+release(point(430,130));
+canvas.onclick(point(430,130));
+assert.deepEqual(at(430,130),center);
+assert.equal(selected.length,1);
+controls.reset();
+canvas.onpointerdown(point(230,210));
+canvas.onpointerdown(point(430,210,2));
+canvas.onpointermove(point(130,210));
+canvas.onpointermove(point(530,210,2));
+release(point(530,210,2));release(point(130,210));
+canvas.onclick(point(130,210));
+assert.equal(selected.length,1,'Pinch emitted a goal');
+assert.ok(Math.abs(at(0,0).x-10.5)<1e-8);
+assert.ok(Math.abs(at(0,0).y-10.5)<1e-8);
+const anchor=at(84,125);
+canvas.onwheel({...point(84,125),deltaY:-85,deltaMode:0,preventDefault:noop});
+assert.ok(Math.hypot(at(84,125).x-anchor.x,at(84,125).y-anchor.y)<1e-8);
+controls.zoom(100);
+assert.equal(at(660,0).x-at(0,0).x,66/8);
+controls.reset();
+click(point(180,300));
+assert.deepEqual(selected.at(-1),hubDestinations.E);
+controls.zoom(3);
+drawNavMap(canvas,{course:'nav'});
+assert.deepEqual(at(90,210),navDestinations.home);
+console.log('PASS metric map, DPR, click, drag, pinch, wheel, zoom limits and course change');

@@ -194,6 +194,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
+  const navigation=course==='nav'||course==='nav_hub';
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
     const spec=params.courses.find(x=>x.id===course);
@@ -202,7 +203,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,course==='nav'?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
@@ -229,8 +230,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(course==='nav'){
-      if(state.x<=-3||state.x>=19||Math.abs(state.y)>=route.width/2)terminal='collision';
+    else if(navigation){
+      if(state.x<=route.profile[0][0]||state.x>=route.profile.at(-1)[0]||Math.abs(state.y)>=route.width/2)terminal='collision';
     }
     else if(state.x < -2.4 || state.x > (route.goal??(course==='flat'?69.2:19.2)) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
@@ -252,7 +253,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     front:quad?extra.quad.lift.slice(0,2).some(x=>x<-.05):actor.front,
     rear:quad?extra.quad.lift.slice(2).some(x=>x<-.05):actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
-    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],
+    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],surfaces:route.surfaces,
     goal:route.goal??null,segments:route.segments||[],
     grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }

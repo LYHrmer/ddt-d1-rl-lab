@@ -4,8 +4,9 @@ const navDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const navXY=({x,y})=>({x,y});
 const navStop=()=>({speed:0,vy:0,yaw_rate:0});
 export class PointNavigator {
-  constructor(planner){
+  constructor(planner,method='astar'){
     this.planner=planner;
+    this.method=method;
     this.trace=[];
     this.cancel();
   }
@@ -14,10 +15,12 @@ export class PointNavigator {
     this.active=false;
     this.goal=this.invalid=null;
     this.path=[];
+    this.result=null;
     this.index=0;
   }
   route(r){
-    const path=this.planner.plan(navXY(r),this.goal);
+    this.result=this.planner.search(navXY(r),this.goal,this.method);
+    const path=this.result.path;
     if(!path)return false;
     this.path=path;
     this.index=1;
@@ -66,6 +69,16 @@ export class PointNavigator {
     for(let i=this.index+1;i<this.path.length;i++)d+=navDistance(this.path[i-1],this.path[i]);
     return d;
   }
+  // Anticipate the front wheel crossing and wait for the rear wheels to clear.
+  floorAt(r){
+    for(const s of this.planner.surfaces){
+      const dx=Math.max(0,Math.abs(s.x-r.x)-s.hx);
+      const dy=Math.max(0,Math.abs(s.y-r.y)-s.hy);
+      const gap=Math.hypot(dx,dy);
+      if(gap<1.05)return {kind:s.kind,gap};
+    }
+    return null;
+  }
   step(r){
     if(!this.active)return navStop();
     if(['collision','finish','fallen'].includes(r.status)){
@@ -96,6 +109,14 @@ export class PointNavigator {
     }
     // A shortcut needs extra clearance, otherwise keep tracking the bend.
     for(let j=this.path.length-1;j>this.index;j--){
+      // The large map has multiple passages connecting the same rooms.
+      // Blend one bend at a time and retain the planner's chosen corridor.
+      if(this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
+      if(this.method==='calm'&&this.planner.exposure(r,this.path[j])>.06){
+        let via=0;
+        for(let k=this.index;k<=j;k++)via+=this.planner.exposure(k===this.index?r:this.path[k-1],this.path[k]);
+        if(this.planner.exposure(r,this.path[j])>via+.12&&navDistance(r,this.path[this.index])>.16)continue;
+      }
       if(this.planner.visible(r,this.path[j],.10)||
          (navDistance(r,this.path[this.index])<.14&&this.planner.visible(r,this.path[j]))){
         this.index=j;
@@ -118,7 +139,10 @@ export class PointNavigator {
     }
     // Local speed profile: slow down for the next turn, stop at the goal.
     // The vector policy underneath also limits wheel and yaw acceleration.
-    const limit=Math.min(.8,Math.sqrt(1.75*Math.max(0,d-.06)),d*1.65+(final?0:.09));
+    const floor=this.floorAt(r);
+    const cap=floor?.kind==='ramp' ? .60 : .48;
+    const cruise=floor?cap+(.8-cap)*Math.max(0,(floor.gap-.55)/.50):.8;
+    const limit=Math.min(cruise,Math.sqrt(1.75*Math.max(0,d-.06)),d*1.65+(final?0:.09));
     const speed=limit*Math.max(0,1-(theta/.55)**2);
     const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';

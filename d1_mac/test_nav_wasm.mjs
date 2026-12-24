@@ -1,5 +1,6 @@
 // node d1_mac/test_nav_wasm.mjs SITE [--stress]
 // Browser clock and fetch are local substitutes. Drive real MuJoCo WASM.
+import {auditHub} from './test_nav_hub.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -53,7 +54,9 @@ async function trip(goal,interval){
 }
 
 try{
-  if(process.argv.includes('--stress')){
+  if(process.argv.includes('--hub')){
+    await auditHub(()=>go({course:'nav_hub',reset:true}),cmd=>go({course:'nav_hub',...cmd},60));
+  }else if(process.argv.includes('--stress')){
     // Freeze each sampled target and cadence independently of how long
     // preceding legs now take. Entry 21 is the tangent pillar approach.
     const seeds=[

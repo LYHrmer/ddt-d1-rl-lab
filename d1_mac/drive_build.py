@@ -58,6 +58,8 @@ def build(out,archive=None):
             spec['pieces'] = world.pieces
         if getattr(world,'boxes',None):
             spec['boxes'] = world.boxes
+        if getattr(world,'surfaces',None):
+            spec['surfaces'] = world.surfaces
         data['courses'].append(spec)
     payload = json.dumps(data,allow_nan=False,separators=(',',':'))
     (out/'controller.json').write_text(payload)

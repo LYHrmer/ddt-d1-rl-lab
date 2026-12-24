@@ -29,7 +29,7 @@ from .sidestep import SideStep
 from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
 from .balance_world import COURSES as LONG_COURSES
-from . import vector_obstacle, quad_world
+from . import nav_world, vector_obstacle, quad_world
 from .step_env import DT, START, SPRINT_RATE, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
@@ -65,7 +65,7 @@ COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fu
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡',
-           'nav':'站厅 · 点选导航'}
+           **nav_world.COURSES}
 PACE_SPLIT = (150,300,450,600,800,1050,1350)
 PACE_SHIFT = (131,295,452,596,810,1035,1327)
 PACED = {'quad_48131':(.68,.52,PACE_SPLIT), 'quad_48131_slow':(.52,.68,PACE_SPLIT),
@@ -125,9 +125,8 @@ def _cached_world(name,layout):
         from .fusion_world import course as mixed_track
         seed,rise = MIXED[name]
         return mixed_track(layout or seed,rise=rise)
-    if name=='nav':
-        from .nav_world import course as concourse
-        return concourse()
+    if name in nav_world.COURSES:
+        return nav_world.course(name)
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -304,7 +303,8 @@ class Session:
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
-        if self.obstacle or name=='nav':
+        self.navigation = name in nav_world.COURSES
+        if self.obstacle or self.navigation:
             self.sensors.barriers = {self.world.model.geom('barrier_'+str(i)).id
                                      for i in range(len(self.world.boxes))}
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
@@ -382,7 +382,7 @@ class Session:
             not x or self.actor.level or self.actor.turn or self.actor.vx>.8)
         # A map route can keep an arbitrary heading while rolling straight.
         # Do not switch back to the +X terrain controller between turns.
-        navigation = self.name=='nav' and p.tick>=START
+        navigation = self.navigation and p.tick>=START
         self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or autonomous or navigation))
         if self.vector_mode:
             # No terrain route labels, positions or true linear velocities enter
@@ -425,10 +425,10 @@ class Session:
             self.sensors.collision = True
         if self.sensors.collision:
             self.terminal = 'collision'
-        elif self.name=='nav':
+        elif self.navigation:
             # The hall has perimeter walls and no finish line. Crossing the
             # bounds of the floor would also be a failure, never a success.
-            if not (-3.<x<19. and abs(y)<self.width*.5):
+            if not (self.world.profile[0][0]<x<self.world.profile[-1][0] and abs(y)<self.width*.5):
                 self.terminal = 'collision'
         elif not self.terminal and (not -2.4<x<self.xmax or abs(y)>self.width*.5-.32 or
                                     (self.name=='slalom' and x>=6.2) or
@@ -496,6 +496,8 @@ class Session:
         status = self.terminal or ('paused' if self.paused else 'driving' if moving
                                    else 'stopped' if self.started else 'ready')
         extra = {}
+        if self.navigation:
+            extra['surfaces'] = self.world.surfaces
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
         if self.name in OFFROAD:
             # Match wheel loads to this pose even when the actor is reset.

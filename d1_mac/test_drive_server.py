@@ -33,7 +33,7 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),42)
+        self.assertEqual(len(drive.config()['courses']),43)
 
     def test_support_speed_schedule(self):
         from .support_policy import Support
@@ -119,27 +119,115 @@ assert s.snapshot()['t'] > 0.
                 json.dumps(state,allow_nan=False)
 
     def test_nav_map_and_collision(self):
-        s = drive.Session('nav')
-        state = s.snapshot()
-        self.assertIsNone(state['goal'])
-        self.assertEqual(state['profile'],[(-3.,0.),(19.,0.)])
-        self.assertEqual(state['width'],14.)
-        self.assertEqual(set(b['kind'] for b in state['boxes']),{'wall','pillar','desk','gate'})
-        # Rendered obstacles and physics geometry must agree exactly.
-        for i,box in enumerate(state['boxes']):
-            geom = s.world.model.geom(f'barrier_{i}')
-            self.assertIn(geom.id,s.sensors.barriers)
-            np.testing.assert_allclose(geom.pos,[box[k] for k in ('x','y','z')])
-            np.testing.assert_allclose(geom.size,[box[k] for k in ('hx','hy','hz')])
-        # A straight command runs into the desk, without any navigation aid.
-        s.command(dict(speed=.8),0.)
-        for _ in range(270):
-            s.step(0.)
-            if s.terminal:
+        base = {'wall','pillar','desk','gate'}
+        for name,xmin,xmax,width,kinds,contact in [
+            ('nav',-3.,19.,14.,base,3.29),
+            ('nav_hub',-6.,60.,42.,base|{'divider','shop'},5.43),
+        ]:
+            with self.subTest(name=name):
+                s = drive.Session(name)
+                state = s.snapshot()
+                self.assertIsNone(state['goal'])
+                self.assertEqual(state['profile'],[(xmin,0.),(xmax,0.)])
+                self.assertEqual(state['width'],width)
+                self.assertEqual(set(b['kind'] for b in state['boxes']),kinds)
+                # The map and physics must agree on both floor and furniture.
+                floor = s.world.model.geom('ground_0')
+                np.testing.assert_allclose(floor.pos,[(xmin+xmax)/2,0.,-.07])
+                np.testing.assert_allclose(floor.size,[(xmax-xmin)/2,width/2,.07])
+                for i,box in enumerate(state['boxes']):
+                    geom = s.world.model.geom(f'barrier_{i}')
+                    self.assertIn(geom.id,s.sensors.barriers)
+                    np.testing.assert_allclose(geom.pos,[box[k] for k in ('x','y','z')])
+                    np.testing.assert_allclose(geom.size,[box[k] for k in ('hx','hy','hz')])
+                # Straight driving hits the desk or divider without guidance.
+                s.command(dict(speed=.8),0.)
+                for _ in range(420):
+                    s.step(0.)
+                    if s.terminal:
+                        break
+                self.assertEqual(s.terminal,'collision')
+                self.assertAlmostEqual(s.p.d.qpos[0],contact,delta=.15)
+                self.assertEqual(s.request,(0.,0.,0.))
+
+    def test_hub_clearance_and_connectivity(self):
+        boxes = drive.world_for('nav_hub').boxes
+        # Independent flood fill, with vehicle clearance and no diagonal cuts.
+        x,y = np.meshgrid(np.arange(-6.,60.125,.125),np.arange(-21.,21.125,.125))
+        clearance = np.full_like(x,np.inf)
+        for b in boxes:
+            dx = np.maximum(0.,np.abs(x-b['x'])-b['hx'])
+            dy = np.maximum(0.,np.abs(y-b['y'])-b['hy'])
+            np.minimum(clearance,dx*dx+dy*dy,out=clearance)
+        for u,v in [(0,0),(55,0),(51,16),(43,-16),(24,8),(12,-9)]:
+            self.assertGreaterEqual(clearance[(v+21)*8,(u+6)*8],2.**2)
+        free = clearance>.62**2
+        self.assertFalse(free[[0,-1],:].any() or free[:,[0,-1]].any())
+        start = (21*8,6*8)
+        stack = [start]
+        free[start] = False
+        while stack:
+            i,j = stack.pop()
+            for n in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):
+                if free[n]:
+                    free[n] = False
+                    stack.append(n)
+        self.assertFalse(free.any(),'Isolated free space in the hub')
+
+    def test_hub_surface_crossings(self):
+        surfaces = drive.Session('nav_hub').snapshot()['surfaces']
+        self.assertEqual(len(surfaces),14)
+        self.assertEqual({s['kind'] for s in surfaces},
+                         {'ramp','hump','threshold','curb','cable','pavers','tactile'})
+        first = 0
+        for surface in surfaces:
+            for side in (1,-1):
+                with self.subTest(kind=surface['kind'],x=surface['x'],side=side):
+                    self._cross_surface(surface,first,side)
+            first += len(surface['parts'])
+
+    def _cross_surface(self,surface,first,side):
+        s = drive.Session('nav_hub')
+        p = s.p
+        ids = set()
+        for i,part in enumerate(surface['parts'],first):
+            geom = p.m.geom(f'terrain_{i}')
+            self.assertNotIn(geom.id,s.sensors.barriers)
+            for field in ('pos','size','quat'):
+                np.testing.assert_allclose(getattr(geom,field),part[field])
+            ids.add(geom.id)
+        # Initialise a fresh trial either side of each door. After this only
+        # the ordinary vector policy and MuJoCo advance the pose.
+        x,y,hx = surface['x'],surface['y'],surface['hx']
+        p.d.qpos[:2] = x-side*(hx+.96),y
+        if side<0:
+            w,a,b,c = p.d.qpos[3:7]
+            p.d.qpos[3:7] = -c,-b,a,w
+            p.d.qvel[:2] *= -1
+            s.sensors.velocity *= -1
+        drive.mj.mj_forward(p.m,p.d)
+        observed = contact = False
+        for k in range(650):
+            s.command({'speed':.48},k*drive.DT)
+            s.step(k*drive.DT)
+            observed = observed or not ids.isdisjoint(s.sensors.camera.hits)
+            contact = contact or not ids.isdisjoint(p.d.contact.geom.reshape(-1))
+            self.assertIsNone(s.terminal)
+            if side*(p.d.qpos[0]-x)>hx+.75:
                 break
-        self.assertEqual(s.terminal,'collision')
-        self.assertTrue(3.<s.p.d.qpos[0]<3.7)
-        self.assertEqual(s.request,(0.,0.,0.))
+        else:
+            self.fail('Timed out at door')
+        self.assertTrue(observed,'No D435 ray hit the floor treatment')
+        self.assertTrue(contact,'No physical contact with the floor treatment')
+
+    def test_hub_extends_beyond_small_hall(self):
+        s = drive.Session('nav_hub')
+        s.command(dict(speed=-.4),0.)
+        for _ in range(450):
+            s.step(0.)
+        self.assertTrue(s.vector_mode)
+        self.assertLess(s.snapshot()['x'],-3.)
+        self.assertIsNone(s.terminal)
 
     def test_nav_heading_stop_and_resume(self):
         s = drive.Session('nav')

@@ -14,7 +14,7 @@ const {Navigator,scheduledSpeed}=await local('drive_adapter.js');
 const {DX,axle}=await local('quad_policy.js');
 const {Traction}=await local('traction_policy.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,42);
+assert.equal(new Set(courses.map(c=>c.id)).size,43);
 assert.ok(asset('index.html').includes('"wasm":true'));
 // The first command acts at t=0 after settling. Verify both sides of each
 // transition, and that changing the slider, braking or turning always wins.
@@ -181,4 +181,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 42 routes, timed speed changes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 43 routes, timed speed changes, steering, reverse, visual lift commands and default crossings');

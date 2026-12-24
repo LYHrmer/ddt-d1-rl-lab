@@ -1,6 +1,7 @@
 // From repo root: node d1_mac/test_nav_native.mjs
 // Optional NAV_SEED=42 replaces the repeating jitter pattern with seeded delays.
 // One continuous four-stop trip per schedule, in simulated time.
+import {auditHub} from './test_nav_hub.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -13,11 +14,11 @@ import {makePlanner} from './nav_planner.js';
 const bridge = `
 import json, sys
 from d1_mac.drive_server import Session, DT
-fields = 'x y t yaw gyro_z speed lateral_speed status'.split()
+fields = 'x y t pitch yaw gyro_z speed lateral_speed status'.split()
 for line in sys.stdin:
     req = json.loads(line)
     if req.get('reset'):
-        s = Session('nav')
+        s = Session(req.get('course','nav'))
     else:
         s.command(req['cmd'], s.p.tick*DT)
         for _ in range(req['ticks']):
@@ -25,7 +26,7 @@ for line in sys.stdin:
     state = s.snapshot()
     packet = {k:state[k] for k in fields}
     if req.get('reset'):
-        packet['boxes'] = state['boxes']
+        packet.update({k:state[k] for k in ('boxes','width','profile','surfaces')})
     print(json.dumps(packet, allow_nan=False))
 `;
 const python=process.env.PYTHON||'.venv_mac/bin/python';
@@ -80,9 +81,13 @@ async function trip(schedule,delay){
 }
 
 try{
-  await trip('40 ms',()=>2);
-  await trip(process.env.NAV_SEED===undefined?'20/40/80/60/100 ms':`20–100 ms seed ${seed}`,jitter);
-  await trip('80 ms',()=>4);
+  if(process.argv.includes('--hub')){
+    await auditHub(()=>exchange({reset:true,course:'nav_hub'}),cmd=>exchange({cmd,ticks:3}));
+  }else{
+    await trip('40 ms',()=>2);
+    await trip(process.env.NAV_SEED===undefined?'20/40/80/60/100 ms':`20–100 ms seed ${seed}`,jitter);
+    await trip('80 ms',()=>4);
+  }
 }finally{
   child.stdin.end();
   const [code]=await exit;

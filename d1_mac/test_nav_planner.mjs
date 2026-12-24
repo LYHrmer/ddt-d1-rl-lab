@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {makePlanner} from './nav_planner.js';
+import {makePlanner,floorBounds,navMethods} from './nav_planner.js';
+import {hubDestinations,navTerrainNames} from './nav_map.js';
 
 const point=(x,y)=>({x,y});
 const start=point(0,0), goal=point(16,0);
@@ -75,5 +76,27 @@ if(process.argv[2]){
     checkRoute(boxes,start,p,.10);
     checkRoute(boxes,p,start,.10);
   }
+  const hub=courses.find(c=>c.id==='nav_hub');
+  const map=makePlanner(hub.boxes,floorBounds(hub),hub.surfaces);
+  const plans={};
+  for(const method of Object.keys(navMethods)){
+    assert.equal(map.plan(start,point(6,0),method),null);
+    for(const b of Object.values(hubDestinations)){
+      const found=map.search(start,b,method);
+      if(b===hubDestinations.A)plans[method]=found;
+      assert.deepEqual(found.path[0],start);
+      assert.deepEqual(found.path.at(-1),b);
+      for(let j=1;j<found.path.length;j++)assert.ok(map.visible(found.path[j-1],found.path[j]));
+      assert.deepEqual(map.plan(start,b,method),found.path);
+    }
+    for(const kind of Object.keys(navTerrainNames)){
+      const b=map.sampleGoal(start,kind,method);
+      assert.ok(b&&map.search(start,b,method).kinds.includes(kind),method+' '+kind);
+    }
+  }
+  assert.ok(plans.dijkstra.expanded>plans.astar.expanded);
+  assert.ok(plans.calm.penalty<plans.astar.penalty);
+  assert.ok(!plans.calm.kinds.includes('hump')&&plans.astar.kinds.includes('hump'));
+  assert.throws(()=>map.plan(start,goal,'unknown'));
 }
 console.log('Navigation planner checks passed');

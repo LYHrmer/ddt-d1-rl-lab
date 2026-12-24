@@ -6,10 +6,39 @@ export function stationView(T,scene,part,paint){
   const obstacles=[];
   let lastPath=null;
   const solid=tint=>new T.MeshBasicMaterial({color:tint});
-  function furniture(road,boxes){
+  function furniture(road,boxes,surfaces=[]){
     obstacles.length=0;
+    marks.position.z=surfaces.length?.025:0;
+    // Match the individual ramp angles, joints and tactile ribs from the
+    // collision model. Paint only on the raised parts, never across gaps.
+    for(const {kind,parts} of surfaces){
+      for(const [i,{pos,size,quat}] of parts.entries()){
+        const color={threshold:0x7c93a4,ramp:0x7bb0b7,curb:0xc19a69,
+          pavers:i%2?0x80929d:0x9baab3,tactile:i?0xffca47:0xd29119,
+          hump:0x263e50,cable:0x353438}[kind];
+        const mat=paint(color,.8);
+        if(kind==='hump'||kind==='cable'||kind==='threshold'){
+          const tile=document.createElement('canvas');tile.width=tile.height=64;
+          const c=tile.getContext('2d');
+          c.fillStyle=kind==='threshold'?'#627787':'#253641';
+          c.fillRect(0,0,64,64);
+          c.fillStyle=kind==='threshold'?'#c2d3e0':'#ffbb2b';
+          if(kind==='threshold'){
+            for(const x of [5,15,45,55])c.fillRect(x,0,3,64);
+          }else c.fillRect(0,0,64,32);
+          const map=new T.CanvasTexture(tile);
+          map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.y=Math.round(size[1]*3.5);
+          map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+          mat.map=map;mat.color.setHex(0xffffff);
+        }
+        const mesh=part(road,new T.BoxGeometry(...size.map(a=>a*2)),mat,...pos);
+        const [w,x,y,z]=quat;
+        mesh.quaternion.set(x,y,z,w);mesh.receiveShadow=true;
+      }
+    }
     for(const {x,y,z,hx,hy,hz,kind} of boxes){
       const wall=kind==='wall',gate=kind==='gate',desk=kind==='desk';
+      const shop=kind==='shop',divider=kind==='divider';
       const pieces=[];
       const trim=(w,d,h,alt,color,dx=0,dy=0)=>{
         const m=part(road,new T.BoxGeometry(w,d,h),paint(color),x+dx,y+dy,alt);
@@ -18,25 +47,26 @@ export function stationView(T,scene,part,paint){
         return m;
       };
       const w=hx*2,d=hy*2,top=z+hz;
-      trim(w,d,2*hz-.04,z,wall?0x8298a8:gate?0x526c81:desk?0x195465:0xe1eaf0).castShadow=true;
+      trim(w,d,2*hz-.04,z,wall?0x8298a8:gate?0x526c81:desk?0x195465:shop?0x635883:divider?0x9aafbe:0xe1eaf0).castShadow=true;
       trim(w+.003,d+.003,.10,.05,0x30465b);
       trim(w+.006,d+.006,.05,top-.025,wall?0x526c81:0xeff6f4);
-      trim(w+.004,d+.004,wall?.06:.11,top*(wall?.68:.78),gate?0x36dcc1:desk?0x43d2c6:0x007e85);
+      trim(w+.004,d+.004,wall?.06:.11,top*(wall?.68:.78),gate?0x36dcc1:desk?0x43d2c6:shop?0xf5b055:0x007e85);
       if(gate){
         for(const side of [-1,1]){
           trim(.25,.26,.012,top+.006,0x183344,side*(hx-.21));
           trim(.14,.04,.014,top+.013,0x44facc,side*(hx-.21));
           trim(.01,.21,.047,top-.15,0x41f6bc,side*hx);
         }
-      }else if(desk){
+      }else if(desk||shop||(divider&&hy>1.4)){
         const sign=document.createElement('canvas');sign.width=512;sign.height=128;
         const c=sign.getContext('2d');
-        c.fillStyle='#153648';c.fillRect(0,0,512,128);
+        c.fillStyle=shop?'#342c4d':'#153648';c.fillRect(0,0,512,128);
         c.fillStyle='#e2fff8';c.textAlign='center';c.textBaseline='middle';
-        c.font='600 64px system-ui';c.fillText('服务台   INFO',256,64);
+        const label=desk?'服务台   INFO':shop?'便利店   SHOP':'换乘通道   0'+([6,18,31,47].indexOf(x)+1);
+        c.font='600 64px system-ui';c.fillText(label,256,64);
         const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
         for(const s of [-1,1]){
-          const face=part(road,new T.PlaneGeometry(1.28,.32),new T.MeshBasicMaterial({map}),x+s*(hx+.003),y,.49);
+          const face=part(road,new T.PlaneGeometry(1.28,.32),new T.MeshBasicMaterial({map}),x+s*(hx+.003),y,desk?.49:shop?1.37:.87);
           face.rotation.set(Math.PI/2,0,s*Math.PI/2,'ZXY');
           pieces.push(face);
         }

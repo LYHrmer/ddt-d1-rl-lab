@@ -14,7 +14,7 @@ async function build(dir){
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
   const params=JSON.parse(readFileSync(resolve(dir,'controller.json'),'utf8'));
-  const routes=new Map(params.courses.filter(c=>c.id!=='flat'&&c.id!=='nav'&&!c.id.startsWith('quad_')).map(r=>[r.id,r]));
+  const routes=new Map(params.courses.filter(c=>c.id!=='flat'&&c.id!=='nav'&&c.id!=='nav_hub'&&!c.id.startsWith('quad_')).map(r=>[r.id,r]));
   assert.deepEqual([...routes.keys()].sort(),specs.map(s=>s.name).sort());
   return {Navigator,Physics,makeXML,params,routes,M:await loadMuJoCo('./mujoco')};
 }
