@@ -75,6 +75,24 @@ class Surface {
   }
 }
 
+// CEM residuals fitted on WASM rollouts. Reuse the gait network's continuous
+// blend, with no route or step index. The height gate uses depth estimates.
+const gaitBlend=v=>gate((v-.55)/.05);
+const tallRise=h=>gate((h-.072)/.006);
+function tallGait(blend){
+  const mix=(a,b)=>a+(b-a)*blend;
+  return {
+    // Trigger shifts in mm, then fractional changes in learned knee gain.
+    lead:[mix(-3.802,6.531),mix(16.031,16.425)],
+    entry:[mix(-11.473,-1.94),mix(-26.709,-12.995)],
+    gain:[mix(.005,.028),mix(-.038,.032)],
+    // Hip and knee in radians, wheel compensation in rad/s.
+    frontHip:mix(-.029,.06),frontKnee:mix(.032,.017),
+    rearHip:mix(.026,-.004),rearKnee:mix(.008,.01),rearDrive:mix(-1.102,-1.065),
+    rearCenter:mix(.103,.076)
+  };
+}
+
 export class Pilot {
   constructor(params){
     this.p=params;this.surface=new Surface();this.last=this.raw=zero();
@@ -117,6 +135,15 @@ export class Pilot {
     const retime=.5*gate((e.h-.052)/.011)*gate((.75-v)/.20);
     e.trigger[1]+=retime*(.18-e.trigger[1]);
     e.drive=[a[4]+b[4],a[6]+b[5]];
+    const weight=tallRise(e.h);
+    if(weight){
+      const {lead,entry,gain}=tallGait(gaitBlend(v));
+      const isolated=1-tallRise(prev?.h||0);
+      for(let i=0;i<2;i++){
+        e.trigger[i]+=weight*(lead[i]+isolated*entry[i])*.001;
+        e.gain[i]*=1+weight*gain[i];
+      }
+    }
   }
   gait(edges,body,base,speed){
     const p=this.p,v=body[0],raw=zero(),x=this.surface.x;
@@ -145,7 +172,7 @@ export class Pilot {
     this.hist.push([f,r,error*3]);
     const u=[1,(v-.65)*5,error*3,oe,body[3]*.6,body[4]*2,f,r,lf,lr,of,or].map(k=>clip(k,-1.5,1.5));
     const out=raw.slice();
-    const blend=gate((v-.55)/.05),fast=gate((v-.60)/.15);
+    const blend=gaitBlend(v),fast=gate((v-.60)/.15);
     const head=(j,k)=>p.advance[0][j][k]*(1-blend)+p.advance[1][j][k]*(blend-fast)+p.smooth[1][j][k]*fast;
     const feedback=(j,a)=>a.reduce((s,v,k)=>s+v*head(j,k),0);
     for(let i=0;i<2;i++){
@@ -188,6 +215,22 @@ export class Pilot {
     const assist=load*4*deficit*(1-.75*momentum);
     for(const j of [2,5])out[j]=clip(out[j]+assist,-5,5);
     out[1]=clip(out[1]*(1+.25*load*(1-.50*momentum)),-.40,.40);
+    // Ease front and rear support transfer independently around camera
+    // edges. Overlapping detections cannot multiply the pulse amplitude.
+    if(edges.some(e=>tallRise(e.h))){
+      const g=tallGait(blend);
+      let rear=0,front=0;
+      for(const e of edges){
+        const d=e.x-x,w=tallRise(e.h);
+        rear=Math.max(rear,w*(1-Math.abs(d+g.rearCenter)/.103));
+        front=Math.max(front,w*(1-Math.abs(d-.27)/.105));
+      }
+      out[0]=clip(out[0]+front*g.frontHip,-.25,.25);
+      out[1]=clip(out[1]+front*g.frontKnee,-.40,.40);
+      out[3]=clip(out[3]+rear*g.rearHip,-.25,.25);
+      out[4]=clip(out[4]+rear*g.rearKnee,-.40,.40);
+      out[5]=clip(out[5]+rear*g.rearDrive,-5,5);
+    }
     return out;
   }
   act(obs,speed,turn){
