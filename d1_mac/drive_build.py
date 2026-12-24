@@ -12,6 +12,7 @@ from urllib.request import urlopen
 import numpy as np
 
 from .drive_ui import page
+from .vector_policy import FILE as VECTOR
 from .drive_server import COURSES, world_for
 
 
@@ -25,26 +26,31 @@ CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSoc
 
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
-    # A new HTML response must never run an older cached control module.
-    token = hashlib.sha256(b''.join((HERE/f).read_bytes() for f in
-                            ('drive_adapter.js','drive_policy.js','drive_wasm.js'))).hexdigest()[:12]
-    html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
-    (out/'index.html').write_bytes(html)
-    (out/'.nojekyll').touch()
-    adapter = (HERE/'drive_adapter.js').read_text()
-    for f in ('drive_wasm.js','drive_policy.js'):
-        adapter = adapter.replace(f'./{f}',f'./{f}?v={token}')
-    (out/'drive_adapter.js').write_text(adapter)
-    for f in ('drive_wasm.js','drive_policy.js'):
-        shutil.copyfile(HERE/f,out/f)
+    # Keep model, obstacle layout and imports on the same cache revision.
+    modules = ('drive_adapter.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js')
     data = {}
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
-    data['courses'] = [dict(id=k,name=v,profile=world_for(k).profile,
-                            width=2.6 if k.startswith('slope') else 3.3)
-                       for k,v in COURSES.items()]
-    (out/'controller.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
+    data['vector'] = json.loads(VECTOR.read_text())
+    data['courses'] = []
+    for k,v in COURSES.items():
+        world = world_for(k)
+        spec = dict(id=k,name=v,profile=world.profile,width=2.6 if k.startswith('slope') else 3.3)
+        if k=='slalom':
+            spec['boxes'] = world.boxes
+        data['courses'].append(spec)
+    payload = json.dumps(data,allow_nan=False,separators=(',',':'))
+    (out/'controller.json').write_text(payload)
+    token = hashlib.sha256(payload.encode()+b''.join((HERE/f).read_bytes() for f in modules)).hexdigest()[:12]
+    html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
+    (out/'index.html').write_bytes(html)
+    (out/'.nojekyll').touch()
+    for name in modules:
+        source = (HERE/name).read_text()
+        for f in (*modules,'controller.json'):
+            source = source.replace(f'./{f}',f'./{f}?v={token}')
+        (out/name).write_text(source)
     runtime = out/'mujoco'
     runtime.mkdir(exist_ok=True)
     cache = HERE.parent/'.mac-cache'/f'mujoco-{VERSION}.tgz'

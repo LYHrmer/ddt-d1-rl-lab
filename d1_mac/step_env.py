@@ -34,7 +34,12 @@ def scene(step=True):
 
 
 class Plant:
-    def __init__(self, m):
+    def __init__(self, m, *, fast_flat=False):
+        # Optional simulation-only wheel reference range. Keeping the scale
+        # constant for the plant lifetime preserves the one-tick FIFO in turns.
+        self.scale = SCALE.copy()
+        if fast_flat:
+            self.scale[3::4] = 34.
         self.m = m
         self.d = mj.MjData(m)
         self.ids = assets.model_ids(m)
@@ -77,8 +82,8 @@ class Plant:
 
     def base_obs(self, cmd):
         return np.array([cmd, self.v, cmd-self.v, self.pitch()*10., self.d.qvel[4]*.3,
-                         self.d.qvel[9::4].mean()/15., self.io.last_clipped[3],
-                         self.io.last_clipped[11]], dtype=np.float32)
+                         self.d.qvel[9::4].mean()/15., self.io.last_clipped[3]*(self.scale[3]/20.),
+                         self.io.last_clipped[11]*(self.scale[11]/20.)], dtype=np.float32)
 
     def base_action(self, cmd, residual):
         # Viscous/friction feedforward, plus learned P0 correction during driving.
@@ -109,7 +114,9 @@ class Plant:
             # Use the same normalized clipping, motor FIFO and torque limits.
             targets[3::8] -= steer/SCALE[3]
             targets[7::8] += steer/SCALE[3]
-        action = self.io.issue(targets)*SCALE
+        if self.scale[3]!=SCALE[3]:
+            targets[3::4] *= SCALE[3]/self.scale[3]
+        action = self.io.issue(targets)*self.scale
         dq = np.zeros(16)
         dq[3::4] = action[3::4]
         action[3::4] = 0.

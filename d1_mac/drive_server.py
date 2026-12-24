@@ -23,9 +23,11 @@ import numpy as np
 
 from . import atec_courses
 from .continuous_stress import panels
-from .elevation import DX, DY, X
+from .elevation import DX, DY, X, SHAPE, project
 from .mixed_scene import Sensors, course
 from .sidestep import SideStep
+from .vector_policy import VectorPolicy
+from . import vector_obstacle
 from .step_env import DT, START, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
@@ -33,7 +35,7 @@ from .visual_model import make_visual_model
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 COURSES = {'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
-           'uneven':'不等高楼梯', 'flat':'平地', 'rollers':'连续起伏',
+           'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
 TIMEOUT = .45
 EXPIRE = 120.
@@ -43,7 +45,7 @@ LOG = logging.getLogger('d1.drive')
 
 def config():
     return dict(courses=[dict(id=k,name=v) for k,v in COURSES.items()],dt=DT,
-                speed=[-.45,.8],timeout=TIMEOUT)
+                speed=[-.45,.8],flat_max=2.2,vy=.25,yaw_rate=.70,timeout=TIMEOUT)
 
 
 def validate(packet):
@@ -55,7 +57,9 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    for key,low,high in [('speed',-.45,.8),('turn',-1.,1.),('side',-1.,1.)]:
+    cap = 2.2 if name=='flat' else .8
+    for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
+                         ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
         value = packet.get(key,0.)
         if type(value) not in (float,int) or not low<=value<=high:
             raise ValueError('速度、横移或转向指令超出允许范围')
@@ -65,9 +69,11 @@ def validate(packet):
     return token,name
 
 
-@lru_cache(maxsize=len(COURSES))
-def world_for(name):
+@lru_cache(maxsize=len(COURSES)+4)
+def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
+    if name=='slalom':
+        return vector_obstacle.course(layout)
     if name=='flat':
         return course('flat',d435=True)
     if name in ('slope','slope_inv'):
@@ -115,15 +121,39 @@ def grid(local):
     return result.ravel().tolist()
 
 
+def instant_grid(depth,gravity):
+    """Single exposure only, without carrying straight tracks around corners."""
+    x,y,h,valid = project(depth,gravity)
+    result = np.full(SHAPE,None,dtype=object)
+    valid &= (abs(y)<.50)
+    if valid.any():
+        i = ((x[valid]+.6)/DX).astype(int)
+        j = ((y[valid]+.5)/DY).astype(int)
+        heights = h[valid]
+        z = np.full(SHAPE,-np.inf)
+        np.maximum.at(z,(i,j),heights)
+        seen = np.isfinite(z)
+        result[seen] = np.rint((z[seen]-np.percentile(heights,10))*100.).astype(int)
+    return result.ravel().tolist()
+
+
 class SteeringSensors(Sensors):
     """Project the same integrated IMU velocity onto the current heading."""
     def __init__(self):
         super().__init__(None,True,elevation=True)
         self.velocity = np.zeros(2)
+        self.barriers = set()
+        self.collision = False
 
     def record(self,p,action):
         rot = p.d.xmat[p.b].reshape(3,3)
         self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
+        if self.barriers and not self.collision:
+            self.collision = any(g in self.barriers for g in p.d.contact.geom.reshape(-1))
+
+    def lateral_speed(self,rot):
+        axis = rot[:2,1]
+        return float(self.velocity@axis)/max(.25,math.hypot(*axis))
 
     def forward_speed(self,rot):
         axis = rot[:2,0]
@@ -154,15 +184,25 @@ def manual_climb(cmd,speed,delta,edges):
 
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
-    def __init__(self,name,weights=WEIGHTS):
+    def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None):
         self.name,self.weights = name,weights
-        self.world = world_for(name)
-        self.p = Plant(self.world.model)
+        self.legacy = legacy
+        self.world = world_for(name,layout)
+        self.p = Plant(self.world.model,fast_flat=name=='flat' and not legacy)
+        self.actor = VectorPolicy(policy) if not legacy else None
+        self.obstacle = vector_obstacle.Obstacle() if name=='slalom' else None
+        self.request = (0.,0.,0.)
+        self.vy = self.yaw_rate = 0.
+        self.vector_mode = False
+        self.frame = [None]*2560
         if getattr(self.world,'ground_relative',False):
             self.p.reference_ground = np.asarray(self.world.profile).T
         self.width = 2.6 if name.startswith('slope') else 3.3
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
+        if self.obstacle:
+            self.sensors.barriers = {self.world.model.geom('barrier_'+str(i)).id
+                                     for i in range(len(self.world.boxes))}
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
         self.gait,self.side = SideStep(),0.
         self.paused = self.started = self.manual = False
@@ -175,27 +215,75 @@ class Session:
         self.last_input = now
         self.paused = packet.get('paused',False)
         brake = self.terminal or self.paused or packet.get('stop') or packet.get('reset')
-        self.target = 0. if brake else float(packet.get('speed',0.))
-        self.turn = 0. if brake else float(packet.get('turn',0.))
-        self.side = 0. if brake else float(packet.get('side',0.))
-        if self.side:
-            self.turn = self.target = 0.
-        self.started |= bool(self.target or self.turn or self.side)
+        x = float(packet.get('speed',0.))
+        y = float(packet.get('vy',.18*packet.get('side',0.)))
+        r = float(packet.get('yaw_rate',.45*packet.get('turn',0.)))
+        if self.name!='flat' or self.legacy or y or r:
+            x = min(.8,x)
+        self.request = (0.,0.,0.) if brake else (x,y,r)
+        self.started |= any(self.request)
+        self._set_command(*self.request)
+
+    def _set_command(self,x,y,r):
+        # Previous manual pace ignores rolling/steering while stepping.
+        if self.legacy and y:
+            x = r = 0.
+        self.target,self.vy,self.yaw_rate = x,y,r
+        self.side = max(-1.,min(1.,y/.18))
+        self.turn = max(-1.,min(1.,r/.45))
 
     def step(self,now):
         if self.terminal or self.paused:
             return
         if now-self.last_input>TIMEOUT:
-            self.target = self.turn = self.side = 0.
-        legs = self.gait.step(self.side)
+            self.request = (0.,0.,0.)
         p = self.p
         rot = p.d.xmat[p.b].reshape(3,3)
         speed = self.sensors.forward_speed(rot)
         depth,_ = self.sensors.depth(p)
+        x,y,r = self.request
+        if self.obstacle:
+            plan = self.obstacle.step(depth,rot,self.sensors.velocity,x)
+            if x>0. and not y and not r:
+                x,y,r = plan['vx'],plan['vy'],plan['yaw_rate']
+        self._set_command(x,y,r)
+        pending = self.actor and self.actor.active and (
+            not x or self.actor.level or self.actor.turn or self.actor.vx>.8)
+        self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or
+                                                (self.obstacle and self.started)))
+        if self.vector_mode:
+            # No terrain route labels, positions or true linear velocities enter
+            # the learned controller. Reset stale straight-line tracks on return.
+            if depth is not None:
+                self.frame = instant_grid(depth,-rot[2])
+            self.manual = True
+            self.fold = self.steer = 0.
+            wheel,steer,legs = self.actor.step(x,y,r,speed,self.sensors.lateral_speed(rot),
+                                                math.atan2(rot[1,0],rot[0,0]),p.d.qvel[5])
+            delta = np.zeros(6)
+        else:
+            if self.actor and self.actor.active:
+                self.actor = VectorPolicy(self.actor.w)
+            wheel,steer,legs,delta = self._original(p,rot,speed,depth)
+        if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
+            self.terminal = 'fallen'
+        x,y = p.d.qpos[:2]
+        if self.sensors.collision:
+            self.terminal = 'collision'
+        elif not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32 or
+                                    (self.obstacle and x>=6.2)):
+            self.terminal = 'finish'
+        if self.terminal:
+            self.request = (0.,0.,0.)
+            self._set_command(*self.request)
+
+    def _original(self,p,rot,speed,depth):
+        legs = self.gait.step(self.side)
         # Straight-course tracks assume a fixed heading. Retract them after
         # a significant gyro turn or a reverse manoeuvre, then re-observe.
         self.rotation += p.d.qvel[5]*DT
-        returning = self.manual and self.target>0. and not self.turn and legs is None
+        returning = self.manual and (self.driver.map.last_tick!=p.tick-1 or
+                                     (self.target>0. and not self.turn and legs is None))
         if abs(self.rotation)>.125 or returning:
             self.driver = deepcopy(template(self.weights))
             self.driver.map.last_tick = p.tick-1
@@ -224,13 +312,7 @@ class Session:
         if legs is not None:
             self.fold = self.steer = wheel = 0.
             delta = np.zeros(6)
-        if p.advance(wheel,delta,self.sensors,steer=5.*self.steer,leg_offsets=legs):
-            self.terminal = 'fallen'
-        x,y = p.d.qpos[:2]
-        if not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32):
-            self.terminal = 'finish'
-        if self.terminal:
-            self.side = self.turn = self.target = 0.
+        return wheel,5.*self.steer,legs,delta
 
     def snapshot(self):
         p = self.p
@@ -239,16 +321,21 @@ class Session:
         yaw = math.degrees(math.atan2(rot[1,0],rot[0,0]))
         roll = math.degrees(math.atan2(rot[2,1],rot[2,2]))
         pitch = math.degrees(math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0])))
-        moving = self.target or self.turn or self.side or self.gait.level
+        gait = self.actor if self.vector_mode else self.gait
+        moving = self.target or self.turn or self.side or gait.level or (self.actor and self.actor.active)
         status = self.terminal or ('paused' if self.paused else 'driving' if moving
                                    else 'stopped' if self.started else 'ready')
         return dict(course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
                     speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
-                    side=self.side,stepping=bool(self.gait.level),
+                    side=self.side,stepping=bool(gait.level),vy=self.vy,yaw_rate=self.yaw_rate,
+                    lateral_speed=self.sensors.lateral_speed(rot),gyro_z=float(p.d.qvel[5]),
+                    boxes=getattr(self.world,'boxes',[]),
+                    avoiding=bool(self.obstacle and self.request[0]>0. and not any(self.request[1:])),
+                    detected=bool(self.obstacle and self.obstacle.last['detected']),
                     pitch=pitch,roll=roll,yaw=yaw,
-                    front=self.gait.swing or bool(p.last[1]<-.05),rear=self.gait.swing or bool(p.last[4]<-.05),
+                    front=gait.swing or bool(p.last[1]<-.05),rear=gait.swing or bool(p.last[4]<-.05),
                     status=status,poses=poses(p.d.qpos),
-                    grid=[None]*2560 if self.gait.level else grid(self.driver.map),
+                    grid=self.frame if self.vector_mode else grid(self.driver.map),
                     dx=DX,dy=DY,profile=self.world.profile,width=self.width)
 
 

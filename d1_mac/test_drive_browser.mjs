@@ -11,7 +11,7 @@ const local=name=>import(pathToFileURL(resolve(dir,name)).href);
 const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
 const {Pilot}=await local('drive_policy.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,12);
+assert.equal(new Set(courses.map(c=>c.id)).size,13);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -57,4 +57,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 12 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 13 routes, steering, reverse, visual lift commands and default crossings');

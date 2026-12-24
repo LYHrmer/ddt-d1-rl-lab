@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 三轴速度控制对比</title>
+<!-- __THREE_LICENSE__ -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e5edf1;color:#133248;font:15px/1.65 system-ui,"PingFang SC",sans-serif}
+main{max-width:1160px;margin:auto;padding:12px 18px}
+article{border-radius:16px;overflow:hidden;background:white;box-shadow:0 8px 26px #14394b10}
+canvas{width:100%;display:block}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}
+button,select{font:inherit;font-weight:550;cursor:pointer;border:1px solid #b9ccd4;color:#173c51;
+ border-radius:8px;padding:5px 14px;background:white}
+button[aria-pressed=true],#play{background:#055e5b;color:white;border-color:#055e5b}
+input{flex:1;min-width:80px;accent-color:#008474}
+small{color:#50697a;font-size:14px;margin-left:auto}
+p{margin:.6em 2px;color:#486274}#notice{color:#994016}#detail{color:#133248;font-weight:540}
+@media(max-width:650px){main{padding:6px}nav{gap:5px;padding:8px}button,select{font-size:13px;padding:4px 7px}small{display:none}}
+</style>
+<main>
+<article><nav id="cases" aria-label="比较工况"></nav>
+<canvas id="board" width="1200" height="760" aria-label="强化学习与人工步态同步回放，实测车速、位置和航向曲线"></canvas>
+<nav><button id="play">播放</button><input id="track" aria-label="时间轴" min="0" step="1" value="0" type="range">
+<button id="start">起点</button><button id="end">终点</button>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></nav></article>
+<p id="notice">载入原厂外观与实测轨迹…</p><p id="detail"></p>
+<p>数字来自 MuJoCo 仿真。上方为各控制器的速度请求，下方为最近 0.2 秒的实测速度。ΔX、ΔY 表示相对起点的位移。轨迹图显示场地坐标，X 向前，Y 向左，两轴独立缩放。航向角以起始车头为零。提前结束的一侧保留最终姿态。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=600,h=288;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const navy='#112f45',slate='#46667a',grid='#ccdce3',teal='#006d64',copper='#ac471a';
+const colors=[teal,copper],pale=['#e3f5f1','#fff1e8'],labels=['强化学习','人工步态'];
+const text=(s,x,y,size=18,color=navy,align='left',weight=600)=>{
+ ctx.font=weight+' '+size+'px system-ui,"PingFang SC",sans-serif';ctx.textAlign=align;
+ ctx.fillStyle=color;ctx.textBaseline='middle';ctx.fillText(s,x,y)
+};
+function rect(x,y,a,b,color,r=0){
+ ctx.beginPath();ctx.roundRect(x,y,a,b,r);ctx.fillStyle=color;ctx.fill()
+}
+function line(x,y,u,v,color=grid,size=1){
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke()
+}
+function num(n,p=2){return Math.abs(n)<.5*10**(-p)?(0).toFixed(p):n.toFixed(p)}
+function dot(x,y,c,r=6){rect(x-r-2,y-r-2,2*r+4,2*r+4,'white',r+2);rect(x-r,y-r,2*r,2*r,c,r)}
+const notes={
+ left:'Q 按住 3 秒，松开 1 秒。比较横移距离、纵向漂移和航向偏差。',
+ return:'Q 和 E 各按住 2.5 秒，中间和最后各松开 1.2 秒。比较最终残留的横向偏移。',
+ diagonal:'W 与 Q 同时按住 3 秒，再松开 1 秒。人工步态优先执行侧步，会舍弃前进分量。',
+ slalom:'同一组实体障碍，同一套相机绕行规划。两车独立观测，规划器实时调整三轴指令。下图标记实际箱体与车身中心轨迹。',
+ speed:'各自按住 W 5 秒，松开 1.8 秒。使用各自的速度上限，两侧请求不同。'
+};
+__ENGINE__
+ const scenes=meta.scenes;
+ for(const s of scenes){
+   for(const c of s.clips)c.poses=new Float32Array(buffer,c.offset,c.rows.length*objects.length*7);
+   const all=s.clips.flatMap(c=>c.rows);
+   const lateral=['left','return'].includes(s.id);
+   const minX=Math.min(0,...all.map(r=>r.x)),maxX=Math.max(0,...all.map(r=>r.x),...s.boxes.map(b=>b.x+b.hx));
+   const minY=Math.min(0,...all.map(r=>r.y),...s.boxes.map(b=>b.y-b.hy));
+   const maxY=Math.max(0,...all.map(r=>r.y),...s.boxes.map(b=>b.y+b.hy));
+   const mx=Math.max(lateral?.04:.12,(maxX-minX)*.065),my=Math.max(.07,(maxY-minY)*.10);
+   s.bounds=[minX-mx,maxX+mx,minY-my,maxY+my];s.lateral=lateral;s.centerY=(minY+maxY)/2;
+   s.yawMax=Math.max(1,Math.ceil(Math.max(...all.map(r=>Math.abs(r.yaw)))*1.12));
+ }
+ const tile=document.createElement('canvas');tile.width=tile.height=1024;
+ const paint=tile.getContext('2d');paint.fillStyle='#d4e2e9';paint.fillRect(0,0,1024,1024);
+ for(let i=0;i<10;i++){
+   let n=i%5?2:4;
+   paint.fillStyle=i%5?'#c0d1da':'#a6bfcc';
+   paint.fillRect(Math.round(i*102.4),0,n,1024);paint.fillRect(0,Math.round(i*102.4),1024,n);
+ }
+ const texture=new THREE.CanvasTexture(tile);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.colorSpace=THREE.SRGBColorSpace;texture.repeat.set(40,40);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:texture}));
+ floor.position.set(5,0,0);scene.add(floor);scene.background=new THREE.Color(0xe6eff3);
+ const center=new THREE.Mesh(new THREE.PlaneGeometry(36,.007),new THREE.MeshBasicMaterial({color:0x76a8b1}));
+ center.position.set(6,0,.0001);scene.add(center);
+ const barriers=new THREE.Group();scene.add(barriers);
+ function layout(s){
+   while(barriers.children.length){
+     const obj=barriers.children[0];barriers.remove(obj);obj.geometry.dispose();obj.material.dispose();
+   }
+   for(const b of s.boxes){
+     const geo=new THREE.BoxGeometry(2*b.hx,2*b.hy,2*b.hz);
+     const solid=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0xe59132,transparent:true,opacity:.66,depthWrite:false}));
+     const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x914315}));
+     for(const obj of [solid,edges]){obj.position.set(b.x,b.y,b.z);barriers.add(obj)}
+   }
+ }
+ function render(s,c,i,r,x){
+   objects.forEach(({mesh,contact},j)=>{
+      const a=7*(i*objects.length+j);mesh.position.fromArray(c.poses,a);mesh.quaternion.fromArray(c.poses,a+3);
+      if(contact){
+        contact.position.set(mesh.position.x,mesh.position.y,.0006);
+        contact.material.opacity=.58*Math.max(0,Math.min(1,1-(mesh.position.z-meta.radius)/.052));
+      }
+   });
+   AO.position.set(r.x,r.y,.0003);key.position.set(r.x-1.2,r.y-1.8,4.2);key.target.position.set(r.x,r.y,.12);
+   const span=s.lateral?Math.max(2.02,s.bounds[3]-s.bounds[2]+1.19):s.id==='slalom'?2.74:2.04;
+   const sy=span*h/w/2;
+   Object.assign(cam,{left:-span/2,right:span/2,bottom:-sy,top:sy,far:45});
+   const target=s.lateral?V(0,s.centerY,.31):V(r.x+.10,r.y,.25);
+   cam.position.copy(target).add(s.lateral?V(-3,-.55,1.27):s.id==='slalom'?V(-1,-3.2,3.15):V(.85,-3.2,1.68));
+   cam.lookAt(target);cam.updateProjectionMatrix();renderer.render(scene,cam);ctx.drawImage(view,x,112);
+ }
+ function cap(ticks){return (ticks*meta.dt/1000).toFixed(2)}
+ function drawClip(s,c,k,t){
+   const x=k*w,color=colors[k],end=c.rows.length-1,i=Math.min(t,end),r=c.rows[i],done=t>=end;
+   const input=c.rows[Math.min(i+1,end)].request;
+   render(s,c,i,r,x);
+   rect(x,62,w,50,pale[k]);text(labels[k],x+21,87,23,color,'left',740);
+   text('指令',x+173,87,17,slate);
+   for(let j=0;j<3;j++)text(['纵 ','横 ','转 '][j]+num(input[j]),x+275+j*119,87,18,navy,'center');
+   const info=s.id==='slalom'?(r.hit?'与箱体接触':done?(r.x>=6.2?'到达终点':'未到终点'):r.seen?'相机跟踪':'直行观测'):
+      done?'结束':input.some(v=>v!==0)?(s.id==='diagonal'&&k===1?'优先侧步':'执行中'):'制动';
+   rect(x+16,126,126,34,'#ffffffef',8);text(info,x+79,143,17,r.hit?'#b33421':color,'center',700);
+   if(done&&t>end){
+     rect(x+15,354,185,31,'#123247e6',7);text(cap(end)+' s 后停帧',x+107,370,16,'white','center');
+   }
+   rect(x,400,w,102,'white');
+   text('实测',x+21,427,19,slate);
+   for(let j=0;j<3;j++)text(['纵 ','横 ','转 '][j]+num(r.velocity[j])+[' m/s',' m/s',' rad/s'][j],x+154+j*170,427,19,navy,'center',620);
+   const dx=r.x-c.rows[0].x,dy=r.y-c.rows[0].y;
+   const pos=s.lateral?['ΔX '+num(dx*100,1)+' cm','ΔY '+num(dy*100,1)+' cm']:['ΔX '+num(dx)+' m','ΔY '+num(dy)+' m'];
+   const vals=[...pos,'航向 '+num(r.yaw-c.rows[0].yaw,1)+'°','路程 '+num(r.distance)+' m'];
+   for(let j=0;j<4;j++)text(vals[j],x+76+j*149,474,19,color,'center',710);
+ }
+ function plot(s,t){
+   rect(0,502,1200,258,'#f4f8fa');
+   const [a,b,c,d]=s.bounds,X=n=>76+680*(n-a)/(b-a),Y=n=>709-143*(n-c)/(d-c);
+   const T=n=>865+306*n/s.ticks,P=v=>637.5-71.5*v/s.yawMax;
+   text('车身中心轨迹',20,533,20);text('X 前进  /  Y 左移     单位 m',191,533,16,slate,'left',520);
+   text('航向角',821,533,20);text('峰值',925,533,16,slate);
+   rect(X(a),Y(d),680,143,'white');rect(T(0),P(s.yawMax),306,143,'white');
+   for(const y of [d,0,c]){
+     line(X(a),Y(y),X(b),Y(y),y===0?'#97aeba':grid);if(y===0||Math.abs(Y(y)-Y(0))>=18)text(num(y),65,Y(y),15,slate,'right',550);
+   }
+   for(let i=0;i<=4;i++){
+     const n=a+(b-a)*i/4;
+     line(X(n),Y(c),X(n),Y(d));text(num(n),X(n),730,15,slate,'center',550);
+   }
+   line(X(0),Y(c),X(0),Y(d),'#97aeba',1.4);
+   for(const v of [s.yawMax,0,-s.yawMax]){
+      line(T(0),P(v),T(s.ticks),P(v),v===0?'#97aeba':grid);
+      text(v+'°',854,P(v),15,slate,'right',560)
+   }
+   for(const j of [0,.5,1]){
+     const x=T(j*s.ticks);text((j*s.ticks*meta.dt/1000).toFixed(1)+'s',x,730,15,slate,j===1?'right':'center');
+   }
+   for(const ob of s.boxes){
+     rect(X(ob.x-ob.hx),Y(ob.y+ob.hy),X(ob.hx)-X(-ob.hx),Y(-ob.hy)-Y(ob.hy),'#f5b55d',2);
+   }
+   for(const k of [1,0]){
+     const clip=s.clips[k],rows=clip.rows,last=Math.min(t,rows.length-1),r=rows[last];
+     for(const turn of [false,true]){
+       ctx.beginPath();ctx.lineJoin='round';ctx.setLineDash(k?[8,4]:[]);
+       for(let j=0;j<=last;j++)ctx.lineTo(turn?T(j):X(rows[j].x),turn?P(rows[j].yaw):Y(rows[j].y));
+       ctx.strokeStyle=colors[k];ctx.lineWidth=2.6;ctx.stroke();ctx.setLineDash([]);
+     }
+     dot(X(r.x),Y(r.y),colors[k]);dot(T(last),P(r.yaw),colors[k],4.4);
+     const earlier=rows[Math.max(0,last-12)],dx=X(r.x)-X(earlier.x),dy=Y(r.y)-Y(earlier.y);
+     if(Math.hypot(dx,dy)>3&&last<rows.length-1){
+       ctx.save();ctx.translate(X(r.x),Y(r.y));ctx.rotate(Math.atan2(dy,dx));
+       ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(6,-5);ctx.lineTo(6,5);ctx.closePath();
+       ctx.fillStyle=colors[k];ctx.fill();ctx.restore();
+     }
+     text(num(clip.report.max_abs_yaw_deg,2)+'°',1028+k*98,533,17,colors[k],'center',710);
+     dot(482+k*142,533,colors[k],5);text(labels[k],497+k*142,533,16,colors[k]);
+   }
+ }
+ let current, tick=0,playing=false,raf,stamp;
+ function draw(){
+   const s=current;
+   rect(0,0,1200,62,navy);text('D1',21,31,31,'#79edce','left',780);
+   text('三轴速度控制',90,31,22,'white');text(s.title,300,31,23,'#abf2e2');
+   const keyName=s.id==='slalom'?'W  相机规划':s.id==='speed'?(tick<250?'W  上限对比':'松键'):
+     s.clips[0].report.phases.find(p=>p.start_tick<=tick&&tick<p.end_tick)?.key||'松键';
+   text(keyName,596,31,21,'white','center');text('纵、横 m/s   ·   转 rad/s',738,31,17,'#b2d1de');
+   text(cap(tick)+' / '+cap(s.ticks)+' s',1178,31,21,'white','right');
+   s.clips.forEach((c,k)=>drawClip(s,c,k,tick));
+   line(w,62,w,502,'#b7cbd5',2);plot(s,tick);$('track').value=tick;
+ }
+ function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=tick===current?.ticks?'重播':'播放'}
+ function seek(i){tick=Math.min(current.ticks,Math.max(0,Math.round(i)));pause();draw()}
+ function play(){
+   if(playing){pause();return}
+   if(tick===current.ticks)tick=0;
+   const start=tick;stamp=performance.now();playing=true;$('play').textContent='暂停';
+   function advance(t){
+     if(!playing)return;
+     tick=Math.min(current.ticks,start+Math.floor(Math.max(0,t-stamp)*Number($('rate').value)/meta.dt));draw();
+     if(tick===current.ticks)pause();else raf=requestAnimationFrame(advance);
+   }
+   raf=requestAnimationFrame(advance);
+ }
+ function select(id,autoplay=false){
+   current=scenes.find(s=>s.id===id);layout(current);$('track').max=current.ticks;
+   $('detail').textContent=notes[id];seek(0);
+   for(const b of $('cases').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.id===id));
+   if(autoplay)play()
+ }
+ for(const s of scenes){
+   const b=document.createElement('button');b.id=s.id;b.textContent=s.title;
+   b.onclick=()=>select(s.id,true);$('cases').append(b)
+ }
+ $('cases').insertAdjacentHTML('beforeend','<small>本末科技 D1　 / 　MuJoCo 50 Hz 记录</small>');
+ $('track').oninput=e=>seek(+e.target.value);$('play').onclick=play;
+ $('start').onclick=()=>seek(0);$('end').onclick=()=>seek(current.ticks);
+ $('rate').onchange=()=>{if(playing){pause();play()}};
+ $('notice').hidden=true;
+ const id=scenes.find(s=>s.id===location.hash.slice(1))?.id||scenes[0].id;
+ select(id,!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ window.vector={seek,play,pause,select};
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

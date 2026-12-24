@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=42b18c8) · 默认 0.60 m/s，按住 **W** 上四级 5 cm 台阶。平地按 **Q / E** 左右迈步，**A / D** 转向。支持键盘、触摸、四种视角、12 个仿真场景和实时高程图。双击 `run_drive_web.command` 体验原厂外观与完整策略。[驾驶说明和两版差异](d1_mac/DRIVE_WEB.md)
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ddfc168) · 平地直线可调到 **2.20 m/s**，Q / E 横移，W + Q / E 斜行，A / D 转向。选择「相机绕桩」按住 W 自动避障。支持触屏、键盘、四种视角和 13 个场景。[操作说明](d1_mac/DRIVE_WEB.md)
+>
+> [三轴速度策略与对照试验](d1_mac/VECTOR.md) · [双车动图](d1_mac/results/vector/replay/D1-Vector.gif) · [随机布局数据](d1_mac/results/vector/obstacles.json) · 双击 `run_vector.command` 看五组原厂外观回放。双击 `run_drive_web.command` 启动 Mac 仿真驾驶。
 
 > [四级 8 cm 难例训练与平地侧步](d1_mac/EIGHT.md) · [左右迈步](d1_mac/results/eight/lateral/D1-Side.gif) · [#60 新旧对比](d1_mac/results/eight/replay/D1-Eight.gif) · 双击 `run_eight.command` 查看六组 3D 回放。高速固定进深 24/24 全主动保速，可变进深 14/24。全速台沿支撑仍需改善。
 

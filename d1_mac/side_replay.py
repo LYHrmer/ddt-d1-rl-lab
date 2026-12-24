@@ -45,7 +45,7 @@ def frame(encoder,session):
 
 
 def simulate():
-    session,encoder = Session('flat'),Encoder()
+    session,encoder = Session('flat',legacy=True),Encoder()
     weights = digest(session.weights)
     initial = session.p.tick
     rows,phases = [],[]

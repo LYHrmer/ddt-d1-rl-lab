@@ -24,7 +24,7 @@ class SideTests(unittest.TestCase):
     def test_displacement_and_clearance(self):
         for direction in (1,-1):
             with self.subTest(direction=direction):
-                s = Session('flat')
+                s = Session('flat',legacy=True)
                 s.command(dict(side=direction,speed=.6,turn=.75),0.)
                 self.assertEqual((s.target,s.turn),(0.,0.))
                 p = s.p
@@ -60,7 +60,7 @@ class SideTests(unittest.TestCase):
         for bad in (True,1.1,float('nan'),'q'):
             with self.assertRaises(ValueError):
                 validate(dict(session='0123456789abcdef',side=bad))
-        s = Session('flat')
+        s = Session('flat',legacy=True)
         for legs in (np.zeros((4,4)),np.full((4,3),np.nan)):
             with self.assertRaises(ValueError):
                 s.p.advance(0.,np.zeros(6),leg_offsets=legs)
