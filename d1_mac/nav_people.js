@@ -1,5 +1,5 @@
 // Match nav_people.py. The planner receives the pillar only, never walker state.
-export const peopleModes=['walk','group','blind','social','rush'];
+export const peopleModes=['walk','group','blind','social','rush','dense','peak'];
 const dt=.002;
 class Person {
   constructor(x,y,speed,delay,goals,reaction=''){
@@ -62,8 +62,9 @@ export function generatePeople(mode,seed,react=true){
     crossing(sample(3.36,3.8),-side*sample(2.35,2.85),sample(.68,1.28),sample(1.45,2.2));
   }
   const rush=mode==='rush';
-  if(mode==='blind'||rush){
+  if(mode==='blind'||rush||mode==='peak')
     boxes.push({kind:'pillar',x:1.85,y:side*1.17,z:1.4,hx:.42,hy:.42,hz:1.4});
+  if(mode==='blind'||rush){
     crossing(sample(2.62,2.75),side*2.65,sample(1.05,1.45),sample(.9,1.6));
   }
   if(mode==='group'||rush){
@@ -82,6 +83,32 @@ export function generatePeople(mode,seed,react=true){
     const y=sample(-.22,.22);
     people.push(new Person(4.6,y,sample(.65,.95),0,[[-2.8,y,0]],react?'pass':''));
     crossing(sample(3.54,3.78),side*2.65,sample(.76,1.15),sample(2.52,2.97));
+  }
+  function file(x,s,n,lead,speed,delay,dwell){
+    for(let i=0;i<n;i++){
+      const offset=i*.56;
+      people.push(new Person(x,s*(lead+offset),speed,delay,
+        [[x,s*(offset-.24),dwell],[x,s*(offset-2.86),0]]));
+    }
+  }
+  if(mode==='dense'){
+    for(let k=0;k<2;k++){
+      const s=k?-side:side,delay=k?sample(2.45,3.4):sample(0,.42);
+      for(let lane=0;lane<2;lane++){
+        const x=(k?3.1:1.78)+.59*lane+sample(-.04,.04);
+        file(x,s,2,sample(1.65,1.96),sample(1,1.36),delay+sample(0,.18),sample(.08,.45));
+      }
+    }
+  }
+  if(mode==='peak'){
+    file(sample(2.65,2.70),side,3,sample(1.42,1.72),sample(1.06,1.32),
+      sample(.55,1),sample(.08,.3));
+    file(sample(3.20,3.25),-side,4,sample(1.05,1.22),sample(.95,1.23),
+      sample(1.55,2.2),sample(.24,.6));
+    file(sample(3.74,3.79),side,4,sample(1.05,1.22),sample(1,1.3),
+      sample(3.2,4),sample(.12,.4));
+    people.push(new Person(2.15,-side*2,sample(.84,1.12),sample(.14,.54),
+      [[1.62,0,0],[.62,side*.5,0],[.2,side*2.25,0]],react?'wait':''));
   }
   return {mode,people,boxes};
 }

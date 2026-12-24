@@ -73,13 +73,21 @@ export function stationView(T,scene,part,paint){
   function commuter(index){
     const body=new T.Group();
     scene.add(body);
-    const [coat,trousers,hair,skin,shoe,bag]=[
+    const looks=[
       [0xe05934,0x243e54,0x2c2130,0xf1b387,0xf3e8cd,0x18324d],
       [0x2267bc,0xc29662,0x322424,0xb46f49,0x273847,0x803e29],
       [0x398573,0x2f3440,0x4c2b1c,0xe49a72,0xdca84b,0],
       [0xffb72e,0x305580,0x201827,0xf1bc8d,0xf7efe2,0x604483],
       [0x855bb4,0x13384c,0x392a26,0xce8056,0x272335,0],
-    ][index%5];
+      [0xdb4964,0x463a41,0x4f302a,0xd88d63,0x192c47,0x594951],
+      [0x1f4764,0x6884a0,0x272430,0xf2b78c,0xe6e7e1,0x9c4c34],
+      [0xe9d6b6,0x484973,0x312422,0x935438,0x7d4f34,0x21354e],
+      [0x50764a,0x5c433d,0x463430,0xd08158,0x1a292c,0],
+      [0x66a9ce,0x223248,0x1b232f,0xf1bb8c,0x364963,0x6a4461],
+      [0xb75635,0x433d43,0x291922,0xba6f49,0x212936,0],
+      [0x37476c,0x9a8573,0x322626,0xe6a175,0x35424b,0xd99432],
+    ];
+    const [coat,trousers,hair,skin,shoe,bag]=looks[index%looks.length];
     const ink=0x182a3e,white=0xf3f0df,trim=0x263d5b;
     const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
     function segment(parent,x,y,z,draw){
@@ -119,7 +127,7 @@ export function stationView(T,scene,part,paint){
     }
     const torso=segment(body,0,0,0,shape=>{
       shape(trousers,[[-.072,.078,.11],[.033,.103,.163],[.11,.087,.14]]);
-      const hem=index===2?-.105:0;
+      const hem=[2,7,9].includes(index)?-.105:0;
       shape(coat,[[hem,.121,.162],[.08,.117,.16],[.275,.116,.156],
         [.405,.132,.193],[.468,.107,.19],[.501,.075,.087]]);
       shape(trim,[[hem-.005,.124,.164],[hem+.025,.123,.163]]);
@@ -145,14 +153,14 @@ export function stationView(T,scene,part,paint){
         shape(hair,[[.119,.005,.007,.112],[.136,.005,.008,.112]],s*.039,6);
       }
       shape(skin,[[.089,.014,.014,.117],[.108,.017,.011,.12],[.133,.012,.012,.11]],0,6);
-      shape(hair,[[index===2||index===4?-.015:.063,.052,.078,-.061],
+      shape(hair,[[[2,4,5,9].includes(index)?-.015:.063,.052,.078,-.061],
         [.13,.069,.102,-.047],[.188,.082,.102,-.031],[.237,.102,.093]]);
       shape(hair,[[.163,.123,.099,.009],[.222,.119,.107],[.266,.085,.078,-.011],[.281,.041,.035,-.018]]);
-      if(index===1||index===3){
-        shape(index===1?ink:coat,[[.182,.136,.116],[.244,.13,.11],[.279,.078,.066],[.286,.026,.032]]);
+      if([1,3,6,10].includes(index)){
+        shape(index===1||index===10?ink:coat,[[.182,.136,.116],[.244,.13,.11],[.279,.078,.066],[.286,.026,.032]]);
         shape(ink,[[.174,.077,.114,.109],[.191,.085,.11,.106]]);
       }
-      if(index===0||index===4)shape(hair,[[.172,.046,.048,-.105],[.232,.065,.071,-.107],[.295,.029,.031,-.115]]);
+      if([0,4,7,9].includes(index))shape(hair,[[.172,.046,.048,-.105],[.232,.065,.071,-.107],[.295,.029,.031,-.115]]);
     });
     const sides=[-1,1].map(s=>{
       const arm=segment(torso,0,s*.188,.42,shape=>{

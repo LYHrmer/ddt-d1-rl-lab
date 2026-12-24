@@ -4,9 +4,9 @@ from math import atan2, hypot
 from .nav_carts import check_seed
 
 
-MODES = ('walk','group','blind','social','rush')
-COUNTS = dict(zip(MODES,(2,4,1,2,5)))
-PILLAR = ('blind','rush')
+MODES = ('walk','group','blind','social','rush','dense','peak')
+COUNTS = dict(zip(MODES,(2,4,1,2,5,8,12)))
+PILLAR = ('blind','rush','peak')
 RADIUS, HZ = .22, .85
 DT = .002
 
@@ -89,7 +89,7 @@ def generate(mode,seed,react=True):
     if mode=='walk':
         crossing(sample(2.,2.4),side*sample(2.35,2.85),sample(.68,1.28),sample(0,.6))
         crossing(sample(3.36,3.8),-side*sample(2.35,2.85),sample(.68,1.28),sample(1.45,2.2))
-    if mode in PILLAR:
+    if mode in ('blind','rush'):
         crossing(sample(2.62,2.75),side*2.65,sample(1.05,1.45),sample(.9,1.6))
     if mode in ('group','rush'):
         # Three companions halt as a triangle. Maintain their spacing even
@@ -114,6 +114,34 @@ def generate(mode,seed,react=True):
         y = sample(-.22,.22)
         people.append(Person(4.6,y,sample(.65,.95),0.,[(-2.8,y,0.)],'pass' if react else ''))
         crossing(sample(3.54,3.78),side*2.65,sample(.76,1.15),sample(2.52,2.97))
+    def file(x,s,n,lead,speed,delay,dwell):
+        # Colleagues cross together, keeping their spacing through the stop.
+        # Each stream occupies a separate lane all the way to its exit.
+        for i in range(n):
+            offset = i*.56
+            people.append(Person(x,s*(lead+offset),speed,delay,[
+                (x,s*(offset-.24),dwell),(x,s*(offset-2.86),0.)]))
+
+    if mode=='dense':
+        # Opposing waves of four. The lanes start at different times, with
+        # two people abreast followed by another pair.
+        for k,s in enumerate((side,-side)):
+            delay = sample(2.45,3.4) if k else sample(0,.42)
+            for lane in range(2):
+                x = (3.1 if k else 1.78)+.59*lane+sample(-.04,.04)
+                file(x,s,2,sample(1.65,1.96),sample(1.,1.36),delay+sample(0,.18),sample(.08,.45))
+    if mode=='peak':
+        # The first stream is occluded by the column. Staggered counterflows
+        # cross beyond it, with a reactive shortcut in the foreground.
+        file(sample(2.65,2.70),side,3,sample(1.42,1.72),sample(1.06,1.32),
+             sample(.55,1.),sample(.08,.3))
+        file(sample(3.20,3.25),-side,4,sample(1.05,1.22),sample(.95,1.23),
+             sample(1.55,2.2),sample(.24,.6))
+        file(sample(3.74,3.79),side,4,sample(1.05,1.22),sample(1.,1.3),
+             sample(3.2,4.),sample(.12,.4))
+        people.append(Person(2.15,-side*2.,sample(.84,1.12),sample(.14,.54),
+                             [(1.62,0.,0.),(.62,side*.5,0.),(.2,side*2.25,0.)],
+                             'wait' if react else ''))
     return side,people
 
 

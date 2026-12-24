@@ -169,12 +169,12 @@ body.nav .shell{grid-template-columns:minmax(0,1fr) clamp(362px,36vw,528px)}
 body.nav .panel{display:flex;gap:12px;justify-content:space-between}
 body.nav .panel section+section{padding-top:10px}
 body.nav .glass{min-height:0}
-#navPanel{display:grid;gap:12px}
+#navPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #navPanel h2{font-size:16px}
 #navState{font-weight:600;color:var(--cyan);font-size:13px}
 #navState.warn{color:#ffab91}
 #navMap{display:block;width:100%;height:auto;aspect-ratio:22/14;touch-action:manipulation;cursor:crosshair;border-radius:10px;outline:1px solid #375064}
-#navPanel .legend{gap:14px;margin-top:-4px}
+#navPanel .legend{gap:14px;margin-top:-4px;flex-wrap:wrap}
 #navPanel .legend span{display:flex;align-items:center;gap:5px}
 #navPanel .legend i{display:inline-block;width:13px;height:3px;border-radius:5px;background:var(--cyan)}
 #navPanel .legend .trace{background:#76adff}
@@ -275,6 +275,23 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
  padding:0 0 12px;margin:0 0 10px;border-bottom:1px solid var(--line);gap:10px}
 #pilotHUD output{display:block;color:var(--cyan);font-size:17px;font-weight:620}
 #pilotHUD .rangeLine{display:flex;justify-content:space-between;gap:4px;font-size:12px;color:#c1d6e5}
+#densityHUD{display:none}
+body.nav #densityHUD:not([hidden]){
+ display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:7px 22px;
+ padding:10px 18px;background:#0f1f2c;border-bottom:1px solid var(--line)}
+#densityHUD .gauge{--tint:var(--cyan);min-width:0}
+#densityHUD .gauge:first-child{--tint:#88bfff}
+#densityHUD .gauge:nth-child(2){--tint:#ffbb72}
+#densityHUD .row{gap:3px;font-size:12px;color:#c1d6e5;align-items:baseline;flex-wrap:wrap}
+#densityHUD output{font-size:17px;line-height:1.24;font-weight:650;color:var(--tint)}
+#densityHUD .scaleBar{display:block;margin-top:4px;height:4px;border-radius:3px;overflow:hidden;background:#2c4457}
+#densityHUD .scaleBar::before{content:"";display:block;height:100%;background:var(--tint);transform-origin:left;transform:scaleX(var(--level,0))}
+#densityHUD .gauge.reverse{--tint:#f0adfb}
+#densityHUD .reverse .scaleBar::before{transform-origin:right}
+#densityHUD small{grid-column:1/-1;font-size:11px}
+#densityHUD:not([hidden])+.info #pilotHUD{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+#densityHUD:not([hidden])+.info #pilotForward{display:none}
+#densityHUD:not([hidden])+.info #surface{height:52px}
 #ppoScan{height:24px;display:flex;align-items:flex-end;gap:3px;margin:5px 0 0}
 #ppoScan i{flex:1;min-height:3px;border-radius:3px;background:#465f74}
 #pilotChoice{border-top:1px solid var(--line);padding-top:8px}
@@ -297,6 +314,10 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 }
 @media(max-width:720px),(max-width:920px) and (orientation:portrait){
  body.nav #pilotHUD{grid-template-columns:1.6fr 1fr 1fr 1fr;gap:5px}
+ body.nav #densityHUD:not([hidden]){gap:6px 11px;padding:9px 11px;border-radius:11px}
+ #densityHUD .row{font-size:11px}
+ #densityHUD output{font-size:14px}
+ #densityHUD small{font-size:10px}
  #pilotHUD output{font-size:14px}
  #pilotHUD .rangeLine,#pilotHUD small{font-size:10px}
  #navPanel #runLocal{padding:4px 7px}
@@ -328,11 +349,17 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 <div id="notice" role="status">载入外观与相机模型…</div>
 <span id="surfaceBadge" class="badge" hidden></span>
 </div>
+<div id="densityHUD" hidden role="group" aria-label="前向深度与自适应车速">
+ <div class="gauge"><div class="row">前向占用<output id="occupancy">—</output></div><i class="scaleBar"></i></div>
+ <div class="gauge"><div class="row">风险指数<output id="risk">—</output></div><i class="scaleBar"></i></div>
+ <div class="gauge"><div class="row">前进指令 m/s<output id="densityV">0.00</output></div><i class="scaleBar"></i></div>
+ <small>D435 深度估计通道占用程度，不统计人数。前进上限 0.80 m/s</small>
+</div>
 <div class="info">
 <div id="pilotHUD">
  <div><div class="rangeLine"><span>D435 · 前方</span><span id="nearRange">—</span></div>
  <div id="ppoScan" role="img" aria-label="相机左至右 13 个深度扇区，柱越高越近"></div></div>
- <div><small>前进指令 m/s</small><output id="pilotV">0.00</output></div>
+ <div id="pilotForward"><small>前进指令 m/s</small><output id="pilotV">0.00</output></div>
  <div><small>横移指令 m/s</small><output id="pilotY">0.00</output></div>
  <div><small>偏航指令 rad/s</small><output id="pilotW">0.00</output></div>
 </div>
@@ -362,10 +389,10 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 <div class="plannerRow"><label for="algorithm" class="muted">路径规划</label><select id="algorithm" aria-label="选择路径算法"></select><button id="compare">对比路线</button></div>
 <div class="plannerRow" id="pilotChoice">
  <label for="localMode" class="muted">局部导航</label>
- <select id="localMode" aria-label="局部导航策略"><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
+ <select id="localMode" aria-label="局部导航策略"><option value="density">PPO 自适应车速</option><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
  <select id="challenge" aria-label="选择障碍场景并复位">
   <option value="off">无临时障碍</option>
-  <optgroup label="站厅人流"><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
+  <optgroup label="站厅人流"><option value="peak">12 人柱后交汇</option><option value="dense">8 人双向交汇</option><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
   <optgroup label="移动搬运车"><option value="random">随机动态</option><option value="cross">横穿</option><option value="oncoming">迎面驶来</option><option value="pause">走走停停</option><option value="traffic">双车交错</option></optgroup>
   <optgroup label="固定周转箱"><option value="center">居中箱</option><option value="left">左偏箱</option><option value="right">右偏箱</option><option value="pair">连续双箱</option><option value="transfer">双箱转弯</option></optgroup>
  </select>
@@ -563,13 +590,19 @@ let trial=false;
 const challengeGoal=()=>($('challenge').value==='transfer'?{x:-1,y:11}:
   $('challenge').value==='pair'?{x:-2.15,y:7.9}:{x:4.8,y:0});
 const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',traffic:'双车交错'};
-const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush'].includes($('challenge').value);
-const interactive=()=>course==='nav_hub'&&['social','rush'].includes($('challenge').value);
+const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak'].includes($('challenge').value);
+const interactive=()=>course==='nav_hub'&&['social','rush','peak'].includes($('challenge').value);
 const hasTraffic=()=>hasPeople()||course==='nav_hub'&&($('challenge').value==='random'||Object.hasOwn(motionLabels,$('challenge').value));
-const defaultPilot=()=>hasPeople()?'people':hasTraffic()?'motion':'ppo';
+const defaultPilot=()=>hasPeople()?'density':hasTraffic()?'motion':'ppo';
+function pilotGuide(){
+ const cap=$('localMode').value==='people'?'0.36':'0.80';
+ document.querySelector('footer span').textContent=isNav(course)?
+   '已知地图 · 仿真定位 · 导航前进上限 '+cap+' m/s · WASD 手动接管':defaultGuide;
+}
 function showMotion(){
  $('motionRow').hidden=!hasTraffic();
  $('peopleToggle').hidden=!interactive();
+ pilotGuide();
 }
 let motionSeed=42;
 const seedField=$('motionSeed');
@@ -588,12 +621,13 @@ $('shuffleMotion').onclick=()=>chooseSeed((motionSeed+1+Math.floor(Math.random()
 $('peopleReact').onchange=()=>{$('peopleReact').blur();restart()};
 $('challenge').onchange=()=>{
  $('challenge').blur();
- showMotion();
  $('localMode').value=defaultPilot();
+ showMotion();
  restart();
 };
 $('localMode').onchange=()=>{
  $('localMode').blur();
+ pilotGuide();
  if(nav?.active)navigateTo(nav.goal);
  else if(nav){nav.localMode=$('localMode').value;nav.cancel();navReadout(packet)}
 };
@@ -602,6 +636,12 @@ $('runLocal').onclick=()=>{
  restart();
  trial=true;
 };
+function gauge(id,value,max){
+ const el=$(id),meter=el.closest('.gauge'),valid=Number.isFinite(value);
+ el.textContent=!valid?'—':id==='occupancy'?Math.round(100*value)+'%':value.toFixed(2);
+ meter.classList.toggle('reverse',valid&&value<0);
+ meter.style.setProperty('--level',valid?clamp(Math.abs(value)/max,0,1):0);
+}
 function pilotReadout(r){
  const scan=r.navDepth;
  for(let i=0;i<13;i++){
@@ -616,6 +656,15 @@ function pilotReadout(r){
  $('pilotW').textContent=r.yaw_rate.toFixed(2);
  const local=nav.local;
  if(local&&!nav.active)local.observe(navSensors(r),0,4);
+ $('densityHUD').hidden=nav.localMode!=='density';
+ if(!$('densityHUD').hidden){
+   // Read the actual policy features. Never derive occupancy from the number
+   // or location of people in the simulation, even when the robot is idle.
+   const valid=local&&!local.blind&&scan;
+   gauge('occupancy',valid?local.density:null,1);
+   gauge('risk',valid?local.risk:null,1);
+   gauge('densityV',r.target,.8);
+ }
  if(hasPeople()){
    const reacting=r.movers.filter(p=>p.yielding).length;
    $('motionLabel').textContent=reacting?reacting+' 人正让行':'模拟行人 '+r.movers.length+' 位';
@@ -872,7 +921,7 @@ function limits(){
  $('challenge').hidden=$('runLocal').hidden=course!=='nav_hub';
  if(course!=='nav_hub'){
    $('challenge').value='off';
-   if(['motion','people'].includes($('localMode').value))$('localMode').value='ppo';
+   if(['motion','people','density'].includes($('localMode').value))$('localMode').value='ppo';
  }
  showMotion();
  $('mapTitle').textContent=course==='nav_hub'?'换乘枢纽':'站厅地图';
@@ -882,8 +931,6 @@ function limits(){
  document.body.classList.toggle('nav',isNav(course));
  $('navPanel').hidden=!isNav(course);
  $('openNav').hidden=isNav(course);
- document.querySelector('footer span').textContent=isNav(course)?
-   '已知地图 · 仿真定位 · 前进上限 0.80 m/s（人流 PPO 0.36）· WASD 手动接管':defaultGuide;
  const max=course==='flat'?5:mixed(course)?2.2:.8;
  // Set the increment before assigning the command. An HTML range input
  // otherwise rounds the three intermediate speeds to the nearest 0.01.

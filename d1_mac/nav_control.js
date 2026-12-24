@@ -1,3 +1,4 @@
+import {DensityPilot} from './nav_density.js';
 import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {DepthPilot} from './nav_ppo.js';
 // Closed-loop point navigation. Only drive commands leave this module.
@@ -13,11 +14,12 @@ export class PointNavigator {
     this.trace=[];
     this.cancel();
   }
+  get crowd(){return this.localMode==='people'||this.localMode==='density'}
   cancel(state='idle'){
     this.state=state;
     this.active=false;
-    const Pilot={people:PeoplePilot,motion:MotionPilot,ppo:DepthPilot}[this.localMode];
-    this.local=Pilot?new Pilot():null;
+    const Pilot={density:DensityPilot,people:PeoplePilot,motion:MotionPilot,ppo:DepthPilot}[this.localMode];
+    this.local=Pilot===DensityPilot?new DensityPilot(this.planner):Pilot?new Pilot():null;
     this.goal=this.invalid=null;
     this.path=[];
     this.result=null;
@@ -32,6 +34,8 @@ export class PointNavigator {
     this.lastProgress=r.t;
     this.best=Infinity;
     this.nearest=Infinity;
+    this.recoveryDistance=null;
+    this.recoveryUsed=false;
     return true;
   }
   select(r,goal){
@@ -122,7 +126,7 @@ export class PointNavigator {
     for(let j=this.path.length-1;j>this.index;j--){
       // The large map has multiple passages connecting the same rooms.
       // Blend one bend at a time and retain the planner's chosen corridor.
-      if(this.localMode!=='people'&&this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
+      if(!this.crowd&&this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
       if((this.method==='calm'||this.method==='sarsa')&&this.planner.exposure(r,this.path[j])>.06){
         let via=0;
         for(let k=this.index;k<=j;k++)via+=this.planner.exposure(k===this.index?r:this.path[k-1],this.path[k]);
@@ -133,6 +137,8 @@ export class PointNavigator {
         this.index=j;
         this.best=Infinity;
         this.nearest=Infinity;
+        this.recoveryDistance=null;
+        this.recoveryUsed=false;
         break;
       }
     }
@@ -141,7 +147,7 @@ export class PointNavigator {
     const d=navDistance(r,this.path[this.index]);
     const yaw=r.yaw*Math.PI/180;
     let heading=Math.atan2(target.y-r.y,target.x-r.x);
-    if(this.localMode==='people'&&d>(final?1.25:.65)){
+    if(this.crowd&&d>(final?1.25:.65)){
       // The station walls are axis-aligned. Avoid gradually cutting across
       // a narrow passage to reach an offset waypoint beyond the passage.
       const parallel=Math.round(heading/(Math.PI/2))*(Math.PI/2);
@@ -164,8 +170,19 @@ export class PointNavigator {
     }
     if(score<this.best-.025){this.lastProgress=r.t;this.best=score}
     // A sidestep can get closer even while yawing away from a pedestrian.
-    if(this.localMode==='people'&&d<this.nearest-.05){
-      this.nearest=d;this.lastProgress=r.t;
+    if(this.crowd&&d<this.nearest-.05){
+      this.nearest=d;this.lastProgress=r.t;this.nearestPose=navXY(r);
+    }
+    // Count either a recovery after a retreat or a substantial lateral
+    // detour once per waypoint. Waiting or pure reversal cannot extend it.
+    if(this.localMode==='density'&&!this.recoveryUsed){
+      if(r.speed<-.05&&d>this.nearest+.12)this.recoveryDistance=Math.max(this.recoveryDistance??0,d);
+      const lateral=Math.abs((r.x-this.nearestPose.x)*Math.sin(heading)-(r.y-this.nearestPose.y)*Math.cos(heading));
+      if((this.recoveryDistance!==null&&d<this.recoveryDistance-.08)||
+         (r.t-this.lastProgress>5&&lateral>this.planner.radius)){
+        this.lastProgress=r.t;
+        this.recoveryUsed=true;
+      }
     }
     if(r.t-this.lastProgress>5){
       this.cancel('stalled');
@@ -181,7 +198,7 @@ export class PointNavigator {
     const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';
     const nominal={speed,vy:0,yaw_rate:Math.abs(yaw_rate)<.012?0:yaw_rate};
-    if(this.localMode==='people'){
+    if(this.crowd){
       // Preserve a straight corridor when there is too little map clearance
       // for a lateral detour. No actor positions enter this constraint.
       const u=Math.cos(error+r.yaw*Math.PI/180),v=Math.sin(error+r.yaw*Math.PI/180);
@@ -191,7 +208,10 @@ export class PointNavigator {
         clearance=Math.min(clearance,this.planner.clearance({x:r.x+s*u,y:r.y+s*v}));
       }
       this.local.freedom=Math.max(0,Math.min(1,(clearance-.84)/.18));
-      this.local.blockedBehind=(this.local.freedom>.5&&r.t-this.lastProgress>1.3)||!this.planner.visible(r,
+      // A short intermediate waypoint is not the end of a crossing.
+      // Keep turn braking tied to d, but give PPO the remaining trip range.
+      if(this.localMode==='density')this.local.tripDistance=distance;
+      this.local.blockedBehind=(this.localMode==='people'&&this.local.freedom>.5&&r.t-this.lastProgress>1.3)||!this.planner.visible(r,
         {x:r.x-.5*Math.cos(yaw),y:r.y-.5*Math.sin(yaw)},.08);
     }
     const cmd=this.local?this.local.step(r,error,d,limit,nominal):nominal;

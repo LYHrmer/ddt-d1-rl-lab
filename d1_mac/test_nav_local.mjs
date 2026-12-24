@@ -1,6 +1,7 @@
 // Deterministic local policy and hand-off tests, without a map oracle.
 import assert from 'node:assert/strict';
 import {DepthPilot,localMean} from './nav_ppo.js';
+import {DensityPilot} from './nav_density.js';
 import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {makePlanner} from './nav_planner.js';
 import {PointNavigator} from './nav_control.js';
@@ -101,3 +102,40 @@ assert.deepEqual(guarded(tight,sample(.2,.9)),stop);
 assert.ok(guarded(tight,sample(0,4)).speed>=0);
 assert.ok(!tight.protecting);
 console.log('PASS crowd observation, sudden crossing, mapped returns, retreat and rear map check');
+
+const densityPilot=new DensityPilot(map);
+const clearScan=densityPilot.observe(sample(0,4),0,4.8);
+assert.equal(clearScan.length,91);
+assert.deepEqual(clearScan.slice(-6),[0,0,0,0,0,0]);
+const occupied=densityPilot.observe(sample(.1,1.35),0,4.8);
+assert.equal(occupied.length,91);
+assert.ok(densityPilot.density>.99&&densityPilot.risk>.8);
+assert.deepEqual(densityPilot.observe(Object.assign(sample(.1,1.35),{t:.16}),0,4.8).slice(-6),
+  occupied.slice(-6),'command ticks must not decay or remeasure a camera frame');
+const decay=densityPilot.observe(sample(.2,4),0,4.8).slice(-6);
+assert.ok(decay[0]===0&&decay[1]>0&&decay[1]<1&&decay[3]===0&&decay[4]>0);
+assert.deepEqual(densityPilot.observe(sample(0,4),0,4.8),clearScan);
+const mapped=new DensityPilot({clearance:()=>0});
+assert.deepEqual(mapped.observe(sample(.2,1),0,4.8).slice(-6),[0,0,0,0,0,0]);
+assert.deepEqual(cmd(densityPilot,{...frame(8),navDepthTime:-1}),stop);
+assert.equal(densityPilot.guard,undefined);
+nav.localMode='density';
+assert.ok(nav.select(r,{x:6,y:0})&&nav.local instanceof DensityPilot&&nav.crowd);
+const waiting=new PointNavigator(map,'astar','density');
+assert.ok(waiting.select(sample(0,4),{x:4.8,y:0}));
+waiting.step(sample(0,4));
+waiting.step(sample(5.1,4));
+assert.equal(waiting.state,'stalled','waiting cannot extend the stall timeout');
+const recovering=new PointNavigator(map,'astar','density');
+assert.ok(recovering.select(sample(0,4),{x:4.8,y:0}));
+recovering.step(sample(0,4));
+recovering.step(Object.assign(sample(3,4),{x:-.4,speed:-.2}));
+recovering.step(Object.assign(sample(4.5,4),{x:-.3,speed:.2}));
+recovering.step(Object.assign(sample(5.1,4),{x:-.2,speed:.2}));
+assert.ok(recovering.active&&recovering.recoveryUsed);
+recovering.step(Object.assign(sample(9.6,4),{x:-.2,speed:0}));
+assert.equal(recovering.state,'stalled','only one recovery per waypoint');
+nav.localMode='motion';
+nav.cancel();
+assert.ok(!nav.crowd&&nav.local.constructor===MotionPilot);
+console.log('PASS density pressure, map masking, hold, recovery and controller isolation');

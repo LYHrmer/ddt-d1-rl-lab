@@ -135,9 +135,15 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
     assert.ok(mix>=0&&mix<=1);
     maxMix=Math.max(maxMix,mix);
     inferences=Math.max(inferences,nav.local?.inferences??0);
-    if(opt.trace)trace.push({...r,cmd,mix,inferences,motionTime,movers:p.movers,gap:rounded(gap)});
+    // Read diagnostics only after inference. Never pass them back to navigation.
+    const diagnostics=people?{protecting:!!nav.local?.protecting}:null;
+    if(people&&mode==='density'){
+      diagnostics.density=nav.local.density;
+      diagnostics.risk=nav.local.risk;
+    }
+    if(opt.trace)trace.push({...r,cmd,mix,inferences,motionTime,movers:p.movers,gap:rounded(gap),...diagnostics});
     if(timeout||!nav.active)break;
-    people?.measure(p.movers,r,cmd,gap);
+    people?.measure(p.movers,r,cmd,gap,diagnostics);
     const {speed,vy,yaw_rate}=cmd;
     assert.ok(speed>=-.45&&speed<=.8&&Math.abs(vy)<=.25&&Math.abs(yaw_rate)<=.7,'Invalid command');
     sideCmd=Math.max(sideCmd,Math.abs(vy));
@@ -173,7 +179,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
 
 // The cart and pedestrian suites share the exact observation boundary, clock,
 // success criterion and controller. Only the simulator receives scene options.
-export async function runTrials(cases,trackPeople){
+export async function runTrials(cases,trackPeople,extraCases=[]){
   const flag={type:'boolean'};
   const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
     native:flag,trace:flag,strict:flag,mode:{type:'string',default:trackPeople?'people':'motion'},
@@ -183,18 +189,20 @@ export async function runTrials(cases,trackPeople){
   assert.ok(positionals.length<=1,'Expected a single site directory');
   const dt=Number(opt.dt);
   assert.ok([20,40,60,80].includes(dt),'Choose a multiple of the 20 ms tick up to 80 ms');
-  assert.ok(['motion','ppo','classic'].includes(opt.mode)||(trackPeople&&opt.mode==='people'),'Unknown local policy');
+  assert.ok(['motion','ppo','classic'].includes(opt.mode)||(trackPeople&&['people','density'].includes(opt.mode)),'Unknown local policy');
   assert.match(opt.seeds,/^\d{1,6}(,\d{1,6})*$/,'Expected comma-separated seeds in 0..999999');
   const seeds=opt.seeds.split(',').map(Number);
-  if(opt.case!==undefined)assert.ok(cases.includes(opt.case)||(!trackPeople&&opt.case==='random'),'Unknown challenge');
+  const all=[...cases,...extraCases];
+  const selected=opt.case===undefined?cases:trackPeople&&opt.case==='all'?all:[opt.case];
+  for(const name of selected)assert.ok(all.includes(name)||(!trackPeople&&name==='random'),'Unknown challenge');
   const xy=(opt.goal??'4.8,0').split(',');
   assert.ok(xy.length===2&&xy.every(v=>v.trim()&&Number.isFinite(Number(v))),'Expected --goal=x,y');
   const goal={x:Number(xy[0]),y:Number(xy[1])};
   const sim=await (opt.native?native(dt):wasm(dt,positionals[0]));
   let failures=0;
   try{
-    for(const seed of seeds)for(const challenge of (opt.case?[opt.case]:cases)){
-      if(!await trial(sim,challenge,seed,{opt,cases,dt,goal,trackPeople}))failures++;
+    for(const seed of seeds)for(const challenge of selected){
+      if(!await trial(sim,challenge,seed,{opt,cases:all,dt,goal,trackPeople}))failures++;
     }
   }finally{await sim.close()}
   if(opt.strict&&failures)process.exitCode=1;

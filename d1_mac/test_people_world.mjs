@@ -23,17 +23,26 @@ try{
 for(const mode of peopleModes)for(const seed of [0,42,106,391,7419,65073,999999]){
   for(const react of [false,true]){
     const {people,boxes}=generatePeople(mode,seed,react);
+    const crossed=new Set();
+    const count={dense:8,peak:12}[mode];
+    if(count)assert.equal(people.length,count);
     for(let tick=1;tick<=8000;tick++){
       for(const p of people)p.advance(tick,[Math.min(4.8,tick*.001),0],[tick<4800?.5:0,0]);
       if(tick%10)continue;
       for(const [index,p] of people.entries()){
         assert.ok(Math.abs(p.y)<2.98);
+        if(count){
+          if(Math.abs(p.y)<.05&&p.x>1.5&&p.x<3.85)crossed.add(index);
+          assert.ok(Math.hypot(p.x,p.y)>.78);
+          assert.ok(Math.hypot(4.8-p.x,p.y)>.84);
+        }
         for(const q of people.slice(0,index))assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=.44);
         for(const b of boxes)assert.ok(Math.hypot(Math.max(0,Math.abs(p.x-b.x)-b.hx),
                                                 Math.max(0,Math.abs(p.y-b.y)-b.hy))>.22);
         if(tick>=4800)assert.ok(Math.hypot(4.8-p.x,p.y)>.84);
       }
     }
+    if(count)assert.equal(crossed.size,count,'every pedestrian should traverse the route');
   }
 }
 
@@ -41,7 +50,7 @@ const trials=[];
 for(const challenge of peopleModes){
   // Deliberately drive straight into the flow. The second run on the other
   // side nudges D1 forward and stops, while walkers continue crossing.
-  const social=['social','rush'].includes(challenge);
+  const social=['social','rush','peak'].includes(challenge);
   for(const [motionSeed,peopleReact] of [[42,true],[106,true],...(social?[[42,false]]:[])]){
     const commands=[{reset:true,challenge,motionSeed,peopleReact},{}];
     const wait=motionSeed===106;
@@ -126,7 +135,7 @@ try{
     }
     if(motionSeed===42){
       assert.equal(r.status,'collision');
-      assert.equal(yielded,peopleReact&&['rush','social'].includes(challenge));
+      assert.equal(yielded,peopleReact&&['rush','social','peak'].includes(challenge));
     }
     if(motionSeed===106&&challenge==='blind')assert.ok(emerged);
   }

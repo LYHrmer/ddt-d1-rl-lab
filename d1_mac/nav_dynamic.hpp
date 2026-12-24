@@ -1,5 +1,5 @@
 #pragma once
-// Shared depth-history encoder and planar drive plant for the two dynamic
+// Shared depth-history encoder and planar drive plant for the dynamic
 // curricula. Sample the world only through a range query during observation.
 #include "nav_ppo_plant.hpp"
 namespace {
@@ -57,7 +57,7 @@ struct DynamicState{
     }
   }
   template<typename Update>
-  double drive(const float *a,Update update,double room=-1,double retreat=0){
+  double drive(const float *a,Update update,double room=-1,double retreat=0,bool adaptive=false){
     const double base=min(.8,1.65*dist);
     const double v=base*max(0.,1-pow(err/.55,2));
     double speed=v+mix*(base*sat(1.2-fabs(err))*(.5+.5*tanh(.1+a[0]))-v);
@@ -70,6 +70,11 @@ struct DynamicState{
       double throttle=.5+.5*tanh(.45+a[0]);
       double back=.4*retreat;
       speed=min(v,cap)*(1-mix)+mix*(throttle*(cap+back)-back);
+      if(adaptive){
+        // One signed longitudinal action, using the whole navigation range.
+        double reverse=.40;
+        speed=(1-mix)*v+mix*((base+reverse)*(.5+.5*tanh(.18+a[0]))-reverse);
+      }
       side*=room;
       omega=turn(2.15*err-.18*w+room*direction*steer*mix*.96*tanh(a[2]));
     }

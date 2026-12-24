@@ -67,6 +67,10 @@ def build(out,archive=None):
     (out/'controller.json').write_text(payload)
     token = hashlib.sha256(payload.encode()+b''.join((HERE/f).read_bytes() for f in modules)).hexdigest()[:12]
     html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
+    # Start the largest download while the browser parses the page. Match
+    # Emscripten's same-origin credentials so its streaming fetch reuses it.
+    hint = b'<link rel="preload" href="./mujoco/mujoco.wasm" as="fetch" crossorigin>'
+    html = html.replace(b'<head>', b'<head>\n'+hint, 1)
     (out/'index.html').write_bytes(html)
     (out/'.nojekyll').touch()
     for name in modules:

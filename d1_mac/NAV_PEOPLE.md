@@ -1,5 +1,7 @@
 # D1 在地铁换乘厅避让行人
 
+**[地铁站自主调速 · 12 人交汇 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=peak&motionSeed=106&localMode=density&v=062ef463e4ff)**　点「试跑」看 D1 判断前向占用和风险。保留种子，切换「PPO 人流避让」和「PPO 自适应车速」对比。还可以试 [8 人双向横穿](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=dense&motionSeed=42&localMode=density&v=062ef463e4ff)。[训练、同场对照与边界](NAV_DENSITY.md)
+
 [试跑高峰人流 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=rush&motionSeed=106&localMode=people&v=b757b3c0b6c0) · [随机行人 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=walk&motionSeed=42&localMode=people&v=b757b3c0b6c0) · [逐次评测](results/nav_people/evaluation.csv) · [训练记录](results/nav_people/training.json) · [上一轮搬运车策略](NAV_MOTION.md)
 
 打开页面后点 **试跑**，目标是起点前方 4.8 m 的黄圈。地图上绿色为全局路线，蓝色为实际轨迹，橙点为深度回波。点地图可以另选目的地。用「换一组」重新采样，保留种子、场景和目标，切换「PPO 动态避障」与「PPO 人流避让」即可对比。Mac 上可用 `./run_nav.command` 加载本地 3D 模型。公开网页使用简化模型。

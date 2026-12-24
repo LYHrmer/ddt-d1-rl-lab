@@ -1,5 +1,5 @@
 // node d1_mac/test_nav_people.mjs SITE [--native] [--seeds=42,106] [--goal=4.8,0]
-// [--case=walk|group|blind|social|rush] [--mode=people|guard|motion|ppo|classic]
+// [--case=walk|group|blind|social|rush|dense|peak|all] [--mode=people|density|guard|motion|ppo|classic]
 // [--no-react] [--dt=60] [--trace] [--strict]
 // --no-react keeps the same initial people and disables their response to D1.
 // --mode=guard keeps the people planner and speed cap but disables PPO actions.
@@ -8,6 +8,7 @@ import {PeoplePilot} from './nav_motion.js';
 import {runTrials} from './test_nav_motion.mjs';
 
 const round=x=>+x.toFixed(4);
+const mean=(sum,n)=>n?round(sum/n):null;
 const gap=(r,b)=>Math.hypot(r.x-b.x,r.y-b.y)-b.hx; // cylinder radius
 
 // Offset from the original A* polyline, including for a user-supplied goal.
@@ -26,6 +27,9 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
   let maxDetour=0,count,started=false,pedYieldSeconds=0;
   let slow=0,slowed=false,hold=0,pending=0,robotYieldSeconds=0;
   let minForwardCmd=Infinity,backupCmdSeconds=0,backupSeconds=0,backupMeters=0;
+  let protectSeconds=0,peakNearby=0,riskSamples=0;
+  let densitySum=0,riskSum=0,peakDensity=0,peakRisk=0;
+  let highRiskSum=0,highRiskSamples=0,lowRiskSum=0,lowRiskSamples=0;
   const yielding=new Set(),history=[];
   return {
     observe(movers,r){
@@ -36,7 +40,7 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
       maxDetour=Math.max(maxDetour,offset(r,path));
       return Math.min(...movers.map(b=>gap(r,b)));
     },
-    measure(movers,r,cmd,nearest){
+    measure(movers,r,cmd,nearest,diagnostics={}){
       // Separate requested and observed reverse travel. The latter may also
       // include slip. Ignore speed fluctuations within 5 cm/s of zero.
       minForwardCmd=Math.min(minForwardCmd,cmd.speed);
@@ -48,6 +52,27 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
       });
       const speed=Math.hypot(r.speed,r.lateral_speed),request=Math.hypot(cmd.speed,cmd.vy);
       const dx=goal.x-r.x,dy=goal.y-r.y,away=Math.hypot(dx,dy)>1;
+      // Exclude goal braking. Count centre-to-centre distances only for
+      // evaluation. Density and risk come solely from the controller.
+      if(away){
+        if(diagnostics.protecting)protectSeconds+=dt;
+        const nearby=movers.filter(b=>Math.hypot(b.x-r.x,b.y-r.y)<=2.5).length;
+        peakNearby=Math.max(peakNearby,nearby);
+        if('risk' in diagnostics){
+          const {density,risk}=diagnostics;
+          assert.ok([density,risk].every(x=>Number.isFinite(x)&&x>=0&&x<=1),'Invalid density or risk');
+          riskSamples++;
+          peakDensity=Math.max(peakDensity,density);
+          peakRisk=Math.max(peakRisk,risk);
+          densitySum+=density;
+          riskSum+=risk;
+          // Stops and reverse commands contribute zero forward speed and
+          // remain in the denominator. An empty bin has no mean.
+          const forward=Math.max(0,cmd.speed);
+          if(risk>=.5){highRiskSum+=forward;highRiskSamples++}
+          if(risk<.15){lowRiskSum+=forward;lowRiskSamples++}
+        }
+      }
       if(speed>.25)started=true;
       // A sustained decrease in BOTH observed and commanded planar speed
       // relative to the same sample in the last 1.5 s. Omit final braking.
@@ -74,6 +99,11 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
     },
     results(){
       return {...(guard?{mode:'guard'}:{}),peopleReact,personCount:count,slowed,maxDetour:round(maxDetour),
+        peakNearby,protectSeconds:round(protectSeconds),riskSamples,
+        peakDensity:riskSamples?round(peakDensity):null,meanDensity:mean(densitySum,riskSamples),
+        peakRisk:riskSamples?round(peakRisk):null,meanRisk:mean(riskSum,riskSamples),
+        highRiskCmd:mean(highRiskSum,highRiskSamples),highRiskSamples,
+        lowRiskCmd:mean(lowRiskSum,lowRiskSamples),lowRiskSamples,
         minForwardCmd:Number.isFinite(minForwardCmd)?round(minForwardCmd):null,
         backupCmdSeconds:round(backupCmdSeconds),backupSeconds:round(backupSeconds),backupMeters:round(backupMeters),
         robotYield:robotYieldSeconds>0,robotYieldSeconds:round(robotYieldSeconds),
@@ -83,9 +113,9 @@ export function trackPeople(path,goal,dt,peopleReact,guard=false){
 }
 
 async function main(){
-  const cases=['walk','group','blind','social','rush'];
+  const cases=['walk','group','blind','social','rush'],extra=['dense','peak'];
   const i=process.argv.findIndex((s,j)=>s==='--mode=guard'||(s==='guard'&&process.argv[j-1]==='--mode'));
-  if(i<0)return runTrials(cases,trackPeople);
+  if(i<0)return runTrials(cases,trackPeople,extra);
   assert.equal(process.argv.filter(s=>s==='--mode'||s.startsWith('--mode=')).length,1,'Choose one mode');
   // Test process only. Keep PointNavigator in people mode so that A* line of
   // sight shortcuts and the corridor calculation are identical. Forcing the
@@ -99,7 +129,7 @@ async function main(){
       this.mix=0;
       return obs;
     };
-    await runTrials(cases,(...args)=>trackPeople(...args,true));
+    await runTrials(cases,(...args)=>trackPeople(...args,true),extra);
   }finally{
     PeoplePilot.prototype.observe=observe;
     process.argv[i]=arg;

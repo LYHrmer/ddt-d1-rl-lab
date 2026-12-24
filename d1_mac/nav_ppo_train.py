@@ -13,9 +13,10 @@ HERE = Path(__file__).parent
 
 
 def simulator(output, task):
-    source = f'nav_{task}_env.cpp'
+    source = 'nav_people_env.cpp' if task=='density' else f'nav_{task}_env.cpp'
+    flags = ['-DD1_DENSITY'] if task=='density' else []
     lib = output/'plant.so'
-    subprocess.run(['c++','-std=c++17','-O3','-fPIC','-shared',str(HERE/source),
+    subprocess.run(['c++',*flags,'-std=c++17','-O3','-fPIC','-shared',str(HERE/source),
                     '-o',str(lib)],check=True)
     sim = c.CDLL(str(lib.resolve()))
     sim.nav_reset.argtypes = [c.c_int,c.c_int,c.c_double,c.c_void_p]
@@ -33,7 +34,7 @@ def network(outputs, gain, inputs):
 
 
 def export(actor, path, iteration, task):
-    name = {'ppo':'navPPOWeights','motion':'navMotionWeights','people':'navPeopleWeights'}[task]
+    name = {'ppo':'navPPOWeights','motion':'navMotionWeights','people':'navPeopleWeights','density':'navDensityWeights'}[task]
     layers = [dict(w=l.weight.detach().numpy().astype(float).round(8).tolist(),
                    b=l.bias.detach().numpy().astype(float).round(8).tolist()) for l in actor[::2]]
     data = dict(version=1,iteration=iteration,layers=layers)
@@ -46,7 +47,7 @@ def train(args):
     out = args.output
     out.mkdir(parents=True,exist_ok=True)
     sim = simulator(out,args.task)
-    inputs = {'ppo':31,'motion':84,'people':85}[args.task]
+    inputs = {'ppo':31,'motion':84,'people':85,'density':91}[args.task]
     n,h = args.parallel,64
     actor,critic = network(3,.05,inputs),network(1,1.,inputs)
     opt = torch.optim.Adam([*actor.parameters(),*critic.parameters()],lr=.002,eps=1e-5)
@@ -55,10 +56,12 @@ def train(args):
     obs,actions,stats = torch.empty(h,n,inputs),torch.empty(h,n,3),torch.empty(h,n,6)
     oldlog,values,advantages = (torch.empty(h,n) for _ in range(3))
     report = dict(inputs=inputs,seed=args.seed,parallel=n,horizon=h,iterations=args.iterations,history=[])
-    if args.task=='people':
+    if args.task in ('people','density'):
         report['task']=args.task
+    if args.task=='density':
+        report['schedule_iterations']=args.iterations
     start = time.monotonic()
-    for iteration in range(1,args.iterations+1):
+    for iteration in range(1,(args.stop_after or args.iterations)+1):
         fraction = (iteration-1)/args.iterations
         hard = min(1.,.1+fraction*2.6)
         sigma = .46-.29*fraction
@@ -96,7 +99,7 @@ def train(args):
                 for model in (actor,critic):
                     nn.utils.clip_grad_norm_(model.parameters(),.65)
                 opt.step()
-        if iteration==1 or iteration%10==0 or iteration==args.iterations:
+        if iteration==1 or iteration%10==0 or iteration==(args.stop_after or args.iterations):
             done = stats[stats[:,:,1]>0]
             row = dict(iteration=iteration,steps=iteration*h*n,hard=round(hard,3),sigma=round(sigma,4),
                        episodes=len(done),success=round(done[:,2].mean().item(),4),
@@ -113,9 +116,14 @@ if __name__=='__main__':
     tasks = parser.add_mutually_exclusive_group()
     tasks.add_argument('--motion',dest='task',action='store_const',const='motion',help='moving carts')
     tasks.add_argument('--people',dest='task',action='store_const',const='people',help='pedestrian flows and occlusions')
+    tasks.add_argument('--density',dest='task',action='store_const',const='density',help='dense pedestrian flows with signed speed control')
     parser.set_defaults(task='ppo')
     parser.add_argument('output',type=Path)
     parser.add_argument('--seed',type=int,default=33071)
     parser.add_argument('--iterations',type=int,default=180)
     parser.add_argument('--parallel',type=int,default=256)
-    train(parser.parse_args())
+    parser.add_argument('--stop-after',type=int,help='Stop at an earlier checkpoint without changing the PPO schedule')
+    args = parser.parse_args()
+    if args.stop_after is not None and not 1<=args.stop_after<=args.iterations:
+        parser.error('--stop-after must lie within the training schedule')
+    train(args)
