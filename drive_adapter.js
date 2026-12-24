@@ -1,19 +1,19 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=60a244cd3528';
-import {Pilot} from './drive_policy.js?v=60a244cd3528';
-import {VectorPolicy} from './vector_policy.js?v=60a244cd3528';
-import {Obstacle} from './vector_obstacle.js?v=60a244cd3528';
-import {Fusion} from './fusion_policy.js?v=60a244cd3528';
-import {Recovery} from './recovery_policy.js?v=60a244cd3528';
-import {Summit} from './summit_policy.js?v=60a244cd3528';
-import {Quad} from './quad_policy.js?v=60a244cd3528';
-import {Traction} from './traction_policy.js?v=60a244cd3528';
-import {Relay} from './relay_policy.js?v=60a244cd3528';
-import {Stride} from './stride_policy.js?v=60a244cd3528';
-import {Tempo} from './tempo_policy.js?v=60a244cd3528';
-import {Support} from './support_policy.js?v=60a244cd3528';
-import {Flow} from './flow_policy.js?v=60a244cd3528';
-import {Range} from './range_policy.js?v=60a244cd3528';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=6d2d23d9340c';
+import {Pilot} from './drive_policy.js?v=6d2d23d9340c';
+import {VectorPolicy} from './vector_policy.js?v=6d2d23d9340c';
+import {Obstacle} from './vector_obstacle.js?v=6d2d23d9340c';
+import {Fusion} from './fusion_policy.js?v=6d2d23d9340c';
+import {Recovery} from './recovery_policy.js?v=6d2d23d9340c';
+import {Summit} from './summit_policy.js?v=6d2d23d9340c';
+import {Quad} from './quad_policy.js?v=6d2d23d9340c';
+import {Traction} from './traction_policy.js?v=6d2d23d9340c';
+import {Relay} from './relay_policy.js?v=6d2d23d9340c';
+import {Stride} from './stride_policy.js?v=6d2d23d9340c';
+import {Tempo} from './tempo_policy.js?v=6d2d23d9340c';
+import {Support} from './support_policy.js?v=6d2d23d9340c';
+import {Flow} from './flow_policy.js?v=6d2d23d9340c';
+import {Range} from './range_policy.js?v=6d2d23d9340c';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -71,6 +71,7 @@ export class Navigator {
               assist==='relay'?new Relay(quad,traction,relay,feedback):
               this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
     this.flat=assist==='flat';
+    this.navigation=assist==='nav';
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
     this.recovery=this.fusion&&recover?new Recovery(recovery):null;
@@ -118,7 +119,7 @@ export class Navigator {
     // straight driving back to the depth-guided terrain controller.
     const settling=this.vector.active&&(!speed||this.vector.level||this.vector.turn||this.vector.vx>.8);
     const guided=this.fusion ? this.avoiding&&!terrain : this.obstacle&&sim.tick>=10;
-    const useVector=vy||yaw_rate||speed>.8||settling||guided;
+    const useVector=vy||yaw_rate||speed>.8||settling||guided||(this.navigation&&sim.tick>=10);
     if(useVector){
       this.quad?.reset();
       const action=this.vector.step(speed,vy,yaw_rate,sim.speed,sim.lateralSpeed,sim.yaw,sim.d.qvel[5]);
@@ -162,7 +163,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=60a244cd3528').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=6d2d23d9340c').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
@@ -201,7 +202,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,course==='nav'?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
@@ -228,6 +229,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
+    else if(course==='nav'){
+      if(state.x<=-3||state.x>=19||Math.abs(state.y)>=route.width/2)terminal='collision';
+    }
     else if(state.x < -2.4 || state.x > (route.goal??(course==='flat'?69.2:19.2)) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
     else if(route.goal!=null&&state.x>=route.goal)terminal='finish';
