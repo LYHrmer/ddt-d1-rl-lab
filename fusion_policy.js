@@ -23,7 +23,10 @@ export class Fusion{
     if(tall.length>=5){
       const near=Math.min(...tall.map(p=>p[0]));
       const face=tall.filter(p=>p[0]<near+.05).map(p=>p[1]);
-      if(face.length>=5){
+      // Reject accumulated staircase rise. Look for a vertical face
+      // within a single distance slice, including its lower returns.
+      const wall=points.filter(([dx,dy])=>Math.abs(c*dx-s*dy-near)<.05).map(p=>p[2]);
+      if(face.length>=5&&Math.max(...wall)-Math.min(...wall)>.13){
         const front=this.x+near,centre=this.y+(Math.min(...face)+Math.max(...face))/2;
         if(!this.tracks.some(p=>Math.abs(p[0]-front)<.55)){
           this.tracks.push([front,centre>=0?-1:1]);

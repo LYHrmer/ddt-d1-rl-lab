@@ -1,9 +1,9 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=1902fd0c2e65';
-import {Pilot} from './drive_policy.js?v=1902fd0c2e65';
-import {VectorPolicy} from './vector_policy.js?v=1902fd0c2e65';
-import {Obstacle} from './vector_obstacle.js?v=1902fd0c2e65';
-import {Fusion} from './fusion_policy.js?v=1902fd0c2e65';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=868f05e020d4';
+import {Pilot} from './drive_policy.js?v=868f05e020d4';
+import {VectorPolicy} from './vector_policy.js?v=868f05e020d4';
+import {Obstacle} from './vector_obstacle.js?v=868f05e020d4';
+import {Fusion} from './fusion_policy.js?v=868f05e020d4';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -115,7 +115,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=1902fd0c2e65').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=868f05e020d4').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
