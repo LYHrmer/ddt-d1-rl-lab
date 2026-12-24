@@ -32,24 +32,28 @@ WEB = ('quad_cross', 48108, .60)
 ARMS = ('new','old')
 
 
-def native():
+def native(*, request=MAC, switches=None, runner=run, flag="stride"):
+    if switches is None:
+        switches = speed_changes(request[2])
     reports, traces = {}, {}
     for arm in ARMS:
         frames = traces[arm] = []
 
         def capture(s):
             p = s.p
-            if s.stride != (arm == 'new') or p.tick != 10 + len(frames):
+            if getattr(s,flag) != (arm == 'new') or p.tick != 10 + len(frames):
                 raise ValueError('Controller or clock mismatch')
             frames.append(dict(i=len(frames), q=p.d.qpos.tolist(), load=quad.loads(p),
                                lift=(-p.last_legs[:,2]).tolist(), wheel=p.d.qvel[9:22:4].tolist(),
                                hubs=p.d.geom_xpos[p.w].tolist(), assist=s.quad.assist.copy()))
+            if s.terminal=='fallen':
+                frames[-1]['interference'] = relay_replay.interference(p)
 
-        reports[arm] = run(*MAC, switches=speed_changes(MAC[2]), mode=arm, callback=capture)
+        reports[arm] = runner(*request, switches=switches, mode=arm, callback=capture)
     return reports, traces
 
 
-def browser(site):
+def browser(site, *, driver=web_stride, request=WEB, switches=()):
     # The observer runs within the real Node audit. Only the recorded joint
     # positions cross back into native MuJoCo, for forward kinematics only.
     traces = {arm:[] for arm in ARMS}
@@ -58,8 +62,8 @@ def browser(site):
         observer = (HERE/'stride_record.mjs').resolve().as_uri()
         env = dict(os.environ, D1_STRIDE_RECORD=str(path),
                    NODE_OPTIONS=(os.getenv('NODE_OPTIONS','')+' --import '+observer).strip())
-        route = web_stride.scene(*WEB[:2])
-        reports, = web_stride.simulate(site, [route], WEB[2], ARMS, env=env)
+        route = driver.scene(*request[:2])
+        reports, = driver.simulate(site, [route], request[2], ARMS, env=env, switches=switches)
         with path.open() as stream:
             for line in stream:
                 frame = json.loads(line)
@@ -67,7 +71,7 @@ def browser(site):
     return reports, traces
 
 
-def clip(enc, frames, audit, focus, pieces):
+def clip(enc, frames, audit, focus, pieces, *, front=1):
     """Project the recorded robot and independent rock positions to STL poses."""
     data = enc.data
     offset = len(enc.binary)
@@ -116,10 +120,10 @@ def clip(enc, frames, audit, focus, pieces):
             or abs(stats['max_stone_slide_mm']-max(audit['slide_mm'],default=0.))>1e-6
             or not np.allclose(stats['max_applied_lift_rad'],audit['peak_flex'],atol=1e-6)):
         raise ValueError('Replay and audit diverged')
-    # Study the right wheel path at the previous stopping point. Distance is
+    # Study the affected wheel path at the previous stopping point. Distance is
     # to the initial footprint used by the scorer, not a local clearance.
     stats['approach'] = {}
-    for j,name in ((1,'front'),(3,'rear')):
+    for j,name in ((front,'front'),(front+2,'rear')):
         target = next(t for t in audit['events'] if t['piece']==focus['name'] and t['leg']==j)
         first = next((i for i,r in enumerate(rows) if 0 < r['ahead'][j] < 240.
                       and r['hub'][j]>10. and r['lift'][j]>.05),None)
@@ -207,7 +211,7 @@ def hashes(site):
                 mujoco_wasm_sha256=digest(site/'mujoco/mujoco.wasm'))
 
 
-def player(enc,scenes):
+def player(enc,scenes,*,template='stride_player.html',matchup='Stride 与 Relay'):
     # Share the calibrated model, collision meshes, camera controls, playback
     # clock and WebGL setup with the original Quad and Traction players.
     base = (HERE/'robust_replay.html').read_text()
@@ -215,12 +219,12 @@ def player(enc,scenes):
     engine += base[base.index(' const blur='):base.index(' for(const name of courses)for(const c of')]
     old = (HERE/'quad_player.html').read_text()
     shell = old[:old.index('<p>两车')]
-    shell = shell.replace('越野场地','同场对比').replace('四腿独立控制','Stride 与 Relay')
+    shell = shell.replace('越野场地','同场对比').replace('四腿独立控制',matchup)
     shell = shell.replace('<option value="side">侧视','<option value="left">左侧</option><option value="side">右侧特写')
     shell = shell.replace('max-width:1160px','max-width:1272px')
     shared = old[old.index('function text('):old.index('__ENGINE__')]
     render = old[old.index(' const {clips,ticks'):old.index(' const forceMax=')]
-    render = render.replace("if(mode==='top')","if(mode==='side'||mode==='auto'){const z=mode==='side'?1:zoom(i);span=2.05-.54*z;dir=V(-.7+.5*z,-3.8,2.5-1.24*z)} if(mode==='top')")
+    render = render.replace("if(mode==='top')","if(mode==='side'||mode==='auto'){const z=mode==='side'?1:zoom(i);span=2.05-.54*z;dir=V(-.7+.5*z,mode==='auto'&&meta.front===0?3.8:-3.8,2.5-1.24*z)} if(mode==='top')")
     render = render.replace("if(mode==='side'){span=1.96;dir=V(-.12,-3.8,1.08)}",
                             "if(mode==='left'){span=1.96;dir=V(-.12,3.8,1.08)}")
     render = render.replace('const tone=b.dynamic?', 'const tone=b.name===meta.focus?0xf49a26:b.dynamic?')
@@ -228,7 +232,7 @@ def player(enc,scenes):
     playback += old[old.index(' for(const event of meta.events)'):old.index(" $('detail').textContent")]
     js,license_text = renderer_files()
     meta = dict(dt=STEP_MS,meshes=enc.meshes,parts=enc.parts,scenes=scenes)
-    return ((HERE/'stride_player.html').read_text().replace('__SHELL__',shell)
+    return ((HERE/template).read_text().replace('__SHELL__',shell)
             .replace('__COMMON__',shared).replace('__RENDER__',render)
             .replace('__ENGINE__',engine).replace('__PLAYBACK__',playback)
             .replace('__THREE_LICENSE__',license_text.decode())
@@ -277,7 +281,7 @@ def schedule(index,scene):
     return frames,delays
 
 
-def capture(out,scenes,stills=False):
+def capture(out,scenes,stills=False,*,html=HTML,gif=GIF):
     frames,delays,shots = [],[],[]
     for index,scene in enumerate(scenes):
         prefix = scene['key']+'-'
@@ -290,7 +294,7 @@ def capture(out,scenes,stills=False):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
         (tmp/'index.json').write_text(json.dumps(shots+frames))
-        subprocess.run(['node','-e',quad.CAPTURE,str((out/HTML).resolve()),folder],check=True)
+        subprocess.run(['node','-e',quad.CAPTURE,str((out/html).resolve()),folder],check=True)
         for *_,name in shots:
             (out/(name+'.png')).write_bytes((tmp/(name+'.png')).read_bytes())
         if stills:
@@ -303,16 +307,16 @@ def capture(out,scenes,stills=False):
             sample.paste(picture(name),(0,i*544))
         palette = sample.quantize(192,dither=Image.Dither.NONE)
         images = [picture(name).quantize(palette=palette,dither=Image.Dither.NONE) for *_,name in frames]
-        images[0].save(out/GIF,save_all=True,append_images=images[1:],loop=0,disposal=1,
+        images[0].save(out/gif,save_all=True,append_images=images[1:],loop=0,disposal=1,
                        duration=delays,optimize=True)
-    with Image.open(out/GIF) as g:
+    with Image.open(out/gif) as g:
         if g.n_frames!=len(delays):
             raise ValueError('Missing GIF frames')
         for i,d in enumerate(delays):
             g.seek(i)
             if g.info['duration']!=d:
                 raise ValueError('Frame timing mismatch')
-    print(f'{len(delays)} frames, {(out/GIF).stat().st_size/1e6:.2f} MB')
+    print(f'{len(delays)} frames, {(out/gif).stat().st_size/1e6:.2f} MB')
 
 
 if __name__=='__main__':

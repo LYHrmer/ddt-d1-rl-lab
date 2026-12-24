@@ -51,7 +51,7 @@ class StrideTests(unittest.TestCase):
         self.assertEqual((new.change, new.braking, new.load), (0., 0., 0.))
 
     def test_driver(self):
-        s = Session('quad_48131')
+        s = Session('quad_48131',tempo=False)
         self.assertIs(s.world, world_for('quad_split',48131))
         self.assertIsInstance(s.quad, Stride)
         self.assertIs(type(Session('quad_split', stride=False).quad), Relay)
@@ -71,7 +71,7 @@ class StrideTests(unittest.TestCase):
             self.assertEqual(s._pace(0., 0., 0.), 0.)
 
     def test_session_matches_audit(self):
-        s = Session('quad_48131')
+        s = Session('quad_48131',tempo=False)
         for i in range(1200):
             s.command(dict(speed=.68), i*.02)
             s.step(i*.02)

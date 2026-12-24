@@ -10,6 +10,7 @@ import {Quad} from './quad_policy.js';
 import {Traction} from './traction_policy.js';
 import {Relay} from './relay_policy.js';
 import {Stride} from './stride_policy.js';
+import {Tempo} from './tempo_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -54,12 +55,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
-    this.traction=assist==='traction'||assist==='relay'||assist==='stride';
-    this.quad=assist==='stride'?new Stride(quad,traction,relay,stride,feedback):
+    this.traction=assist==='traction'||assist==='relay'||assist==='stride'||assist==='tempo';
+    this.quad=assist==='tempo'?new Tempo(quad,traction,relay,stride,tempo,feedback):
+              assist==='stride'?new Stride(quad,traction,relay,stride,feedback):
               assist==='relay'?new Relay(quad,traction,relay,feedback):
               this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
     this.flat=assist==='flat';
@@ -160,12 +162,19 @@ export async function config(){
 
 // Reproduce the driver's speed requests at control ticks, independently of
 // rendering. Navigator sees only the resulting command, never the route or clock.
-const switchTicks=[150,300,450,600,800,1050,1350];
+const splitTicks=[150,300,450,600,800,1050,1350];
+const crossTicks=[2.76,6.26,8.84,12.16,15.8,20.3,26.1].map(t=>Math.ceil(t/.02));
+const schedules={
+  quad_48131:{start:.68,alternate:.52,ticks:splitTicks},
+  quad_48131_slow:{start:.52,alternate:.68,ticks:splitTicks},
+  quad_50123:{start:.67,alternate:.54,ticks:crossTicks}
+};
 export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
-  if(course!=='quad_48131'||speed!==.68||vy||yawRate)return speed;
+  const plan=schedules[course];
+  if(!plan||speed!==plan.start||vy||yawRate)return speed;
   let count=0;
-  while(count<switchTicks.length&&tick>=switchTicks[count])count++;
-  return count%2 ? .52 : .68;
+  while(count<plan.ticks.length&&tick>=plan.ticks[count])count++;
+  return count%2 ? plan.alternate : speed;
 }
 
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
@@ -180,7 +189,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'stride':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,quad?'tempo':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
