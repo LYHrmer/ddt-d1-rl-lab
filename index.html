@@ -73,6 +73,12 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 #notice:empty{display:none}
 #journey{position:absolute;inset:auto 0 0;height:4px;pointer-events:none;background:#0e253666}
 #journey span{display:block;height:100%;background:#22d6bb;transform-origin:left;transform:scaleX(0)}
+#journey i{position:absolute;top:0;bottom:0;width:2px;background:#112a3caa}
+#segment{position:absolute;bottom:4px;width:100%;display:flex;align-items:center;gap:11px;padding:7px 14px;pointer-events:none;
+ background:linear-gradient(to top,#0e2536ed,#10293bd6);font-variant-numeric:tabular-nums;font-size:13px}
+#segment[hidden]{display:none}
+#segment strong{color:#7bf2dc}#segment span{color:#c1d3e5}#segment output{margin-left:auto;color:#fff}
+#scene.long #notice{bottom:54px}
 #status[data-stage=avoid]{background:#643a13ea;color:#ffe3a0}
 #status[data-stage=terrain]{background:#005756ed;color:#c0fff5}
 #status[data-stage=align]{background:#193f69eb;color:#daedff}
@@ -112,6 +118,7 @@ footer{display:flex;gap:14px;justify-content:space-between;padding:13px 2px 0;li
 @media(min-width:1000px) and (min-height:860px){.glass{min-height:min(80vh,925px)}.panel{gap:22px}.panel section+section{padding-top:22px}.pad{grid-template-rows:repeat(2,65px)}#surface{height:102px}}
 @media(max-width:1080px){main{padding:0 12px 10px}.shell{grid-template-columns:minmax(0,1fr) 265px;gap:10px}.panel{padding:13px}.tabs button{padding:4px 8px}#bar{padding:10px}.keys{gap:6px}}
 @media(max-width:920px) and (orientation:portrait),(max-width:720px){
+#segment{font-size:11px;gap:8px;padding:5px 8px}#scene.long #notice{bottom:37px}
 main{padding:0 8px 12px}header{height:57px}h1{font-size:16px}.logo{width:38px;height:31px;font-size:18px}.sub{display:none}.shell{display:flex;flex-direction:column}.panel,.glass{border-radius:13px}.glass{display:contents}
 #bar{background:var(--panel);border-radius:11px;padding:7px;gap:6px;flex-wrap:nowrap}.route label,.hud,.hide{display:none}
 .route{flex:1;min-width:0}select{min-height:35px;padding:5px;width:100%;min-width:0;font-size:13px}.tabs button{font-size:12px;padding:4px 7px}
@@ -165,7 +172,8 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <canvas id="world" aria-label="D1 实时三维驾驶场景"></canvas>
 <div class="viewbar"><span class="badge" id="status">加载仿真</span><span class="badge" id="clock">0.00 s</span><span class="badge" id="lateral" hidden></span></div>
 <div class="hud"><span id="front" class="badge">前轮</span><span id="rear" class="badge">后轮</span></div>
-<div id="journey" hidden><span></span></div>
+<div id="segment" hidden><strong></strong><span></span><output></output></div>
+<div id="journey" role="progressbar" aria-label="路线进度" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
 <div id="notice" role="status">载入外观与相机模型…</div>
 </div>
 <div class="info">
@@ -332,6 +340,35 @@ function spark(r){
    g.stroke();
  }
 }
+// Segment names and finish coordinates are display metadata only.
+let shownRoute='';
+function routeProgress(r){
+ const rail=$('journey'),bar=$('segment'),parts=r.segments||[];
+ const long=parts.length>0&&r.goal>0;
+ if(shownRoute!==r.course){
+   shownRoute=r.course;
+   $('scene').classList.toggle('long',long);
+   bar.hidden=!long;
+   rail.hidden=!(r.goal>0);
+   rail.replaceChildren(rail.firstChild);
+   if(long)for(const part of parts.slice(1)){
+     const mark=document.createElement('i');
+     mark.style.left=100*part.x/r.goal+'%';
+     rail.append(mark);
+   }
+ }
+ if(!(r.goal>0))return;
+ const x=clamp(r.x,0,r.goal),ratio=x/r.goal;
+ rail.firstChild.style.transform='scaleX('+ratio+')';
+ rail.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
+ if(!long)return;
+ let n=0;
+ while(n+1<parts.length&&parts[n+1].x<=x)n++;
+ const next=parts[n+1];
+ bar.children[0].textContent=parts[n].name;
+ bar.children[1].textContent=next?'下一段 · '+next.name:'';
+ bar.children[2].textContent=x.toFixed(1)+' / '+r.goal.toFixed(1)+' m';
+}
 function readout(r){
  const numbers={velocity:r.speed.toFixed(2),pitch:r.pitch.toFixed(1)+'°',roll:r.roll.toFixed(1)+'°',
    latVel:(r.lateral_speed||0).toFixed(2),yawVel:(r.gyro_z||0).toFixed(2),
@@ -344,7 +381,7 @@ function readout(r){
  $('lateral').textContent='Y '+(r.y>0?'+':'')+r.y.toFixed(2)+' m · '+r.yaw.toFixed(1)+'°';
  const guided=(r.course==='slalom'||mixed(r.course))&&(r.avoiding??(held('w')&&!held('q')&&!held('e')&&!held('a')&&!held('d')));
  const fusion=mixed(r.course);
- if(fusion)$('journey').firstChild.style.transform='scaleX('+clamp(r.x/16.35,0,1)+')';
+ routeProgress(r);
  $('status').dataset.stage=guided&&r.status==='driving'?(r.stage||''):'';
  const moving=guided&&fusion&&stages[r.stage]?
              (r.stage==='cruise'&&r.target<=.8?'相机巡航':stages[r.stage]):
@@ -352,14 +389,14 @@ function readout(r){
              r.vy?(r.target?'斜行中':'横移中'):r.yaw_rate?'转向中':'行驶中';
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
-   const done=(fusion||r.course==='slalom')&&r.status==='finish'&&r.x>=(fusion?16.35:6.2)&&Math.abs(r.y)<r.width/2-.32;
+   const done=(fusion||r.course==='slalom')&&r.status==='finish'&&r.x>=(fusion?r.goal:6.2)&&Math.abs(r.y)<r.width/2-.32;
    const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(fusion?'按住 W 或前进键，自动绕障和上楼':r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
+   message(fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
  }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){
    message('斜行或转向时，前进上限为 0.80 m/s');
  }else message('');
@@ -505,7 +542,7 @@ async function run(){
  let seen='';
  function build(r){
    const profile=r.profile;
-   const fingerprint=JSON.stringify([profile,r.width,r.boxes]);
+   const fingerprint=JSON.stringify([profile,r.width,r.boxes,r.goal]);
    if(seen===fingerprint)return;
    seen=fingerprint;
    for(const o of road.children){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}
@@ -541,7 +578,7 @@ async function run(){
      }
    }
    if(r.course==='slalom'||mixed(r.course)){
-     const goal=r.course==='slalom'?6.2:16.35,top=profile.at(-1)[1];
+     const goal=r.course==='slalom'?6.2:r.goal,top=profile.at(-1)[1];
      for(let i=0;i<22;i++)for(let j=0;j<2;j++)
        plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),goal+.075*j,(i-10.5)*width/22,top+.002);
    }
@@ -601,7 +638,7 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=0cb2f7852cff'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=c226b4f07a66'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();
