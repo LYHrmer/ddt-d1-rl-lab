@@ -71,6 +71,11 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 .badge,#notice{background:#0c2031de;backdrop-filter:blur(8px);border-radius:9px;padding:7px 11px;color:#eef8ff;font-size:13px;font-weight:540}
 #notice{left:50%;transform:translateX(-50%);bottom:15px;width:max-content;max-width:92%;padding:9px 15px;text-align:center;justify-content:center}
 #notice:empty{display:none}
+#journey{position:absolute;inset:auto 0 0;height:4px;pointer-events:none;background:#0e253666}
+#journey span{display:block;height:100%;background:#22d6bb;transform-origin:left;transform:scaleX(0)}
+#status[data-stage=avoid]{background:#643a13ea;color:#ffe3a0}
+#status[data-stage=terrain]{background:#005756ed;color:#c0fff5}
+#status[data-stage=align]{background:#193f69eb;color:#daedff}
 #notice.warning{color:#ffcfb2;background:#441b17e8}
 .badge.on{background:#015e5b;color:#bcfff2}
 .info{padding:14px 18px 12px}
@@ -160,6 +165,7 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <canvas id="world" aria-label="D1 实时三维驾驶场景"></canvas>
 <div class="viewbar"><span class="badge" id="status">加载仿真</span><span class="badge" id="clock">0.00 s</span><span class="badge" id="lateral" hidden></span></div>
 <div class="hud"><span id="front" class="badge">前轮</span><span id="rear" class="badge">后轮</span></div>
+<div id="journey" hidden><span></span></div>
 <div id="notice" role="status">载入外观与相机模型…</div>
 </div>
 <div class="info">
@@ -180,13 +186,13 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <div class="triplet"><div><small>前向位置</small><b id="position">0.00 m</b></div><div><small>俯仰</small><b id="pitch">0.0°</b></div><div><small>横滚</small><b id="roll">0.0°</b></div></div>
 </section>
 <section id="settings">
-<div class="row"><h2>指令幅值</h2><small id="limit">前进上限 0.80 m/s</small></div>
-<label>前进<input type="range" id="speed" min="0.45" max="0.80" value="0.60" step="0.01" aria-label="前进速度 m/s"><output id="set" for="speed">0.60 <span class="unit">m/s</span></output></label>
+<div class="row"><h2>指令幅值</h2><small id="limit">巡航上限 2.20 m/s</small></div>
+<label>前进<input type="range" id="speed" min="0.45" max="2.20" value="2.20" step="0.01" aria-label="前进速度 m/s"><output id="set" for="speed">2.20 <span class="unit">m/s</span></output></label>
 <label>横移<input type="range" id="lateralSpeed" min="0.10" max="0.25" value="0.18" step="0.01" aria-label="横移速度 m/s"><output id="setSide" for="lateralSpeed">0.18 <span class="unit">m/s</span></output></label>
 <label>偏航<input type="range" id="yawRate" min="0.20" max="0.70" value="0.45" step="0.01" aria-label="偏航角速度 rad/s"><output id="setYaw" for="yawRate">0.45 <span class="unit">rad/s</span></output></label>
 </section>
 <section id="controls">
-<div class="row"><h2>按住驾驶</h2><small class="muted" id="hint">W + Q / E 斜行</small></div>
+<div class="row"><h2>按住驾驶</h2><small class="muted" id="hint">按住 W 自主驾驶</small></div>
 <div class="pad">
 <button data-key="q" title="平地向左侧迈步"><strong>Q</strong>左移</button><button data-key="w"><strong>W ↑</strong>前进</button><button data-key="e" title="平地向右侧迈步"><strong>E</strong>右移</button>
 <button data-key="a"><strong>A ←</strong>左转</button><button data-key="s"><strong>S ↓</strong>倒车</button><button data-key="d"><strong>D →</strong>右转</button>
@@ -196,7 +202,7 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 </section>
 </aside>
 </div>
-<footer><span>WASD 驾驶，Q / E 横移，可组合按键。平地直行上限 2.20 m/s，斜行或转向时 0.80 m/s。按 C 切换视角。</span><span>三轴速度控制 · 松键制动 · 不连接实机</span></footer>
+<footer><span>WASD 驾驶，Q / E 横移，可组合按键。高速混合越障按住 W，松键制动，手动侧移或转向可接管。按 C 切换视角。</span><span>三轴速度控制 · 松键制动 · 不连接实机</span></footer>
 </main>
 <script>
 'use strict';
@@ -209,8 +215,10 @@ const controls=[...document.querySelectorAll('[data-key]')];
 const held=k=>keys[k].size>0;
 const session=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiting=false;
-let course='stairs_50',api,retry,dirty=true,invalidate=0,lastPacket=-1;
+let course='fusion',api,retry,dirty=true,invalidate=0,lastPacket=-1;
 let mode='follow',zoom=1,angle=0,tilt=0;
+const fastCourse=()=>course==='flat'||course==='fusion';
+const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
 const views=[...$('views').children];
 const names={ready:'就绪',driving:'行驶中',stopped:'已制动',fallen:'失稳',finish:'到达边界',collision:'碰撞',paused:'已暂停'};
@@ -248,14 +256,21 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
  $(id).oninput=()=>{$(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';reschedule()};
 }
 function limits(){
- const max=course==='flat'?2.2:.8;
+ const max=fastCourse()?2.2:.8;
  $('speed').max=max;
- $('speed').value=Math.min(max,Number($('speed').value));
+ $('speed').value=course==='fusion'?2.2:Math.min(max,Number($('speed').value));
  $('speed').oninput();
- $('limit').textContent='前进上限 '+max.toFixed(2)+' m/s';
- $('hint').textContent=course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ $('limit').textContent=(course==='fusion'?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
+ $('journey').hidden=course!=='fusion';
+ $('hint').textContent=course==='fusion'?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
-$('route').onchange=()=>{course=$('route').value;$('route').blur();limits();restart()};
+$('route').onchange=()=>{
+ const last=course;
+ course=$('route').value;
+ if(last==='fusion'&&course!=='flat')$('speed').value=.6;
+ $('route').blur();limits();
+ restart();
+};
 $('pause').onclick=()=>pause(!paused);
 $('reset').onclick=restart;$('stop').onclick=halt;
 for(const button of controls){
@@ -312,7 +327,7 @@ function spark(r){
  g.fillStyle='#395266';g.fillRect(0,56,520,2);
  for(const [field,tint] of [['goal','#708da1'],['v','#62ead0']]){
    g.beginPath();g.lineWidth=field==='goal'?2:4;g.strokeStyle=tint;
-   for(const p of historyData)g.lineTo(519-86*(r.t-p.t),clamp(56-(course==='flat'?23:59)*p[field],1,83));
+   for(const p of historyData)g.lineTo(519-86*(r.t-p.t),clamp(56-(fastCourse()?23:59)*p[field],1,83));
    g.stroke();
  }
 }
@@ -326,20 +341,25 @@ function readout(r){
  }
  $('lateral').hidden=!r.stepping&&Math.abs(r.y)<.005;
  $('lateral').textContent='Y '+(r.y>0?'+':'')+r.y.toFixed(2)+' m · '+r.yaw.toFixed(1)+'°';
- const guided=r.course==='slalom'&&(r.avoiding??(held('w')&&!held('q')&&!held('e')&&!held('a')&&!held('d')));
- const moving=guided?(r.detected?'相机避障':'相机巡航'):
+ const guided=(r.course==='slalom'||r.course==='fusion')&&(r.avoiding??(held('w')&&!held('q')&&!held('e')&&!held('a')&&!held('d')));
+ const fusion=r.course==='fusion';
+ if(fusion)$('journey').firstChild.style.transform='scaleX('+clamp(r.x/16.35,0,1)+')';
+ $('status').dataset.stage=guided&&r.status==='driving'?(r.stage||''):'';
+ const moving=guided&&fusion&&stages[r.stage]?
+             (r.stage==='cruise'&&r.target<=.8?'相机巡航':stages[r.stage]):
+             guided?(r.detected?'相机避障':'相机巡航'):
              r.vy?(r.target?'斜行中':'横移中'):r.yaw_rate?'转向中':'行驶中';
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
-   const done=r.course==='slalom'&&r.status==='finish'&&r.x>=6.2&&Math.abs(r.y)<r.width/2-.32;
-   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?'已通过绕桩':'已到场地边界';
+   const done=(fusion||r.course==='slalom')&&r.status==='finish'&&r.x>=(fusion?16.35:6.2)&&Math.abs(r.y)<r.width/2-.32;
+   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
- }else if(held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){
+   message(fusion?'按住 W 或前进键，自动绕障和上楼':r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
+ }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){
    message('斜行或转向时，前进上限为 0.80 m/s');
  }else message('');
  map(r.grid);spark(r);
@@ -519,9 +539,10 @@ async function run(){
        part(road,band,mat(0xffefd1),x,y,z+sign*hz*.58);
      }
    }
-   if(r.course==='slalom'){
+   if(r.course==='slalom'||r.course==='fusion'){
+     const goal=r.course==='slalom'?6.2:16.35,top=profile.at(-1)[1];
      for(let i=0;i<22;i++)for(let j=0;j<2;j++)
-       plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),6.2+.075*j,(i-10.5)*width/22,.002);
+       plane(.075,width/22,mat((i+j)%2?0xeefafa:0x08787d),goal+.075*j,(i-10.5)*width/22,top+.002);
    }
    plane(130,130,mat(0x90abbf),0,0,bottom-.001);
  }
@@ -557,9 +578,13 @@ async function run(){
      cam.fov=clamp(73*zoom,43,104);
    }else{
      const tall=mode==='top',side=mode==='side';
-     const az=yaw+angle+(side?-1.571:-2.27),el=clamp((tall?1.555:side ? .145 : .394)+tilt,.075,1.556);
-     const span=(r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
-     const target=position.clone().add(V((side ? .16 : .32)*Math.cos(yaw),(side ? .16 : .32)*Math.sin(yaw),-.125));
+     // Keep approaching obstacles inside a narrow phone viewport.
+     const narrow=r.course==='fusion'&&mode==='follow'&&cam.aspect<1.7;
+     const az=yaw+angle+(side?-1.571:narrow?-2.74:-2.27);
+     const el=clamp((tall?1.555:side ? .145 : .394)+tilt,.075,1.556);
+     const span=(r.course==='fusion'?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
+     const look=r.course==='fusion'?(side ? .25 : .8):(side ? .16 : .32);
+     const target=position.clone().add(V(look*Math.cos(yaw),look*Math.sin(yaw),-.125));
      cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
      cam.up.set(0,0,1);cam.lookAt(target);cam.fov=43;
    }
@@ -571,11 +596,11 @@ async function run(){
  }).observe($('scene'));
  world.addEventListener('webglcontextlost',e=>{e.preventDefault();halt();message('图形渲染暂停，请重新加载页面',true)});
  if(meta.wasm){
-   document.querySelector('.sub').textContent='MUJOCO WASM　/　轻量驾驶策略';
+   document.querySelector('.sub').textContent='MUJOCO WASM　/　感知与三轴控制';
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=5ea6c1a9d1ad'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=1902fd0c2e65'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();

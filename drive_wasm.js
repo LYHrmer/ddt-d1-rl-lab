@@ -99,7 +99,7 @@ const types=['plane','hfield','sphere','capsule','ellipsoid','cylinder','box','m
 const mul=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 
 export class Physics {
-  constructor(Module,xml,wheelScale=20) {
+  constructor(Module,xml,wheelScale=20,wideCamera=undefined) {
     if(wheelScale!==20&&wheelScale!==34)throw Error('Unexpected wheel speed limit');
     this.wheelScale=wheelScale;
     this.M=Module;
@@ -119,7 +119,7 @@ export class Physics {
       if(this.wheels.length!==4||this.base<0||this.cam<0) throw Error('Missing D1 wheel or camera');
       this.jac=new Module.DoubleBuffer(3*m.nv);
       this.quat=new Module.DoubleBuffer(4);
-      this.initDepth();
+      this.initDepth(wideCamera??(this.barriers.size>0));
       this.reset();
     } catch(e){this.dispose(); throw e;}
   }
@@ -158,7 +158,7 @@ export class Physics {
       next[k+1]=clamp(delta[a]*4,1);
       next[k+2]=clamp(delta[a+1]/.4,1);
       if(legs)for(let i=0;i<3;i++)next[k+i]=clamp(legs[3*j+i]/scales[i],1);
-      // Controllers retain the 20 rad/s command unit, including on the fast flat track.
+      // Flat and mixed high-speed sessions retain the original 20 rad/s command unit.
       const wheel=base+delta[a+2]/20+(j%2?steer:-steer)/20;
       next[k+3]=clamp(wheel*(20/this.wheelScale),1);
     }
@@ -232,11 +232,14 @@ export class Physics {
             bodies,geoms};
   }
 
-  initDepth(){
+  initDepth(wide){
     // Rectified optical Z at five columns (nine for lateral avoidance). Y points left and image rows point down.
     const rays=this.rays=[];
     this.cos=[];
-    const columns=this.barriers.size?[96,152,208,264,320,376,432,488,544]:[208,264,320,376,432];
+    // Keep the slalom and mixed runs on the same nine azimuths, even
+    // if a validation variant removes the physical obstacles.
+    const columns=wide
+      ?[96,152,208,264,320,376,432,488,544]:[208,264,320,376,432];
     for(const u of columns){
       for(let v=3;v<480;v+=4) {
         const y=(319.2182922363281-u)/385.240478515625;
