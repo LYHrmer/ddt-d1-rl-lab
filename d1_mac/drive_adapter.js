@@ -7,6 +7,7 @@ import {Fusion} from './fusion_policy.js';
 import {Recovery} from './recovery_policy.js';
 import {Summit} from './summit_policy.js';
 import {Quad} from './quad_policy.js';
+import {Traction} from './traction_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -51,10 +52,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,...weights},assist=false,{recover=true,balance=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,traction,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
-    this.quad=assist==='quad'?new Quad(quad):null;
+    // Keep 'quad' for the archived, depth-only off-road audit.
+    this.traction=assist==='traction';
+    this.quad=this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
+    this.flat=assist==='flat';
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
     this.recovery=this.fusion&&recover?new Recovery(recovery):null;
@@ -68,6 +72,14 @@ export class Navigator {
     this.stage='idle';
   }
   step(sim,{speed=0,vy=0,yaw_rate=0}={}){
+    if(this.flat){
+      speed=Math.min(speed,vy||yaw_rate ? .8 : 5);
+      if(speed>2.2)sim.enableSprint();
+      // Brake first if a turn or lateral gait is requested during a sprint.
+      if(sim.wheelScale===80&&(vy||yaw_rate)&&Math.max(Math.abs(sim.speed),Math.abs(this.vector.vx))>1.05){
+        speed=vy=yaw_rate=0;
+      }
+    }
     const obs=sim.observe(Math.max(0,speed));
     let terrain=false;
     this.stage='idle';
@@ -116,8 +128,14 @@ export class Navigator {
     this.terrain.summit=terrain?this.summit:null;
     let action=this.terrain.act(obs,speed,0);
     if(this.quad){
-      if(speed>0)action=this.quad.step(obs.depth,sim.rot,sim.d.qvel.subarray(3,6),sim.speed,speed,action,[sim.ax,sim.ay]);
-      else this.quad.reset();
+      if(speed>0){
+        if(this.traction){
+          const {force,height}=sim.wheelFeedback();
+          this.quad.force=force;
+          this.quad.hubs=height;
+        }
+        action=this.quad.step(obs.depth,sim.rot,sim.d.qvel.subarray(3,6),sim.speed,speed,action,[sim.ax,sim.ay]);
+      } else this.quad.reset();
     }
     if(this.fusion&&terrain){
       const rate=sim.d.qvel[5],trim=this.obstacle.trim(sim.yaw,rate);
@@ -148,7 +166,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'quad':fusion?'fusion':course==='slalom');
+    actor=new Navigator(params,quad?'traction':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -158,7 +176,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     actor.quad?.reset();
   }
   if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
-  speed=Math.max(-.45,Math.min((course==='flat'||fusion)&&!vy&&!yaw_rate?2.2:.8,speed));
+  const cap=vy||yaw_rate ? .8 : course==='flat'?5:fusion?2.2:.8;
+  speed=Math.max(-.45,Math.min(cap,speed));
   vy=Math.max(-.25,Math.min(.25,vy));
   yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
   started ||= !!(vy || speed || yaw_rate);
@@ -170,7 +189,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(state.x < -2.4 || state.x > (route.goal??19.2) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
+    else if(state.x < -2.4 || state.x > (route.goal??(course==='flat'?69.2:19.2)) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
     else if(route.goal!=null&&state.x>=route.goal)terminal='finish';
     if(terminal)actor.resetTargets();
@@ -179,6 +198,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   const extra=quad?{
     pieces:route.pieces,rocks:state.rocks,
     quad:{lift:[2,6,10,14].map(i=>sim.applied[i]*.4),
+          force:actor.quad.force.slice(),correction:actor.quad.correction.slice(),
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;

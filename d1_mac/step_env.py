@@ -20,6 +20,7 @@ SCALE = np.array(ACTION_SCALE)
 # leg torque limits, actuator dynamics and the six-channel FIFO are unchanged.
 SCALE[2::4] = .40
 START, BRAKE, N = 10, 290, 350
+SPRINT_RATE, SPRINT_TORQUE = 80., 8.  # Simulation-only wheel limits (rad/s, N m).
 os.environ.setdefault("D1_MJCF_DIR", str(ROOT / ".d1-mjcf"))
 
 
@@ -35,11 +36,10 @@ def scene(step=True):
 
 class Plant:
     def __init__(self, m, *, fast_flat=False):
-        # Optional simulation-only wheel reference range. Keeping the scale
-        # constant for the plant lifetime preserves the one-tick FIFO in turns.
+        # Limits are local to this plant. All other sessions retain their scale.
+        self.wheel_scale = 34. if fast_flat else SCALE[3]
         self.scale = SCALE.copy()
-        if fast_flat:
-            self.scale[3::4] = 34.
+        self.limits = LIMITS.copy()
         self.m = m
         self.d = mj.MjData(m)
         self.ids = assets.model_ids(m)
@@ -52,6 +52,8 @@ class Plant:
 
     def reset(self, x):
         d = self.d
+        self.scale[3::4] = self.wheel_scale
+        self.limits[:] = LIMITS
         mj.mj_resetData(self.m, d)
         d.qpos[:] = self.rest
         d.qpos[0] = x
@@ -62,6 +64,16 @@ class Plant:
         self.brake = None
         self.last = np.zeros(6)
         self.last_legs = np.zeros((4,3))
+
+    def enable_sprint(self):
+        """Expand flat straight-line wheel authority until the next reset."""
+        if self.scale[3] == SPRINT_RATE:
+            return
+        # The one-tick FIFO holds normalized targets. Preserve the physical
+        # pending wheel command (including any steering) across the change.
+        self.io.last_clipped[3::4] *= self.scale[3]/SPRINT_RATE
+        self.scale[3::4] = SPRINT_RATE
+        self.limits[3::4] = SPRINT_TORQUE
 
     def estimate(self):
         """Rolling constraints at the four lower rim points. Ignore all free translations."""
@@ -124,7 +136,7 @@ class Plant:
         self.last_legs = action.reshape(4,4)[:,:3]
         q = Q0 + action
         for servo in range(SERVO_STEPS):
-            d.ctrl[:] = np.clip(P*(q-d.qpos[7:23]) + D*(dq-d.qvel[6:22]), -LIMITS, LIMITS)
+            d.ctrl[:] = np.clip(P*(q-d.qpos[7:23]) + D*(dq-d.qvel[6:22]), -self.limits, self.limits)
             if audit is None:
                 mj.mj_step(self.m, d, nstep=SUBSTEPS)
             else:

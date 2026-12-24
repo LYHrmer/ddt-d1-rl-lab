@@ -30,17 +30,19 @@ from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
 from .balance_world import COURSES as LONG_COURSES
 from . import vector_obstacle, quad_world
-from .step_env import DT, START, Plant
+from .step_env import DT, START, SPRINT_RATE, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
 
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
-          **LONG_COURSES, **quad_world.COURSES, 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+          **LONG_COURSES, **quad_world.COURSES,
+           'quad_44112':'复合越野道 · #44112', 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
+OFFROAD = quad_world.COURSES.keys() | {"quad_44112"}
 FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45
 EXPIRE = 120.
@@ -50,7 +52,7 @@ LOG = logging.getLogger('d1.drive')
 
 def config():
     return dict(courses=[dict(id=k,name=v) for k,v in COURSES.items()],dt=DT,
-                speed=[-.45,.8],flat_max=2.2,vy=.25,yaw_rate=.70,timeout=TIMEOUT)
+                speed=[-.45,.8],flat_max=5.0,vy=.25,yaw_rate=.70,timeout=TIMEOUT)
 
 
 def validate(packet):
@@ -62,7 +64,7 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    cap = 2.2 if name=='flat' or name in FUSED else .8
+    cap = 5. if name=='flat' else 2.2 if name in FUSED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
         value = packet.get(key,0.)
@@ -77,6 +79,8 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
+    if name=='quad_44112':
+        return world_for('quad_cross',44112)
     if name in quad_world.COURSES:
         return quad_world.course(name,layout)
     if name in LONG_COURSES:
@@ -200,7 +204,8 @@ class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
                  previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
-                 balance=True,balance_weights=None,quad=True,quad_weights=None):
+                 balance=True,balance_weights=None,quad=True,quad_weights=None,
+                 traction=True,traction_weights=None,feedback=True):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -216,7 +221,11 @@ class Session:
             else:
                 self.recovery = Recovery(recovery_weights)
         self.quad = None
-        if name in quad_world.COURSES and quad:
+        self.traction = bool(name in OFFROAD and quad and traction and quad_weights is None)
+        if self.traction:
+            from .traction_policy import Traction
+            self.quad = Traction(traction_weights,feedback=feedback)
+        elif name in OFFROAD and quad:
             from .quad_policy import Quad
             self.quad = Quad(quad_weights)
         self.blind = blind
@@ -232,7 +241,7 @@ class Session:
             self.p.reference_ground = np.asarray(self.world.profile).T
         self.width = getattr(self.world,'width',2.6 if name.startswith('slope') else 3.3)
         self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
-        self.xmax = self.goal+1. if self.goal is not None else 19.2
+        self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
         if self.obstacle:
@@ -255,6 +264,10 @@ class Session:
         r = float(packet.get('yaw_rate',.45*packet.get('turn',0.)))
         if (self.name!='flat' and not self.fused) or self.legacy or y or r:
             x = min(.8,x)
+        if self.name=='flat' and not brake and not self.legacy and not y and not r:
+            x = min(x,5.)
+            if x>2.2:
+                self.p.enable_sprint()
         self.request = (0.,0.,0.) if brake else (x,y,r)
         self.started |= any(self.request)
         # Hub replies immediately after each input. Keep the last executed
@@ -280,6 +293,12 @@ class Session:
         speed = self.sensors.forward_speed(rot)
         depth = None if self.blind else self.sensors.depth(p)[0]
         x,y,r = self.request
+        # A held turn or side step after a sprint starts only once both the
+        # wheel-speed reference and the longitudinal estimate have slowed.
+        # Keep the operator request live while the vector policy brakes.
+        if (p.scale[3]==SPRINT_RATE and (y or r)
+                and max(abs(speed),abs(self.actor.vx))>1.05):
+            x = y = r = 0.
         autonomous = bool(self.obstacle and self.started)
         if self.obstacle:
             plan = self.obstacle.step(depth,rot,self.sensors.velocity,x)
@@ -313,6 +332,8 @@ class Session:
                 steer += trim
         if self.quad is not None:
             if x>0. and not y and not r and not self.vector_mode:
+                from .traction_policy import observe
+                self.quad.force,self.quad.hubs = observe(p)
                 legs,delta,correction = self.quad.step(depth,rot,p.d.qvel[3:6],speed,x,delta,self.sensors.velocity)
                 steer += correction
             else:
@@ -392,13 +413,15 @@ class Session:
                                    else 'stopped' if self.started else 'ready')
         extra = {}
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
-        if self.name in quad_world.COURSES:
+        if self.name in OFFROAD:
             front = bool((p.last_legs[:2,2]<-.05).any())
             rear = bool((p.last_legs[2:,2]<-.05).any())
             extra = dict(pieces=self.world.pieces,
                          rocks=[dict(pos=row[:3].tolist(),quat=row[3:].tolist())
                                 for row in p.d.qpos[23:].reshape(-1,7)],
                          quad=dict(lift=p.last_legs[:,2].tolist(),
+                                   force=self.quad.force if self.quad else [0.]*4,
+                                   correction=self.quad.correction if self.quad else [0.,0.],
                                    height=self.quad.height if self.quad else [0.]*4,
                                    valid=self.quad.valid if self.quad else [False]*4))
         return dict(**extra,course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
@@ -452,7 +475,9 @@ class Hub:
                     age = now-s.last_input
                     if age>EXPIRE:
                         del self.sessions[key]
-                    elif s.started and age<TIMEOUT+1.5:
+                    # A full-speed flat session needs over 2 s of simulated
+                    # braking after a client disconnects. Don't freeze on the ramp.
+                    elif s.started and age<TIMEOUT+(4. if s.name=='flat' else 1.5):
                         try:
                             s.step(now)
                         except Exception:

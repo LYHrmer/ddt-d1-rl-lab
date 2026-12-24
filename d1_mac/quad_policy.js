@@ -1,8 +1,8 @@
 // Browser translation of quad_policy.py. The cloud is already levelled in the
 // current heading frame. Positive y is left. No course geometry enters here.
-const clip=(n,r)=>Math.max(-r,Math.min(r,n));
-const DX=.04,axle=[.176,.176,-.201,-.201];
-const median=a=>{
+export const clip=(n,r)=>Math.max(-r,Math.min(r,n));
+export const DX=.04,axle=[.176,.176,-.201,-.201];
+export const median=a=>{
   a.sort((v,w)=>v-w);
   const m=a.length>>1;
   return a.length%2?a[m]:(a[m-1]+a[m])/2;
@@ -57,15 +57,26 @@ export class Quad {
   }
   reset(){
     this.map=new Tracks();
+    this.force=Array(4).fill(0);
+    this.hubs=Array(4).fill(0);
+    this.correction=[0,0];
     this.flex=Array(4).fill(0);
     this.height=Array(4).fill(0);
     this.valid=Array(4).fill(false);
     this.heading=null;
     this.offset=0;
   }
+  sense(){}
+  surface(rear,side,x,lead){
+    const m=this.map;
+    const high=Math.max(m.sample(side,x),m.sample(side,x+lead*.5),
+                        m.sample(side,x+lead),m.sample(side,x-.045));
+    return [high,m.sample(side,x-.09)];
+  }
   step(depth,rot,gyro,speed,cmd,action,velocity){
     const m=this.map,w=this.w;
     m.update(depth,speed);
+    this.sense();
     const yaw=Math.atan2(rot[3],rot[0]),roll=Math.atan2(rot[7],rot[8]);
     this.heading??=yaw;
     const angle=yaw-this.heading,error=Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -77,9 +88,8 @@ export class Quad {
     for(let i=0;i<4;i++){
       const side=i%2,front=i<2,x=axle[i];
       const lead=(front?w.front_lead:w.rear_lead)+.085*(speed-.6);
-      let high=Math.max(m.sample(side,x),m.sample(side,x+lead*.5),
-                        m.sample(side,x+lead),m.sample(side,x-.045));
-      let rise=Math.max(0,high-m.sample(side,x-.09));
+      let [high,behind]=this.surface(!front,side,x,lead);
+      let rise=Math.max(0,high-behind);
       this.valid[i]=m.z[side].has(Math.round((m.travel+x)/DX));
       this.height[i]=high;
       if(Math.abs(high)<.0025)high=0;

@@ -51,6 +51,9 @@ def course(kind, seed=100, grade=4., offset=0., count=4, *, d435=False, stair_ge
         h = float(np.tan(np.deg2rad(grade)))
         profile.extend([(2.35,0.),(3.35,h),(3.75,h),(4.75,0.)])
     profile.append((20.,0.))
+    if kind=='flat':
+        # Preserve the original near panel and its contact coordinates.
+        profile.append((70.,0.))
     for i,((x,z),(x1,z1)) in enumerate(zip(profile,profile[1:])):
         assets._panel(world,f'ground_{i}',0.,x,x1,z,z1)
     edges = []

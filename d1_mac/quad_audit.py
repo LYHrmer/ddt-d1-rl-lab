@@ -21,12 +21,13 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj,sort_keys=True).encode()).hexdigest()
 
 
-def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False):
+def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,traction=False,traction_weights=None,feedback=True):
     """Record commanded and physical motion separately at 50 Hz, incl. the startup stance."""
     if name not in COURSES or not .3<=speed<=.8:
         raise ValueError('Expected an off-road track and a forward command')
     if quad:
-        s=Session(name,layout=seed,quad=True,quad_weights=weights,blind=blind)
+        s=Session(name,layout=seed,quad=True,quad_weights=weights,blind=blind,
+                  traction=traction,traction_weights=traction_weights,feedback=feedback)
     else:
         # Allow the complete earlier fused Summit stack to see these same pieces.
         s=Session('fusion',world=world_for(name,seed),balance=True,quad=False,blind=blind)

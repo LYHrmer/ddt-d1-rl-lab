@@ -11,11 +11,44 @@ const local=name=>import(pathToFileURL(resolve(dir,name)).href);
 const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
 const {Pilot}=await local('drive_policy.js');
 const {Navigator}=await local('drive_adapter.js');
+const {DX,axle}=await local('quad_policy.js');
+const {Traction}=await local('traction_policy.js');
 const {courses,...weights}=JSON.parse(asset('controller.json'));
-assert.equal(new Set(courses.map(c=>c.id)).size,22);
+assert.equal(new Set(courses.map(c=>c.id)).size,23);
 assert.ok(asset('index.html').includes('"wasm":true'));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
+
+// A front-left contact may change only the later rear-left preview at the
+// same odometry position. Neither an unloaded wheel nor stale vision suffices.
+function frontReading(load=180,feedback=true){
+  const actor=new Traction(weights.quad,weights.traction,feedback);
+  actor.map.z[0].set(Math.round(axle[0]/DX),.01);
+  actor.force=[load,100,90,80];
+  actor.hubs=[.04,0,0,0];
+  actor.sense();
+  return actor;
+}
+function rearCommand(actor){
+  actor.force.fill(0);
+  actor.map.travel=axle[0]-axle[2];
+  const action={delta:Array(6).fill(0),steer:0};
+  return actor.step(null,[1,0,0,0,1,0,0,0,1],[0,0,0],0,.6,action,[0,0]).legs;
+}
+const active=frontReading(),disabled=frontReading(180,false);
+assert.ok(active.memory[0].size&&!active.memory[1].size);
+active.surface(true,0,axle[2],.16);
+assert.deepEqual(active.correction,[0,0]);
+const actual=rearCommand(active),without=rearCommand(disabled);
+assert.ok(actual[8]<without[8]);
+for(const i of [0,1,3])assert.deepEqual(actual.slice(i*3,i*3+3),without.slice(i*3,i*3+3));
+assert.ok(active.correction[0]>0&&active.correction[0]<=.016);
+assert.equal(active.correction[1],0);
+assert.deepEqual(disabled.correction,[0,0]);
+assert.equal(frontReading(20).memory[0].size,0);
+active.map.age=16;
+rearCommand(active);
+assert.ok(active.memory.every(row=>!row.size));
 
 function run(sim,speed,ticks,turn=0,blind=false) {
   sim.reset();
@@ -48,11 +81,16 @@ for(const route of courses) {
       assert.equal(sim.m.nq,23+rocks.length*7);
       assert.equal(sim.m.nv,22+rocks.length*6);
       assert.equal(smoke.rocks.length,rocks.length);
+      assert.ok(sim.wheelFeedback().force.every(n=>Number.isFinite(n)&&n>=0));
+      if(route.id==='quad_44112')assert.equal(rocks.length,6);
       assert.equal(sim.geometry.filter(g=>g.name==='floor').length,1);
       if(route.id==='quad_split'){
         sim.reset();
-        const nav=new Navigator(weights,'quad');
+        const nav=new Navigator(weights,'traction');
         for(let i=0;i<10;i++)nav.step(sim);
+        const rest=sim.wheelFeedback();
+        assert.ok(rest.force.every(n=>n>90&&n<150));
+        assert.ok(rest.height.every(h=>Math.abs(h)<.005));
         let independent=false;
         for(let i=0;i<155;i++){
           nav.step(sim,{speed:.60});
@@ -105,4 +143,4 @@ for(const route of courses) {
     }
   } finally {sim.dispose()}
 }
-console.log('PASS: 22 routes, steering, reverse, visual lift commands and default crossings');
+console.log('PASS: 23 routes, steering, reverse, visual lift commands and default crossings');

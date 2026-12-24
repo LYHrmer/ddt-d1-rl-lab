@@ -12,15 +12,19 @@ const {Navigator}=await local('drive_adapter.js');
 const {courses,...weights}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
 const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
-const {routes,arms,policy,initial,radius,speed}=JSON.parse(readFileSync(0));
+const {routes,arms,policy,initial,radius,speed,traction}=JSON.parse(readFileSync(0));
 assert.deepEqual(weights.quad,policy);
+const {TractionMetrics}=traction?await import('./test_drive_traction.mjs'):{};
+if(traction)assert.deepEqual(weights.traction,traction);
 const deg=180/Math.PI,mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const peak=a=>Math.max(...a.map(Math.abs));
 
 function run(route,arm){
   const summit=arm==='summit',disabled=arm==='no_depth';
   const params=arm==='initial'?{...weights,quad:initial}:weights;
-  const nav=new Navigator(params,summit?'fusion':'quad');
+  const metrics=traction?new TractionMetrics():null;
+  const mode=traction&&arm!=='old'?'traction':summit?'fusion':'quad';
+  const nav=new Navigator(params,mode,{feedback:arm!=='no_contact'});
   // Keep the published camera and drivetrain settings of each policy.
   const sim=new Physics(M,makeXML(xml,route),summit?34:20,summit?true:'quad');
   try {
@@ -35,6 +39,7 @@ function run(route,arm){
     const limit=Math.ceil((goal/speed*1.6+3)/.02);
     for(let i=0;i<=limit;i++){
       if(i)nav.step(sim,{speed});
+      metrics?.record(route,sim,nav);
       const [x,y]=d.qpos;
       const legs=peak_flex.map((_,j)=>-.4*sim.applied[4*j+2]);
       q.push({x,y,v:d.qvel[0],roll:sim.roll*deg,pitch:sim.pitch*deg,yaw:sim.yaw*deg,legs});
@@ -88,7 +93,7 @@ function run(route,arm){
     }
     if(disabled)assert.equal(valid_ticks,0);
     assert.ok(Number.isFinite(final.x+roll_deg+pitch_deg+yaw_deg));
-    return {name,seed,layout,goal,speed,terminal,passed,stable,time_s:(q.length-1)*.02,x:final.x,
+    return {...metrics?.finish(events),name,seed,layout,goal,speed,terminal,passed,stable,time_s:(q.length-1)*.02,x:final.x,
             max_y_m,roll_deg,pitch_deg,yaw_deg,roll_rms_deg:Math.sqrt(mean(q.map(t=>t.roll*t.roll))),
             mean_mps:mean(v),speed_rmse:Math.sqrt(mean(v.map(x=>(x-speed)**2))),min_mps:Math.min(...v),
             slide_mm,peak_flex,max_split_rad,smooth:smooth/(4*(q.length-1)),valid_ticks,events,
@@ -97,8 +102,9 @@ function run(route,arm){
 }
 
 for(const route of routes){
-  if(!route.seed){
-    const packed=courses.find(c=>c.id===route.id);
+  const stress=traction&&route.seed===44112&&route.id==='quad_cross';
+  if(!route.seed||stress){
+    const packed=courses.find(c=>c.id===(stress?'quad_44112':route.id));
     for(const k of ['goal','width','pieces'])assert.deepEqual(packed[k],route[k]);
   }
   const row=Object.fromEntries(arms.map(arm=>[arm,run(route,arm)]));

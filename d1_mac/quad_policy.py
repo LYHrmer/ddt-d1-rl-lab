@@ -99,15 +99,28 @@ class Quad:
 
     def reset(self):
         self.map=Tracks()
+        self.force=[0.]*4
+        self.hubs=[0.]*4
+        self.correction=[0.,0.]
         self.flex=[0.]*4
         self.valid=[False]*4
         self.height=[0.]*4
         self.heading=None
         self.offset=0.
 
+    def sense(self):
+        pass
+
+    def surface(self,b,j,ax,lead):
+        m=self.map
+        mid=m.sample(j,ax)
+        ahead=m.sample(j,ax+lead)
+        return max(mid,m.sample(j,ax+lead*.5),ahead,m.sample(j,ax-.045)),m.sample(j,ax-.09)
+
     def step(self,depth,rot,gyro,speed,cmd,delta,velocity):
         m,w=self.map,self.w
         m.update(depth,rot,speed)
+        self.sense()
         yaw=math.atan2(rot[1,0],rot[0,0])
         if self.heading is None:
             self.heading=yaw
@@ -122,10 +135,8 @@ class Quad:
             b,j=divmod(i,2)
             # The forward reach includes anticipation of motor and contact delay.
             lead=w[b]+.085*(speed-.6)
-            mid=m.sample(j,ax)
-            ahead=m.sample(j,ax+lead)
-            high=max(mid,m.sample(j,ax+lead*.5),ahead,m.sample(j,ax-.045))
-            rise=max(0.,high-m.sample(j,ax-.09))
+            high,behind=self.surface(b,j,ax,lead)
+            rise=max(0.,high-behind)
             self.valid[i]=round((m.travel+ax)/DX) in m.z[j]
             self.height[i]=high
             if abs(high)<.0025:

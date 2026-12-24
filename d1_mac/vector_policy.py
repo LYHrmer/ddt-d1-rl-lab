@@ -64,6 +64,10 @@ class VectorPolicy:
         d = self.direction
         effort = clip(d+ky*(d-self.y)+ki*self.iy,.32)
         forward_target = self.vx+clip(kx*(self.vx-self.v)+kix*self.ix,.15)+moving*bias
+        if vx>2.2 and not vy and not omega:
+            # The filtered velocity can lag at the end of the acceleration
+            # ramp. Bound its residual without bypassing a ramped slowdown.
+            forward_target = min(forward_target, max(vx,self.vx))
         motor = 13.79*forward_target+.40*clip(forward_target*20.,1.)
         steer = clip(turn_drive*turn+yaw_bias*d,5.)
         legs = []

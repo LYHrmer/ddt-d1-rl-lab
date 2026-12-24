@@ -1,0 +1,154 @@
+__SHELL__
+<p id="turn"></p>
+<p id="sequence"></p>
+<p>两车由同一姿态出发，在同一布局中独立仿真。先结束的一侧保留末帧，曲线在对应时刻停止。横向偏移相对道路中线，向左和向左偏航为正。速度按最近最多 0.20 秒位移和平均航向计算。</p>
+<p>前轮竖向载荷取自当前控制周期开始时的观测，大于 20 N 标记为接触。左、右各行依次列出同侧前轮载荷、后轮估高的原值与修正后结果、前后轮实发收腿指令。估高带星号表示对应地图格没有直接观测。收腿指令已经过限幅和一帧延迟，正值表示收腿。</p>
+<p>Traction 按行驶里程保存前轮反馈。示范优先选取第四块松石附近后轮估高修正较大且收腿指令增加的时刻，回溯到参与修正的三个格子中加权贡献最大的一格，显示该格最近一次前轮反馈更新。后轮收腿还受速度、姿态等因素影响。</p>
+<p id="rockNote">金色石块具有质量、摩擦和自由关节。机器人和石块的位姿每 20 ms 同步记录。表内接触指前轮总载荷。第四块松石的标记单独计算该石块对前轮的竖向载荷，选取上轮首次观测到超过 20 N 的时刻。</p>
+</main>
+<script>
+'use strict';
+const meta=__META__,data='__DATA__',w=620,h=304;
+const $=id=>document.getElementById(id),ctx=$('board').getContext('2d');
+const ink='#102e44',muted='#48687a',colors=['#006c61','#a24b24'],pale=['#dcf4ee','#fff0e4'];
+const labels=['本轮 Traction','上轮 Quad'];
+__RENDER__
+ function closeUp(i){
+   const t=meta.focus.rock4_old;
+   if(t==null)return 1;
+   const zoom=clamp(Math.min(i-t+24,t+76-i)/24,0,1);
+   return 1-.19*zoom*zoom*(3-2*zoom)
+ }
+ const deltaMax=Math.max(1,...clips.flatMap(c=>c.report.peak_correction_mm));
+ const cue=meta.cue,side='左右'[cue.side];
+ const signed=(n,p=1)=>(n>=.5*10**(-p)?'+':'')+num(n,p);
+ function telemetry(c,k,i,r,x){
+   const color=colors[k];
+   rect(x,409,w,193,'white');
+   text(num(r.speed)+' m/s',x+17,434,21,color,'left',750);
+   text('横偏 '+signed(r.y,3)+' m',x+158,434,18,color);
+   text('航向 '+signed(r.yaw)+'°',x+339,434,18,color);
+   text('横滚 '+signed(r.roll)+'°',x+489,434,17,muted);
+   line(x+17,456,x+w-17,456);
+   text('轮侧',x+18,476,15,muted);
+   text('前轮载荷 N',x+119,476,15,muted,'center');
+   text('后轮估高与修正 mm',x+319,476,15,muted,'center');
+   text('前 / 后收腿 rad',x+532,476,15,muted,'center');
+   for(let j=0;j<2;j++){
+     const y=508+35*j,hit=r.contact[j],changed=Math.abs(r.delta[j])>.05;
+     if(!k&&j===cue.side){
+       if(i===cue.contact)rect(x+59,y-16,118,32,'#69beaa',6);
+       if(i===cue.correction)rect(x+177,y-16,252,32,'#bdeade',6);
+       if(i===cue.lift)rect(x+539,y-16,72,32,'#bdeade',6)
+     }
+     text(j===0?'左':'右',x+32,y,17,ink,'center');
+     rect(x+63,y-13,110,26,hit?'#dceee5':'#eef2f4',5);
+     text(hit?'接触':'低载',x+72,y,15,hit?'#0a6352':muted);
+     text(num(r.front[j],0),x+163,y,16,ink,'right');
+     text(num(r.raw[j],1)+(r.valid[j]?'':'*'),x+242,y,16,muted,'right');
+     rect(x+256,y-13,72,26,changed?pale[k]:'#eff3f6',6);
+     text(signed(r.delta[j]),x+292,y,16,changed?color:muted,'center',700);
+     text('→',x+342,y,17,muted,'center');
+     text(num(r.corrected[j],1),x+419,y,17,changed?color:ink,'right',700);
+     line(x+440,y-11,x+440,y+11);
+     text(num(r.lift[j],3),x+519,y,16,ink,'right');text('/',x+532,y,15,muted,'center');
+     text(num(r.lift[j+2],3),x+603,y,17,color,'right',720)
+   }
+   text('修正量 · 近 1.5 秒',x+17,578,14,muted);
+   for(let j=0;j<2;j++){
+     const a=x+178+225*j;
+     text(j?'右':'左',a-14,578,14,muted,'center');
+     rect(a,565,197,26,'#f0f5f7',5);line(a,578,a+197,578);
+     ctx.beginPath();
+     for(let n=Math.max(0,i-75);n<=i;n++)ctx.lineTo(a+197-(i-n)*197/75,578-12*c.rows[n].delta[j]/deltaMax);
+     ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()
+   }
+ }
+ function render(c,k,t){
+   const x=k*w,end=c.rows.length-1,i=Math.min(t,end),r=c.rows[i],color=colors[k];
+   const stage=segments.filter(s=>s.x<=r.x).pop()||segments[0];
+   rect(x,59,w,46,pale[k]);text(labels[k],x+18,81,21,color,'left',740);
+   text('俯仰 '+signed(r.pitch)+'°',x+245,81,17,muted);
+   text(num(r.x)+' / '+num(goal)+' m',x+601,81,18,color,'right');
+   draw3d(c,i,r,x);
+   const state=i===end?result(c):stage.name;
+   rect(x+15,118,128,34,'#ffffffeb',7);text(state,x+79,135,17,i===end&&!c.report.audit.passed?'#a64419':color,'center');
+   if(i===end){
+     rect(x+w-193,118,178,34,'#173951df',7);
+     text(sec(end)+' s'+(t>end?' · 末帧保持':''),x+w-104,135,16,'white','center')
+   }
+   telemetry(c,k,i,r,x)
+ }
+ function plot(t,key,label,peak,unit,step,precision,x){
+   const top=657,bottom=774,left=x+62,right=x+598;
+   const scale=Math.max(step,step*Math.ceil(Math.max(...clips.map(c=>c.report[peak]))/step));
+   const X=i=>left+(right-left)*i/ticks,Y=v=>(top+bottom)/2-(bottom-top)*v/(2*scale);
+   rect(x,602,w,210,'#f2f7fa');
+   text(label,x+18,629,18);text('绝对峰值',x+260,629,15,muted);
+   for(let k=0;k<2;k++){
+     const a=x+358+k*124;
+     rect(a,624,10,10,colors[k],5);
+     text(num(clips[k].report[peak],precision)+' '+unit,a+16,629,17,colors[k]);
+   }
+   rect(left,top,right-left,bottom-top,'white');
+   for(const v of [-scale,0,scale]){
+     line(left,Y(v),right,Y(v),v===0?'#88a6b6':'#cee0e9');
+     text(num(v,step<1?1:0),left-8,Y(v),14,muted,'right')
+   }
+   for(let j=0;j<=4;j++){
+     const i=ticks*j/4,xx=X(i);
+     line(xx,top,xx,bottom);text(num(i*meta.dt/1000,1)+' s',xx,793,14,muted,j===4?'right':'center')
+   }
+   line(X(t),top,X(t),bottom,'#7192a5',1.5);
+   for(const k of [0,1]){
+     const rows=clips[k].rows,last=Math.min(t,rows.length-1);
+     ctx.beginPath();ctx.setLineDash(k?[7,4]:[]);
+     for(let i=0;i<=last;i++)ctx.lineTo(X(i),Y(rows[i][key]));
+     ctx.lineWidth=k?2.4:2.9;ctx.strokeStyle=colors[k];ctx.stroke();ctx.setLineDash([]);
+     const xx=X(last),yy=Y(rows[last][key]);
+     rect(xx-6,yy-6,12,12,'white',6);rect(xx-4.5,yy-4.5,9,9,colors[k],5)
+   }
+ }
+ let tick=0,playing=false,raf;
+ function draw(){
+   rect(0,0,1240,59,ink);
+   text('D1',19,30,30,'#79edce','left',760);
+   text('#'+meta.seed+' · 复合越野道',88,30,21,'white');
+   text('目标 '+num(meta.request)+' m/s',344,30,18,'#beefe4');
+   let status='同场仿真  ·  同步回放';
+   if(tick===meta.focus.rock4_old)status='第四块松石  ·  上轮前轮触石';
+   if(tick>=cue.contact&&tick<cue.correction)
+     status=sec(cue.contact)+' s  '+side+'前轮接触 '+num(cue.front_n,0)+' N';
+   if(tick===cue.correction)
+     status=sec(cue.correction)+' s  '+side+'后轮修正 '+signed(cue.delta_mm)+' mm';
+   if(tick>=cue.lift&&tick<cue.lift+35)
+     status=sec(cue.lift)+' s  '+side+'后轮收腿 '+num(cue.lift_rad,3)+' rad';
+   if(tick===meta.focus.yaw_tick)status='上轮最大偏航  '+signed(meta.focus.old_deg)+'°';
+   text(status,671,30,17,'#c2d8e3');
+   text(sec(tick)+' / '+sec(ticks)+' s',1218,30,21,'white','right');
+   clips.forEach((c,k)=>render(c,k,tick));
+   plot(tick,'y','横向偏移 · m','peak_lateral_m','m',.5,3,0);
+   plot(tick,'yaw','航向角 · °','peak_yaw_deg','°',5,1,w);
+   line(w,59,w,812,'#b7cbd5',2);$('track').value=tick;
+   const marker=meta.events.filter(e=>e.tick<=tick).pop();
+   for(const button of $('events').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.tick===String(marker.tick)))
+ }
+__PLAYBACK__
+ document.title='本末科技 D1 · #'+meta.seed+' · Traction 与 Quad';
+ $('detail').textContent=clips.map((c,i)=>labels[i]+' '+sec(c.report.ticks)+' s '+result(c)).join('    /    ');
+ const f=meta.focus;
+ if(f.rock4_old!=null&&f.rock4_new!=null){
+   $('turn').textContent='第四块松石前轮接触时间为上轮 '+sec(f.rock4_old)+' s、本轮 '+sec(f.rock4_new)+
+     ' s。上轮在 '+sec(f.yaw_tick)+' s 达到最大偏航 '+signed(f.old_deg)+'°，此时本轮为 '+signed(f.new_deg)+'°。'
+ }
+ if(cue.lift!==undefined){
+   $('sequence').textContent=sec(cue.contact)+' s  '+side+'前轮接触 '+num(cue.front_n,0)+' N    →    '+
+     sec(cue.correction)+' s  '+side+'后轮估高从 '+num(cue.raw_mm,1)+' 修正为 '+num(cue.corrected_mm,1)+' mm    →    '+
+     sec(cue.lift)+' s  实发收腿 '+num(cue.lift_rad,3)+' rad'
+ }
+ seek(0);window.quad={seek,play,pause};
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='回放加载失败。'+e.message;throw e});
+</script>
+</html>

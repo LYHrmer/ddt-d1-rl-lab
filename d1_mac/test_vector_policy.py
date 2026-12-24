@@ -16,7 +16,7 @@ class VectorTests(unittest.TestCase):
     def test_geometry_and_command_bounds(self):
         p=dict(session='0123456789abcdef',course='flat',speed=2.2,vy=.2,yaw_rate=.4)
         validate(p)
-        for bad in (dict(course='stairs_80'),dict(speed=2.3),dict(vy=.26),
+        for bad in (dict(course='stairs_80'),dict(speed=5.01),dict(vy=.26),
                     dict(vy=True),dict(yaw_rate=-.71),dict(yaw_rate=math.nan)):
             with self.assertRaises(ValueError):
                 validate(p|bad)
