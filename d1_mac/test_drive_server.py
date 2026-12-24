@@ -33,7 +33,7 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),41)
+        self.assertEqual(len(drive.config()['courses']),42)
 
     def test_support_speed_schedule(self):
         from .support_policy import Support
@@ -117,6 +117,51 @@ assert s.snapshot()['t'] > 0.
                 q = np.array(state['poses'])[:,3:]
                 np.testing.assert_allclose(np.linalg.norm(q,axis=1),1.,atol=1e-6)
                 json.dumps(state,allow_nan=False)
+
+    def test_nav_map_and_collision(self):
+        s = drive.Session('nav')
+        state = s.snapshot()
+        self.assertIsNone(state['goal'])
+        self.assertEqual(state['profile'],[(-3.,0.),(19.,0.)])
+        self.assertEqual(state['width'],14.)
+        self.assertEqual(set(b['kind'] for b in state['boxes']),{'wall','pillar','desk','gate'})
+        # Rendered obstacles and physics geometry must agree exactly.
+        for i,box in enumerate(state['boxes']):
+            geom = s.world.model.geom(f'barrier_{i}')
+            self.assertIn(geom.id,s.sensors.barriers)
+            np.testing.assert_allclose(geom.pos,[box[k] for k in ('x','y','z')])
+            np.testing.assert_allclose(geom.size,[box[k] for k in ('hx','hy','hz')])
+        # A straight command runs into the desk, without any navigation aid.
+        s.command(dict(speed=.8),0.)
+        for _ in range(270):
+            s.step(0.)
+            if s.terminal:
+                break
+        self.assertEqual(s.terminal,'collision')
+        self.assertTrue(3.<s.p.d.qpos[0]<3.7)
+        self.assertEqual(s.request,(0.,0.,0.))
+
+    def test_nav_heading_stop_and_resume(self):
+        s = drive.Session('nav')
+        def run(n,**cmd):
+            s.command(cmd,0.)
+            for _ in range(n):
+                s.step(0.)
+            self.assertIsNone(s.terminal)
+            self.assertTrue(s.vector_mode)
+            return s.snapshot()
+        turn = run(135,yaw_rate=.65)
+        self.assertGreater(turn['yaw'],85.)
+        self.assertLess(np.hypot(turn['x'],turn['y']),.15)
+        rolling = run(200,speed=.68)
+        self.assertGreater(rolling['y'],2.)
+        self.assertLess(rolling['x'],0.)
+        stopped = run(55,stop=True)
+        self.assertEqual(stopped['status'],'stopped')
+        self.assertLess(abs(stopped['speed']),.03)
+        resumed = run(110,speed=.55)
+        self.assertGreater(resumed['y'],stopped['y']+.85)
+        self.assertAlmostEqual(resumed['yaw'],stopped['yaw'],delta=3.)
 
     def test_climb_from_manual_command(self):
         s = drive.Session('stairs_50')

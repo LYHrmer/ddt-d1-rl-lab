@@ -64,7 +64,8 @@ COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fu
            'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
-           'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
+           'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡',
+           'nav':'站厅 · 点选导航'}
 PACE_SPLIT = (150,300,450,600,800,1050,1350)
 PACE_SHIFT = (131,295,452,596,810,1035,1327)
 PACED = {'quad_48131':(.68,.52,PACE_SPLIT), 'quad_48131_slow':(.52,.68,PACE_SPLIT),
@@ -124,6 +125,9 @@ def _cached_world(name,layout):
         from .fusion_world import course as mixed_track
         seed,rise = MIXED[name]
         return mixed_track(layout or seed,rise=rise)
+    if name=='nav':
+        from .nav_world import course as concourse
+        return concourse()
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -300,7 +304,7 @@ class Session:
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
-        if self.obstacle:
+        if self.obstacle or name=='nav':
             self.sensors.barriers = {self.world.model.geom('barrier_'+str(i)).id
                                      for i in range(len(self.world.boxes))}
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
@@ -376,7 +380,10 @@ class Session:
         self._set_command(x,y,r)
         pending = self.actor and self.actor.active and (
             not x or self.actor.level or self.actor.turn or self.actor.vx>.8)
-        self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or autonomous))
+        # A map route can keep an arbitrary heading while rolling straight.
+        # Do not switch back to the +X terrain controller between turns.
+        navigation = self.name=='nav' and p.tick>=START
+        self.vector_mode = bool(self.actor and (y or r or x>.8 or pending or autonomous or navigation))
         if self.vector_mode:
             # No terrain route labels, positions or true linear velocities enter
             # the learned controller. Reset stale straight-line tracks on return.
@@ -418,6 +425,11 @@ class Session:
             self.sensors.collision = True
         if self.sensors.collision:
             self.terminal = 'collision'
+        elif self.name=='nav':
+            # The hall has perimeter walls and no finish line. Crossing the
+            # bounds of the floor would also be a failure, never a success.
+            if not (-3.<x<19. and abs(y)<self.width*.5):
+                self.terminal = 'collision'
         elif not self.terminal and (not -2.4<x<self.xmax or abs(y)>self.width*.5-.32 or
                                     (self.name=='slalom' and x>=6.2) or
                                     (self.goal is not None and x>=self.goal)):
@@ -624,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200,reply)
 
 
-def serve(host,port,weights,max_sessions=6,*,open_browser=False):
+def serve(host,port,weights,max_sessions=6,*,open_browser=False,route=None):
     from .drive_ui import page
     visual()
     template(weights)
@@ -634,6 +646,8 @@ def serve(host,port,weights,max_sessions=6,*,open_browser=False):
         clock = Thread(target=server.hub.run,daemon=True)
         clock.start()
         url = f'http://{host}:{server.server_port}/'
+        if route:
+            url += f'?route={route}'
         print(f'D1 simulator  {url}',flush=True)
         try:
             if open_browser:
@@ -653,10 +667,11 @@ if __name__=='__main__':
     parser.add_argument('--port',type=int,default=7860)
     parser.add_argument('--weights',type=Path,default=WEIGHTS)
     parser.add_argument('--max-sessions',type=int,default=6)
+    parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()
     if not 0<=args.port<=65535 or not 1<=args.max_sessions<=32:
         parser.error('Invalid port or session limit')
     if args.open and args.host not in ('127.0.0.1','localhost'):
         parser.error('--open requires a local address')
-    serve(args.host,args.port,args.weights,args.max_sessions,open_browser=args.open)
+    serve(args.host,args.port,args.weights,args.max_sessions,open_browser=args.open,route=args.route)

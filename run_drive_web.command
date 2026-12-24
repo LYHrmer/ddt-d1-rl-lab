@@ -11,6 +11,9 @@ fi
 "$py" -m d1_mac.fetch_assets
 "$py" -m d1_mac.fetch_meshes
 args=()
+if [[ -n "${D1_DRIVE_ROUTE:-}" ]]; then
+  args+=(--route "$D1_DRIVE_ROUTE")
+fi
 if [[ "${D1_NO_OPEN:-0}" != 1 ]]; then
   args+=(--open)
 fi

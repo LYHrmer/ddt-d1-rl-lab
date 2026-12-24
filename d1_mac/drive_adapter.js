@@ -71,6 +71,7 @@ export class Navigator {
               assist==='relay'?new Relay(quad,traction,relay,feedback):
               this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
     this.flat=assist==='flat';
+    this.navigation=assist==='nav';
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
     this.recovery=this.fusion&&recover?new Recovery(recovery):null;
@@ -118,7 +119,7 @@ export class Navigator {
     // straight driving back to the depth-guided terrain controller.
     const settling=this.vector.active&&(!speed||this.vector.level||this.vector.turn||this.vector.vx>.8);
     const guided=this.fusion ? this.avoiding&&!terrain : this.obstacle&&sim.tick>=10;
-    const useVector=vy||yaw_rate||speed>.8||settling||guided;
+    const useVector=vy||yaw_rate||speed>.8||settling||guided||(this.navigation&&sim.tick>=10);
     if(useVector){
       this.quad?.reset();
       const action=this.vector.step(speed,vy,yaw_rate,sim.speed,sim.lateralSpeed,sim.yaw,sim.d.qvel[5]);
@@ -201,7 +202,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,course==='nav'?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
@@ -228,6 +229,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
+    else if(course==='nav'){
+      if(state.x<=-3||state.x>=19||Math.abs(state.y)>=route.width/2)terminal='collision';
+    }
     else if(state.x < -2.4 || state.x > (route.goal??(course==='flat'?69.2:19.2)) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
     else if(route.goal!=null&&state.x>=route.goal)terminal='finish';

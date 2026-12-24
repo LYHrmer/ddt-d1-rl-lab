@@ -17,8 +17,13 @@ def page(wasm=False) -> bytes:
     if not wasm:
         meshes, parts, _, data = geometry(make_visual_model(d435=True))
     text = Path(__file__).with_name('drive_ui.html').read_text(encoding='utf-8')
+    # Serve exactly the same point navigator from the single-file Mac UI and Pages.
+    nav = '\n'.join(line.removeprefix('export ')
+                    for src in ('nav_planner.js', 'nav_control.js', 'nav_map.js', 'nav_scene.js')
+                    for line in Path(__file__).with_name(src).read_text(encoding='utf-8').splitlines())
     meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm),allow_nan=False,separators=(',',':'))
     fields = {
+        '__D1_NAV__':nav,
         '__THREE_LICENSE__':license_text.decode(),
         '__D1_META__':meta.replace('<',r'\u003c'),
         '__THREE_MODULE__':base64.b64encode(js).decode(),
