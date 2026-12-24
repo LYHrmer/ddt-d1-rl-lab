@@ -5,6 +5,7 @@ import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
 import {Fusion} from './fusion_policy.js';
 import {Recovery} from './recovery_policy.js';
+import {Summit} from './summit_policy.js';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -49,12 +50,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,...weights},assist=false,{recover=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,...weights},assist=false,{recover=true,balance=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
     this.recovery=this.fusion&&recover?new Recovery(recovery):null;
+    this.summit=this.recovery&&balance?new Summit(summit):null;
     this.obstacle=this.fusion?new Fusion(fusion):assist?new Obstacle():null;
     this.resetTargets();
   }
@@ -108,6 +110,7 @@ export class Navigator {
       this.terrain.fusionLead=[w.front_lead,w.rear_lead];
     }
     this.terrain.recovery=terrain?this.recovery:null;
+    this.terrain.summit=terrain?this.summit:null;
     const action=this.terrain.act(obs,speed,0);
     if(this.fusion&&terrain){
       const rate=sim.d.qvel[5],trim=this.obstacle.trim(sim.yaw,rate);
@@ -159,9 +162,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(state.x < -2.4 || state.x > 19.2 || Math.abs(state.y)>route.width/2-.32)terminal='finish';
+    else if(state.x < -2.4 || state.x > (route.goal??19.2) || Math.abs(state.y)>route.width/2-.32)terminal='finish';
     else if(course==='slalom'&&state.x>=6.2)terminal='finish';
-    else if(fusion&&state.x>=16.35)terminal='finish';
+    else if(route.goal!=null&&state.x>=route.goal)terminal='finish';
     if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;
@@ -171,5 +174,6 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,front:actor.front,rear:actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
     detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],
+    goal:route.goal??null,segments:route.segments||[],
     grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }

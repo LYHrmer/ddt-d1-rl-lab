@@ -35,7 +35,7 @@ class Observer(view.Track):
         if not self.rows:
             world = session.world
             self.geometry = dict(profile=world.profile,boxes=world.boxes,edges=world.edges,
-                                 width=session.width,goal=GOAL)
+                                 width=session.width,goal=getattr(world,'goal',GOAL))
         loads = [float(audit[k]) for k in ('front_n','rear_n')] if self.rows else [None,None]
         if self.rows and (not np.isfinite(loads).all() or min(loads)<0.):
             raise ValueError('Invalid wheel loads')
@@ -62,12 +62,13 @@ def markers(lead,boxes,edges):
     return [dict(tick=t,name=label) for t,label in sorted(events.items())]
 
 
-def record_pair(enc,seed,rise_mm,arms,observer_class=Observer):
+def record_pair(enc,seed,rise_mm,arms,observer_class=Observer,*,world=None):
     """Both policy configurations must occupy the same world at the same time."""
     from . import fusion_audit
     clips = []
     geometry = None
-    world = course(seed,rise=rise_mm/1000.)
+    if world is None:
+        world = course(seed,rise=rise_mm/1000.)
     for arm in arms:
         observer = observer_class(enc)
         result = fusion_audit.run(seed=seed,callback=observer.record,world=world,**arm)
@@ -105,14 +106,16 @@ def demo(out,seed=0,rise_mm=50):
     return export(out,enc,scene,checkpoints)
 
 
-def export(out,enc,scene,checkpoints,html=HTML):
+def export(out,enc,scene,checkpoints,html=HTML,*,metrics='metrics.json'):
     stats = {k:c['report'] for k,c in zip(('current','previous'),scene['clips'],strict=True)}
     for k,r in stats.items():
         print(k,r['terminal'],round(r['duration_s'],2),round(r['dx_m'],3),flush=True)
-    summary = dict(**checkpoints,sample_ms=STEP_MS,seed=scene['seed'],goal_m=GOAL,request_mps=2.2,
-                   rise_m=scene['edges'][0][1],comparison=scene['comparison'],
+    summary = dict(**checkpoints,sample_ms=STEP_MS,seed=scene['seed'],goal_m=scene['goal'],request_mps=2.2,
+                   rise_m=scene.get('rise_m',scene['edges'][0][1]),comparison=scene['comparison'],
                    peak_vx_definition='Body forward speed averaged over up to 200 ms. Audit uses instantaneous world vx.',
                    events=scene['events'],**stats)
+    if 'segments' in scene:
+        summary.update(segments=scene['segments'],width_m=scene['width'],course=scene['course'])
     meta = dict(**scene,parts=enc.parts,meshes=enc.meshes,radius=view.WHEEL_RADIUS,dt=STEP_MS)
     shared = (HERE/'robust_replay.html').read_text()
     engine = shared[shared.index('async function main()'):shared.index(' const tile=')]
@@ -125,7 +128,7 @@ def export(out,enc,scene,checkpoints,html=HTML):
             .replace('__DATA__',base64.b64encode(gzip.compress(enc.binary,5,mtime=0)).decode()))
     out.mkdir(exist_ok=True,parents=True)
     (out/html).write_text(page)
-    (out/'metrics.json').write_text(json.dumps(summary,allow_nan=False,ensure_ascii=False,indent=2)+'\n')
+    (out/metrics).write_text(json.dumps(summary,allow_nan=False,ensure_ascii=False,indent=2)+'\n')
     return scene
 
 

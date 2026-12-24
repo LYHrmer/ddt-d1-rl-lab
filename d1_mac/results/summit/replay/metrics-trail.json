@@ -1,0 +1,1264 @@
+{
+  "fusion_sha256": "a328753de64c8b6b54ef01f74302506fe0504940510fb1fd46e99b05c783e601",
+  "vector_sha256": "e393c54e4e0e5babb78b1213136ea127c5149bbe34fa408928049bb5cf726015",
+  "terrain_sha256": "2482f8b48b1bd4cd1a4bd01844851fc8193efa8f35046c105f36e6c56898a1ca",
+  "recovery_sha256": "ff635ef8e165ff08756757c83ac50baa44998bc9c734b7880ce87a544bd68a22",
+  "summit_sha256": "a2a246fcf03d7e69b69e2cd3a212605647621a28933af6c1f8e22bab2d704055",
+  "sample_ms": 20,
+  "seed": 0,
+  "goal_m": 30.9,
+  "request_mps": 2.2,
+  "rise_m": 0.08,
+  "comparison": "两车都持续收到 2.20 m/s 前进请求，左侧运行本轮 Summit，右侧运行上一轮 Recovery。俯仰以抬头为正，轮底离地取每轴两轮中较小的垂直间隙，台沿仍可能承重。阶前自动切换到俯仰与轮载曲线。末级承重间隔取后轴和前轴两轮均首次承重的时间差。末级有效离地按 500 Hz 统计，每轮先在第三级承重、释放上一次收腿指令，再统计距末级台沿 28 cm 内、首次触及末级前的主动抬轮。每轴取左右轮中较短的记录，前后轴都达到 20 ms 才判为主动。",
+  "peak_vx_definition": "Body forward speed averaged over up to 200 ms. Audit uses instantaneous world vx.",
+  "events": [
+    {
+      "tick": 0,
+      "name": "高速直道"
+    },
+    {
+      "tick": 146,
+      "name": "双箱绕行"
+    },
+    {
+      "tick": 702,
+      "name": "碎石路"
+    },
+    {
+      "tick": 809,
+      "name": "连续波浪"
+    },
+    {
+      "tick": 1110,
+      "name": "双减速带"
+    },
+    {
+      "tick": 1271,
+      "name": "下凹路"
+    },
+    {
+      "tick": 1478,
+      "name": "3°坡道"
+    },
+    {
+      "tick": 1767,
+      "name": "碎石路"
+    },
+    {
+      "tick": 1865,
+      "name": "4°坡道"
+    },
+    {
+      "name": "阶前航向",
+      "tick": 2025
+    },
+    {
+      "tick": 2060,
+      "name": "四级8cm台阶"
+    },
+    {
+      "name": "后轮抬起",
+      "tick": 2084
+    },
+    {
+      "name": "前轮抬起",
+      "tick": 2101
+    },
+    {
+      "tick": 2126,
+      "name": "末级后轮"
+    },
+    {
+      "tick": 2143,
+      "name": "末级判定"
+    },
+    {
+      "tick": 2147,
+      "name": "终点平台"
+    }
+  ],
+  "current": {
+    "ticks": 2184,
+    "duration_s": 43.68,
+    "terminal": "finish",
+    "dx_m": 30.909772641111076,
+    "dy_m": -0.07495705403548598,
+    "distance_m": 31.90174095857601,
+    "yaw_deg": 0.007830317073700887,
+    "max_abs_yaw_deg": 16.583019246055276,
+    "peak_vx_mps": 2.289937121326118,
+    "last_speed_mps": 0.6801137422175796,
+    "hit": false,
+    "first_contact_s": null,
+    "baseline": false,
+    "peak_command_mps": 2.2,
+    "balance": true,
+    "audit": {
+      "seed": 0,
+      "previous": false,
+      "blind": false,
+      "initial": false,
+      "manual": false,
+      "handoff_s": null,
+      "boxes": [
+        {
+          "x": 5.5,
+          "y": 0.19,
+          "z": 0.25,
+          "hx": 0.145,
+          "hy": 0.275,
+          "hz": 0.25
+        },
+        {
+          "x": 8.65,
+          "y": -0.19,
+          "z": 0.25,
+          "hx": 0.145,
+          "hy": 0.275,
+          "hz": 0.25
+        }
+      ],
+      "profile": [
+        [
+          -3.0,
+          0.0
+        ],
+        [
+          10.9,
+          0.0
+        ],
+        [
+          11.0,
+          0.008
+        ],
+        [
+          11.1,
+          0.013
+        ],
+        [
+          11.2,
+          0.006
+        ],
+        [
+          11.3,
+          0.018
+        ],
+        [
+          11.4,
+          0.009
+        ],
+        [
+          11.5,
+          0.015
+        ],
+        [
+          11.6,
+          0.004
+        ],
+        [
+          11.7,
+          0.007
+        ],
+        [
+          11.8,
+          0.014
+        ],
+        [
+          11.9,
+          0.005
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          12.3,
+          0.0
+        ],
+        [
+          12.45,
+          0.010999999999999998
+        ],
+        [
+          12.6,
+          0.019052558883257648
+        ],
+        [
+          12.75,
+          0.022
+        ],
+        [
+          12.9,
+          0.01905255888325765
+        ],
+        [
+          13.05,
+          0.010999999999999998
+        ],
+        [
+          13.2,
+          2.694222958124177e-18
+        ],
+        [
+          13.35,
+          -0.010999999999999994
+        ],
+        [
+          13.5,
+          -0.019052558883257645
+        ],
+        [
+          13.65,
+          -0.022
+        ],
+        [
+          13.8,
+          -0.019052558883257648
+        ],
+        [
+          13.95,
+          -0.01100000000000001
+        ],
+        [
+          14.1,
+          -5.388445916248354e-18
+        ],
+        [
+          14.25,
+          0.011
+        ],
+        [
+          14.4,
+          0.019052558883257645
+        ],
+        [
+          14.55,
+          0.022
+        ],
+        [
+          14.7,
+          0.01905255888325766
+        ],
+        [
+          14.85,
+          0.010999999999999994
+        ],
+        [
+          15.0,
+          8.08266887437253e-18
+        ],
+        [
+          15.15,
+          -0.01099999999999998
+        ],
+        [
+          15.3,
+          -0.01905255888325765
+        ],
+        [
+          15.45,
+          -0.022
+        ],
+        [
+          15.6,
+          -0.01905255888325766
+        ],
+        [
+          15.75,
+          -0.01100000000000003
+        ],
+        [
+          15.9,
+          0.0
+        ],
+        [
+          16.35,
+          0.0
+        ],
+        [
+          16.53,
+          0.024
+        ],
+        [
+          16.67,
+          0.024
+        ],
+        [
+          16.85,
+          0.0
+        ],
+        [
+          17.49,
+          0.0
+        ],
+        [
+          17.67,
+          0.024
+        ],
+        [
+          17.81,
+          0.024
+        ],
+        [
+          17.99,
+          0.0
+        ],
+        [
+          18.55,
+          0.0
+        ],
+        [
+          19.41,
+          -0.058
+        ],
+        [
+          19.87,
+          -0.058
+        ],
+        [
+          20.73,
+          0.0
+        ],
+        [
+          21.35,
+          0.0
+        ],
+        [
+          23.1,
+          0.09171361374532212
+        ],
+        [
+          23.45,
+          0.09171361374532212
+        ],
+        [
+          25.2,
+          0.0
+        ],
+        [
+          25.25,
+          0.0
+        ],
+        [
+          25.35,
+          0.008
+        ],
+        [
+          25.45,
+          0.013
+        ],
+        [
+          25.55,
+          0.006
+        ],
+        [
+          25.65,
+          0.018
+        ],
+        [
+          25.75,
+          0.009
+        ],
+        [
+          25.85,
+          0.015
+        ],
+        [
+          25.95,
+          0.004
+        ],
+        [
+          26.05,
+          0.007
+        ],
+        [
+          26.15,
+          0.014
+        ],
+        [
+          26.25,
+          0.005
+        ],
+        [
+          26.35,
+          0.0
+        ],
+        [
+          26.55,
+          0.0
+        ],
+        [
+          27.3,
+          0.05244510895763281
+        ],
+        [
+          27.45,
+          0.05244510895763281
+        ],
+        [
+          28.2,
+          0.0
+        ],
+        [
+          29.2,
+          0.0
+        ],
+        [
+          29.2,
+          0.08
+        ],
+        [
+          29.5,
+          0.08
+        ],
+        [
+          29.5,
+          0.16
+        ],
+        [
+          29.8,
+          0.16
+        ],
+        [
+          29.8,
+          0.24
+        ],
+        [
+          30.1,
+          0.24
+        ],
+        [
+          30.1,
+          0.32
+        ],
+        [
+          34.55,
+          0.32
+        ]
+      ],
+      "hit": false,
+      "terminal": "finish",
+      "passed": true,
+      "crossed": 4,
+      "active": 4,
+      "active_pass": true,
+      "sustained_ms": 912,
+      "supported_pass": true,
+      "clean": true,
+      "elapsed_s": 43.68,
+      "x_m": 30.903813242208006,
+      "y_m": -0.07495700661313147,
+      "yaw_deg": 0.007809579767332819,
+      "peak_roll_deg": 5.488156335705421,
+      "peak_pitch_deg": 16.654483323298127,
+      "peak_y_m": 0.6568499535929581,
+      "first_seen_s": 1.7,
+      "first_seen_vx_mps": 2.244467612518028,
+      "peak_vx_mps": 2.298761026837535,
+      "cruise_mps": 2.142710187872169,
+      "approach_peak_mps": 2.298761026837535,
+      "box_mps": [
+        1.3427242757625766,
+        1.3270901365704075
+      ],
+      "min_gap_mm": [
+        239.442,
+        228.705
+      ],
+      "traverse_mps": 0.6875294416587453,
+      "combined_motion_s": 7.800000000000001,
+      "stages_s": {
+        "cruise": 1.74,
+        "avoid": 9.620000000000001,
+        "align": 2.64,
+        "terrain": 29.68
+      },
+      "risers": [
+        {
+          "step": 1,
+          "edge_m": 29.2,
+          "rise_mm": 80.0,
+          "front_first_ms": 40994,
+          "front_loaded_ms": 41074,
+          "front_pre_mm": 74.42193984020973,
+          "front_air_ms": 88,
+          "front_command_air_ms": 88,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 0.47952035130606474,
+          "front_edge_ms": 41068,
+          "front_support_ms": 130,
+          "front_active": 1,
+          "rear_first_ms": 41484,
+          "rear_loaded_ms": 41534,
+          "rear_pre_mm": 89.17588269635415,
+          "rear_air_ms": 98,
+          "rear_command_air_ms": 98,
+          "rear_flex_rad": 0.3806359138843806,
+          "rear_commanded": 1,
+          "rear_edge_mm": -2.81979844607734,
+          "rear_edge_ms": 41534,
+          "rear_support_ms": 196,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 0,
+          "front_impulse_ns": 34.44753383401975,
+          "front_precontact_ms": 76.0,
+          "front_margin_mm": -10.483037503175655,
+          "rear_free": 0,
+          "rear_impulse_ns": 41.280046340810216,
+          "rear_precontact_ms": 50.0,
+          "rear_margin_mm": -6.0857072599852655,
+          "passed": 1,
+          "front_upward_impulse_ns": 34.24221375527672,
+          "rear_upward_impulse_ns": 38.43360542160141
+        },
+        {
+          "step": 2,
+          "edge_m": 29.5,
+          "rise_mm": 80.0,
+          "front_first_ms": 41458,
+          "front_loaded_ms": 41460,
+          "front_pre_mm": 97.7043719727209,
+          "front_air_ms": 90,
+          "front_command_air_ms": 90,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 12.977736865920741,
+          "front_edge_ms": 41440,
+          "front_support_ms": 166,
+          "front_active": 1,
+          "rear_first_ms": 41910,
+          "rear_loaded_ms": 41948,
+          "rear_pre_mm": 88.30488923060967,
+          "rear_air_ms": 100,
+          "rear_command_air_ms": 100,
+          "rear_flex_rad": 0.37697308812726743,
+          "rear_commanded": 1,
+          "rear_edge_mm": -4.2742226627139335,
+          "rear_edge_ms": 41948,
+          "rear_support_ms": 272,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 13.842800030031466,
+          "rear_free": 0,
+          "rear_impulse_ns": 28.66163073546027,
+          "rear_precontact_ms": 38.0,
+          "rear_margin_mm": -3.7869830456884745,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 26.89981897607555
+        },
+        {
+          "step": 3,
+          "edge_m": 29.8,
+          "rise_mm": 79.99999999999999,
+          "front_first_ms": 41876,
+          "front_loaded_ms": 41876,
+          "front_pre_mm": 109.27287614879403,
+          "front_air_ms": 196,
+          "front_command_air_ms": 114,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 18.454202546825616,
+          "front_edge_ms": 41856,
+          "front_support_ms": 116,
+          "front_active": 1,
+          "rear_first_ms": 42330,
+          "rear_loaded_ms": 42386,
+          "rear_pre_mm": 89.98353949337279,
+          "rear_air_ms": 100,
+          "rear_command_air_ms": 100,
+          "rear_flex_rad": 0.3733542953225398,
+          "rear_commanded": 1,
+          "rear_edge_mm": -3.622714342168459,
+          "rear_edge_ms": 42386,
+          "rear_support_ms": 254,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 19.87871114864481,
+          "rear_free": 0,
+          "rear_impulse_ns": 43.23933097523605,
+          "rear_precontact_ms": 56.0,
+          "rear_margin_mm": -6.151409044058892,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 41.16496185149674
+        },
+        {
+          "step": 4,
+          "edge_m": 30.1,
+          "rise_mm": 80.00000000000001,
+          "front_first_ms": 42316,
+          "front_loaded_ms": 42316,
+          "front_pre_mm": 128.8561004459925,
+          "front_air_ms": 238,
+          "front_command_air_ms": 108,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 43.040185303419406,
+          "front_edge_ms": 42268,
+          "front_support_ms": 912,
+          "front_active": 1,
+          "rear_first_ms": 42764,
+          "rear_loaded_ms": 42876,
+          "rear_pre_mm": 86.05115544056696,
+          "rear_air_ms": 110,
+          "rear_command_air_ms": 104,
+          "rear_flex_rad": 0.3794423790814608,
+          "rear_commanded": 1,
+          "rear_edge_mm": -0.17115431446795837,
+          "rear_edge_ms": 42876,
+          "rear_support_ms": 1004,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 44.00592017409338,
+          "rear_free": 0,
+          "rear_impulse_ns": 63.39085137475351,
+          "rear_precontact_ms": 112.0,
+          "rear_margin_mm": -10.976228726845061,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 59.27489803440427
+        }
+      ]
+    },
+    "last": {
+      "crossed": true,
+      "active": true,
+      "front_ms": 108,
+      "rear_ms": 104,
+      "transfer_ms": 560,
+      "loaded_tick": 2134
+    }
+  },
+  "previous": {
+    "ticks": 2190,
+    "duration_s": 43.800000000000004,
+    "terminal": "finish",
+    "dx_m": 30.9160735009574,
+    "dy_m": -0.07390896943747187,
+    "distance_m": 31.908062401708648,
+    "yaw_deg": -0.01785530759449697,
+    "max_abs_yaw_deg": 16.583019246055276,
+    "peak_vx_mps": 2.289937121326118,
+    "last_speed_mps": 0.6801682263705103,
+    "hit": false,
+    "first_contact_s": null,
+    "baseline": false,
+    "peak_command_mps": 2.2,
+    "balance": false,
+    "audit": {
+      "seed": 0,
+      "previous": false,
+      "blind": false,
+      "initial": false,
+      "manual": false,
+      "handoff_s": null,
+      "boxes": [
+        {
+          "x": 5.5,
+          "y": 0.19,
+          "z": 0.25,
+          "hx": 0.145,
+          "hy": 0.275,
+          "hz": 0.25
+        },
+        {
+          "x": 8.65,
+          "y": -0.19,
+          "z": 0.25,
+          "hx": 0.145,
+          "hy": 0.275,
+          "hz": 0.25
+        }
+      ],
+      "profile": [
+        [
+          -3.0,
+          0.0
+        ],
+        [
+          10.9,
+          0.0
+        ],
+        [
+          11.0,
+          0.008
+        ],
+        [
+          11.1,
+          0.013
+        ],
+        [
+          11.2,
+          0.006
+        ],
+        [
+          11.3,
+          0.018
+        ],
+        [
+          11.4,
+          0.009
+        ],
+        [
+          11.5,
+          0.015
+        ],
+        [
+          11.6,
+          0.004
+        ],
+        [
+          11.7,
+          0.007
+        ],
+        [
+          11.8,
+          0.014
+        ],
+        [
+          11.9,
+          0.005
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          12.3,
+          0.0
+        ],
+        [
+          12.45,
+          0.010999999999999998
+        ],
+        [
+          12.6,
+          0.019052558883257648
+        ],
+        [
+          12.75,
+          0.022
+        ],
+        [
+          12.9,
+          0.01905255888325765
+        ],
+        [
+          13.05,
+          0.010999999999999998
+        ],
+        [
+          13.2,
+          2.694222958124177e-18
+        ],
+        [
+          13.35,
+          -0.010999999999999994
+        ],
+        [
+          13.5,
+          -0.019052558883257645
+        ],
+        [
+          13.65,
+          -0.022
+        ],
+        [
+          13.8,
+          -0.019052558883257648
+        ],
+        [
+          13.95,
+          -0.01100000000000001
+        ],
+        [
+          14.1,
+          -5.388445916248354e-18
+        ],
+        [
+          14.25,
+          0.011
+        ],
+        [
+          14.4,
+          0.019052558883257645
+        ],
+        [
+          14.55,
+          0.022
+        ],
+        [
+          14.7,
+          0.01905255888325766
+        ],
+        [
+          14.85,
+          0.010999999999999994
+        ],
+        [
+          15.0,
+          8.08266887437253e-18
+        ],
+        [
+          15.15,
+          -0.01099999999999998
+        ],
+        [
+          15.3,
+          -0.01905255888325765
+        ],
+        [
+          15.45,
+          -0.022
+        ],
+        [
+          15.6,
+          -0.01905255888325766
+        ],
+        [
+          15.75,
+          -0.01100000000000003
+        ],
+        [
+          15.9,
+          0.0
+        ],
+        [
+          16.35,
+          0.0
+        ],
+        [
+          16.53,
+          0.024
+        ],
+        [
+          16.67,
+          0.024
+        ],
+        [
+          16.85,
+          0.0
+        ],
+        [
+          17.49,
+          0.0
+        ],
+        [
+          17.67,
+          0.024
+        ],
+        [
+          17.81,
+          0.024
+        ],
+        [
+          17.99,
+          0.0
+        ],
+        [
+          18.55,
+          0.0
+        ],
+        [
+          19.41,
+          -0.058
+        ],
+        [
+          19.87,
+          -0.058
+        ],
+        [
+          20.73,
+          0.0
+        ],
+        [
+          21.35,
+          0.0
+        ],
+        [
+          23.1,
+          0.09171361374532212
+        ],
+        [
+          23.45,
+          0.09171361374532212
+        ],
+        [
+          25.2,
+          0.0
+        ],
+        [
+          25.25,
+          0.0
+        ],
+        [
+          25.35,
+          0.008
+        ],
+        [
+          25.45,
+          0.013
+        ],
+        [
+          25.55,
+          0.006
+        ],
+        [
+          25.65,
+          0.018
+        ],
+        [
+          25.75,
+          0.009
+        ],
+        [
+          25.85,
+          0.015
+        ],
+        [
+          25.95,
+          0.004
+        ],
+        [
+          26.05,
+          0.007
+        ],
+        [
+          26.15,
+          0.014
+        ],
+        [
+          26.25,
+          0.005
+        ],
+        [
+          26.35,
+          0.0
+        ],
+        [
+          26.55,
+          0.0
+        ],
+        [
+          27.3,
+          0.05244510895763281
+        ],
+        [
+          27.45,
+          0.05244510895763281
+        ],
+        [
+          28.2,
+          0.0
+        ],
+        [
+          29.2,
+          0.0
+        ],
+        [
+          29.2,
+          0.08
+        ],
+        [
+          29.5,
+          0.08
+        ],
+        [
+          29.5,
+          0.16
+        ],
+        [
+          29.8,
+          0.16
+        ],
+        [
+          29.8,
+          0.24
+        ],
+        [
+          30.1,
+          0.24
+        ],
+        [
+          30.1,
+          0.32
+        ],
+        [
+          34.55,
+          0.32
+        ]
+      ],
+      "hit": false,
+      "terminal": "finish",
+      "passed": true,
+      "crossed": 4,
+      "active": 4,
+      "active_pass": true,
+      "sustained_ms": 930,
+      "supported_pass": true,
+      "clean": true,
+      "elapsed_s": 43.800000000000004,
+      "x_m": 30.91011410205433,
+      "y_m": -0.07390892201511735,
+      "yaw_deg": -0.017876044900865036,
+      "peak_roll_deg": 5.488156335705421,
+      "peak_pitch_deg": 19.044701979221013,
+      "peak_y_m": 0.6568499535929581,
+      "first_seen_s": 1.7,
+      "first_seen_vx_mps": 2.244467612518028,
+      "peak_vx_mps": 2.298761026837535,
+      "cruise_mps": 2.142710187872169,
+      "approach_peak_mps": 2.298761026837535,
+      "box_mps": [
+        1.3427242757625766,
+        1.3270901365704075
+      ],
+      "min_gap_mm": [
+        239.442,
+        228.705
+      ],
+      "traverse_mps": 0.6469452677720484,
+      "combined_motion_s": 7.800000000000001,
+      "stages_s": {
+        "cruise": 1.74,
+        "avoid": 9.620000000000001,
+        "align": 2.64,
+        "terrain": 29.8
+      },
+      "risers": [
+        {
+          "step": 1,
+          "edge_m": 29.2,
+          "rise_mm": 80.0,
+          "front_first_ms": 40996,
+          "front_loaded_ms": 41068,
+          "front_pre_mm": 76.89133839537351,
+          "front_air_ms": 90,
+          "front_command_air_ms": 90,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 0.00230061590995867,
+          "front_edge_ms": 41062,
+          "front_support_ms": 164,
+          "front_active": 1,
+          "rear_first_ms": 41496,
+          "rear_loaded_ms": 41532,
+          "rear_pre_mm": 91.03212819179946,
+          "rear_air_ms": 104,
+          "rear_command_air_ms": 96,
+          "rear_flex_rad": 0.39407316885360477,
+          "rear_commanded": 1,
+          "rear_edge_mm": -4.535210959688104,
+          "rear_edge_ms": 41532,
+          "rear_support_ms": 268,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 0,
+          "front_impulse_ns": 32.75689105327608,
+          "front_precontact_ms": 69.0,
+          "front_margin_mm": -8.431655077716663,
+          "rear_free": 0,
+          "rear_impulse_ns": 31.8680236829422,
+          "rear_precontact_ms": 36.0,
+          "rear_margin_mm": -3.6974633509595094,
+          "passed": 1,
+          "front_upward_impulse_ns": 32.770449332252944,
+          "rear_upward_impulse_ns": 30.293397307018306
+        },
+        {
+          "step": 2,
+          "edge_m": 29.5,
+          "rise_mm": 80.0,
+          "front_first_ms": 41478,
+          "front_loaded_ms": 41480,
+          "front_pre_mm": 106.51228229916958,
+          "front_air_ms": 90,
+          "front_command_air_ms": 90,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 24.621290155323994,
+          "front_edge_ms": 41440,
+          "front_support_ms": 144,
+          "front_active": 1,
+          "rear_first_ms": 41916,
+          "rear_loaded_ms": 41954,
+          "rear_pre_mm": 84.32147199058508,
+          "rear_air_ms": 90,
+          "rear_command_air_ms": 90,
+          "rear_flex_rad": 0.3924366972814896,
+          "rear_commanded": 1,
+          "rear_edge_mm": -3.6094316797531945,
+          "rear_edge_ms": 41954,
+          "rear_support_ms": 286,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 25.193846463577806,
+          "rear_free": 0,
+          "rear_impulse_ns": 30.92036883210803,
+          "rear_precontact_ms": 37.0,
+          "rear_margin_mm": -3.7634976883906823,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 29.43957459135872
+        },
+        {
+          "step": 3,
+          "edge_m": 29.8,
+          "rise_mm": 79.99999999999999,
+          "front_first_ms": 41898,
+          "front_loaded_ms": 41900,
+          "front_pre_mm": 122.77752426301161,
+          "front_air_ms": 204,
+          "front_command_air_ms": 96,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 37.89031373178764,
+          "front_edge_ms": 41856,
+          "front_support_ms": 118,
+          "front_active": 1,
+          "rear_first_ms": 42352,
+          "rear_loaded_ms": 42408,
+          "rear_pre_mm": 88.35289035982447,
+          "rear_air_ms": 102,
+          "rear_command_air_ms": 102,
+          "rear_flex_rad": 0.3924366972814896,
+          "rear_commanded": 1,
+          "rear_edge_mm": -2.17696734577813,
+          "rear_edge_ms": 42408,
+          "rear_support_ms": 292,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 38.95738649937375,
+          "rear_free": 0,
+          "rear_impulse_ns": 42.10187165868699,
+          "rear_precontact_ms": 56.0,
+          "rear_margin_mm": -5.310800583507441,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 39.798907244784886
+        },
+        {
+          "step": 4,
+          "edge_m": 30.1,
+          "rise_mm": 80.00000000000001,
+          "front_first_ms": 42336,
+          "front_loaded_ms": 42336,
+          "front_pre_mm": 128.41994530981793,
+          "front_air_ms": 248,
+          "front_command_air_ms": 116,
+          "front_flex_rad": 0.4,
+          "front_commanded": 1,
+          "front_edge_mm": 38.227039218895534,
+          "front_edge_ms": 42296,
+          "front_support_ms": 930,
+          "front_active": 1,
+          "rear_first_ms": 42820,
+          "rear_loaded_ms": 43052,
+          "rear_pre_mm": 76.72484043244555,
+          "rear_air_ms": 96,
+          "rear_command_air_ms": 96,
+          "rear_flex_rad": 0.3926556892002346,
+          "rear_commanded": 1,
+          "rear_edge_mm": 0.06902371548273001,
+          "rear_edge_ms": 43050,
+          "rear_support_ms": 948,
+          "rear_active": 1,
+          "active": 1,
+          "crossed": 1,
+          "front_free": 1,
+          "front_impulse_ns": 0.0,
+          "front_precontact_ms": 0.0,
+          "front_margin_mm": 39.49507698432259,
+          "rear_free": 0,
+          "rear_impulse_ns": 103.8290606914272,
+          "rear_precontact_ms": 231.0,
+          "rear_margin_mm": -16.32153423562749,
+          "passed": 1,
+          "front_upward_impulse_ns": 0.0,
+          "rear_upward_impulse_ns": 99.78736857268157
+        }
+      ]
+    },
+    "last": {
+      "crossed": true,
+      "active": true,
+      "front_ms": 116,
+      "rear_ms": 96,
+      "transfer_ms": 716,
+      "loaded_tick": 2143
+    }
+  },
+  "segments": [
+    {
+      "x": 0.0,
+      "name": "高速直道"
+    },
+    {
+      "x": 4.0,
+      "name": "双箱绕行"
+    },
+    {
+      "x": 10.9,
+      "name": "碎石路"
+    },
+    {
+      "x": 12.3,
+      "name": "连续波浪"
+    },
+    {
+      "x": 16.35,
+      "name": "双减速带"
+    },
+    {
+      "x": 18.55,
+      "name": "下凹路"
+    },
+    {
+      "x": 21.35,
+      "name": "3°坡道"
+    },
+    {
+      "x": 25.25,
+      "name": "碎石路"
+    },
+    {
+      "x": 26.55,
+      "name": "4°坡道"
+    },
+    {
+      "x": 29.2,
+      "name": "四级8cm台阶"
+    },
+    {
+      "x": 30.400000000000002,
+      "name": "终点平台"
+    }
+  ],
+  "width_m": 5.6,
+  "course": "fusion_trail"
+}

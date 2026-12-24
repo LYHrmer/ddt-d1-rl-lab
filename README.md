@@ -1,6 +1,8 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=e77f68a2bd86) · 选「混合 8 cm · #28704」或「混合 7 cm · #28831」，按住 **W** 自主绕障、回正和爬阶。默认路线为 5 cm，平地巡航上限 2.20 m/s。共 16 个仿真场景。[操作说明](d1_mac/DRIVE_WEB.md)
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=ac3cfa32874c) · 在 18 个场景里选[碎石波浪道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_trail&v=ac3cfa32874c)或[起伏山脊道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=fusion_ridge&v=ac3cfa32874c)，按住 **W** 自动绕障、过坡和爬阶。新道长 30.9 m 和 36.9 m，宽 5.6 m。平地巡航上限 2.20 m/s。[操作说明](d1_mac/DRIVE_WEB.md)
+>
+> [四级 8 cm 与长场地训练](d1_mac/SUMMIT.md) · [#30211 双车对照](d1_mac/results/summit/replay/D1-Balance.gif) · 双击 `run_summit.command` 生成三组原厂 3D 回放。#30211 末级后轮有效离地从 2 ms 提高到 100 ms，俯仰峰值从 20.91° 降至 16.37°。
 >
 > [7 和 8 cm 难例训练](d1_mac/RECOVERY.md) · [#28704 双车动图](d1_mac/results/recovery/replay/D1-Recovery.gif) · 双击 `run_recovery.command` 播放原厂模型。Mac 独立布局 7 cm 全主动 22/32 → 32/32，8 cm 通过 32/32、全主动 31/32。网页轻量版另行评估。
 >

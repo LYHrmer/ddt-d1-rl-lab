@@ -27,6 +27,7 @@ p{margin:.6em 2px;color:#4a6272}#notice{color:#964016}#detail{color:#17354a;font
 </nav>
 <canvas id="board" width="1240" height="812" aria-label="本轮与上轮策略 3D 同步回放、轮载、车身中心轨迹和速度曲线"></canvas>
 <nav><button id="play">播放</button><input id="track" aria-label="时间轴" min="0" step="1" value="0" type="range">
+<select hidden id="chart" aria-label="图表"><option value="auto">自动图表</option><option value="route">轨迹与车速</option><option value="axles">俯仰与轮载</option></select>
 <button id="end">末帧</button><select id="rate" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></nav>
 </article>
 <p id="notice">正在载入原厂外观模型与仿真轨迹…</p><p id="detail"></p>
@@ -141,6 +142,10 @@ __ENGINE__
    if(r.step||r.x>x0-.55){
      rect(x+362,125,244,33,'#ffffffef',7);
      text('越阶 '+r.step+' / '+edges.length+'    主动 '+r.active+' / '+edges.length,x+484,141,17,color,'center',700)
+   }else if(meta.segments){
+     const segment=meta.segments.filter(s=>s.x<=r.x).pop()||meta.segments[0];
+     rect(x+438,125,168,33,'#ffffffef',7);
+     text(segment.name,x+522,141,17,color,'center',700)
    }
    if(done){
      const content=sec(end)+' s'+(t>end?' · 末帧保持':'');
@@ -188,7 +193,8 @@ __ENGINE__
      line(X(xmin),Y(y),X(xmax),Y(y),y===0?'#93acba':grid);
      text(num(y,1),55,Y(y),15,muted,'right')
    }
-   for(const x of [0,4,8,12,goal]){
+   const spacing=Math.max(1,Math.round(goal/4));
+   for(const x of [0,spacing,2*spacing,3*spacing,goal]){
      if(x>xmax)continue;
      line(X(x),Y(-ylim),X(x),Y(ylim),x===goal?'#5c9891':grid,1.4);
      text(x===goal?num(x):String(x),X(x),783,15,muted,'center')
@@ -227,6 +233,54 @@ __ENGINE__
      dot(X(r.x),Y(r.y),color);dot(T(last),P(r.velocity[0]),color,4.2);dot(X(r.x),H(ground(r.x)),color,4.2)
    }
  }
+ // Use the same scales and clock on both sides. The active-lift verdict is
+ // from the 2 ms observer, independent of the 20 ms display sample rate.
+ const pmax=meta.axles?Math.max(5,5*Math.ceil(Math.max(...all.map(r=>Math.abs(r.pitch)))/5)):0;
+ const nmax=meta.axles?Math.max(600,100*Math.ceil(Math.max(...all.map(r=>Math.max(...r.load)))/100)):0;
+ function axlePlots(t){
+   const start=meta.axles.begin,span=Math.min(ticks,250);
+   const a=t<start?Math.max(0,t-span):Math.max(0,Math.min(start-12,ticks-span));
+   const b=Math.min(ticks,Math.max(t,a+span)),front='#007465',rear='#b65720';
+   rect(0,533,1240,279,'#f4f8fa');
+   for(const k of [0,1]){
+     const x=k*w,c=clips[k],last=Math.min(t,c.rows.length-1),r=c.rows[last],v=c.report.last;
+     const done=r.step===edges.length,left=x+84,right=x+599;
+     const X=i=>left+(right-left)*(i-a)/(b-a),P=d=>624-34*d/pmax,N=n=>760-78*n/nmax;
+     rect(x,533,w,38,pale[k]);
+     text(labels[k],x+20,552,17,colors[k]);
+     const status=done?(v.active?'末级主动':'末级未主动'):'末级未越过';
+     text(status,x+132,552,17,done&&!v.active?'#ac3018':navy);
+     const measure=done?'前 '+v.front_ms+'  后 '+v.rear_ms+' ms':'等待越沿';
+     text('有效离地 ≥ '+meta.axles.threshold_ms+' ms    '+measure,x+599,552,16,navy,'right');
+     if(v.loaded_tick!==null&&last>=v.loaded_tick)
+       text('末级前后轴承重间隔 '+v.transfer_ms+' ms',left,581,13,muted);
+     text('全程俯仰峰值 '+num(c.report.audit.peak_pitch_deg,1)+'°',right,581,13,muted,'right');
+     rect(left,590,right-left,68,'white');rect(left,682,right-left,78,'white');
+     text('俯仰',x+15,624,16);text('前轴',x+15,710,16,front);text('后轴',x+15,735,16,rear);
+     for(const d of [-pmax,0,pmax]){
+       line(left,P(d),right,P(d),d===0?'#90abb8':grid);
+       text(d+'°',left-7,P(d),13,muted,'right')
+     }
+     for(const n of [0,nmax]){
+       line(left,N(n),right,N(n));text(n+' N',left-7,N(n),13,muted,'right')
+     }
+     for(let i=0;i<=4;i++){
+       const step=a+(b-a)*i/4,xx=X(step);
+       line(xx,590,xx,658);line(xx,682,xx,760);
+       text(num(step*meta.dt/1000,2)+' s',xx,786,14,muted,i===4?'right':'center')
+     }
+     line(X(t),586,X(t),764,'#899faa',1.5);
+     for(const [value,scale,ink] of [[v=>v.pitch,P,navy],[v=>v.load[0],N,front],[v=>v.load[1],N,rear]]){
+       ctx.beginPath();ctx.lineJoin='round';
+       for(let i=a;i<=last;i++){
+         const z=value(c.rows[i]);if(z!==null)ctx.lineTo(X(i),scale(z))
+       }
+       ctx.lineWidth=2.15;ctx.strokeStyle=ink;ctx.stroke();
+       if(last>=a&&value(r)!==null)dot(X(last),scale(value(r)),ink,3.4)
+     }
+   }
+   line(w,533,w,812,'#becfd8',1.5)
+ }
  let tick=0,playing=false,raf,stamp;
  function draw(){
    rect(0,0,1240,62,navy);text('D1',21,31,31,'#79edce','left',790);
@@ -235,7 +289,11 @@ __ENGINE__
    text('纵、横 m/s   ·   转 rad/s',785,31,17,'#bed4e0');
    text(sec(tick)+' / '+sec(ticks)+' s',1218,31,21,'white','right');
    clips.forEach((c,k)=>drawClip(c,k,tick));
-   line(w,62,w,533,'#b7cbd5',2);plot(tick);$('track').value=tick;
+   line(w,62,w,533,'#b7cbd5',2);
+   const chart=$('chart').value;
+   if(meta.axles&&(chart==='axles'||(chart==='auto'&&tick>=meta.axles.begin)))axlePlots(tick);
+   else plot(tick);
+   $('track').value=tick;
    const marker=meta.events.filter(e=>e.tick<=tick).pop();
    for(const button of $('events').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.tick===String(marker.tick)))
  }
@@ -256,7 +314,7 @@ __ENGINE__
    const b=document.createElement('button');b.dataset.tick=marker.tick;b.textContent=marker.name;
    b.onclick=()=>seek(marker.tick);$('events').insertBefore(b,$('focus'))
  }
- $('focus').onchange=draw;$('track').max=ticks;
+ $('focus').onchange=draw;$('chart').hidden=!meta.axles;$('chart').onchange=draw;$('track').max=ticks;
  $('track').oninput=e=>seek(+e.target.value);$('play').onclick=play;$('end').onclick=()=>seek(ticks);
  $('rate').onchange=()=>{if(playing){pause();play()}};
  $('notice').hidden=true;

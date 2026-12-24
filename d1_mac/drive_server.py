@@ -28,6 +28,7 @@ from .mixed_scene import Sensors, course
 from .sidestep import SideStep
 from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
+from .balance_world import COURSES as LONG_COURSES
 from . import vector_obstacle
 from .step_env import DT, START, Plant
 from .timing import TimingDriver
@@ -36,10 +37,11 @@ from .visual_model import make_visual_model
 WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
-          'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
+          **LONG_COURSES, 'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
+FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45
 EXPIRE = 120.
 SESSION = re.compile(r'[a-zA-Z0-9_-]{16,64}')
@@ -60,7 +62,7 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    cap = 2.2 if name=='flat' or name in MIXED else .8
+    cap = 2.2 if name=='flat' or name in FUSED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
                          ('vy',-.25,.25),('yaw_rate',-.7,.7)]:
         value = packet.get(key,0.)
@@ -75,6 +77,9 @@ def validate(packet):
 @lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
     """Share read-only geometry, never mutable simulation or perception state."""
+    if name in LONG_COURSES:
+        from .balance_world import course as long_course
+        return long_course(name,layout)
     if name in MIXED:
         from .fusion_world import course as mixed_track
         seed,rise = MIXED[name]
@@ -192,15 +197,22 @@ def manual_climb(cmd,speed,delta,edges):
 class Session:
     """A private world and controller. Control ticks are always 20 ms."""
     def __init__(self,name,weights=WEIGHTS,*,legacy=False,layout=0,policy=None,
-                 previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None):
+                 previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
+                 balance=True,balance_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
-        self.fused = name in MIXED and not previous
+        self.fused = name in FUSED and not previous
         self.recovery = None
+        self.balance = False
         if self.fused and not baseline and fusion_weights is None:
             from .recovery_policy import Recovery
-            self.recovery = Recovery(recovery_weights)
+            self.balance = balance and recovery_weights is None
+            if self.balance:
+                from .balance_policy import Balance
+                self.recovery = Balance(balance_weights)
+            else:
+                self.recovery = Recovery(recovery_weights)
         self.blind = blind
         self.p = Plant(self.world.model,fast_flat=(name=='flat' and not legacy) or self.fused)
         self.actor = VectorPolicy(policy) if not legacy else None
@@ -212,7 +224,9 @@ class Session:
         self.frame = [None]*2560
         if getattr(self.world,'ground_relative',False):
             self.p.reference_ground = np.asarray(self.world.profile).T
-        self.width = 2.6 if name.startswith('slope') else 3.3
+        self.width = getattr(self.world,'width',2.6 if name.startswith('slope') else 3.3)
+        self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
+        self.xmax = self.goal+1. if self.goal is not None else 19.2
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
         if self.obstacle:
@@ -299,9 +313,9 @@ class Session:
             self.sensors.collision = True
         if self.sensors.collision:
             self.terminal = 'collision'
-        elif not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32 or
+        elif not self.terminal and (not -2.4<x<self.xmax or abs(y)>self.width*.5-.32 or
                                     (self.name=='slalom' and x>=6.2) or
-                                    (self.name in MIXED and x>=16.35)):
+                                    (self.goal is not None and x>=self.goal)):
             self.terminal = 'finish'
         if self.terminal:
             self.request = (0.,0.,0.)
@@ -316,7 +330,9 @@ class Session:
                                      (self.target>0. and not self.turn and legs is None))
         if abs(self.rotation)>.125 or returning:
             self.driver = deepcopy(template(self.weights))
-            if self.recovery:
+            if self.balance:
+                self.recovery.reset_edges()
+            elif self.recovery:
                 self.recovery.events.clear()
             self.driver.map.last_tick = p.tick-1
             self.driver.map.last_v = speed
@@ -374,7 +390,8 @@ class Session:
                     front=gait.swing or bool(p.last[1]<-.05),rear=gait.swing or bool(p.last[4]<-.05),
                     status=status,poses=poses(p.d.qpos),
                     grid=self.frame if self.vector_mode else grid(self.driver.map),
-                    dx=DX,dy=DY,profile=self.world.profile,width=self.width)
+                    dx=DX,dy=DY,profile=self.world.profile,width=self.width,
+                    goal=self.goal,segments=getattr(self.world,'segments',[]))
 
 
 class Full(Exception):

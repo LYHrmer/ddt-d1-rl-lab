@@ -70,13 +70,16 @@ def _speed(trace,left,right):
     return float((right-left)/(times[1]-times[0]))
 
 
-def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=False,world=None,baseline=False):
+def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=False,world=None,baseline=False,
+        balance=False,balance_weights=None):
     if sum((previous,blind,initial,manual))>1:
         raise ValueError('Select just one comparator')
     s = Session('fusion',layout=seed,previous=previous or manual,blind=blind,
-                fusion_weights=INITIAL if initial else None,world=world,
+                fusion_weights=INITIAL if initial else None,world=world,balance=balance,balance_weights=balance_weights,
                 baseline=baseline or previous or initial or blind or manual)
     handoff = None
+    goal = s.goal
+    horizon = max(HORIZON,goal*2.6)
     p = s.p
     observer = _Trace(s,callback is not None)
     s.sensors.record = observer.record
@@ -91,7 +94,7 @@ def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=F
     hit = False
     if callback:
         callback(s,dict(vx=0.,vy=0.,yaw_rate=0.,detected=False,stage='idle'),observer.sample(False))
-    for tick in range(round(HORIZON/DT)):
+    for tick in range(round(horizon/DT)):
         now = tick*DT
         # In the manual reference only, a human with the course map switches
         # from the original slalom to the original stair driver at the ramp exit.
@@ -120,10 +123,10 @@ def run(seed=0,previous=False,callback=None,*,blind=False,initial=False,manual=F
                 gaps[j] = min(gaps[j],float(gap))
         if callback:
             callback(s,cmd,observer.sample(hit))
-        if s.terminal or x>=GOAL or hit:
+        if s.terminal or x>=goal or hit:
             break
-    terminal = 'collision' if hit else s.terminal or ('finish' if x>=GOAL else 'timeout')
-    arrived = bool(x>=GOAL and terminal=='finish' and not hit)
+    terminal = 'collision' if hit else s.terminal or ('finish' if x>=goal else 'timeout')
+    arrived = bool(x>=goal and terminal=='finish' and not hit)
     metrics = observer.metrics(p,not arrived)
     crossed = sum(r['crossed'] for r in observer.detail)
     active = sum(r['crossed']*r['active'] for r in observer.detail)
