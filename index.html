@@ -170,6 +170,14 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 .pad button,.keys button,#stop{padding:1px;font-size:12px;min-height:31px}.pad strong{font-size:13px}#stop{margin:3px 0 0}
 .keys kbd,#stop kbd,#controls h2{display:none}.triplet b{font-size:13px}.triplet small{font-size:10px}
 }
+@media(max-width:430px) {
+ #bar{flex-wrap:wrap;justify-content:center}
+ .route{flex-basis:100%}
+ .route label{display:inline}
+ #route{max-width:none;flex:1}
+ #views{width:100%}
+ #views button{flex:1}
+}
 @media(max-width:385px) {
 .panel{padding:8px;gap:8px;grid-template-columns:minmax(0,41%) minmax(0,1fr)}
 .axes{font-size:10px;gap:3px}.axes h2{font-size:11px;white-space:nowrap}h1{font-size:13px;white-space:nowrap}header .brand{gap:6px}#link{font-size:10px;white-space:nowrap}.axes strong{font-size:12px}.axes .unit{display:none}
@@ -264,9 +272,35 @@ const mixed=id=>id.startsWith('fusion');
 const quad=id=>id.startsWith('quad_');
 const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48108:.60,
                    quad_48131:.68,quad_48131_slow:.52,quad_50123:.67,
-                   quad_52101:.60,quad_52124:.66};
-const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.53};
+                   quad_52101:.60,quad_52124:.66,quad_52101_058:.58,quad_52101_062:.62,
+                   quad_54122_split:.65,quad_54123_split:.65,quad_54123_cross:.54};
+const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.53,
+                 quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65};
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
+// Collect the comparable runs without changing the selected route or its control loop.
+function routeOptions(courses){
+ const focus=['quad_52101_058','quad_52101','quad_52101_062','quad_52124',
+              'quad_54122_split','quad_54123_split','quad_54123_cross'];
+ const listed=new Map(courses.map(c=>[c.id,c]));
+ const groups=[];
+ function group(label,ids){
+   const el=document.createElement('optgroup');
+   el.label=label;
+   for(const id of ids){
+     if(!listed.has(id))continue;
+     el.append(new Option(listed.get(id).name,id));
+     listed.delete(id);
+   }
+   if(el.childElementCount)groups.push(el);
+ }
+ group('跨速度测试',focus);
+ group('高速混合越障',[...listed.keys()].filter(mixed));
+ group('四腿越野',[...listed.keys()].filter(quad));
+ group('直道和绕障',['flat','slalom']);
+ group('台阶和起伏路面',[...listed.keys()]);
+ $('route').replaceChildren(...groups);
+ $('route').value=course;
+}
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
@@ -776,13 +810,13 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=484278b7648e'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=aab6a1c1f873'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();
  if(!config.courses?.length)throw Error('无可用场地');
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
- $('route').replaceChildren(...config.courses.map(c=>new Option(c.name,c.id,false,c.id===course)));
+ routeOptions(config.courses);
  $('route').disabled=false;limits();
  api=endpoint;
  requestAnimationFrame(render);
