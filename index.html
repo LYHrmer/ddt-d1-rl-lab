@@ -1084,7 +1084,10 @@ class MotionPilot extends DepthPilot {
 
 // Distinct type so switching policies discards the old controller state.
 class PeoplePilot extends MotionPilot {
-  constructor(){super(navPeopleWeights)}
+  constructor(){
+    super(navPeopleWeights);
+    this.freedom=1;
+  }
   // A new return entering from outside the camera frustum may already be
   // inside the stopping horizon. Only use measured points and static map
   // clearance. Don't react to mapped furniture or count the same scan twice.
@@ -1122,7 +1125,7 @@ class PeoplePilot extends MotionPilot {
   }
   observe(r,error,dist){
     const obs=super.observe(r,error,dist);
-    if(obs)obs.push(this.freedom??1);
+    if(obs)obs.push(this.freedom);
     return obs;
   }
   step(r,error,dist,limit,nominal){
@@ -1175,6 +1178,7 @@ class PointNavigator {
     this.index=1;
     this.lastProgress=r.t;
     this.best=Infinity;
+    this.nearest=Infinity;
     return true;
   }
   select(r,goal){
@@ -1275,13 +1279,27 @@ class PointNavigator {
          (navDistance(r,this.path[this.index])<.14&&this.planner.visible(r,this.path[j]))){
         this.index=j;
         this.best=Infinity;
+        this.nearest=Infinity;
         break;
       }
     }
     const final=this.index===this.path.length-1;
     const target=final&&this.planner.visible(r,this.aim)?this.aim:this.path[this.index];
     const d=navDistance(r,this.path[this.index]);
-    const delta=Math.atan2(target.y-r.y,target.x-r.x)-r.yaw*Math.PI/180;
+    const yaw=r.yaw*Math.PI/180;
+    let heading=Math.atan2(target.y-r.y,target.x-r.x);
+    if(this.localMode==='people'&&d>(final?1.25:.65)){
+      // The station walls are axis-aligned. Avoid gradually cutting across
+      // a narrow passage to reach an offset waypoint beyond the passage.
+      const parallel=Math.round(heading/(Math.PI/2))*(Math.PI/2);
+      const shift=heading-parallel;
+      if(Math.abs(shift)>.015&&Math.abs(shift)<.55){
+        const s=Math.min(d,2.4);
+        const along={x:r.x+s*Math.cos(parallel),y:r.y+s*Math.sin(parallel)};
+        if(this.planner.visible(r,along,.08)&&!this.planner.visible(r,along,.25))heading=parallel;
+      }
+    }
+    const delta=heading-yaw;
     const error=Math.atan2(Math.sin(delta),Math.cos(delta));
     const theta=Math.abs(error);
     // Include heading progress so turning on the spot is not mistaken for a stall.
@@ -1292,6 +1310,10 @@ class PointNavigator {
       this.best=Infinity;
     }
     if(score<this.best-.025){this.lastProgress=r.t;this.best=score}
+    // A sidestep can get closer even while yawing away from a pedestrian.
+    if(this.localMode==='people'&&d<this.nearest-.05){
+      this.nearest=d;this.lastProgress=r.t;
+    }
     if(r.t-this.lastProgress>5){
       this.cancel('stalled');
       return navStop();
@@ -1316,8 +1338,7 @@ class PointNavigator {
         clearance=Math.min(clearance,this.planner.clearance({x:r.x+s*u,y:r.y+s*v}));
       }
       this.local.freedom=Math.max(0,Math.min(1,(clearance-.84)/.18));
-      const yaw=r.yaw*Math.PI/180;
-      this.local.blockedBehind=!this.planner.visible(r,
+      this.local.blockedBehind=(this.local.freedom>.5&&r.t-this.lastProgress>1.3)||!this.planner.visible(r,
         {x:r.x-.5*Math.cos(yaw),y:r.y-.5*Math.sin(yaw)},.08);
     }
     const cmd=this.local?this.local.step(r,error,d,limit,nominal):nominal;
