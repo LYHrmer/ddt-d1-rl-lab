@@ -1,18 +1,19 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=e30e7d7fb944';
-import {Pilot} from './drive_policy.js?v=e30e7d7fb944';
-import {VectorPolicy} from './vector_policy.js?v=e30e7d7fb944';
-import {Obstacle} from './vector_obstacle.js?v=e30e7d7fb944';
-import {Fusion} from './fusion_policy.js?v=e30e7d7fb944';
-import {Recovery} from './recovery_policy.js?v=e30e7d7fb944';
-import {Summit} from './summit_policy.js?v=e30e7d7fb944';
-import {Quad} from './quad_policy.js?v=e30e7d7fb944';
-import {Traction} from './traction_policy.js?v=e30e7d7fb944';
-import {Relay} from './relay_policy.js?v=e30e7d7fb944';
-import {Stride} from './stride_policy.js?v=e30e7d7fb944';
-import {Tempo} from './tempo_policy.js?v=e30e7d7fb944';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=484278b7648e';
+import {Pilot} from './drive_policy.js?v=484278b7648e';
+import {VectorPolicy} from './vector_policy.js?v=484278b7648e';
+import {Obstacle} from './vector_obstacle.js?v=484278b7648e';
+import {Fusion} from './fusion_policy.js?v=484278b7648e';
+import {Recovery} from './recovery_policy.js?v=484278b7648e';
+import {Summit} from './summit_policy.js?v=484278b7648e';
+import {Quad} from './quad_policy.js?v=484278b7648e';
+import {Traction} from './traction_policy.js?v=484278b7648e';
+import {Relay} from './relay_policy.js?v=484278b7648e';
+import {Stride} from './stride_policy.js?v=484278b7648e';
+import {Tempo} from './tempo_policy.js?v=484278b7648e';
+import {Support} from './support_policy.js?v=484278b7648e';
 
-let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
+let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
 // Retain the original hand-tuned gait as a test baseline only.
 export class SideStep {
@@ -55,12 +56,13 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
-    this.traction=assist==='traction'||assist==='relay'||assist==='stride'||assist==='tempo';
-    this.quad=assist==='tempo'?new Tempo(quad,traction,relay,stride,tempo,feedback):
+    this.traction=['traction','relay','stride','tempo','support'].includes(assist);
+    this.quad=assist==='support'?new Support(quad,traction,relay,stride,tempo,support,feedback):
+              assist==='tempo'?new Tempo(quad,traction,relay,stride,tempo,feedback):
               assist==='stride'?new Stride(quad,traction,relay,stride,feedback):
               assist==='relay'?new Relay(quad,traction,relay,feedback):
               this.traction?new Traction(quad,traction,feedback):assist==='quad'?new Quad(quad):null;
@@ -156,7 +158,7 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=e30e7d7fb944').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=484278b7648e').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
@@ -167,7 +169,8 @@ const crossTicks=[2.76,6.26,8.84,12.16,15.8,20.3,26.1].map(t=>Math.ceil(t/.02));
 const schedules={
   quad_48131:{start:.68,alternate:.52,ticks:splitTicks},
   quad_48131_slow:{start:.52,alternate:.68,ticks:splitTicks},
-  quad_50123:{start:.67,alternate:.54,ticks:crossTicks}
+  quad_50123:{start:.67,alternate:.54,ticks:crossTicks},
+  quad_52124:{start:.66,alternate:.53,ticks:[122,289,459,586,823,1026,1343]}
 };
 export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
   const plan=schedules[course];
@@ -189,8 +192,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=null;
     route=spec;
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,quad?'tempo':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    actor=new Navigator(params,quad?'support':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
+    peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
   }
   if(terminal || paused || stop || fresh || now-lastTime>450){
@@ -210,6 +214,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   while(carry>=20 && !terminal){
     const target=scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate);
     state=actor.step(sim,{speed:target,vy,yaw_rate});
+    // Sample every control tick, including intermediate ticks on slower displays.
+    peakPitch=Math.max(peakPitch,Math.abs(state.pitch)*deg);
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
@@ -219,10 +225,11 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;
+  // Show contact at the displayed pose, including while the actor is reset.
   const extra=quad?{
     pieces:route.pieces,rocks:state.rocks,
-    quad:{lift:[2,6,10,14].map(i=>sim.applied[i]*.4),
-          assist:actor.quad.assist.slice(),force:actor.quad.force.slice(),correction:actor.quad.correction.slice(),
+    quad:{peakPitch,lift:[2,6,10,14].map(i=>sim.applied[i]*.4),
+          assist:actor.quad.assist.slice(),force:sim.wheelFeedback().force,correction:actor.quad.correction.slice(),
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;
