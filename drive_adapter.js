@@ -1,21 +1,21 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=032768612977';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=032768612977';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=032768612977';
-import {Pilot} from './drive_policy.js?v=032768612977';
-import {VectorPolicy} from './vector_policy.js?v=032768612977';
-import {Obstacle} from './vector_obstacle.js?v=032768612977';
-import {Fusion} from './fusion_policy.js?v=032768612977';
-import {Recovery} from './recovery_policy.js?v=032768612977';
-import {Summit} from './summit_policy.js?v=032768612977';
-import {Quad} from './quad_policy.js?v=032768612977';
-import {Traction} from './traction_policy.js?v=032768612977';
-import {Relay} from './relay_policy.js?v=032768612977';
-import {Stride} from './stride_policy.js?v=032768612977';
-import {Tempo} from './tempo_policy.js?v=032768612977';
-import {Support} from './support_policy.js?v=032768612977';
-import {Flow} from './flow_policy.js?v=032768612977';
-import {Range} from './range_policy.js?v=032768612977';
+import {generatePeople,peopleModes} from './nav_people.js?v=78db099f652e';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=78db099f652e';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=78db099f652e';
+import {Pilot} from './drive_policy.js?v=78db099f652e';
+import {VectorPolicy} from './vector_policy.js?v=78db099f652e';
+import {Obstacle} from './vector_obstacle.js?v=78db099f652e';
+import {Fusion} from './fusion_policy.js?v=78db099f652e';
+import {Recovery} from './recovery_policy.js?v=78db099f652e';
+import {Summit} from './summit_policy.js?v=78db099f652e';
+import {Quad} from './quad_policy.js?v=78db099f652e';
+import {Traction} from './traction_policy.js?v=78db099f652e';
+import {Relay} from './relay_policy.js?v=78db099f652e';
+import {Stride} from './stride_policy.js?v=78db099f652e';
+import {Tempo} from './tempo_policy.js?v=78db099f652e';
+import {Support} from './support_policy.js?v=78db099f652e';
+import {Flow} from './flow_policy.js?v=78db099f652e';
+import {Range} from './range_policy.js?v=78db099f652e';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -120,12 +120,12 @@ export class Navigator {
   jumpStep(sim,request,speed,vy,yaw){
     const phase=this.jumpPhase;
     if(phase==='done'||phase==='aborted')return request?[0,0,0]:[speed,vy,yaw];
+    if(!request||speed<=0||vy||yaw){
+      if(phase){this.jumpPhase='aborted';this.jumpFrame=null}
+      return [speed,vy,yaw];
+    }
     const b=this.rail,dx=b.x-sim.d.qpos[0];
     if(this.jumpFrame==null){
-      if(!request||speed<=0||vy||yaw){
-        if(phase)this.jumpPhase='aborted';
-        return [speed,vy,yaw];
-      }
       const clear=b.kind==='hurdle'&&b.hx<=.020&&b.hz<=.025&&
         (phase||dx>=2.3&&Math.abs(sim.speed)<.06)&&
         Math.abs(sim.d.qpos[1]-b.y)<.035&&sim.rot[0]>.997&&sim.rot[8]>.997&&
@@ -230,7 +230,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=032768612977',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=78db099f652e',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
