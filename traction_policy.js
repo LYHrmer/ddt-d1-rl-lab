@@ -1,6 +1,6 @@
 // Same feedback and policy weights as traction_policy.py. No course geometry,
 // absolute position or surface labels are passed to the controller.
-import {Quad,clip,median,DX,axle} from './quad_policy.js?v=0c75524fc2d4';
+import {Quad,clip,median,DX,axle} from './quad_policy.js?v=862f0a14ed8d';
 
 export class Traction extends Quad {
   constructor(base,policy,feedback=true){
