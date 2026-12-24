@@ -1,4 +1,5 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
+import {generatePeople,peopleModes} from './nav_people.js';
 import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
@@ -215,13 +216,20 @@ export function scheduledSpeed(course,tick,speed,vy=0,yawRate=0){
   return count%2 ? plan.alternate : speed;
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42}){
+function movingObjects(motion,t){
+  if(!motion)return [];
+  return motion.people?motion.people.map(p=>p.snapshot()):moversAt(motion,t);
+}
+
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true}){
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
   const variants=params.navChallenges?.[course];
-  const dynamic=course==='nav_hub'&&movingModes.includes(challenge);
+  const people=course==='nav_hub'&&peopleModes.includes(challenge);
+  const dynamic=people||(course==='nav_hub'&&movingModes.includes(challenge));
+  if(typeof peopleReact!=='boolean')throw Error('无效的行人互动开关');
   if(!Number.isInteger(motionSeed)||motionSeed<0||motionSeed>999999)throw Error('随机种子应为 0 至 999999 的整数');
   if(!dynamic&&challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
     throw Error('未知的临时障碍场景');
@@ -230,9 +238,10 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const base=params.courses.find(x=>x.id===course);
     if(!base)throw Error('找不到地形');
     // Keep the cached course immutable. A reset with no challenge removes the boxes.
-    const motion=dynamic?generateMotion(challenge,motionSeed):null;
-    const spec={...base,challenge,motionSeed,motion,movers:motion?moversAt(motion,0):[],
-      boxes:dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
+    const motion=people?generatePeople(challenge,motionSeed,peopleReact):
+      dynamic?generateMotion(challenge,motionSeed):null;
+    const spec={...base,challenge,motionSeed,motion,movers:movingObjects(motion,0),
+      boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
     route=spec;
@@ -287,7 +296,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(navigation){
     const motionTime=sim.motionTicks*.002;
     Object.assign(extra,{challenge:route.challenge,motionSeed:route.motionSeed,motionTime,
-      motionKind:route.motion?.mode??null,movers:route.motion?moversAt(route.motion,motionTime):[]});
+      motionKind:route.motion?.mode??null,movers:movingObjects(route.motion,motionTime)});
   }
   if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
                                     navDepthPose:actor.navDepthPose});

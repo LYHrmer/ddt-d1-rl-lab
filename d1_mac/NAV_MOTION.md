@@ -1,5 +1,7 @@
 # D1 在换乘通道里避让移动搬运车
 
+**[地铁人流避让 · 高峰 #106](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=rush&motionSeed=106&localMode=people&v=b757b3c0b6c0)**　点「试跑」穿过站厅。关闭「行人避让」可观察 D1 如何应对继续前进的行人。保留种子，切换「PPO 动态避障」和「PPO 人流避让」对比两轮策略。[训练、消融与逐次结果](NAV_PEOPLE.md)
+
 [随机动态试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=random&motionSeed=42&localMode=motion&v=0a3c34e0c695) · [双车交错 #42](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=traffic&motionSeed=42&localMode=motion&v=0a3c34e0c695) · [逐次仿真记录](results/nav_motion/evaluation.csv) · [静态避障基线](NAV_PPO.md)
 
 点 **试跑**，D1 从换乘枢纽起点驶向前方 4.8 m 的目标。右侧地图上的橙点是相机回波，绿色是全局路线，蓝色是实际轨迹。先观察前进指令何时下降，再看横移和偏航指令如何变化。

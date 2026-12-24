@@ -283,16 +283,22 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 #pilotState{color:var(--cyan);font-size:12px}
 #motionRow:not([hidden]){display:flex;align-items:center;gap:8px;font-size:12px}
 #motionLabel{color:#ffcb83;margin-right:auto;font-weight:600}
+#motionRow{flex-wrap:wrap}
+#peopleToggle:not([hidden]){display:flex;align-items:center;gap:4px;color:#c5dbea;cursor:pointer}
+#peopleReact{accent-color:var(--cyan);margin:0;width:15px;height:15px}
 #motionSeed{font:inherit;font-variant-numeric:tabular-nums;text-align:center;cursor:text;
  background:#0b1823;border:1px solid #36546a;border-radius:7px;width:82px;height:30px}
 #navPanel #shuffleMotion{font-size:12px;min-height:30px;padding:4px 10px;border-radius:7px}
+@media(max-width:1130px){
+ #pilotChoice{gap:5px}
+ #pilotChoice label{display:none}
+ #pilotChoice select{padding:4px 5px;font-size:12px}
+ #pilotChoice #localMode{flex:1.18}
+}
 @media(max-width:720px),(max-width:920px) and (orientation:portrait){
  body.nav #pilotHUD{grid-template-columns:1.6fr 1fr 1fr 1fr;gap:5px}
  #pilotHUD output{font-size:14px}
  #pilotHUD .rangeLine,#pilotHUD small{font-size:10px}
- #pilotChoice{gap:4px}
- #pilotChoice select{padding:4px;font-size:12px}
- #pilotChoice label{display:none}
  #navPanel #runLocal{padding:4px 7px}
  #motionRow:not([hidden]){gap:5px}
  #motionSeed{width:72px}
@@ -356,9 +362,10 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 <div class="plannerRow"><label for="algorithm" class="muted">路径规划</label><select id="algorithm" aria-label="选择路径算法"></select><button id="compare">对比路线</button></div>
 <div class="plannerRow" id="pilotChoice">
  <label for="localMode" class="muted">局部导航</label>
- <select id="localMode" aria-label="局部导航策略"><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
+ <select id="localMode" aria-label="局部导航策略"><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
  <select id="challenge" aria-label="选择障碍场景并复位">
   <option value="off">无临时障碍</option>
+  <optgroup label="站厅人流"><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
   <optgroup label="移动搬运车"><option value="random">随机动态</option><option value="cross">横穿</option><option value="oncoming">迎面驶来</option><option value="pause">走走停停</option><option value="traffic">双车交错</option></optgroup>
   <optgroup label="固定周转箱"><option value="center">居中箱</option><option value="left">左偏箱</option><option value="right">右偏箱</option><option value="pair">连续双箱</option><option value="transfer">双箱转弯</option></optgroup>
  </select>
@@ -366,8 +373,9 @@ body.nav #pilotHUD{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,m
 </div>
 <div id="motionRow" hidden>
  <output id="motionLabel">移动搬运车</output>
+ <label id="peopleToggle" hidden title="允许交互行人根据 D1 的位置调整脚步，切换后重新布置场景"><input id="peopleReact" type="checkbox" checked>行人避让</label>
  <label for="motionSeed" class="muted">种子</label>
- <input id="motionSeed" type="number" min="0" max="999999" step="1" inputmode="numeric" value="42" required title="输入 0 至 999999 的整数，使用相同种子可复现相同车流">
+ <input id="motionSeed" type="number" min="0" max="999999" step="1" inputmode="numeric" value="42" required title="输入 0 至 999999 的整数，使用相同种子可复现初始场景">
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
 <div class="row"><span id="pilotState">等待深度帧</span><small>橙点为相机观测</small></div>
@@ -528,7 +536,7 @@ function showMap(){
  drawNavMap(navCanvas,{course,boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,
    goal,path,trace,invalid,radius:planner.radius});
 }
-// The 3D scene draws simulator carts. Only camera returns, pose and motion
+// The 3D scene draws simulated carts and people. Only camera returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
 function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose}){
  return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose};
@@ -555,7 +563,14 @@ let trial=false;
 const challengeGoal=()=>($('challenge').value==='transfer'?{x:-1,y:11}:
   $('challenge').value==='pair'?{x:-2.15,y:7.9}:{x:4.8,y:0});
 const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',traffic:'双车交错'};
-const hasTraffic=()=>course==='nav_hub'&&($('challenge').value==='random'||Object.hasOwn(motionLabels,$('challenge').value));
+const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush'].includes($('challenge').value);
+const interactive=()=>course==='nav_hub'&&['social','rush'].includes($('challenge').value);
+const hasTraffic=()=>hasPeople()||course==='nav_hub'&&($('challenge').value==='random'||Object.hasOwn(motionLabels,$('challenge').value));
+const defaultPilot=()=>hasPeople()?'people':hasTraffic()?'motion':'ppo';
+function showMotion(){
+ $('motionRow').hidden=!hasTraffic();
+ $('peopleToggle').hidden=!interactive();
+}
 let motionSeed=42;
 const seedField=$('motionSeed');
 function chooseSeed(seed){
@@ -570,10 +585,11 @@ seedField.onkeydown=e=>{
  if(e.key==='Enter'||e.key==='Escape')seedField.blur();
 };
 $('shuffleMotion').onclick=()=>chooseSeed((motionSeed+1+Math.floor(Math.random()*999999))%1000000);
+$('peopleReact').onchange=()=>{$('peopleReact').blur();restart()};
 $('challenge').onchange=()=>{
  $('challenge').blur();
- $('motionRow').hidden=!hasTraffic();
- $('localMode').value=hasTraffic()?'motion':'ppo';
+ showMotion();
+ $('localMode').value=defaultPilot();
  restart();
 };
 $('localMode').onchange=()=>{
@@ -600,10 +616,22 @@ function pilotReadout(r){
  $('pilotW').textContent=r.yaw_rate.toFixed(2);
  const local=nav.local;
  if(local&&!nav.active)local.observe(navSensors(r),0,4);
- if(hasTraffic())$('motionLabel').textContent='搬运车 · '+(motionLabels[r.motionKind]||'准备中');
+ if(hasPeople()){
+   const reacting=r.movers.filter(p=>p.yielding).length;
+   $('motionLabel').textContent=reacting?reacting+' 人正让行':'模拟行人 '+r.movers.length+' 位';
+ }else if(hasTraffic())$('motionLabel').textContent='搬运车 · '+(motionLabels[r.motionKind]||'准备中');
  $('pilotState').textContent=!local?'原跟踪器 · 仅沿规划路线':local.blind?'深度帧无效 · 制动':
    !nav.active?'PPO · '+(nav.state==='arrived'?'已停车':'待命'):
    local.mix>.01?'PPO 避障 · 介入 '+Math.round(100*local.mix)+'%':'PPO · 沿全局路线行驶';
+ if(hasPeople()&&local&&!local.blind&&nav.active&&nav.state==='moving'&&!paused){
+   const actions=[];
+   if(r.target<-.04)actions.push('后退');
+   if(r.target>=.04&&r.target<.45)actions.push('慢行');
+   if(Math.abs(r.vy)>.06)actions.push(r.vy>0?'左移':'右移');
+   if(Math.abs(r.yaw_rate)>.22)actions.push('转向');
+   const source=local.protecting?'近距保护':'D1 指令';
+   $('pilotState').textContent=source+' · '+(actions.join(' / ')||(r.target<.04?'停车':'前进'));
+ }
  $('localMode').disabled=paused||reset;
  $('runLocal').disabled=paused||reset;
  $('runLocal').textContent=r.t>0?'重新试跑':'试跑';
@@ -637,6 +665,8 @@ function navReadout(r){
    state==='blocked'?'用方向键驶回空地，或重开场景。':
    bad?'已制动，请重新选点或切换算法。':
    active?'再点地图可改目标，切换算法会重新规划。':
+   hasPeople()?(arrived?'已停车。可重新试跑或点地图更换目标。':
+     interactive()?'勾选「行人避让」让行人根据 D1 调整脚步。':'保留种子可复现人流。点地图可另选目标。'):
    hasTraffic()?'点「试跑」从起点出发。保留种子可复现车流。':
    r.challenge&&r.challenge!=='off'&&!arrived?'临时箱不在全局地图上。点「试跑」验证相机避障。':
    arrived?'已停车。再选一个目的地，或点击「回起点」。':'点地图空地出发，或先对比不同算法的路线。';
@@ -842,9 +872,9 @@ function limits(){
  $('challenge').hidden=$('runLocal').hidden=course!=='nav_hub';
  if(course!=='nav_hub'){
    $('challenge').value='off';
-   if($('localMode').value==='motion')$('localMode').value='ppo';
+   if(['motion','people'].includes($('localMode').value))$('localMode').value='ppo';
  }
- $('motionRow').hidden=!hasTraffic();
+ showMotion();
  $('mapTitle').textContent=course==='nav_hub'?'换乘枢纽':'站厅地图';
  $('navPanel').classList.toggle('hub',course==='nav_hub');
  $('floorLegend').hidden=course!=='nav_hub';
@@ -853,7 +883,7 @@ function limits(){
  $('navPanel').hidden=!isNav(course);
  $('openNav').hidden=isNav(course);
  document.querySelector('footer span').textContent=isNav(course)?
-   '已知静态地图 · MuJoCo 仿真定位 · 速度指令上限 0.80 m/s · WASD 手动接管':defaultGuide;
+   '已知地图 · 仿真定位 · 前进上限 0.80 m/s（人流 PPO 0.36）· WASD 手动接管':defaultGuide;
  const max=course==='flat'?5:mixed(course)?2.2:.8;
  // Set the increment before assigning the command. An HTML range input
  // otherwise rounds the three intermediate speeds to the nearest 0.01.
@@ -1028,7 +1058,7 @@ function readout(r){
  else if(nav){
    $('status').textContent=nav.active||nav.state==='arrived'?navLabels[nav.state]:names[r.status];
    message(nav.state==='arrived'?'已到达 · 停车误差 '+Math.round(100*navDistance(r,nav.goal))+' cm':
-           nav.state==='idle'?(hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
+           nav.state==='idle'?(hasPeople()?'点「试跑」穿过站厅人流':hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
  }
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
@@ -1060,6 +1090,7 @@ async function send(){
                 side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
  if(course==='nav_hub')command.challenge=$('challenge').value==='transfer'?'pair':$('challenge').value;
  if(hasTraffic())command.motionSeed=motionSeed;
+ if(interactive())command.peopleReact=$('peopleReact').checked;
  if(paused||brake||reset)command.speed=command.turn=command.side=0;
  if(command.side||command.turn)command.speed=Math.min(command.speed,.8);
  command.vy=Number($('lateralSpeed').value)*command.side;
@@ -1316,6 +1347,12 @@ async function run(){
    const position=V(a.x,a.y,a.z).lerp(V(r.x,r.y,r.z),u);
    const yaw=(a.yaw+u*(((r.yaw-a.yaw)+540)%360-180))*rad;
    lamp.target.position.copy(position);lamp.position.copy(position).add(V(2,-2.6,4.4));
+   const people=r.movers?.[0]?.kind==='person',extent=people?4.8:1.65;
+   const shadow=lamp.shadow.camera;
+   if(shadow.right!==extent){
+     Object.assign(shadow,{left:-extent,right:extent,top:extent,bottom:-extent});
+     shadow.updateProjectionMatrix();
+   }
    robot.visible=mode!=='cockpit';
    if(mode==='cockpit'){
      Q.setFromEuler(new T.Euler(r.roll*rad,r.pitch*rad,yaw,'ZYX'));
@@ -1327,16 +1364,17 @@ async function run(){
      const tall=mode==='top',side=mode==='side';
      // Keep approaching obstacles inside a narrow phone viewport.
      const narrow=(mixed(r.course)||quad(r.course))&&mode==='follow'&&cam.aspect<1.7;
-     const az=yaw+angle+(side?-1.571:nav?-2.91:narrow?-2.74:-2.27);
-     const el=clamp((tall?1.555:side ? .145 : r.course==='nav_hub'?.405:nav?.54:.394)+tilt,.075,1.556);
-     const span=(nav?(tall?8:side?2.9:3.55):quad(r.course)?(tall?4.7:side?2.25:2.68):mixed(r.course)?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
+     const az=yaw+angle+(side?-1.571:people?-2.99:nav?-2.91:narrow?-2.74:-2.27);
+     const eye=people?(side ? .28 : cam.aspect>1.53 ? .33 : .38):side ? .145 : r.course==='nav_hub' ? .405 : nav ? .54 : .394;
+     const el=clamp((tall?1.555:eye)+tilt,.075,1.556);
+     const span=(people?(tall?8:4.25):nav?(tall?8:side?2.9:3.55):quad(r.course)?(tall?4.7:side?2.25:2.68):mixed(r.course)?(tall?5.8:side?2.8:3.45):r.course==='slalom'?(tall?5.1:side?2.6:2.75):(tall?3.5:side?2.1:1.92))*zoom;
      const look=nav?(side?.2:.86):quad(r.course)?(side ? .20 : .50):mixed(r.course)?(side ? .25 : .8):(side ? .16 : .32);
-     const target=position.clone().add(V(look*Math.cos(yaw),look*Math.sin(yaw),-.125));
+     const target=position.clone().add(V(look*Math.cos(yaw),look*Math.sin(yaw),people&&!tall ? .25 : -.125));
      cam.position.copy(target).add(V(span*Math.cos(az)*Math.cos(el),span*Math.sin(az)*Math.cos(el),span*Math.sin(el)));
-     cam.up.set(0,0,1);cam.lookAt(target);cam.fov=43;
+     cam.up.set(0,0,1);cam.lookAt(target);cam.fov=people&&!tall?46:43;
    }
    cam.near=nav&&mode!=='cockpit'?.09:.015;
-   station.update(nav?.path,cam,position,r.movers,a.movers,u);
+   station.update(nav?.path,cam,position,r.movers,a.movers,u,a.t+(r.t-a.t)*u,mode!=='cockpit');
    cam.updateProjectionMatrix();renderer.render(scene,cam);
  }
  new ResizeObserver(()=>{
@@ -1358,11 +1396,12 @@ async function run(){
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
  for(const id of ['challenge','localMode']){
-   if(id==='localMode'&&hasTraffic())$('localMode').value='motion';
+   if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
    const value=query.get(id);
    if([...$(id).options].some(option=>option.value===value))$(id).value=value;
  }
  const seedParam=query.get('motionSeed');
+ $('peopleReact').checked=query.get('peopleReact')!=='false';
  if(/^\d{1,6}$/.test(seedParam)){
    motionSeed=Number(seedParam);
    seedField.value=String(motionSeed);

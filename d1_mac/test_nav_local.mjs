@@ -1,7 +1,7 @@
 // Deterministic local policy and hand-off tests, without a map oracle.
 import assert from 'node:assert/strict';
 import {DepthPilot,localMean} from './nav_ppo.js';
-import {MotionPilot} from './nav_motion.js';
+import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {makePlanner} from './nav_planner.js';
 import {PointNavigator} from './nav_control.js';
 const stop={speed:0,vy:0,yaw_rate:0},cruise={...stop,speed:.8};
@@ -71,3 +71,33 @@ assert.ok(nav.select(r,{x:6,y:.3})&&nav.local===history);
 nav.localMode='ppo';
 assert.ok(nav.select(r,{x:6,y:.4})&&nav.local.constructor===DepthPilot);
 console.log('PASS moving policy symmetry, input isolation, history ageing, reset and policy switching');
+
+const people=new PeoplePilot(),map=makePlanner([]);
+const sample=(t,z)=>({...frame(),t,navDepthTime:t,navDepth:Array(13).fill(z),
+  get movers(){throw Error('pedestrian truth leak')},
+  get peopleReact(){throw Error('interaction flag leak')}});
+function guarded(p,r,space=map){
+  const cmd=p.step(r,0,4.8,.8,cruise);
+  return p.guard(r,cmd,space);
+}
+assert.equal(people.observe(sample(0,4),0,4.8).length,85);
+assert.ok(guarded(people,sample(0,4)).speed<=.36);
+assert.deepEqual(guarded(people,sample(.1,1.4)),stop);
+assert.ok(people.protecting);
+assert.deepEqual(guarded(people,Object.assign(sample(.1,1.4),{t:.16})),stop);
+assert.deepEqual(guarded(people,Object.assign(sample(.2,1),{navDepth:null})),stop);
+assert.ok(people.blind);
+// A mapped return cannot trigger the sudden-appearance guard.
+const wall=new PeoplePilot();
+guarded(wall,sample(0,4));
+guarded(wall,sample(.1,1.4),{clearance:()=>0});
+assert.ok(!wall.protecting);
+const tight=new PeoplePilot();
+tight.freedom=0;
+assert.equal(guarded(tight,sample(0,1.3)).vy,0);
+assert.ok(guarded(tight,sample(.1,1)).speed<0);
+tight.blockedBehind=true;
+assert.deepEqual(guarded(tight,sample(.2,.9)),stop);
+assert.ok(guarded(tight,sample(0,4)).speed>=0);
+assert.ok(!tight.protecting);
+console.log('PASS crowd observation, sudden crossing, mapped returns, retreat and rear map check');

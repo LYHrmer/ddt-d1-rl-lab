@@ -6,7 +6,7 @@ import mujoco as mj
 from d1_gpu_lab import assets
 
 from .d435 import install
-from . import nav_carts
+from . import nav_carts, nav_people
 from .mixed_scene import Course
 
 
@@ -51,7 +51,7 @@ CHALLENGES['nav_hub'].update({
 
 
 def check_challenge(name, challenge):
-    if name=='nav_hub' and challenge in nav_carts.DYNAMIC:
+    if name=='nav_hub' and challenge in nav_carts.DYNAMIC+nav_people.MODES:
         return
     if challenge!='off' and (not isinstance(challenge,str) or challenge not in CHALLENGES.get(name,{})):
         raise ValueError('未知的临时障碍场景')
@@ -148,7 +148,7 @@ def hub_surfaces():
     return surfaces
 
 
-def course(name='nav', challenge='off'):
+def course(name='nav', challenge='off', pillar_side=1):
     check_challenge(name,challenge)
     xmin,xmax,width,build = {'nav':(-3.,19.,14.,layout), 'nav_hub':(-6.,60.,42.,hub_layout)}[name]
     root = ET.fromstring(assets.scene_xml('flat'))
@@ -161,6 +161,8 @@ def course(name='nav', challenge='off'):
                   pos=f'{(xmin+xmax)/2} 0 -.07', size=f'{(xmax-xmin)/2} {width/2} .07')
     boxes = build()
     boxes.extend(b.copy() for b in CHALLENGES[name].get(challenge,()))
+    if challenge in nav_people.PILLAR:
+        boxes.append(box('pillar',1.85,pillar_side*1.17,.42,.42,2.8))
     for i, b in enumerate(boxes):
         ET.SubElement(world, 'geom', name=f'barrier_{i}', type='box', group='0',
                       pos='{x} {y} {z}'.format(**b), size='{hx} {hy} {hz}'.format(**b))
@@ -176,6 +178,11 @@ def course(name='nav', challenge='off'):
             body=ET.SubElement(world,'body',name=f'cart_{i}',mocap='true',pos=f'{2+2*i} 2 .4')
             ET.SubElement(body,'geom',name=f'barrier_cart_{i}',type='box',group='0',
                           size=f'{nav_carts.HX} {nav_carts.HY} {nav_carts.HZ}')
+    if challenge in nav_people.MODES:
+        for i in range(nav_people.COUNTS[challenge]):
+            body=ET.SubElement(world,'body',name=f'person_{i}',mocap='true',pos=f'{i} 2 {nav_people.HZ}')
+            ET.SubElement(body,'geom',name=f'barrier_person_{i}',type='cylinder',group='0',
+                          size=f'{nav_people.RADIUS} {nav_people.HZ}')
     install(root)
     model = mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
     result = Course(model, [(xmin, 0.), (xmax, 0.)], [], d435=True)

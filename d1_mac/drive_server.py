@@ -29,7 +29,7 @@ from .sidestep import SideStep
 from .vector_policy import VectorPolicy
 from .fusion_policy import Fusion
 from .balance_world import COURSES as LONG_COURSES
-from . import nav_carts, nav_world, vector_obstacle, quad_world
+from . import nav_carts, nav_people, nav_world, vector_obstacle, quad_world
 from .step_env import DT, START, SPRINT_RATE, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
@@ -104,7 +104,7 @@ def validate(packet):
         value = packet.get(key,0.)
         if type(value) not in (float,int) or not low<=value<=high:
             raise ValueError('速度、横移或转向指令超出允许范围')
-    for key in ('reset','stop','paused'):
+    for key in ('reset','stop','paused','peopleReact'):
         if type(packet.get(key,False)) is not bool:
             raise ValueError('无效的控制开关')
     return token,name
@@ -129,7 +129,7 @@ def _cached_world(name,layout,challenge):
         seed,rise = MIXED[name]
         return mixed_track(layout or seed,rise=rise)
     if name in nav_world.COURSES:
-        return nav_world.course(name,challenge)
+        return nav_world.course(name,challenge,pillar_side=-1 if layout==-1 else 1)
     if name=='slalom':
         return vector_obstacle.course(layout)
     if name=='flat':
@@ -225,13 +225,17 @@ class SteeringSensors(Sensors):
         self.barriers = set()
         self.collision = False
         self.tracks = ()
+        self.people = False
         self.motion_ticks = 0
         self.motion_active = False
 
     def record(self,p,action):
         if self.motion_active:
             self.motion_ticks += 1
-            nav_carts.position(p.d,self.tracks,self.motion_ticks*.002)
+            if self.people:
+                nav_people.position(p.d,self.tracks,self.motion_ticks)
+            else:
+                nav_carts.position(p.d,self.tracks,self.motion_ticks*.002)
         rot = p.d.xmat[p.b].reshape(3,3)
         self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
         if self.barriers and not self.collision:
@@ -275,12 +279,20 @@ class Session:
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
-                 support=True,support_weights=None,use_range=True,range_weights=None,challenge='off',motion_seed=42):
+                 support=True,support_weights=None,use_range=True,range_weights=None,challenge='off',motion_seed=42,
+                 people_react=True):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.challenge = challenge
         self.motion_seed = motion_seed
-        self.motion_kind,tracks = nav_carts.generate(challenge,motion_seed)
+        people = challenge in nav_people.MODES
+        if people:
+            self.motion_kind = challenge
+            side,tracks = nav_people.generate(challenge,motion_seed,people_react)
+            # Cache at most two mirrored pillar layouts, independent of seed.
+            layout = side if challenge in nav_people.PILLAR else 0
+        else:
+            self.motion_kind,tracks = nav_carts.generate(challenge,motion_seed)
         self.world = world if world is not None else world_for(name,layout,challenge=self.motion_kind or challenge)
         self.fused = name in FUSED and not previous
         self.recovery = None
@@ -344,8 +356,13 @@ class Session:
                                      for i in range(len(self.world.boxes))}
         if tracks:
             self.sensors.tracks = tracks
-            self.sensors.barriers.update(self.world.model.geom(f'barrier_cart_{i}').id for i in range(len(tracks)))
-            nav_carts.position(self.p.d,tracks,0.)
+            self.sensors.people = people
+            kind = 'person' if people else 'cart'
+            self.sensors.barriers.update(self.world.model.geom(f'barrier_{kind}_{i}').id for i in range(len(tracks)))
+            if people:
+                nav_people.position(self.p.d,tracks,0)
+            else:
+                nav_carts.position(self.p.d,tracks,0.)
             mj.mj_forward(self.p.m,self.p.d)
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
         self.gait,self.side = SideStep(),0.
@@ -613,7 +630,8 @@ class Hub:
                 del self.sessions[min(idle,key=lambda k:self.sessions[k].last_input)]
             if current is None or current.name!=name or packet.get('reset'):
                 current = self.sessions[token] = Session(name,self.weights,challenge=packet.get('challenge','off'),
-                                                       motion_seed=packet.get('motionSeed',42))
+                                                       motion_seed=packet.get('motionSeed',42),
+                                                       people_react=packet.get('peopleReact',True))
             current.command(packet,monotonic())
             return current.snapshot()
 

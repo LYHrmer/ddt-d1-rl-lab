@@ -12,8 +12,8 @@ from torch import nn
 HERE = Path(__file__).parent
 
 
-def simulator(output, motion):
-    source = 'nav_motion_env.cpp' if motion else 'nav_ppo_env.cpp'
+def simulator(output, task):
+    source = f'nav_{task}_env.cpp'
     lib = output/'plant.so'
     subprocess.run(['c++','-std=c++17','-O3','-fPIC','-shared',str(HERE/source),
                     '-o',str(lib)],check=True)
@@ -32,8 +32,8 @@ def network(outputs, gain, inputs):
     return model
 
 
-def export(actor, path, iteration, motion):
-    name = 'navMotionWeights' if motion else 'navPPOWeights'
+def export(actor, path, iteration, task):
+    name = {'ppo':'navPPOWeights','motion':'navMotionWeights','people':'navPeopleWeights'}[task]
     layers = [dict(w=l.weight.detach().numpy().astype(float).round(8).tolist(),
                    b=l.bias.detach().numpy().astype(float).round(8).tolist()) for l in actor[::2]]
     data = dict(version=1,iteration=iteration,layers=layers)
@@ -45,8 +45,8 @@ def train(args):
     torch.manual_seed(args.seed)
     out = args.output
     out.mkdir(parents=True,exist_ok=True)
-    sim = simulator(out,args.motion)
-    inputs = 84 if args.motion else 31
+    sim = simulator(out,args.task)
+    inputs = {'ppo':31,'motion':84,'people':85}[args.task]
     n,h = args.parallel,64
     actor,critic = network(3,.05,inputs),network(1,1.,inputs)
     opt = torch.optim.Adam([*actor.parameters(),*critic.parameters()],lr=.002,eps=1e-5)
@@ -55,6 +55,8 @@ def train(args):
     obs,actions,stats = torch.empty(h,n,inputs),torch.empty(h,n,3),torch.empty(h,n,6)
     oldlog,values,advantages = (torch.empty(h,n) for _ in range(3))
     report = dict(inputs=inputs,seed=args.seed,parallel=n,horizon=h,iterations=args.iterations,history=[])
+    if args.task=='people':
+        report['task']=args.task
     start = time.monotonic()
     for iteration in range(1,args.iterations+1):
         fraction = (iteration-1)/args.iterations
@@ -103,12 +105,15 @@ def train(args):
             print(row,flush=True)
             report['history'].append(row)
             (out/'training.json').write_text(json.dumps(report,indent=2)+'\n')
-            export(actor,out/f'policy-{iteration}.js',iteration,args.motion)
+            export(actor,out/f'policy-{iteration}.js',iteration,args.task)
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--motion',action='store_true',help='train with timed depth histories and moving obstacles')
+    tasks = parser.add_mutually_exclusive_group()
+    tasks.add_argument('--motion',dest='task',action='store_const',const='motion',help='moving carts')
+    tasks.add_argument('--people',dest='task',action='store_const',const='people',help='pedestrian flows and occlusions')
+    parser.set_defaults(task='ppo')
     parser.add_argument('output',type=Path)
     parser.add_argument('--seed',type=int,default=33071)
     parser.add_argument('--iterations',type=int,default=180)

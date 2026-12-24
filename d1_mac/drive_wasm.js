@@ -99,10 +99,12 @@ function pieceXML(pieces){
 export function makeXML(raw,terrain=[]) {
   // Transform the pinned vendor file only. Do not evaluate external asset paths.
   const {fixed,rocks}=terrain.pieces?.length?pieceXML(terrain.pieces):{fixed:ground(terrain),rocks:''};
-  const carts=(terrain.movers??[]).map(({x,y,z,hx,hy,hz},i)=>{
-    if(![x,y,z,hx,hy,hz].every(Number.isFinite)||Math.min(hx,hy,hz)<=0)throw Error('Invalid cart');
-    return '<body name="cart_'+i+'" mocap="true" pos="'+[x,y,z].join(' ')+'">'+
-      '<geom name="barrier_cart_'+i+'" type="box" group="0" size="'+[hx,hy,hz].join(' ')+'"/></body>';
+  const movers=(terrain.movers??[]).map(({kind,x,y,z,hx,hy,hz},i)=>{
+    if(![x,y,z,hx,hy,hz].every(Number.isFinite)||Math.min(hx,hy,hz)<=0)throw Error('Invalid mover');
+    const person=kind==='person',name=(person?'person_':'cart_')+i;
+    const shape=person?'cylinder':'box',size=person?[hx,hz]:[hx,hy,hz];
+    return '<body name="'+name+'" mocap="true" pos="'+[x,y,z].join(' ')+'">'+
+      '<geom name="barrier_'+name+'" type="'+shape+'" group="0" size="'+size.join(' ')+'"/></body>';
   }).join('');
   const surfaces=terrain.surfaces?.flatMap(s=>s.parts)??[];
   const floorDetails=pieceXML(surfaces.map((p,i)=>({...p,name:'terrain_'+i,type:'box'}))).fixed;
@@ -116,7 +118,7 @@ export function makeXML(raw,terrain=[]) {
              ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
     .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
     .replace('<worldbody>',()=>'<worldbody>'+fixed+obstacles(terrain.boxes)+floorDetails)
-    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+carts+'</worldbody>');
+    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+movers+'</worldbody>');
   if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
     throw Error('Unexpected D1 model layout');
   return xml;
@@ -222,8 +224,17 @@ export class Physics {
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
         if(this.motion){
-          const carts=moversAt(this.motion,++this.motionTicks*.002);
-          carts.forEach(({x,y,z},k)=>d.mocap_pos.set([x,y,z],3*k));
+          this.motionTicks++;
+          if(this.motion.people){
+            const people=this.motion.people,pos=d.mocap_pos;
+            for(let k=0;k<people.length;k++){
+              people[k].advance(this.motionTicks,d.qpos,d.qvel);
+              pos[3*k]=people[k].x;
+              pos[3*k+1]=people[k].y;
+            }
+          }else{
+            moversAt(this.motion,this.motionTicks*.002).forEach(({x,y,z},k)=>d.mocap_pos.set([x,y,z],3*k));
+          }
         }
         this.checkBarriers();
         const acc=mul(d.xmat.subarray(9*this.base),d.sensordata);

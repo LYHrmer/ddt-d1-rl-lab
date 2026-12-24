@@ -13,30 +13,16 @@ import {parseArgs} from 'node:util';
 import {PointNavigator} from './nav_control.js';
 import {makePlanner,floorBounds} from './nav_planner.js';
 
-const flag={type:'boolean'};
-const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
-  native:flag,trace:flag,strict:flag,mode:{type:'string',default:'motion'},
-  dt:{type:'string',default:'60'},case:{type:'string'},seeds:{type:'string',default:'42'}
-}});
-assert.ok(positionals.length<=1,'Expected a single site directory');
-const dt=Number(opt.dt),mode=opt.mode,engine=opt.native?'native':'wasm';
-assert.ok([20,40,60,80].includes(dt),'Choose a multiple of the 20 ms tick up to 80 ms');
-assert.ok(['motion','ppo','classic'].includes(mode),'Unknown local policy');
-assert.match(opt.seeds,/^\d{1,6}(,\d{1,6})*$/,'Expected comma-separated seeds in 0..999999');
-const seeds=opt.seeds.split(',').map(Number);
-const cases=['cross','oncoming','pause','traffic'];
-if(opt.case!==undefined)assert.ok([...cases,'random'].includes(opt.case),'Unknown challenge');
-const goal={x:4.8,y:0};
-
 // The Python session knows nothing about the target or local planner.
-async function native(){
+async function native(dt){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session,DT
 for line in sys.stdin:
     packet=json.loads(line)
     if packet.get('reset'):
-        s=Session('nav_hub',challenge=packet['challenge'],motion_seed=packet['motionSeed'])
+        options={'people_react':packet['peopleReact']} if 'peopleReact' in packet else {}
+        s=Session('nav_hub',challenge=packet['challenge'],motion_seed=packet['motionSeed'],**options)
     else:
         s.command(packet,s.p.tick*DT)
         for _ in range(packet['ticks']):
@@ -61,8 +47,8 @@ for line in sys.stdin:
     async close(){child.stdin.end();assert.equal((await exit)[0],0)}
   };
 }
-async function wasm(){
-  const dir=resolve(positionals[0]||'.mac-cache/site');
+async function wasm(dt,site){
+  const dir=resolve(site||'.mac-cache/site');
   const {drive,config}=await import(pathToFileURL(resolve(dir,'drive_adapter.js')).href);
   const fetch=globalThis.fetch;
   try{
@@ -86,43 +72,48 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const boxGap=(p,b)=>Math.hypot(Math.max(0,Math.abs(p.x-b.x)-b.hx),Math.max(0,Math.abs(p.y-b.y)-b.hy));
 const rounded=x=>Number.isFinite(x)?+x.toFixed(4):null;
 // Only this allowlist crosses the observation boundary. The scene ID, motion
-// model, seed, time offsets and cart poses are evaluator data.
+// model, seed, time offsets and actor poses are evaluator data.
 function observation(packet){
   const {x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z,status,navDepth,navDepthTime,navDepthPose}=packet;
   assert.ok([x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z].every(Number.isFinite));
   return {x,y,t,yaw,pitch,roll,speed,lateral_speed,gyro_z,status,navDepth,navDepthTime,navDepthPose};
 }
 
-async function trial({send},challenge,motionSeed){
-  let p=await send({challenge,motionSeed,reset:true});
+async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}){
+  const mode=opt.mode,engine=opt.native?'native':'wasm';
+  const scene={challenge,motionSeed};
+  if(trackPeople)scene.peopleReact=!opt['no-react'];
+  let p=await send({...scene,reset:true});
   assert.equal(p.status,'ready');
   assert.equal(p.challenge,challenge);
   assert.equal(p.motionSeed,motionSeed);
   assert.equal(p.motionTime,0);
-  const firstCart={x:p.movers[0].x,y:p.movers[0].y};
+  assert.ok(p.movers.length>0,'Dynamic scene is missing its actors');
+  const initial=p.movers.map(({x,y})=>({x,y}));
   const kind=p.motionKind;
   assert.ok(cases.includes(kind));
   if(challenge!=='random')assert.equal(kind,challenge);
-  assert.ok(p.boxes.every(b=>b.kind!=='cart'&&b.kind!=='temporary'));
+  assert.ok(p.boxes.every(b=>!['cart','person','temporary'].includes(b.kind)));
   const planner=makePlanner(p.boxes,floorBounds(p),p.surfaces);
   const nav=new PointNavigator(planner,'astar',mode);
-  assert.ok(nav.select(observation(p),goal));
-  assert.equal(nav.path.length,2,'Global path must be the same unobstructed segment');
+  assert.ok(nav.select(observation(p),goal),'Choose a reachable, unobstructed goal');
+  if(!trackPeople)assert.equal(nav.path.length,2,'Global path must be the same unobstructed segment');
   assert.equal(!!nav.local,mode!=='classic','Wrong local policy');
+  const people=trackPeople?.(nav.path,goal,dt/1000,scene.peopleReact);
   const planned=nav.result.length;
-  let travel=0,minGap=Infinity,staticGap=Infinity,closestAt=0,motionTime=0,cartMoved=false;
+  let travel=0,minGap=Infinity,staticGap=Infinity,closestAt=0,motionTime=0,moved=false;
   let peakSpeed=0,peakVy=0,peakYaw=0,peakPitch=0,peakRoll=0,peakOffset=0;
   let sideCmd=0,yawCmd=0,approachCmd=Infinity,firstSlow=null,waiting=0;
   let inferences=0,maxMix=0,lastFrame=-Infinity,frames=0,invalid=0;
   const trace=[];
   for(let tick=0;;tick++){
     const r=observation(p),timeout=tick*dt>=45000;
-    assert.equal(p.movers.length,kind==='traffic'?2:1);
+    if(!people)assert.equal(p.movers.length,kind==='traffic'?2:1);
     assert.ok(p.movers.every(b=>[b.x,b.y,b.hx,b.hy,b.vx,b.vy].every(Number.isFinite)&&b.hx>0&&b.hy>0));
     assert.ok(Number.isFinite(p.motionTime)&&p.motionTime>=motionTime);
     motionTime=p.motionTime;
-    if(dist(p.movers[0],firstCart)>.1)cartMoved=true;
-    const gap=Math.min(...p.movers.map(b=>boxGap(r,b)));
+    moved ||= p.movers.some((b,i)=>dist(b,initial[i])>.1);
+    const gap=people?people.observe(p.movers,r):Math.min(...p.movers.map(b=>boxGap(r,b)));
     if(gap<minGap){minGap=gap;closestAt=r.t}
     staticGap=Math.min(staticGap,planner.clearance(r));
     peakSpeed=Math.max(peakSpeed,Math.abs(r.speed));
@@ -146,6 +137,7 @@ async function trial({send},challenge,motionSeed){
     inferences=Math.max(inferences,nav.local?.inferences??0);
     if(opt.trace)trace.push({...r,cmd,mix,inferences,motionTime,movers:p.movers,gap:rounded(gap)});
     if(timeout||!nav.active)break;
+    people?.measure(p.movers,r,cmd,gap);
     const {speed,vy,yaw_rate}=cmd;
     assert.ok(speed>=-.45&&speed<=.8&&Math.abs(vy)<=.25&&Math.abs(yaw_rate)<=.7,'Invalid command');
     sideCmd=Math.max(sideCmd,Math.abs(vy));
@@ -157,11 +149,11 @@ async function trial({send},challenge,motionSeed){
       if(gap<1.6&&r.speed>.2)approachCmd=Math.min(approachCmd,speed);
       if(peakSpeed>.2&&Math.hypot(r.speed,r.lateral_speed)<.045&&Math.abs(r.gyro_z)<.09)waiting+=dt/1000;
     }
-    p=await send({challenge,motionSeed,speed,vy,yaw_rate});
+    p=await send({...scene,speed,vy,yaw_rate});
     travel+=dist(r,p);
   }
   const error=dist(p,goal),clearance=Math.min(minGap,staticGap);
-  if(p.t>1)assert.ok(cartMoved,'The dynamic obstacle never started moving');
+  if(p.t>(people?3:1))assert.ok(moved,'The dynamic obstacle never started moving');
   const state=['collision','fallen','finish'].includes(p.status)?p.status:nav.active?'timeout':nav.state;
   const stopped=Math.hypot(p.speed,p.lateral_speed)<.045&&Math.abs(p.gyro_z)<.09;
   const success=state==='arrived'&&error<=.15&&stopped;
@@ -174,15 +166,37 @@ async function trial({send},challenge,motionSeed){
     peakPitch:rounded(peakPitch),peakRoll:rounded(peakRoll),peakOffset:rounded(peakOffset),
     sideCmd:rounded(sideCmd),yawCmd:rounded(yawCmd),approachCmd:rounded(approachCmd),
     firstSlow:rounded(firstSlow),waiting:rounded(waiting),frames,invalid,maxMix:rounded(maxMix),inferences};
+  if(people)Object.assign(row,people.results());
   console.log(JSON.stringify(opt.trace?{...row,trace}:row));
   return success&&row.envelopeOK;
 }
 
-const sim=await (opt.native?native():wasm());
-let failures=0;
-try{
-  for(const seed of seeds)for(const challenge of (opt.case?[opt.case]:cases)){
-    if(!await trial(sim,challenge,seed))failures++;
-  }
-}finally{await sim.close()}
-if(opt.strict&&failures)process.exitCode=1;
+// The cart and pedestrian suites share the exact observation boundary, clock,
+// success criterion and controller. Only the simulator receives scene options.
+export async function runTrials(cases,trackPeople){
+  const flag={type:'boolean'};
+  const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
+    native:flag,trace:flag,strict:flag,mode:{type:'string',default:trackPeople?'people':'motion'},
+    dt:{type:'string',default:'60'},case:{type:'string'},seeds:{type:'string',default:'42'},
+    ...(trackPeople?{'no-react':flag,goal:{type:'string'}}:{})
+  }});
+  assert.ok(positionals.length<=1,'Expected a single site directory');
+  const dt=Number(opt.dt);
+  assert.ok([20,40,60,80].includes(dt),'Choose a multiple of the 20 ms tick up to 80 ms');
+  assert.ok(['motion','ppo','classic'].includes(opt.mode)||(trackPeople&&opt.mode==='people'),'Unknown local policy');
+  assert.match(opt.seeds,/^\d{1,6}(,\d{1,6})*$/,'Expected comma-separated seeds in 0..999999');
+  const seeds=opt.seeds.split(',').map(Number);
+  if(opt.case!==undefined)assert.ok(cases.includes(opt.case)||(!trackPeople&&opt.case==='random'),'Unknown challenge');
+  const xy=(opt.goal??'4.8,0').split(',');
+  assert.ok(xy.length===2&&xy.every(v=>v.trim()&&Number.isFinite(Number(v))),'Expected --goal=x,y');
+  const goal={x:Number(xy[0]),y:Number(xy[1])};
+  const sim=await (opt.native?native(dt):wasm(dt,positionals[0]));
+  let failures=0;
+  try{
+    for(const seed of seeds)for(const challenge of (opt.case?[opt.case]:cases)){
+      if(!await trial(sim,challenge,seed,{opt,cases,dt,goal,trackPeople}))failures++;
+    }
+  }finally{await sim.close()}
+  if(opt.strict&&failures)process.exitCode=1;
+}
+if(import.meta.main)await runTrials(['cross','oncoming','pause','traffic']);

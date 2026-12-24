@@ -2,9 +2,14 @@
 // scene generator. Each time band is projected into today's waypoint frame.
 import {DepthPilot,localMean} from './nav_ppo.js';
 import {navMotionWeights} from './results/nav_motion/policy.js';
+import {navPeopleWeights} from './results/nav_people/policy.js';
 
 const motionSat=x=>Math.max(0,Math.min(1,x));
 export class MotionPilot extends DepthPilot {
+  constructor(weights=navMotionWeights){
+    super();
+    this.weights=weights;
+  }
   observe(r,error,dist){
     if(r.t<this.lastTime||r.navDepthTime<this.stamp){
       this.lastTime=this.reflected=undefined;
@@ -63,11 +68,77 @@ export class MotionPilot extends DepthPilot {
       return {speed:0,vy:0,yaw_rate:0};
     }
     if(!this.mix)return nominal;
-    const [f,y,w]=localMean(obs,navMotionWeights);
+    const [f,y,w]=localMean(obs,this.weights);
     this.inferences++;
     const speed=limit*motionSat(1.2-Math.abs(error))*(.5+.5*Math.tanh(.1+f));
     const gain=this.mix*this.steer*(this.reflected?-1:1);
     return {speed:nominal.speed+this.mix*(speed-nominal.speed),
+      vy:gain*.24*Math.tanh(y),
+      yaw_rate:Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z+gain*.96*Math.tanh(w)))};
+  }
+}
+
+// Distinct type so switching policies discards the old controller state.
+export class PeoplePilot extends MotionPilot {
+  constructor(){
+    super(navPeopleWeights);
+    this.freedom=1;
+  }
+  // A new return entering from outside the camera frustum may already be
+  // inside the stopping horizon. Only use measured points and static map
+  // clearance. Don't react to mapped furniture or count the same scan twice.
+  guard(r,cmd,map){
+    this.protecting=false;
+    if(this.blind)return cmd;
+    const t=r.navDepthTime;
+    if(t!==this.guardTime){
+      const [x,y,deg]=r.navDepthPose??[r.x,r.y,r.yaw];
+      const yaw=deg*Math.PI/180,ax=x+.4075*Math.cos(yaw),ay=y+.4075*Math.sin(yaw);
+      let range=4;
+      for(const p of this.memory){
+        if(p.t===t&&map.clearance(p)>.14)range=Math.min(range,Math.hypot(p.x-ax,p.y-ay));
+      }
+      if(t<this.guardTime||t-this.guardTime>.24)this.yieldUntil=this.retreatUntil=0;
+      else if(this.guardTime!=null){
+        const sudden=range<1.62&&this.lastRange>2.1;
+        if(sudden&&this.freedom>=.5)this.yieldUntil=t+.9;
+        const closing=(this.lastRange-range)/(t-this.guardTime)-this.rates[0]*.8;
+        if(this.freedom<.5&&range<1.11&&this.lastRange<1.68&&closing>.38){
+          if(!(t<this.retreatUntil))this.retreatStart=t;
+          this.retreatUntil=t+.52;
+        }
+      }
+      this.guardTime=t;
+      this.lastRange=range;
+    }
+    this.protecting=t<this.retreatUntil||t<this.yieldUntil;
+    if(t<this.retreatUntil){
+      const stop=this.blockedBehind||t-this.retreatStart>=2.1;
+      return {speed:stop?0:-.43,vy:0,yaw_rate:0};
+    }
+    if(t<this.yieldUntil)return {speed:0,vy:0,yaw_rate:0};
+    return cmd;
+  }
+  observe(r,error,dist){
+    const obs=super.observe(r,error,dist);
+    if(obs)obs.push(this.freedom);
+    return obs;
+  }
+  step(r,error,dist,limit,nominal){
+    const obs=this.observe(r,error,dist);
+    if(!obs||!obs.every(Number.isFinite)){
+      this.blind=true;
+      return {speed:0,vy:0,yaw_rate:0};
+    }
+    const room=obs.at(-1),cap=Math.min(limit,.29+.13*room,.36);
+    if(!this.mix)return {...nominal,speed:Math.min(nominal.speed,cap)};
+    const [f,y,w]=localMean(obs,this.weights);
+    this.inferences++;
+    const closest=Math.max(...obs.slice(6,19));
+    const back=this.blockedBehind?0:.4*motionSat((closest*4-2.60)/.65);
+    const speed=(.5+.5*Math.tanh(.45+f))*(cap+back)-back;
+    const gain=room*this.mix*this.steer*(this.reflected?-1:1);
+    return {speed:Math.min(cap,nominal.speed)*(1-this.mix)+this.mix*speed,
       vy:gain*.24*Math.tanh(y),
       yaw_rate:Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z+gain*.96*Math.tanh(w)))};
   }

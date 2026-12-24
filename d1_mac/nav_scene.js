@@ -6,9 +6,9 @@ export function stationView(T,scene,part,paint){
   const obstacles=[];
   let lastPath=null;
   const solid=tint=>new T.MeshBasicMaterial({color:tint});
-  // Carts have their own meshes. The floor, furniture and route geometry
+  // Movers have their own meshes. The floor, furniture and route geometry
   // stay cached while each moving body's pose follows the physics packets.
-  const carts=[];
+  const actors=[];
   function cart(index){
     const body=new T.Group(),wheels=[],lights=[],arrows=[];
     scene.add(body);
@@ -68,18 +68,183 @@ export function stationView(T,scene,part,paint){
     }
     return {body,wheels,lights,arrows,radius};
   }
-  function traffic(current=[],previous=[],u=1){
-    while(carts.length>current.length){
-      const {body}=carts.pop();scene.remove(body);
-      body.traverse(m=>{
-        if(m.isMesh){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+  // A small articulated model for each commuter. Each rigid section is one
+  // mesh with vertex colours, including seams and accessories.
+  function commuter(index){
+    const body=new T.Group();
+    scene.add(body);
+    const [coat,trousers,hair,skin,shoe,bag]=[
+      [0xe05934,0x243e54,0x2c2130,0xf1b387,0xf3e8cd,0x18324d],
+      [0x2267bc,0xc29662,0x322424,0xb46f49,0x273847,0x803e29],
+      [0x398573,0x2f3440,0x4c2b1c,0xe49a72,0xdca84b,0],
+      [0xffb72e,0x305580,0x201827,0xf1bc8d,0xf7efe2,0x604483],
+      [0x855bb4,0x13384c,0x392a26,0xce8056,0x272335,0],
+    ][index%5];
+    const ink=0x182a3e,white=0xf3f0df,trim=0x263d5b;
+    const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
+    function segment(parent,x,y,z,draw){
+      const xyz=[],rgb=[];
+      // Cross sections are [height, front radius, side radius, forward offset].
+      function shape(color,rings,offset=0,n=10){
+        const tint=new T.Color(color);
+        const triangle=(a,b,c)=>{
+          xyz.push(...a,...b,...c);
+          for(let k=0;k<3;k++)rgb.push(tint.r,tint.g,tint.b);
+        };
+        let last;
+        for(const [h,w,d,dx=0] of rings){
+          const ring=Array.from({length:n},(_,i)=>{
+            const t=i*2*Math.PI/n;
+            return [dx+w*Math.cos(t),offset+d*Math.sin(t),h];
+          });
+          for(let i=0;i<n;i++){
+            const j=(i+1)%n;
+            if(last){
+              triangle(last[i],last[j],ring[j]);
+              triangle(last[i],ring[j],ring[i]);
+            }else triangle([dx,offset,h],ring[j],ring[i]);
+            if(h===rings.at(-1)[0])triangle([dx,offset,h],ring[i],ring[j]);
+          }
+          last=ring;
+        }
+      }
+      draw(shape);
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geometry.computeVertexNormals();
+      const m=part(parent,geometry,cloth,x,y,z);
+      m.castShadow=m.receiveShadow=true;
+      return m;
+    }
+    const torso=segment(body,0,0,0,shape=>{
+      shape(trousers,[[-.072,.078,.11],[.033,.103,.163],[.11,.087,.14]]);
+      const hem=index===2?-.105:0;
+      shape(coat,[[hem,.121,.162],[.08,.117,.16],[.275,.116,.156],
+        [.405,.132,.193],[.468,.107,.19],[.501,.075,.087]]);
+      shape(trim,[[hem-.005,.124,.164],[hem+.025,.123,.163]]);
+      shape(skin,[[.465,.058,.061],[.594,.057,.06,.011]]);
+      shape(index%2?ink:white,[[.475,.091,.103],[.516,.075,.082]]);
+      shape(white,[[.094,.007,.007,.118],[.28,.007,.007,.117],[.4,.007,.007,.133],[.49,.007,.007,.091]]);
+      if(bag){
+        shape(bag,[[.11,.065,.119,-.148],[.14,.09,.134,-.141],[.395,.083,.125,-.14],[.465,.053,.095,-.13]]);
+        shape(trim,[[.137,.028,.101,-.21],[.275,.034,.104,-.21],[.303,.024,.094,-.208]]);
+        shape(white,[[.246,.006,.055,-.244],[.261,.006,.056,-.244]]);
+        for(const s of [-1,1])
+          shape(bag,[[.115,.031,.023,.037],[.28,.021,.025,.084],[.416,.024,.023,.101],[.503,.044,.023]],s*.108);
+      }else{
+        // High-visibility sleeve patch and scarf.
+        shape(index===2?0xf1c372:0xeebccb,[[.426,.131,.119],[.492,.135,.143],[.528,.093,.09]]);
+      }
+    });
+    const head=segment(torso,.016,0,.52,shape=>{
+      shape(skin,[[.027,.051,.053,.043],[.074,.102,.082,.021],[.159,.106,.095,.017],
+        [.213,.095,.088,.009],[.255,.064,.064]]);
+      for(const s of [-1,1]){
+        shape(skin,[[.086,.016,.009],[.112,.023,.018],[.137,.016,.011]],s*.088,6);
+        shape(hair,[[.119,.005,.007,.112],[.136,.005,.008,.112]],s*.039,6);
+      }
+      shape(skin,[[.089,.014,.014,.117],[.108,.017,.011,.12],[.133,.012,.012,.11]],0,6);
+      shape(hair,[[index===2||index===4?-.015:.063,.052,.078,-.061],
+        [.13,.069,.102,-.047],[.188,.082,.102,-.031],[.237,.102,.093]]);
+      shape(hair,[[.163,.123,.099,.009],[.222,.119,.107],[.266,.085,.078,-.011],[.281,.041,.035,-.018]]);
+      if(index===1||index===3){
+        shape(index===1?ink:coat,[[.182,.136,.116],[.244,.13,.11],[.279,.078,.066],[.286,.026,.032]]);
+        shape(ink,[[.174,.077,.114,.109],[.191,.085,.11,.106]]);
+      }
+      if(index===0||index===4)shape(hair,[[.172,.046,.048,-.105],[.232,.065,.071,-.107],[.295,.029,.031,-.115]]);
+    });
+    const sides=[-1,1].map(s=>{
+      const arm=segment(torso,0,s*.188,.42,shape=>{
+        shape(coat,[[-.282,.052,.052],[-.15,.062,.062],[0,.068,.067],[.046,.04,.042]],0,8);
+        if(!bag)shape(white,[[-.129,.066,.064],[-.103,.065,.066]],0,8);
       });
+      arm.rotation.x=.093*s;
+      const forearm=segment(arm,0,0,-.27,shape=>{
+        shape(coat,[[-.25,.045,.045],[-.11,.053,.051],[.024,.05,.051]],0,8);
+        shape(trim,[[-.263,.046,.045],[-.231,.048,.047]],0,8);
+        shape(skin,[[-.373,.018,.021,.016],[-.324,.042,.033,.01],[-.252,.037,.035]],0,8);
+      });
+      const thigh=segment(body,0,s*.088,0,shape=>
+        shape(trousers,[[-.429,.059,.058],[-.285,.073,.068],[-.114,.083,.077],[.036,.082,.075]]));
+      const shin=segment(thigh,0,0,-.398,shape=>{
+        shape(trousers,[[-.387,.053,.055],[-.164,.068,.064,-.009],[-.046,.064,.065],[.036,.059,.061]]);
+        shape(trim,[[-.384,.058,.059],[-.35,.056,.057]]);
+      });
+      const foot=segment(shin,0,0,-.398,shape=>{
+        shape(white,[[-.086,.13,.051,.059],[-.06,.135,.055,.058]]);
+        shape(shoe,[[-.061,.135,.055,.058],[-.026,.125,.052,.049],[.029,.077,.053],[.04,.065,.051]]);
+        shape(trim,[[-.032,.017,.052,.078],[.019,.014,.044,.041]]);
+      });
+      return {arm,forearm,thigh,shin,foot};
+    });
+    const shadow=part(body,new T.CircleGeometry(1,20),
+      new T.MeshBasicMaterial({color:0x32475a,transparent:true,opacity:.2,depthWrite:false}),0,0,.004);
+    shadow.scale.set(.29,.19,1);
+    // Distance drives the gait. Move each planted foot backwards by exactly
+    // the distance advanced by the root, then swing through with toe clearance.
+    let phase=0,amp=0,stamp=-1;
+    function pose(x,y,z,time,angle,speed,fade){
+      const dt=time-stamp;
+      if(time===0||stamp<0||dt<0||dt>.35){
+        phase=index*.39; amp=0;body.rotation.z=angle;
+      }else if(dt>0){
+        phase+=Math.hypot(x-body.position.x,y-body.position.y)/.54;
+        amp+=Math.min(1,dt*7)*(Math.min(1,speed/.48)-amp);
+        const delta=angle-body.rotation.z;
+        body.rotation.z+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*13);
+      }
+      stamp=time;
+      body.position.set(x,y,z);
+      const q=phase%2-1,stride=.27*amp;
+      const hip=.086+Math.sqrt(.789**2-(stride*(2*Math.abs(q)-1))**2);
+      torso.position.z=hip;
+      torso.rotation.y=.035*amp;
+      torso.rotation.z=.083*Math.cos(phase*Math.PI)*amp;
+      head.rotation.z=-torso.rotation.z*.7;
+      for(const [i,{arm,forearm,thigh,shin,foot}] of sides.entries()){
+        const gait=(phase+i)%2;
+        const swing=gait>1?Math.sin(Math.PI*(gait-1)):0;
+        const reach=gait>1?-Math.cos((gait-1)*Math.PI):1-2*gait;
+        const dx=stride*reach,dz=hip-.086-.089*swing*amp;
+        const bend=Math.acos(Math.min(1,Math.hypot(dx,dz)/.796));
+        thigh.position.z=hip;
+        thigh.rotation.y=-Math.atan2(dx,dz)-bend;
+        shin.rotation.y=2*bend;
+        foot.rotation.y=-thigh.rotation.y-shin.rotation.y-.21*reach*swing*amp;
+        arm.rotation.y=.14+.36*amp*reach;
+        forearm.rotation.y=-.30+.11*amp*reach;
+      }
+      if(cloth.transparent!==fade){
+        cloth.transparent=fade;cloth.opacity=fade?.14:1;cloth.needsUpdate=true;
+      }
+    }
+    return {body,pose};
+  }
+  function traffic(current=[],previous=[],u=1,time,ray,limit,external){
+    while(actors.length>current.length||actors.length&&actors[0].kind!==current[0].kind){
+      const {body}=actors.pop();scene.remove(body);
+      const materials=new Set();
+      body.traverse(m=>{
+        if(m.isMesh){m.geometry.dispose();materials.add(m.material)}
+      });
+      for(const material of materials){material.map?.dispose();material.dispose()}
     }
     for(const [i,b] of current.entries()){
-      if(!carts[i])carts.push(cart(i));
-      const {body,wheels,lights,arrows,radius}=carts[i];
+      const human=b.kind==='person';
+      if(!actors[i])actors.push({kind:b.kind,...(human?commuter(i):cart(i))});
       const a=previous[i]??b;
       const x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u;
+      if(human){
+        const turn=b.heading-a.heading;
+        const angle=a.heading+Math.atan2(Math.sin(turn),Math.cos(turn))*u;
+        const box=new T.Box3(new T.Vector3(x-.36,y-.36,b.z-b.hz),new T.Vector3(x+.36,y+.36,b.z+b.hz));
+        const hit=external&&ray.intersectBox(box,new T.Vector3());
+        const fade=!!hit&&(box.containsPoint(ray.origin)||hit.distanceTo(ray.origin)<limit);
+        actors[i].pose(x,y,b.z-b.hz,time,angle,Math.hypot(b.vx,b.vy),fade);
+        continue;
+      }
+      const {body,wheels,lights,arrows,radius}=actors[i];
       body.position.set(x,y,b.z-b.hz);
       body.rotation.z=b.axis==='y'?Math.PI/2:0;
       const bearing=(b.axis==='y'?y:x)/radius;
@@ -233,12 +398,12 @@ export function stationView(T,scene,part,paint){
     const beam=new T.MeshBasicMaterial({color:0xffb32f,transparent:true,opacity:.21,depthWrite:false,side:T.DoubleSide});
     part(marks,new T.CylinderGeometry(.37,.37,.8,48,1,true),beam,x,y,.40).rotation.x=Math.PI/2;
   }
-  function update(path,camera,position,movers,previous,u){
-    traffic(movers,previous,u);
+  function update(path,camera,position,movers,previous,u,time,external){
     itinerary(path);
-    if(!path){obstacles.length=0;return}
     const ray=new T.Ray(camera.position,position.clone().sub(camera.position).normalize());
     const limit=camera.position.distanceTo(position),hit=new T.Vector3();
+    traffic(movers,previous,u,time,ray,limit,external);
+    if(!path){obstacles.length=0;return}
     for(const {box,pieces} of obstacles){
       // Cut away foreground furniture if the chase camera is behind a column.
       const fade=box.containsPoint(ray.origin)||

@@ -1,4 +1,4 @@
-import {MotionPilot} from './nav_motion.js';
+import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {DepthPilot} from './nav_ppo.js';
 // Closed-loop point navigation. Only drive commands leave this module.
 // Positions and speeds are in metres, packet yaw in degrees, gyro in rad/s.
@@ -16,7 +16,8 @@ export class PointNavigator {
   cancel(state='idle'){
     this.state=state;
     this.active=false;
-    this.local=this.localMode==='motion'?new MotionPilot():this.localMode==='ppo'?new DepthPilot():null;
+    const Pilot={people:PeoplePilot,motion:MotionPilot,ppo:DepthPilot}[this.localMode];
+    this.local=Pilot?new Pilot():null;
     this.goal=this.invalid=null;
     this.path=[];
     this.result=null;
@@ -30,6 +31,7 @@ export class PointNavigator {
     this.index=1;
     this.lastProgress=r.t;
     this.best=Infinity;
+    this.nearest=Infinity;
     return true;
   }
   select(r,goal){
@@ -120,7 +122,7 @@ export class PointNavigator {
     for(let j=this.path.length-1;j>this.index;j--){
       // The large map has multiple passages connecting the same rooms.
       // Blend one bend at a time and retain the planner's chosen corridor.
-      if(this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
+      if(this.localMode!=='people'&&this.planner.surfaces.length&&(j!==this.index+1||navDistance(r,this.path[this.index])>.55))continue;
       if((this.method==='calm'||this.method==='sarsa')&&this.planner.exposure(r,this.path[j])>.06){
         let via=0;
         for(let k=this.index;k<=j;k++)via+=this.planner.exposure(k===this.index?r:this.path[k-1],this.path[k]);
@@ -130,18 +132,41 @@ export class PointNavigator {
          (navDistance(r,this.path[this.index])<.14&&this.planner.visible(r,this.path[j]))){
         this.index=j;
         this.best=Infinity;
+        this.nearest=Infinity;
         break;
       }
     }
     const final=this.index===this.path.length-1;
     const target=final&&this.planner.visible(r,this.aim)?this.aim:this.path[this.index];
     const d=navDistance(r,this.path[this.index]);
-    const delta=Math.atan2(target.y-r.y,target.x-r.x)-r.yaw*Math.PI/180;
+    const yaw=r.yaw*Math.PI/180;
+    let heading=Math.atan2(target.y-r.y,target.x-r.x);
+    if(this.localMode==='people'&&d>(final?1.25:.65)){
+      // The station walls are axis-aligned. Avoid gradually cutting across
+      // a narrow passage to reach an offset waypoint beyond the passage.
+      const parallel=Math.round(heading/(Math.PI/2))*(Math.PI/2);
+      const shift=heading-parallel;
+      if(Math.abs(shift)>.015&&Math.abs(shift)<.55){
+        const s=Math.min(d,2.4);
+        const along={x:r.x+s*Math.cos(parallel),y:r.y+s*Math.sin(parallel)};
+        if(this.planner.visible(r,along,.08)&&!this.planner.visible(r,along,.25))heading=parallel;
+      }
+    }
+    const delta=heading-yaw;
     const error=Math.atan2(Math.sin(delta),Math.cos(delta));
     const theta=Math.abs(error);
     // Include heading progress so turning on the spot is not mistaken for a stall.
     const score=d+.55*theta;
+    // Allow a bounded evasive retreat without treating it as a navigation
+    // failure. The same five-second stall detector resumes after braking.
+    if(this.localMode==='people'&&r.t<this.local.retreatUntil&&r.t-this.local.retreatStart<2.2){
+      this.best=Infinity;
+    }
     if(score<this.best-.025){this.lastProgress=r.t;this.best=score}
+    // A sidestep can get closer even while yawing away from a pedestrian.
+    if(this.localMode==='people'&&d<this.nearest-.05){
+      this.nearest=d;this.lastProgress=r.t;
+    }
     if(r.t-this.lastProgress>5){
       this.cancel('stalled');
       return navStop();
@@ -156,6 +181,20 @@ export class PointNavigator {
     const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';
     const nominal={speed,vy:0,yaw_rate:Math.abs(yaw_rate)<.012?0:yaw_rate};
-    return this.local?this.local.step(r,error,d,limit,nominal):nominal;
+    if(this.localMode==='people'){
+      // Preserve a straight corridor when there is too little map clearance
+      // for a lateral detour. No actor positions enter this constraint.
+      const u=Math.cos(error+r.yaw*Math.PI/180),v=Math.sin(error+r.yaw*Math.PI/180);
+      let clearance=Infinity;
+      for(let i=0;i<=10;i++){
+        const s=Math.min(d,2.4)*i/10;
+        clearance=Math.min(clearance,this.planner.clearance({x:r.x+s*u,y:r.y+s*v}));
+      }
+      this.local.freedom=Math.max(0,Math.min(1,(clearance-.84)/.18));
+      this.local.blockedBehind=(this.local.freedom>.5&&r.t-this.lastProgress>1.3)||!this.planner.visible(r,
+        {x:r.x-.5*Math.cos(yaw),y:r.y-.5*Math.sin(yaw)},.08);
+    }
+    const cmd=this.local?this.local.step(r,error,d,limit,nominal):nominal;
+    return this.localMode==='people'?this.local.guard(r,cmd,this.planner):cmd;
   }
 }
