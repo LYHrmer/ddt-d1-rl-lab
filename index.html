@@ -150,7 +150,7 @@ main{padding:0 8px 12px}header{height:57px}h1{font-size:16px}.logo{width:38px;he
 #telemetry{grid-column:1}#settings{grid-column:1}#controls{grid-column:2;grid-row:1/3}
 .axes{font-size:11px;gap:5px}.axes strong{font-size:14px}.axes small,.axes .unit{font-size:10px}
 #spark{height:19px;margin:3px 0}
-#settings label{font-size:11px;grid-template-columns:23px minmax(0,1fr) 27px;gap:4px;min-height:25px}
+#settings label{font-size:11px;grid-template-columns:23px minmax(0,1fr) 43px;gap:4px;min-height:25px}
 #settings output{font-size:11px}#settings .unit{display:none}#settings .row{display:none}
 .triplet{grid-template-columns:repeat(2,1fr)}.triplet b{font-size:13px}.triplet>div:last-child{display:none}
 .pad{grid-template-rows:repeat(2,47px);gap:5px;margin:5px 0 8px}.pad strong{font-size:14px}.pad button{font-size:11px}
@@ -273,13 +273,16 @@ const quad=id=>id.startsWith('quad_');
 const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48108:.60,
                    quad_48131:.68,quad_48131_slow:.52,quad_50123:.67,
                    quad_52101:.60,quad_52124:.66,quad_52101_058:.58,quad_52101_062:.62,
-                   quad_54122_split:.65,quad_54123_split:.65,quad_54123_cross:.54};
+                   quad_54122_split:.65,quad_54123_split:.65,quad_54123_cross:.54,
+                   quad_56123_split:.64,quad_52101_6075:.6075,quad_52101_6175:.6175,quad_52101_6325:.6325};
 const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.53,
-                 quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65};
+                 quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
+const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
+const speedText=v=>v.toFixed(fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
 // Collect the comparable runs without changing the selected route or its control loop.
 function routeOptions(courses){
- const focus=['quad_52101_058','quad_52101','quad_52101_062','quad_52124',
+ const focus=['quad_52101_058','quad_52101','quad_52101_062',
               'quad_54122_split','quad_54123_split','quad_54123_cross'];
  const listed=new Map(courses.map(c=>[c.id,c]));
  const groups=[];
@@ -293,6 +296,7 @@ function routeOptions(courses){
    }
    if(el.childElementCount)groups.push(el);
  }
+ group('变速恢复与精细测速',['quad_56123_split','quad_52101_6075','quad_52101_6175','quad_52101_6325','quad_52124']);
  group('跨速度测试',focus);
  group('高速混合越障',[...listed.keys()].filter(mixed));
  group('四腿越野',[...listed.keys()].filter(quad));
@@ -338,7 +342,8 @@ function view(id){
 for(const b of views)b.onclick=()=>view(b.id);
 for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','setYaw']]){
  $(id).oninput=()=>{
-   $(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';
+   const v=Number($(id).value);
+   $(key).firstChild.nodeValue=(id==='speed'?speedText(v):v.toFixed(2))+' ';
    if(id==='speed'&&Object.hasOwn(alternate,course))
      $('hint').textContent=scheduled()?'按住 W 自动变速':recommended[course].toFixed(2)+' 恢复变速';
    reschedule();
@@ -346,6 +351,9 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
 }
 function limits(){
  const max=course==='flat'?5:mixed(course)?2.2:.8;
+ // Set the increment before assigning the command. An HTML range input
+ // otherwise rounds the three intermediate speeds to the nearest 0.01.
+ $('speed').step=fineSpeed()?'0.0001':'0.01';
  $('speed').max=max;
  $('speed').value=mixed(course)?2.2:quad(course) ? recommended[course]??.60 : Math.min(max,Number($('speed').value));
  $('speed').oninput();
@@ -483,7 +491,7 @@ function readout(r){
  legReadout(r.quad);
  const numbers={velocity:r.speed.toFixed(2),pitch:r.pitch.toFixed(1)+'°',roll:r.roll.toFixed(1)+'°',
    latVel:(r.lateral_speed||0).toFixed(2),yawVel:(r.gyro_z||0).toFixed(2),
-   cmd:r.target.toFixed(2),latCmd:(r.vy||0).toFixed(2),yawCmd:(r.yaw_rate||0).toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
+   cmd:speedText(r.target),latCmd:(r.vy||0).toFixed(2),yawCmd:(r.yaw_rate||0).toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
  for(const [k,v] of Object.entries(numbers))$(k).textContent=v;
  for(const [id,axle] of [['front','前轮'],['rear','后轮']]){
    $(id).classList.toggle('on',!!r[id]);$(id).textContent=axle+(r[id]?'收腿':'');
@@ -810,7 +818,7 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=aab6a1c1f873'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=60a244cd3528'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();

@@ -1,6 +1,6 @@
 // Short-horizon pitch and wheel support residual on the frozen Tempo actor.
-import {Tempo} from './tempo_policy.js?v=aab6a1c1f873';
-import {clip} from './quad_policy.js?v=aab6a1c1f873';
+import {Tempo} from './tempo_policy.js?v=60a244cd3528';
+import {clip} from './quad_policy.js?v=60a244cd3528';
 const unit=x=>Math.min(1,Math.max(0,x));
 
 export class Support extends Tempo {
