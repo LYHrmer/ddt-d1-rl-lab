@@ -1,11 +1,12 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=c226b4f07a66';
-import {Pilot} from './drive_policy.js?v=c226b4f07a66';
-import {VectorPolicy} from './vector_policy.js?v=c226b4f07a66';
-import {Obstacle} from './vector_obstacle.js?v=c226b4f07a66';
-import {Fusion} from './fusion_policy.js?v=c226b4f07a66';
-import {Recovery} from './recovery_policy.js?v=c226b4f07a66';
-import {Summit} from './summit_policy.js?v=c226b4f07a66';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=9fe506923161';
+import {Pilot} from './drive_policy.js?v=9fe506923161';
+import {VectorPolicy} from './vector_policy.js?v=9fe506923161';
+import {Obstacle} from './vector_obstacle.js?v=9fe506923161';
+import {Fusion} from './fusion_policy.js?v=9fe506923161';
+import {Recovery} from './recovery_policy.js?v=9fe506923161';
+import {Summit} from './summit_policy.js?v=9fe506923161';
+import {Quad} from './quad_policy.js?v=9fe506923161';
 
 let assets, sim, actor, state, route, lastTime, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -50,14 +51,15 @@ function opticalGrid(points){
 }
 
 export class Navigator {
-  constructor({courses,vector,fusion,recovery,summit,...weights},assist=false,{recover=true,balance=true}={}){
+  constructor({courses,vector,fusion,recovery,summit,quad,...weights},assist=false,{recover=true,balance=true}={}){
     this.terrain=new Pilot(weights);
     this.vector=new VectorPolicy(vector);
+    this.quad=assist==='quad'?new Quad(quad):null;
     this.fusion=assist==='fusion';
     // The explicit opt-out replays the published, original fusion policy.
     this.recovery=this.fusion&&recover?new Recovery(recovery):null;
     this.summit=this.recovery&&balance?new Summit(summit):null;
-    this.obstacle=this.fusion?new Fusion(fusion):assist?new Obstacle():null;
+    this.obstacle=this.fusion?new Fusion(fusion):assist===true?new Obstacle():null;
     this.resetTargets();
   }
   resetTargets(){
@@ -94,6 +96,7 @@ export class Navigator {
     const guided=this.fusion ? this.avoiding&&!terrain : this.obstacle&&sim.tick>=10;
     const useVector=vy||yaw_rate||speed>.8||settling||guided;
     if(useVector){
+      this.quad?.reset();
       const action=this.vector.step(speed,vy,yaw_rate,sim.speed,sim.lateralSpeed,sim.yaw,sim.d.qvel[5]);
       if(obs.depth)this.grid=opticalGrid(obs.depth);
       this.front=this.rear=!!this.vector.swing;
@@ -111,7 +114,11 @@ export class Navigator {
     }
     this.terrain.recovery=terrain?this.recovery:null;
     this.terrain.summit=terrain?this.summit:null;
-    const action=this.terrain.act(obs,speed,0);
+    let action=this.terrain.act(obs,speed,0);
+    if(this.quad){
+      if(speed>0)action=this.quad.step(obs.depth,sim.rot,sim.d.qvel.subarray(3,6),sim.speed,speed,action,[sim.ax,sim.ay]);
+      else this.quad.reset();
+    }
     if(this.fusion&&terrain){
       const rate=sim.d.qvel[5],trim=this.obstacle.trim(sim.yaw,rate);
       action.steer+=this.recovery?this.recovery.trim(trim,sim.yaw,rate,this.terrain.surface):trim;
@@ -125,14 +132,14 @@ export class Navigator {
 
 export async function config(){
   assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=c226b4f07a66').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+    fetch('./controller.json?v=9fe506923161').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused}){
   const [M,robot,params]=assets;
   const now=performance.now();
-  const fusion=course.startsWith('fusion');
+  const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const fresh=!sim || course!==route.id || reset;
   if(fresh){
     const spec=params.courses.find(x=>x.id===course);
@@ -140,14 +147,15 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(sim)sim.dispose();
     sim=null;
     route=spec;
-    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,course==='slalom'||fusion);
-    actor=new Navigator(params,fusion?'fusion':course==='slalom');
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad?'quad':course==='slalom'||fusion);
+    actor=new Navigator(params,quad?'quad':fusion?'fusion':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     started=false; terminal=''; carry=0; lastTime=now;
   }
   if(terminal || paused || stop || fresh || now-lastTime>450){
     side=speed=turn=vy=yaw_rate=0;
     actor.resetTargets();
+    actor.quad?.reset();
   }
   if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
   speed=Math.max(-.45,Math.min((course==='flat'||fusion)&&!vy&&!yaw_rate?2.2:.8,speed));
@@ -168,10 +176,17 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(terminal)actor.resetTargets();
   }
   const {x,y,z,pitch,roll,yaw,bodies,tick}=state;
+  const extra=quad?{
+    pieces:route.pieces,rocks:state.rocks,
+    quad:{lift:[2,6,10,14].map(i=>sim.applied[i]*.4),
+          height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
+  }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;
-  return {course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
+  return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
     turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
-    pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,front:actor.front,rear:actor.rear,
+    pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,
+    front:quad?extra.quad.lift.slice(0,2).some(x=>x<-.05):actor.front,
+    rear:quad?extra.quad.lift.slice(2).some(x=>x<-.05):actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
     detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],
     goal:route.goal??null,segments:route.segments||[],

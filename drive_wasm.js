@@ -74,8 +74,30 @@ const RIG = '<body name="d435_adapter">'+
  '<geom name="d435_case" type="box" group="5" mass=".075" size=".012525 .045 .0125" pos="-.008225 -.0175 0"/>'+
  '</body></body>';
 
+// The non-planar tracks use the actual oriented MuJoCo boxes. Movable
+// stones have independent, unactuated 6-DoF bodies after the D1 in the tree.
+function pieceXML(pieces){
+  const vector=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+  let fixed='',rocks='',count=0;
+  for(const p of pieces){
+    const {name,pos,quat,size,mass,friction}=p;
+    if(p.type!=='box'||!/^[A-Za-z0-9_-]+$/.test(name)||!vector(pos,3)||
+       !vector(quat,4)||!vector(size,3)||size.some(h=>h<=0))throw Error('Invalid piece');
+    const transform='pos="'+pos.join(' ')+'" quat="'+quat.join(' ')+'"';
+    const geom='<geom name="'+name+'" type="box" group="0" size="'+size.join(' ')+'" ';
+    if(p.dynamic){
+      if(name!=='rock_'+count++||!Number.isFinite(mass)||mass<=0||!vector(friction,3))
+        throw Error('Invalid rock');
+      rocks+='<body name="'+name+'" '+transform+'><freejoint/>'+geom+
+             'mass="'+mass+'" friction="'+friction.join(' ')+'"/></body>';
+    }else fixed+=geom+transform+'/>';
+  }
+  return {fixed,rocks};
+}
+
 export function makeXML(raw,terrain=[]) {
   // Transform the pinned vendor file only. Do not evaluate external asset paths.
+  const {fixed,rocks}=terrain.pieces?.length?pieceXML(terrain.pieces):{fixed:ground(terrain),rocks:''};
   let leg=0;
   const xml = raw.replace(/ meshdir="[^"]*"/,'')
     .replace(/<asset>[\s\S]*?<\/asset>/,'')
@@ -85,8 +107,8 @@ export function makeXML(raw,terrain=[]) {
     .replace(/<geom\b(?=[^>]*type="cylinder")(?=[^>]*class="collision")/g,
              ()=>'<geom name="'+['FL','FR','RL','RR'][leg++]+'_foot_collision"')
     .replace(/<geom\b(?=[^>]*pos="0\.35 0 0")(?=[^>]*class="collision")/,'<geom group="4"')
-    .replace('<worldbody>',()=>'<worldbody>'+ground(terrain)+obstacles(terrain.boxes))
-    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body></worldbody>');
+    .replace('<worldbody>',()=>'<worldbody>'+fixed+obstacles(terrain.boxes))
+    .replace(/<\/body>\s*<\/worldbody>/,RIG+'</body>'+rocks+'</worldbody>');
   if (leg!==4 || xml.includes(' mesh=') || !xml.includes('name="d435"'))
     throw Error('Unexpected D1 model layout');
   return xml;
@@ -105,9 +127,17 @@ export class Physics {
     this.M=Module;
     const m=this.m=Module.MjModel.from_xml_string(xml);
     try {
-      if (m.nq!==23 || m.nv!==22 || m.nu!==16) throw Error('Expected D1 with 16 motors');
+      const count=(m.nq-23)/7;
+      if(!Number.isInteger(count)||count<0||m.nv!==22+6*count||m.nu!==16)
+        throw Error('Expected D1 with 16 motors');
+      this.rockCount=count;
       this.d=new Module.MjData(m);
       this.names=Array.from({length:m.nbody},(_,i)=>Module.mj_id2name(m,1,i));
+      for(let i=0;i<count;i++){
+        const body=this.names.indexOf('rock_'+i);
+        if(body<0||m.jnt_qposadr[m.body_jntadr[body]]!==23+7*i)
+          throw Error('Unexpected rock joint order');
+      }
       this.base=this.names.indexOf('base_link');
       this.cam=this.names.indexOf('d435');
       this.geometry=Array.from({length:m.ngeom},(_,i)=>({
@@ -142,7 +172,7 @@ export class Physics {
     d.qpos[2]+=.002-gap;
     M.mj_forward(m,d);
     this.obstacleHit=false;
-    this.last=new Float64Array(16);
+    this.applied=this.last=new Float64Array(16);
     this.tick=this.speed=this.v=this.ax=this.ay=0;
     return this.state();
   }
@@ -152,6 +182,7 @@ export class Physics {
       throw Error('Expected finite axle commands');
     if(legs && (legs.length!==12 || !legs.every(Number.isFinite)))throw Error('Invalid lateral gait');
     const {M,m,d}=this, prev=this.last;
+    this.applied=prev;
     const next=this.last=new Float64Array(16);
     for(let j=0;j<4;j++){
       const k=4*j, a=j<2?0:3;
@@ -204,7 +235,7 @@ export class Physics {
       M.mj_jac(m,d,this.jac,null,rim,m.geom_bodyid[i]);
       const J=this.jac.GetView(), v=d.qvel;
       let speed=0;
-      for(let j=3;j<m.nv;j++) speed-=(c*J[j]+s*J[j+m.nv])*v[j];
+      for(let j=3;j<22;j++) speed-=(c*J[j]+s*J[j+m.nv])*v[j];
       return speed;
     }).sort((a,b)=>a-b);
     this.v+=clamp(.5*(speeds[1]+speeds[2])-this.v,.11);
@@ -227,18 +258,22 @@ export class Physics {
       return {...g,pos:slice(d.geom_xpos,3*i),quat:Array.from(this.quat.GetView())};
     });
     const [x,y,z]=bodies.base_link.pos,[vx,vy,vz]=d.qvel;
-    return {tick:this.tick,time:d.time,x,y,z,vx,vy,vz,gyro:slice(d.qvel,3),roll:this.roll,
+    const rocks=Array.from({length:this.rockCount},(_,i)=>({
+      pos:slice(d.qpos,23+7*i),quat:slice(d.qpos,26+7*i,4)
+    }));
+    return {tick:this.tick,time:d.time,rocks,x,y,z,vx,vy,vz,gyro:slice(d.qvel,3),roll:this.roll,
             pitch:this.pitch,yaw:this.yaw,speed:this.speed,qpos:Array.from(d.qpos),qvel:Array.from(d.qvel),
             bodies,geoms};
   }
 
   initDepth(wide){
-    // Rectified optical Z at five columns (nine for lateral avoidance). Y points left and image rows point down.
+    // Rectified optical Z. Y points left and image rows point down.
     const rays=this.rays=[];
     this.cos=[];
     // Keep the slalom and mixed runs on the same nine azimuths, even
     // if a validation variant removes the physical obstacles.
-    const columns=wide
+    // The four-leg policy observes a full-width 40 x 120 depth frame.
+    const columns=wide==='quad'?Array.from({length:40},(_,i)=>16*i):wide
       ?[96,152,208,264,320,376,432,488,544]:[208,264,320,376,432];
     for(const u of columns){
       for(let v=3;v<480;v+=4) {
