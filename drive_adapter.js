@@ -1,21 +1,21 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=8c50f9d17577';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=8c50f9d17577';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=8c50f9d17577';
-import {Pilot} from './drive_policy.js?v=8c50f9d17577';
-import {VectorPolicy} from './vector_policy.js?v=8c50f9d17577';
-import {Obstacle} from './vector_obstacle.js?v=8c50f9d17577';
-import {Fusion} from './fusion_policy.js?v=8c50f9d17577';
-import {Recovery} from './recovery_policy.js?v=8c50f9d17577';
-import {Summit} from './summit_policy.js?v=8c50f9d17577';
-import {Quad} from './quad_policy.js?v=8c50f9d17577';
-import {Traction} from './traction_policy.js?v=8c50f9d17577';
-import {Relay} from './relay_policy.js?v=8c50f9d17577';
-import {Stride} from './stride_policy.js?v=8c50f9d17577';
-import {Tempo} from './tempo_policy.js?v=8c50f9d17577';
-import {Support} from './support_policy.js?v=8c50f9d17577';
-import {Flow} from './flow_policy.js?v=8c50f9d17577';
-import {Range} from './range_policy.js?v=8c50f9d17577';
+import {generatePeople,peopleModes} from './nav_people.js?v=032768612977';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=032768612977';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=032768612977';
+import {Pilot} from './drive_policy.js?v=032768612977';
+import {VectorPolicy} from './vector_policy.js?v=032768612977';
+import {Obstacle} from './vector_obstacle.js?v=032768612977';
+import {Fusion} from './fusion_policy.js?v=032768612977';
+import {Recovery} from './recovery_policy.js?v=032768612977';
+import {Summit} from './summit_policy.js?v=032768612977';
+import {Quad} from './quad_policy.js?v=032768612977';
+import {Traction} from './traction_policy.js?v=032768612977';
+import {Relay} from './relay_policy.js?v=032768612977';
+import {Stride} from './stride_policy.js?v=032768612977';
+import {Tempo} from './tempo_policy.js?v=032768612977';
+import {Support} from './support_policy.js?v=032768612977';
+import {Flow} from './flow_policy.js?v=032768612977';
+import {Range} from './range_policy.js?v=032768612977';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -103,13 +103,46 @@ export class Navigator {
     this.detected=this.avoiding=false;
     this.stage='idle';
   }
+  captureRearDepth(sim){
+    const stamp=(sim.tick-10)*.02;
+    if(stamp===this.rearDepthTime)return;
+    this.rearDepth=sim.rearDepth();
+    this.rearDepthTime=stamp;
+    this.rearDepthPose=[sim.d.qpos[0],sim.d.qpos[1],sim.yaw*deg];
+  }
   captureNavDepth(sim,depth){
     this.navDepth=navigationRanges(depth,sim.rot,sim.yaw);
     this.navDepthTime=(sim.tick-10)*.02;
     // Copy the pose at exposure. MuJoCo mutates qpos on the next tick.
     this.navDepthPose=[sim.d.qpos[0],sim.d.qpos[1],sim.yaw*deg];
   }
-  step(sim,{speed=0,vy=0,yaw_rate=0}={}){
+  // Mirror Session._jump. Run inside the fixed-step loop, independent of frame rate.
+  jumpStep(sim,request,speed,vy,yaw){
+    const phase=this.jumpPhase;
+    if(phase==='done'||phase==='aborted')return request?[0,0,0]:[speed,vy,yaw];
+    const b=this.rail,dx=b.x-sim.d.qpos[0];
+    if(this.jumpFrame==null){
+      if(!request||speed<=0||vy||yaw){
+        if(phase)this.jumpPhase='aborted';
+        return [speed,vy,yaw];
+      }
+      const clear=b.kind==='hurdle'&&b.hx<=.020&&b.hz<=.025&&
+        (phase||dx>=2.3&&Math.abs(sim.speed)<.06)&&
+        Math.abs(sim.d.qpos[1]-b.y)<.035&&sim.rot[0]>.997&&sim.rot[8]>.997&&
+        this.navDepth&&Math.min(...this.navDepth)>1.9&&(sim.tick-10)*.02-this.navDepthTime<=.16&&
+        (dx>.74||dx>=.70&&sim.speed>=1.16&&sim.speed<=1.26);
+      if(!clear){this.jumpPhase='aborted';return [0,0,0]}
+      if(dx>.74){this.jumpPhase='runup';return [1.2,0,0]}
+      this.jumpFrame=0;
+    }else this.jumpFrame++;
+    const f=this.jumpFrame;
+    if(f>=50){
+      this.jumpFrame=null;this.jumpPhase='done';return [speed,vy,yaw];
+    }
+    this.jumpPhase=f<14?'crouch':f<19?'push':f<29?'tuck':'land';
+    return [1.2,0,0];
+  }
+  step(sim,{speed=0,vy=0,yaw_rate=0,jump=false}={}){
     if(this.flat){
       speed=Math.min(speed,vy||yaw_rate ? .8 : 5);
       if(speed>2.2)sim.enableSprint();
@@ -120,6 +153,8 @@ export class Navigator {
     }
     const obs=sim.observe(Math.max(0,speed));
     if(this.navigation&&sim.tick>=10&&obs.depth)this.captureNavDepth(sim,obs.depth);
+    if(this.navigation&&sim.tick>=10&&sim.tick%5===0)this.captureRearDepth(sim);
+    if(this.rail)[speed,vy,yaw_rate]=this.jumpStep(sim,jump,speed,vy,yaw_rate);
     let terrain=false;
     this.stage='idle';
     if(this.obstacle){
@@ -152,7 +187,11 @@ export class Navigator {
       if(obs.depth)this.grid=opticalGrid(obs.depth);
       this.front=this.rear=!!this.vector.swing;
       this.resetMap=true;
-      return sim.step(action);
+      if(this.jumpFrame==null)return sim.step(action);
+      const state=sim.step({...action,jumpFrame:this.jumpFrame});
+      this.front=sim.applied[2]<-.125;
+      this.rear=sim.applied[10]<-.125;
+      return state;
     }
     if(this.resetMap){
       this.vector.reset();
@@ -187,9 +226,20 @@ export class Navigator {
   }
 }
 
-export async function config(){
-  assets=await Promise.all([loadMuJoCo('./mujoco'),loadRobot(),
-    fetch('./controller.json?v=8c50f9d17577').then(r=>{if(!r.ok)throw Error('找不到策略权重');return r.json()})]);
+async function loadController(){
+  for(let attempt=0;attempt<2;attempt++){
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
+    try{
+      const r=await fetch('./controller.json?v=032768612977',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      return await r.json();
+    }catch(err){
+      if(attempt)throw Error('策略权重加载失败 · '+err.message);
+    }finally{clearTimeout(timer)}
+  }
+}
+export async function config(progress){
+  assets=await Promise.all([loadMuJoCo('./mujoco',progress),loadRobot(),loadController()]);
   return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
@@ -221,7 +271,8 @@ function movingObjects(motion,t){
   return motion.people?motion.people.map(p=>p.snapshot()):moversAt(motion,t);
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false}){
+  if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,params]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
@@ -249,8 +300,12 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad||navigation?'quad':course==='slalom'||fusion);
     actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
+    if(challenge==='jump')actor.rail=spec.boxes.at(-1);
     if(motion)sim.motion=motion;
-    if(navigation)actor.captureNavDepth(sim,sim.depth());
+    if(navigation){
+      actor.captureNavDepth(sim,sim.depth());
+      actor.captureRearDepth(sim);
+    }
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
   }
@@ -270,7 +325,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   lastTime=now;
   while(carry>=20 && !terminal){
     const target=scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate);
-    state=actor.step(sim,{speed:target,vy,yaw_rate});
+    state=actor.step(sim,{speed:target,vy,yaw_rate,jump});
     // Sample every control tick, including intermediate ticks on slower displays.
     peakPitch=Math.max(peakPitch,Math.abs(state.pitch)*deg);
     carry-=20;
@@ -293,13 +348,15 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   const moving=speed||vy||yaw_rate||actor.vector.active;
+  if(actor.rail)Object.assign(extra,{jumpPhase:actor.jumpPhase||'',airborne:sim.d.ncon===0});
   if(navigation){
     const motionTime=sim.motionTicks*.002;
     Object.assign(extra,{challenge:route.challenge,motionSeed:route.motionSeed,motionTime,
       motionKind:route.motion?.mode??null,movers:movingObjects(route.motion,motionTime)});
   }
   if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
-                                    navDepthPose:actor.navDepthPose});
+                                    navDepthPose:actor.navDepthPose,rearDepth:actor.rearDepth,
+                                    rearDepthTime:actor.rearDepthTime,rearDepthPose:actor.rearDepthPose});
   return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
     turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
     pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,
