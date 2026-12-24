@@ -134,15 +134,17 @@ export class Physics {
     return this.state();
   }
 
-  step({base=0,delta=[0,0,0,0,0,0],steer=0}={}) {
+  step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null}={}) {
     if (delta.length!==6 || ![base,steer,...delta].every(Number.isFinite))
       throw Error('Expected finite axle commands');
+    if(legs && (legs.length!==12 || !legs.every(Number.isFinite)))throw Error('Invalid lateral gait');
     const {M,m,d}=this, prev=this.last;
     const next=this.last=new Float64Array(16);
     for(let j=0;j<4;j++){
       const k=4*j, a=j<2?0:3;
       next[k+1]=clamp(delta[a]*4,1);
       next[k+2]=clamp(delta[a+1]/.4,1);
+      if(legs)for(let i=0;i<3;i++)next[k+i]=clamp(legs[3*j+i]/scales[i],1);
       next[k+3]=clamp(base+delta[a+2]/20+(j%2?steer:-steer)/20,1);
     }
     for(let s=0;s<5;s++){

@@ -1,8 +1,10 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/) · 默认 0.60 m/s，按住 **W** 上四级 5 cm 台阶。支持键盘、触摸、四种视角、12 个仿真场景和实时高程图。双击 `run_drive_web.command` 体验原厂外观与完整策略。[驾驶说明和两版差异](d1_mac/DRIVE_WEB.md)
+> [在线驾驶本末科技 D1](https://lyhrmer.github.io/ddt-d1-rl-lab/?v=42b18c8) · 默认 0.60 m/s，按住 **W** 上四级 5 cm 台阶。平地按 **Q / E** 左右迈步，**A / D** 转向。支持键盘、触摸、四种视角、12 个仿真场景和实时高程图。双击 `run_drive_web.command` 体验原厂外观与完整策略。[驾驶说明和两版差异](d1_mac/DRIVE_WEB.md)
 
-> [本轮地形通过能力评估](d1_mac/TERRAIN_CONTROL.md) · [碎路接 6 cm 双车回放](d1_mac/results/terrain/replay/D1-Curriculum.gif) · 双击 `run_terrain.command` 查看本轮与上一轮的 8 个场景。
+> [四级 8 cm 难例训练与平地侧步](d1_mac/EIGHT.md) · [左右迈步](d1_mac/results/eight/lateral/D1-Side.gif) · [#60 新旧对比](d1_mac/results/eight/replay/D1-Eight.gif) · 双击 `run_eight.command` 查看六组 3D 回放。高速固定进深 24/24 全主动保速，可变进深 14/24。全速台沿支撑仍需改善。
+
+> [上一版地形通过能力评估](d1_mac/TERRAIN_CONTROL.md) · [碎路接 6 cm 双车回放](d1_mac/results/terrain/replay/D1-Curriculum.gif) · 双击 `run_terrain.command` 查看当时的 8 个场景。
 
 > [D1 局部高程图与多地形课程](d1_mac/CURRICULUM.md) · [四级 8 cm 双车动图](d1_mac/results/curriculum/replay/D1-Curriculum.gif) · [配对统计与 ATEC 全部 15 段](d1_mac/results/curriculum/summary.png)。双击 `run_curriculum.command` 查看 8 个场景。
 

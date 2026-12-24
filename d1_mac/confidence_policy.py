@@ -87,7 +87,10 @@ class ConfidenceLift(TransferLift):
         self.pending_speed = None
         self.decisions = []
         self.handover = None
-        if 'traction' in data:
+        if 'eight' in data:
+            from .eight_policy import AxleTransfer
+            self.handover = AxleTransfer(data)
+        elif 'traction' in data:
             from .terrain_policy import Traction
             self.handover = Traction(data)
         elif 'balance' in data:

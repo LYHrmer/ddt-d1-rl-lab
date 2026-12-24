@@ -27,12 +27,14 @@ def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
     # A new HTML response must never run an older cached control module.
     token = hashlib.sha256(b''.join((HERE/f).read_bytes() for f in
-                            ('drive_adapter.js','drive_policy.js'))).hexdigest()[:12]
+                            ('drive_adapter.js','drive_policy.js','drive_wasm.js'))).hexdigest()[:12]
     html = page(wasm=True).replace(b'./drive_adapter.js',f'./drive_adapter.js?v={token}'.encode())
     (out/'index.html').write_bytes(html)
     (out/'.nojekyll').touch()
     adapter = (HERE/'drive_adapter.js').read_text()
-    (out/'drive_adapter.js').write_text(adapter.replace('./drive_policy.js',f'./drive_policy.js?v={token}'))
+    for f in ('drive_wasm.js','drive_policy.js'):
+        adapter = adapter.replace(f'./{f}',f'./{f}?v={token}')
+    (out/'drive_adapter.js').write_text(adapter)
     for f in ('drive_wasm.js','drive_policy.js'):
         shutil.copyfile(HERE/f,out/f)
     data = {}

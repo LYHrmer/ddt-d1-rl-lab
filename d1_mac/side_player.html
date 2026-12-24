@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 平地横移</title>
+<!-- __THREE_LICENSE__ -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8eef1;color:#183448;font:15px/1.6 system-ui,sans-serif}
+main{max-width:1060px;padding:16px;margin:auto}article{background:white;overflow:hidden;border-radius:15px}
+canvas{width:100%;display:block}nav{padding:12px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,select{font:inherit;background:white;color:inherit;padding:5px 10px;border:1px solid #b3c8d2;border-radius:8px;cursor:pointer}
+input{flex:1;min-width:90px;accent-color:#00756d}#play{background:#006b62;color:white}p{margin:.7em 0;color:#426071}
+</style>
+<main><article><canvas id="board" width="960" height="528" aria-label="D1 横移实测轨迹和前后轮离地高度"></canvas>
+<nav><button id="play">播放</button><input id="track" type="range" min="0" step="1" value="0" aria-label="控制帧">
+<button id="left">向左</button><button id="right">向右</button><button id="end">停稳</button>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option></select></nav></article>
+<p id="notice">正在载入本末科技 D1 原厂模型…</p>
+<p>使用在线驾驶的 MuJoCo 平地仿真。Q、E 各按住 2.5 秒，两次松键后各等待 1.2 秒。侧步由手动步态控制。主视角固定在车后，蓝绿色线为 Y = 0。近景跟随车身，按车辆自身左右标注，正面视角中车的左轮位于画面右侧。</p>
+<p>每帧取自 50 Hz 控制记录。近景数值为轮心离地高度减去轮胎半径，轻微软接触压入按 0 显示。下图绘制截至当前时刻的车身横向位置。</p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),board=$('board'),ctx=board.getContext('2d');
+const w=598,h=388,meta=__META__,data='__DATA__';
+const navy='#102c42',blue='#456177',sea='#006d64',mint='#79edce',snow='#f1f6f8';
+const txt=(s,x,y,n=18,color=navy,align='left',weight=620)=>{
+ ctx.font=weight+' '+n+'px system-ui,"PingFang SC",sans-serif';ctx.textAlign=align;
+ ctx.fillStyle=color;ctx.textBaseline='middle';ctx.fillText(s,x,y);
+};
+function box(x,y,a,b,color,r=0){
+ ctx.beginPath();ctx.roundRect(x,y,a,b,r);ctx.fillStyle=color;ctx.fill();
+}
+function stroke(x,y,u,v,color,width=1){
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+}
+function signed(x,n){return Math.abs(x)<.5*10**(-n)?(0).toFixed(n):(x>0?'+':'')+x.toFixed(n)}
+__ENGINE__
+ const rows=meta.rows,end=rows.length-1,poses=new Float32Array(buffer,offset);
+ if(poses.length!==rows.length*objects.length*7)throw Error('轨迹长度错误');
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshLambertMaterial({color:0xb7cbd7}));
+ floor.receiveShadow=true;scene.add(floor);scene.background=new THREE.Color(0xe8f1f5);
+ for(let i=-40;i<=40;i++)for(const axis of [0,1]){
+   const zero=i===0&&axis===0;
+   const strip=new THREE.Mesh(new THREE.PlaneGeometry(9,zero?.004:i%5?.0018:.0028),
+          new THREE.MeshBasicMaterial({color:zero?0x188779:i%5?0xbad1dd:0x8faebf}));
+   strip.rotation.z=axis*Math.PI/2;
+   strip.position.set(axis*i*.1,(1-axis)*i*.1,zero?.0002:.0001);scene.add(strip);
+ }
+ renderer.shadowMap.autoUpdate=false;
+ key.position.set(-1.2,-1.8,4.2);key.target.position.set(0,.22,.08);
+ function render(x,y,width,height,span,target,sign,alt,limit){
+   const sy=span*height/width/2;
+   Object.assign(cam,{left:-span/2,right:span/2,bottom:-sy,top:sy,far:limit});
+   cam.position.set(target.x+sign*2,target.y,target.z+alt);cam.lookAt(target);
+   cam.updateProjectionMatrix();renderer.setViewport(0,0,width,height);
+   renderer.render(scene,cam);ctx.drawImage(view,0,h-height,width,height,x,y,width,height);
+ }
+ function draw(i){
+   const r=rows[i],dir=r.side;
+   objects.forEach(({mesh,contact},j)=>{
+     const a=7*(i*objects.length+j);mesh.position.fromArray(poses,a);mesh.quaternion.fromArray(poses,a+3);
+     if(contact){
+       contact.position.set(mesh.position.x,mesh.position.y,.00055);
+       contact.material.opacity=.6*Math.max(0,Math.min(1,1-(mesh.position.z-meta.radius)/.052));
+     }
+   });
+   AO.position.set(r.x_m,r.y_m,.0003);renderer.shadowMap.needsUpdate=true;
+   render(0,62,w,h,1.40,V(0,.24,.298),-1,.69,20);
+   box(0,0,960,62,navy);txt('D1',22,31,30,mint,'left',790);
+   txt('平地横移',80,31,24,'white');txt('MuJoCo 仿真',201,31,17,'#c0dae7','left',490);
+   for(const [k,label] of ['Q   向左','E   向右'].entries()){
+     const x=356+k*124,active=dir===(k?-1:1);
+     box(x,11,110,40,active?mint:'#2c485c',8);txt(label,x+55,31,20,active?navy:'#d5e7f0','center',700);
+   }
+   txt(dir?'按住':i===end?'已停稳':'已松键',626,31,18,dir?mint:'white');
+   txt((r.ms/1000).toFixed(2)+'  /  '+(rows[end].ms/1000).toFixed(2)+' s',934,31,20,'white','right');
+   box(12,414,200,31,'#ffffffee',6);txt('固定后视  ·  网格 10 cm',112,430,16,blue,'center');
+   for(let a=0;a<2;a++){
+     const top=62+a*194,front=a===0;
+     render(w,top,362,194,.71,V(r.x_m,r.y_m,.102),front?1:-1,.35,2.08);
+     box(w,top,362,34,'#f4f9fa');
+     txt(front?'前轮 · 正面':'后轮 · 背面',w+15,top+17,17,navy);
+     for(let k=0;k<2;k++){
+       const right=front?k===0:k===1;
+       const z=Math.max(0,r.gap_mm[2*a+Number(right)]);
+       txt((right?'右 ':'左 ')+z.toFixed(1)+' mm',w+178+111*k,top+17,16,z>=5?sea:blue,'center',680);
+     }
+   }
+   stroke(w,62,w,450,'#b4cbd6',2);stroke(w,256,960,256,'#b4cbd6',2);
+   box(0,450,960,78,'white');
+   txt('横向位置 Y',22,472,16,blue);txt(signed(r.y_m*100,1)+' cm',22,504,27,sea,'left',750);
+   txt('航向角',203,472,16,blue);txt(signed(r.yaw_deg,2)+'°',203,504,27,navy,'left',710);
+   const u=t=>407+530*t/end,level=y=>513-90*y;
+   for(const n of [0,.5]){
+     const y=level(n);
+     txt(n?'50 cm':'0',391,y,15,blue,'right',540);stroke(u(0),y,u(end),y,'#c3d5df');
+   }
+   ctx.beginPath();for(let j=0;j<=i;j++)ctx.lineTo(u(j),level(rows[j].y_m));
+   ctx.lineWidth=3;ctx.strokeStyle=sea;ctx.stroke();
+   box(u(i)-5,level(r.y_m)-5,10,10,sea,5);
+   $('track').value=i;
+ }
+ let tick=0,playing=false,raf,stamp;
+ function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=tick===end?'重播':'播放'}
+ function seek(i){tick=Math.min(end,Math.max(0,Math.round(i)));pause();draw(tick)}
+ function play(){
+   if(playing){pause();return}
+   if(tick===end)tick=0;
+   const start=tick;stamp=performance.now();playing=true;$('play').textContent='暂停';
+   function advance(t){
+     if(!playing)return;
+     tick=Math.min(end,start+Math.floor(Math.max(0,t-stamp)*Number($('rate').value)/meta.dt_ms));draw(tick);
+     if(tick===end)pause();else raf=requestAnimationFrame(advance);
+   }
+   raf=requestAnimationFrame(advance);
+ }
+ $('track').max=end;$('track').oninput=e=>seek(+e.target.value);$('play').onclick=play;
+ $('left').onclick=()=>seek(0);$('right').onclick=()=>seek(rows.findIndex(r=>r.side<0));$('end').onclick=()=>seek(end);
+ $('rate').onchange=()=>{if(playing){pause();play()}};
+ $('notice').hidden=true;seek(0);window.side={seek,play,pause};
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play();
+}
+main().catch(e=>{$('notice').hidden=false;$('notice').textContent='无法加载回放。'+e.message;throw e});
+</script>
+</html>

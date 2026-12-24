@@ -90,13 +90,20 @@ class Plant:
         self.brake = max(0., self.brake - .052)
         return .69*self.brake
 
-    def advance(self, base, delta, audit=None, *, steer=0.):
+    def advance(self, base, delta, audit=None, *, steer=0., leg_offsets=None):
         """delta per axle in rad, rad, rad/s. Apply exactly one 20 ms FIFO."""
         d = self.d
         targets = np.zeros(16)
         f, r = delta[:3], delta[3:]
         targets[1:8:4], targets[2:8:4], targets[3:8:4] = f[0]*4, f[1]/SCALE[2], base + f[2]/20
         targets[9::4], targets[10::4], targets[11::4] = r[0]*4, r[1]/SCALE[2], base + r[2]/20
+        if leg_offsets is not None:
+            # Four independent hip, thigh and calf targets in radians. The
+            # normal command limiter and one-period delay still apply.
+            legs = np.asarray(leg_offsets,dtype=float)
+            if legs.shape!=(4,3) or not np.isfinite(legs).all():
+                raise ValueError('Expected four finite leg targets')
+            targets.reshape(4,4)[:,:3] = legs/SCALE[:3]
         if steer:
             # Differential wheel request in rad/s. Positive turns left.
             # Use the same normalized clipping, motor FIFO and torque limits.

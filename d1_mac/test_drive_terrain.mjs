@@ -1,5 +1,5 @@
 // Run from the repository root with Node 22+:
-// node d1_mac/test_drive_terrain.mjs .mac-cache/site [drive_policy.js] [comma-separated speeds]
+// node d1_mac/test_drive_terrain.mjs .mac-cache/site [drive_policy.js] [comma-separated speeds] [single route ID]
 // Report only. The observer below receives ground truth, the pilot never does.
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -24,7 +24,8 @@ const round=v=>Math.round(v*10000)/10000;
 function audit(sim,edges,force) {
   const events=edges.map((_,r)=>sim.wheels.map(()=>({
     armed:r===0, released:r===0, flex:false, touched:false,
-    air:0, active:false, crossed:false, loaded:false
+    air:0, active:false, crossed:false, loaded:false,
+    upward:0, normal:0, edgeMM:null, maxAir:0
   })));
   const platforms=new Map(edges.map(({name},r)=>[sim.geometry.findIndex(g=>g.name===name),r]));
   const track=(m,d)=>{
@@ -39,6 +40,15 @@ function audit(sim,edges,force) {
         if(j!==-1){
           const ev=events[r][j];
           ev.touched=true;
+          // MuJoCo resolves contact force in a local frame acting on geom2.
+          // Integrate positive world vertical support only before axle crossing.
+          if(!ev.crossed && d.geom_xpos[3*w]<edges[r].x){
+            M.mj_contactForce(m,d,i,force);
+            const f=force.GetView(), rot=c.frame;
+            const z=(f[0]*rot[2]+f[1]*rot[5]+f[2]*rot[8])*(c.geom2===w?1:-1);
+            ev.upward+=.002*Math.max(0,z);
+            ev.normal+=.002*Math.max(0,f[0]);
+          }
           if(!ev.loaded && Math.abs(c.frame[2])>=.7 && Math.abs(c.pos[2]-edges[r].top)<=.010 && d.geom_xpos[3*w]>=edges[r].x){
             M.mj_contactForce(m,d,i,force);
             if(force.GetView()[0]>=1){
@@ -57,11 +67,12 @@ function audit(sim,edges,force) {
       for(let r=0;r<edges.length;r++){
         const e=events[r][j],edge=edges[r];
         if(e.crossed)continue;
-        if(x>=edge.x){e.crossed=true;continue}
+        if(x>=edge.x){e.crossed=true;e.edgeMM=(z-edge.top)*1000;continue}
         if(e.armed && !flex)e.released=true;
         if(!e.armed || e.touched || x<edge.x-.28){e.air=0;continue}
         if(e.released && flex)e.flex=true;
         e.air=e.flex && z>edge.base+.010?e.air+2:0;
+        e.maxAir=Math.max(e.maxAir,e.air);
         if(e.air>=20)e.active=true;
       }
     }
@@ -72,6 +83,7 @@ function audit(sim,edges,force) {
 }
 
 for(const route of courses){
+  if(process.argv[5] && route.id!==process.argv[5])continue;
   const edges=route.profile.flatMap(([x,top],i,arr)=>{
     const prev=arr[i-1];
     return prev && prev[0]===x && top>prev[1] ? [{x,base:prev[1],top,name:'ground_'+(i+1)}] : [];
@@ -105,12 +117,20 @@ for(const route of courses){
       const actual=passed?(exit-enter)/(finish-entry):null;
       const active=events.filter(row=>row.every(e=>e.active && e.crossed)).length;
       const speedOK=passed && Math.abs(actual/v-1)<=.10;
-      measures.push({route:route.id,v,passed,actual:passed?round(actual):null,speedOK,active,
+      const perAxle=events.map(row=>[row.slice(0,2),row.slice(2,4)].map(pair=>({
+        active:pair.every(ev=>ev.active&&ev.crossed),
+        airMS:Math.min(...pair.map(ev=>ev.maxAir)),
+        edgeMM:pair.every(ev=>ev.crossed)?round(Math.min(...pair.map(ev=>ev.edgeMM))):null,
+        upwardNs:round(pair[0].upward+pair[1].upward),
+        normalNs:round(pair[0].normal+pair[1].normal)
+      })));
+      const total=k=>passed?round(events.flat().reduce((a,b)=>a+b[k],0)):null;
+      measures.push({upwardNs:total('upward'),normalNs:total('normal'),perAxle,route:route.id,v,passed,actual:passed?round(actual):null,speedOK,active,
         pitchDeg:round(peak*180/Math.PI),endX:round(s.x)});
     }
   } finally {sim.dispose();force.delete()}
 }
-assert.equal(measures.length,6*speeds.length);
+assert.equal(measures.length,(process.argv[5]?1:6)*speeds.length);
 const passed=measures.filter(m=>m.passed);
 console.log(JSON.stringify({trials:measures.length,passed:passed.length,
   within10:passed.filter(m=>m.speedOK).length,active:passed.filter(m=>m.active===4).length,

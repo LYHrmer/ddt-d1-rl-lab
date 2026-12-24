@@ -25,11 +25,12 @@ from . import atec_courses
 from .continuous_stress import panels
 from .elevation import DX, DY, X
 from .mixed_scene import Sensors, course
+from .sidestep import SideStep
 from .step_env import DT, START, Plant
 from .timing import TimingDriver
 from .visual_model import make_visual_model
 
-WEIGHTS = Path(__file__).parent/'results/terrain/final.npz'
+WEIGHTS = Path(__file__).parent/'results/eight/fit/refined.npz'
 COURSES = {'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'rollers':'连续起伏',
@@ -54,10 +55,10 @@ def validate(packet):
         raise ValueError('无效的驾驶会话')
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
-    for key,low,high in [('speed',-.45,.8),('turn',-1.,1.)]:
+    for key,low,high in [('speed',-.45,.8),('turn',-1.,1.),('side',-1.,1.)]:
         value = packet.get(key,0.)
         if type(value) not in (float,int) or not low<=value<=high:
-            raise ValueError('速度或转向指令超出允许范围')
+            raise ValueError('速度、横移或转向指令超出允许范围')
     for key in ('reset','stop','paused'):
         if type(packet.get(key,False)) is not bool:
             raise ValueError('无效的控制开关')
@@ -140,7 +141,10 @@ def manual_climb(cmd,speed,delta,edges):
                 for d,h in edges if .055<h<=.125),default=0.)
     if load<=0.:
         return delta
-    scale = load*(1.-.70*np.clip((cmd-.60)/.20,0.,1.))
+    # The trained tall-step transfer already increases knee flexion and drive.
+    # Fade out most of the additional keyboard assist as the measured rise grows.
+    high = max((min(1.,(h-.072)/.006) for d,h in edges if .072<h<=.125),default=0.)
+    scale = load*(1.-.70*np.clip((cmd-.60)/.20,0.,1.))*(1.-.78*high)
     correction = 1.5*scale*np.clip((.84+.4*(cmd-.60)-speed)*4.,0.,1.)
     out = delta.copy()
     out[2::3] = np.clip(delta[2::3]+correction,-5.,5.)
@@ -160,6 +164,7 @@ class Session:
         self.driver = deepcopy(template(weights))
         self.sensors = SteeringSensors()
         self.target = self.turn = self.fold = self.steer = self.rotation = 0.
+        self.gait,self.side = SideStep(),0.
         self.paused = self.started = self.manual = False
         self.terminal = None
         self.last_input = 0.
@@ -172,13 +177,17 @@ class Session:
         brake = self.terminal or self.paused or packet.get('stop') or packet.get('reset')
         self.target = 0. if brake else float(packet.get('speed',0.))
         self.turn = 0. if brake else float(packet.get('turn',0.))
-        self.started |= bool(self.target or self.turn)
+        self.side = 0. if brake else float(packet.get('side',0.))
+        if self.side:
+            self.turn = self.target = 0.
+        self.started |= bool(self.target or self.turn or self.side)
 
     def step(self,now):
         if self.terminal or self.paused:
             return
         if now-self.last_input>TIMEOUT:
-            self.target = self.turn = 0.
+            self.target = self.turn = self.side = 0.
+        legs = self.gait.step(self.side)
         p = self.p
         rot = p.d.xmat[p.b].reshape(3,3)
         speed = self.sensors.forward_speed(rot)
@@ -186,13 +195,13 @@ class Session:
         # Straight-course tracks assume a fixed heading. Retract them after
         # a significant gyro turn or a reverse manoeuvre, then re-observe.
         self.rotation += p.d.qvel[5]*DT
-        returning = self.manual and self.target>0. and not self.turn
+        returning = self.manual and self.target>0. and not self.turn and legs is None
         if abs(self.rotation)>.125 or returning:
             self.driver = deepcopy(template(self.weights))
             self.driver.map.last_tick = p.tick-1
             self.driver.map.last_v = speed
             self.rotation = 0.
-        self.manual = self.target<0. or bool(self.turn)
+        self.manual = self.target<0. or bool(self.turn) or legs is not None
         cmd = max(0.,self.target)
         body = p.base_obs(cmd)
         body[3] = 10.*math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
@@ -212,13 +221,16 @@ class Session:
         if self.fold:
             delta = delta.copy()
             delta[::3] = np.clip(delta[::3]+np.array([.25,-.25])*self.fold,-.25,.25)
-        if p.advance(wheel,delta,self.sensors,steer=5.*self.steer):
+        if legs is not None:
+            self.fold = self.steer = wheel = 0.
+            delta = np.zeros(6)
+        if p.advance(wheel,delta,self.sensors,steer=5.*self.steer,leg_offsets=legs):
             self.terminal = 'fallen'
         x,y = p.d.qpos[:2]
         if not self.terminal and (not -2.4<x<19.2 or abs(y)>self.width*.5-.32):
             self.terminal = 'finish'
         if self.terminal:
-            self.turn = self.target = 0.
+            self.side = self.turn = self.target = 0.
 
     def snapshot(self):
         p = self.p
@@ -227,12 +239,16 @@ class Session:
         yaw = math.degrees(math.atan2(rot[1,0],rot[0,0]))
         roll = math.degrees(math.atan2(rot[2,1],rot[2,2]))
         pitch = math.degrees(math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0])))
-        status = self.terminal or ('paused' if self.paused else 'driving' if self.target or self.turn
+        moving = self.target or self.turn or self.side or self.gait.level
+        status = self.terminal or ('paused' if self.paused else 'driving' if moving
                                    else 'stopped' if self.started else 'ready')
         return dict(course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
                     speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
-                    pitch=pitch,roll=roll,yaw=yaw,front=bool(p.last[1]<-.05),rear=bool(p.last[4]<-.05),
-                    status=status,poses=poses(p.d.qpos),grid=grid(self.driver.map),
+                    side=self.side,stepping=bool(self.gait.level),
+                    pitch=pitch,roll=roll,yaw=yaw,
+                    front=self.gait.swing or bool(p.last[1]<-.05),rear=self.gait.swing or bool(p.last[4]<-.05),
+                    status=status,poses=poses(p.d.qpos),
+                    grid=[None]*2560 if self.gait.level else grid(self.driver.map),
                     dx=DX,dy=DY,profile=self.world.profile,width=self.width)
 
 

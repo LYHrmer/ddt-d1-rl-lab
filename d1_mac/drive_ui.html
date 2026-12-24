@@ -73,7 +73,6 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,54px);gap:6px;margin:11px 0 12px}
 .pad button{touch-action:none;flex-direction:column;gap:0;padding:0;font-size:13px}
 .pad strong{font-size:17px;line-height:1.4}
-.pad .unit{font-size:11px;color:#b4c9d7;align-self:end;text-align:center;padding-bottom:7px}
 .pad button.pressed,.pad button:active{background:var(--cyan);color:#0a3230;transform:translateY(1px)}
 .keys button{flex:1}
 kbd{font-family:inherit;font-size:11px;font-weight:500;border:1px solid #ffffff40;border-radius:4px;padding:1px 4px;color:#e8f0f4}
@@ -90,17 +89,17 @@ main{padding:0 8px 12px}header{height:57px}h1{font-size:16px}.logo{width:38px;he
 .panel{order:2;display:grid;grid-template-columns:42% 1fr;gap:12px;padding:10px}.panel section+section{border:0;padding:0}
 #telemetry{grid-column:1}#settings{grid-column:1}#controls{grid-column:2;grid-row:1/3}
 #velocity{font-size:29px}#spark{height:24px;margin:3px 0}.triplet{grid-template-columns:repeat(2,1fr)}.triplet b{font-size:13px}.triplet>div:last-child{display:none}
-.pad{grid-template-rows:repeat(2,47px);gap:5px;margin:5px 0 8px}.pad strong{font-size:14px}.pad button{font-size:11px}.pad .unit{font-size:10px}
+.pad{grid-template-rows:repeat(2,47px);gap:5px;margin:5px 0 8px}.pad strong{font-size:14px}.pad button{font-size:11px}
 .keys button,#stop{padding:5px;min-height:36px;font-size:13px}.keys kbd,#stop kbd{display:none}#stop{margin-top:6px}#controls h2{font-size:12px}
 #speed{margin-top:5px}.info{order:3;padding:11px 12px 7px;background:var(--panel);border-radius:12px}
 #surface{height:63px}.legend{font-size:10px;gap:4px}.scale{width:48px}.unknown{margin-left:0}
 footer{display:block;padding-top:8px}#link{font-size:12px}.pill{padding:5px 7px}.row{gap:4px}.info h2{font-size:12px}
 }
 @media(max-height:610px) and (min-width:721px) and (orientation:landscape){
-header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{font-size:15px}.logo{height:27px;width:37px;font-size:15px}
+header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15px}.logo{height:27px;width:37px;font-size:15px}
 .shell{grid-template-columns:minmax(0,1fr) 226px}.panel{padding:8px;gap:5px}.panel section+section{padding-top:5px}
 #bar,.info{padding:4px 8px}#velocity{font-size:20px}#surface{height:29px;margin-top:3px}#axis{display:none}.glass{grid-template-rows:auto minmax(185px,1fr) auto}
-.pad{grid-template-rows:repeat(2,39px);margin:4px 0}.pad button:first-child{grid-column:2}.pad button:nth-child(2){grid-column:2}.pad button:nth-child(4){grid-column:1;grid-row:2}
+.pad{grid-template-rows:repeat(2,39px);margin:4px 0}
 .pad button,.keys button,#stop{padding:1px;font-size:12px;min-height:31px}.pad strong{font-size:13px}#stop,#speed{margin:3px 0 0}#speed{height:15px}
 .keys kbd,#stop kbd,.labels,#controls h2,#telemetry h2{display:none}.triplet b{font-size:13px}.triplet small{font-size:10px}
 }
@@ -122,7 +121,7 @@ header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{fo
 </div>
 <div id="scene">
 <canvas id="world" aria-label="D1 实时三维驾驶场景"></canvas>
-<div class="viewbar"><span class="badge" id="status">加载仿真</span><span class="badge" id="clock">0.00 s</span></div>
+<div class="viewbar"><span class="badge" id="status">加载仿真</span><span class="badge" id="clock">0.00 s</span><span class="badge" id="lateral" hidden></span></div>
 <div class="hud"><span id="front" class="badge">前轮</span><span id="rear" class="badge">后轮</span></div>
 <div id="notice" role="status">载入外观与相机模型…</div>
 </div>
@@ -134,7 +133,7 @@ header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{fo
 </div>
 <aside class="panel">
 <section id="telemetry">
-<div class="row"><h2>实时车速</h2><small class="hide">指令 <span id="cmd">0.00</span> m/s</small></div>
+<div class="row"><h2>前向车速</h2><small class="hide">指令 <span id="cmd">0.00</span> m/s</small></div>
 <div><strong id="velocity">0.00</strong> <span class="muted">m/s</span></div>
 <canvas id="spark" width="520" height="84" aria-label="近六秒车速曲线"></canvas>
 <div class="triplet"><div><small>前向位置</small><b id="position">0.00 m</b></div><div><small>俯仰</small><b id="pitch">0.0°</b></div><div><small>横滚</small><b id="roll">0.0°</b></div></div>
@@ -145,9 +144,9 @@ header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{fo
 <div class="labels"><span>0.45</span><span>0.80 m/s</span></div>
 </section>
 <section id="controls">
-<div class="row"><h2>按住驾驶</h2><small class="muted">松开刹车</small></div>
+<div class="row"><h2>按住驾驶</h2><small class="muted">Q / E 平地横移</small></div>
 <div class="pad">
-<span class="unit">← 左转</span><button data-key="w"><strong>W ↑</strong>前进</button><span class="unit">右转 →</span>
+<button data-key="q" title="平地向左侧迈步"><strong>Q</strong>左移</button><button data-key="w"><strong>W ↑</strong>前进</button><button data-key="e" title="平地向右侧迈步"><strong>E</strong>右移</button>
 <button data-key="a"><strong>A ←</strong>左转</button><button data-key="s"><strong>S ↓</strong>倒车</button><button data-key="d"><strong>D →</strong>右转</button>
 </div>
 <div class="keys"><button id="pause">暂停 <kbd>P</kbd></button><button id="reset">重开 <kbd>R</kbd></button></div>
@@ -155,7 +154,7 @@ header{height:41px}header .sub,footer,.pad .unit,#spark,.hide{display:none}h1{fo
 </section>
 </aside>
 </div>
-<footer><span>支持 WASD 和方向键。拖动视角，滚轮缩放，按 C 切换视角。切换地形将复位。</span><span>直行越障策略 · 转向与倒车仅供仿真试驾 · 不连接实机</span></footer>
+<footer><span>WASD 或方向键驾驶，Q / E 平地侧步。拖动视角，滚轮缩放，按 C 切换视角。切换地形将复位。</span><span>直行越障策略 · 松键制动 · 不连接实机</span></footer>
 </main>
 <script>
 'use strict';
@@ -163,14 +162,14 @@ const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.min(b,Math.max(a,v)
 const meta=__D1_META__;
 const payload='__D1_GZIP__';
 const moduleUrl='data:text/javascript;base64,__THREE_MODULE__';
-const keys={w:new Set(),a:new Set(),s:new Set(),d:new Set()};
+const keys={q:new Set(),e:new Set(),w:new Set(),a:new Set(),s:new Set(),d:new Set()};
 const controls=[...document.querySelectorAll('[data-key]')];
 const held=k=>keys[k].size>0;
 const session=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let paused=false,reset=true,brake=false,online=false,packet=null,prev=null,waiting=false;
 let course='stairs_50',api,retry,dirty=true,invalidate=0,lastPacket=-1;
 let mode='follow',zoom=1,angle=0,tilt=0;
-const directions={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
+const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
 const views=[...$('views').children];
 const names={ready:'就绪',driving:'行驶中',stopped:'已制动',fallen:'失稳',finish:'到达边界',paused:'已暂停'};
 function signal(label,css=''){
@@ -272,12 +271,14 @@ function readout(r){
  for(const [id,axle] of [['front','前轮'],['rear','后轮']]){
    $(id).classList.toggle('on',!!r[id]);$(id).textContent=axle+(r[id]?'收腿':'');
  }
- $('status').textContent=paused?'已暂停':names[r.status]||'仿真中';
+ $('lateral').hidden=!r.stepping&&Math.abs(r.y)<.005;
+ $('lateral').textContent='Y '+(r.y>0?'+':'')+r.y.toFixed(2)+' m · '+r.yaw.toFixed(1)+'°';
+ $('status').textContent=paused?'已暂停':r.stepping&&r.status==='driving'?'侧步中':names[r.status]||'仿真中';
  if(['fallen','finish'].includes(r.status)){
    release();message((r.status==='fallen'?'姿态失稳或碰撞':'已到场地边界')+' · 按 R 或重开复位',r.status==='fallen');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
- else if(r.status==='ready'&&!held('w')&&!held('s'))message('按住 W 或前进按钮，开始驾驶');
+ else if(r.status==='ready'&&!held('w')&&!held('s'))message('按住 W 前进，Q / E 平地横移');
  else message('');
  map(r.grid);spark(r);
 }
@@ -297,7 +298,7 @@ async function send(){
  waiting=true;
  const gen=invalidate,start=performance.now(),v=Number($('speed').value);
  const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
-                turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
+                side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
  if(paused||brake||reset)command.speed=command.turn=0;
  try{
    const r=await api.drive(command);
