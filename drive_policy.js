@@ -153,6 +153,7 @@ export class Pilot {
       if(!e.trigger){
         this.plan(e,edges[i-1],edges[i+1],body,speed);
         if(this.fusionLead)for(let a=0;a<2;a++)e.trigger[a]=clip(e.trigger[a]+this.fusionLead[a],.07,.30);
+        this.recovery?.plan(e,edges[i-1]);
       }
       const ref=zero();
       for(let a=0;a<2;a++){
@@ -234,6 +235,7 @@ export class Pilot {
       out[4]=clip(out[4]+rear*g.rearKnee,-.40,.40);
       out[5]=clip(out[5]+rear*g.rearDrive,-5,5);
     }
+    this.recovery?.drive(edges,x,body,speed,out);
     return out;
   }
   act(obs,speed,turn){
