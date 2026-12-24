@@ -123,7 +123,7 @@ const mul=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 export class Physics {
   constructor(Module,xml,wheelScale=20,wideCamera=undefined) {
     if(wheelScale!==20&&wheelScale!==34)throw Error('Unexpected wheel speed limit');
-    this.wheelScale=wheelScale;
+    this.initialWheelScale=this.wheelScale=wheelScale;
     this.M=Module;
     const m=this.m=Module.MjModel.from_xml_string(xml);
     try {
@@ -149,6 +149,7 @@ export class Physics {
       if(this.wheels.length!==4||this.base<0||this.cam<0) throw Error('Missing D1 wheel or camera');
       this.jac=new Module.DoubleBuffer(3*m.nv);
       this.quat=new Module.DoubleBuffer(4);
+      this.contactForce=new Module.DoubleBuffer(6);
       this.initDepth(wideCamera??(this.barriers.size>0));
       this.reset();
     } catch(e){this.dispose(); throw e;}
@@ -172,9 +173,18 @@ export class Physics {
     d.qpos[2]+=.002-gap;
     M.mj_forward(m,d);
     this.obstacleHit=false;
+    this.wheelScale=this.initialWheelScale;
     this.applied=this.last=new Float64Array(16);
     this.tick=this.speed=this.v=this.ax=this.ay=0;
     return this.state();
+  }
+
+  // Simulation-only high-speed range. Rescale the queued commands once to
+  // preserve the physical reference of the previous 20 ms control tick.
+  enableSprint(){
+    if(this.wheelScale!==34)return;
+    for(let i=3;i<16;i+=4)this.last[i]*=34/80;
+    this.wheelScale=80;
   }
 
   step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null}={}) {
@@ -197,7 +207,7 @@ export class Physics {
       const q=d.qpos,v=d.qvel,ctrl=d.ctrl;
       for(let j=0;j<16;j++){
         const k=j%4, u=prev[j]*(k===3?this.wheelScale:scales[k]);
-        ctrl[j]=k===3 ? clamp(.5*(u-v[6+j]),4) :
+        ctrl[j]=k===3 ? clamp(.5*(u-v[6+j]),this.wheelScale===80?8:4) :
            clamp(450*(rest[k]+u-q[7+j])-12*v[6+j],80);
       }
       for(let i=0;i<2;i++){
@@ -239,6 +249,32 @@ export class Physics {
       return speed;
     }).sort((a,b)=>a-b);
     this.v+=clamp(.5*(speeds[1]+speeds[2])-this.v,.11);
+  }
+
+  // Read only wheel load and encoder FK in the gravity frame, never the name,
+  // pose or surface type of the object on the other side of a contact.
+  wheelFeedback(){
+    const {M,m,d,wheels,contactForce}=this;
+    const force=[0,0,0,0],base=d.xpos[3*this.base+2];
+    const height=wheels.map(w=>d.geom_xpos[3*w+2]-base+.3593);
+    const contacts=d.contact;
+    try {
+      for(let i=0;i<d.ncon;i++){
+        const c=contacts.get(i);
+        try {
+          if(c.efc_address<0)continue;
+          const a=wheels.indexOf(c.geom1),b=wheels.indexOf(c.geom2);
+          if(a<0&&b<0)continue;
+          M.mj_contactForce(m,d,i,contactForce);
+          const f=contactForce.GetView(),r=c.frame;
+          // MuJoCo reports force on geom2 in the local contact frame.
+          const fz=f[0]*r[2]+f[1]*r[5]+f[2]*r[8];
+          if(b>=0)force[b]+=Math.max(0,fz);
+          if(a>=0)force[a]+=Math.max(0,-fz);
+        } finally {c.delete()}
+      }
+    } finally {contacts.delete()}
+    return {force,height};
   }
 
   get lateralSpeed(){
@@ -292,7 +328,15 @@ export class Physics {
   depth(){
     const {M,m,d,rays}=this;
     const origin=slice(d.xpos,3*this.cam), R=d.xmat.subarray(9*this.cam);
-    const dirs=rays.flatMap(ray=>mul(R,ray));
+    // Reuse a packed direction buffer. Even the largest camera needs one
+    // MuJoCo multi-ray query per frame, without thousands of temporary arrays.
+    const dirs=this.directions??=new Float64Array(3*rays.length);
+    for(let i=0;i<rays.length;i++){
+      const v=rays[i],k=3*i;
+      dirs[k]=R[0]*v[0]+R[1]*v[1]+R[2]*v[2];
+      dirs[k+1]=R[3]*v[0]+R[4]*v[1]+R[5]*v[2];
+      dirs[k+2]=R[6]*v[0]+R[7]*v[1]+R[8]*v[2];
+    }
     M.mj_multiRay(m,d,origin,dirs,[1,0,0,1,1,0],true,-1,this.ids,this.dist,this.normals,rays.length,8);
     const distances=this.dist.GetView(), points=[];
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
@@ -316,7 +360,7 @@ export class Physics {
   }
 
   dispose(){
-    for(const k of ['normals','ids','dist','quat','jac','d','m']){
+    for(const k of ['normals','ids','dist','contactForce','quat','jac','d','m']){
       this[k]?.delete();
       this[k]=null;
     }

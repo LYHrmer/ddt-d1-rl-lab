@@ -40,7 +40,8 @@ export class VectorPolicy {
     }
     const d=this.direction;
     const effort=clip(d+w.side_gain*(d-this.y)+w.lateral_i*this.iy,.32);
-    const f=this.vx+clip(w.forward_gain*(this.vx-this.v)+w.fore_aft_i*this.ix,.15)+this.level*w.wheel_bias;
+    let f=this.vx+clip(w.forward_gain*(this.vx-this.v)+w.fore_aft_i*this.ix,.15)+this.level*w.wheel_bias;
+    if(vx>2.2&&!vy&&!omega)f=Math.min(f,Math.max(vx,this.vx));
     const base=(13.79*f+.40*clip(f*20,1))/20;
     const steer=clip(w.yaw_drive*turn+w.yaw_bias*d,5);
     const legs=[];

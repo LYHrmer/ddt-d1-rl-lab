@@ -101,6 +101,9 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 #legs b{color:#e3f0fe;font-weight:600}
 #legs output{color:#7de2d3}
 #legs output[data-valid=false]{color:#688191}
+#legs .source{color:var(--muted);font-size:11px}
+#legs .correct{color:#ffc36b}
+#legs .load[data-free=true]{color:#7896ad}
 #legs .joint{position:relative;padding-bottom:6px}
 #legs .joint:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:
  linear-gradient(to right,#57ddc8 var(--bend,0%),#304756 var(--bend,0%));border-radius:2px}
@@ -192,9 +195,11 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <div class="row"><h2>D435 局部高程图</h2><div class="legend"><span>−10</span><i class="scale"></i><span>+30 cm</span><i class="unknown"></i><span>未知</span></div></div>
 <canvas id="surface" width="1152" height="120" aria-label="左为车后，右为车前，上方为车体左侧"></canvas>
 <div id="axis"><span>−0.6 m</span><span style="left:18.75%">车身</span><span style="left:50%">前方 1 m</span><span style="left:81.25%">2 m</span><span>2.6 m</span></div>
-<div id="legs" hidden aria-label="四轮相对估高与收腿指令">
+<div id="legs" hidden aria-label="四轮承重、相机估高、后轮修正与收腿指令">
 <small>四腿状态</small><b>左前</b><b>右前</b><b>左后</b><b>右后</b>
-<small>估高 / cm</small><output>—</output><output>—</output><output>—</output><output>—</output>
+<small title="仿真轮地接触力的向上分量">承重 / N</small><span class="load"></span><span class="load"></span><span class="load"></span><span class="load"></span>
+<small title="后轮估高已包含前轮反馈修正">估高 / cm</small><output>—</output><output>—</output><output>—</output><output>—</output>
+<small title="同侧前轮接触和轮心高度对后轮估高的修正">修正 / cm</small><span class="source">↳ 左后</span><span class="source">↳ 右后</span><span class="correct"></span><span class="correct"></span>
 <small>收腿 / °</small><span class="joint"></span><span class="joint"></span><span class="joint"></span><span class="joint"></span>
 </div>
 </div>
@@ -283,13 +288,13 @@ for(const [id,key] of [['speed','set'],['lateralSpeed','setSide'],['yawRate','se
  $(id).oninput=()=>{$(key).firstChild.nodeValue=Number($(id).value).toFixed(2)+' ';reschedule()};
 }
 function limits(){
- const max=fastCourse()?2.2:.8;
+ const max=course==='flat'?5:mixed(course)?2.2:.8;
  $('speed').max=max;
  $('speed').value=mixed(course)?2.2:quad(course) ? .60 : Math.min(max,Number($('speed').value));
  $('speed').oninput();
- $('limit').textContent=(mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
+ $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
- $('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
+ $('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
 $('route').onchange=()=>{
  const last=course;
@@ -354,7 +359,7 @@ function spark(r){
  g.fillStyle='#395266';g.fillRect(0,56,520,2);
  for(const [field,tint] of [['goal','#708da1'],['v','#62ead0']]){
    g.beginPath();g.lineWidth=field==='goal'?2:4;g.strokeStyle=tint;
-   for(const p of historyData)g.lineTo(519-86*(r.t-p.t),clamp(56-(fastCourse()?23:59)*p[field],1,83));
+   for(const p of historyData)g.lineTo(519-86*(r.t-p.t),clamp(56-(course==='flat'?10:mixed(course)?23:59)*p[field],1,83));
    g.stroke();
  }
 }
@@ -388,12 +393,18 @@ function routeProgress(r){
  bar.children[2].textContent=x.toFixed(1)+' / '+r.goal.toFixed(1)+' m';
 }
 const legHeights=$('legs').querySelectorAll('output'),joints=$('legs').querySelectorAll('.joint');
+const loads=$('legs').querySelectorAll('.load'),corrections=$('legs').querySelectorAll('.correct');
 function legReadout(q){
  $('legs').hidden=!q;
  document.querySelector('.hud').hidden=!!q;
  if(!q)return;
  for(let i=0;i<4;i++){
    const valid=!!q.valid[i],height=100*q.height[i],flex=-q.lift[i]*180/Math.PI;
+   const load=q.force?.[i],corr=q.correction?.[i-2]*100;
+   loads[i].textContent=Number.isFinite(load)?Math.round(load):'—';
+   loads[i].dataset.free=load<1;
+   if(i>=2)corrections[i-2].textContent=Number.isFinite(corr)?
+     (corr>.05?'+':'')+(Math.abs(corr)<.05?0:corr).toFixed(1):'—';
    legHeights[i].dataset.valid=valid;
    legHeights[i].textContent=valid?(height>.05?'+':'')+(Math.abs(height)<.05?0:height).toFixed(1):'—';
    joints[i].textContent=(Math.abs(flex)<.05?0:flex).toFixed(1);
@@ -423,13 +434,15 @@ function readout(r){
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
    const done=(r.goal>0||r.course==='slalom')&&r.status==='finish'&&r.x>=(r.goal??6.2)&&Math.abs(r.y)<r.width/2-.32;
-   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
+   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
  else if(r.status==='ready'&&!held('w')&&!held('s')){
-   message(r.quad?'按住 W 或前进键，四腿独立抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 Q / E 横移，同时按 W 斜行':'按住 W 前进，Q / E 平地横移');
+   message(r.quad?'按住 W 或前进键，四腿独立抬升':fusion?(r.segments?.length?'按住 W 或前进键，自动驾驶全程':'按住 W 或前进键，自动绕障和上楼'):r.course==='slalom'?'按住 W，D435 引导转向和侧移':r.course==='flat'?'按 W 直行，最高可调至 5 m/s':'按住 W 前进，Q / E 平地横移');
+ }else if(r.course==='flat'&&Math.abs(r.speed)>1.05&&!r.vy&&!r.yaw_rate&&(held('a')||held('d')||held('q')||held('e'))){
+   message('正在减速，降速后再横移或转向');
  }else if(!guided&&held('w') && Number($('speed').value)>.8 && (r.vy||r.yaw_rate)){
    message('斜行或转向时，前进上限为 0.80 m/s');
  }else message('');
@@ -727,7 +740,7 @@ async function run(){
    document.querySelector('footer span:last-child').textContent='浏览器简化模型 · 稀疏深度与轻量策略 · 仅仿真，不连接实机';
    message('载入浏览器物理引擎…');
  }
- const endpoint=meta.wasm?await import('./drive_adapter.js?v=4f004c991d94'):{
+ const endpoint=meta.wasm?await import('./drive_adapter.js?v=0c75524fc2d4'):{
    config:()=>request('config'), drive:body=>request('drive',body)
  };
  const config=await endpoint.config();
