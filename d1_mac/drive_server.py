@@ -39,20 +39,23 @@ MIXED = {'fusion':(0,.05),'fusion_70':(28831,.07),'fusion_80':(28704,.08)}
 REPLAYS = {'quad_44112':('quad_cross',44112), 'quad_43202':('quad_cross',43202),
            'quad_43202_slow':('quad_split',43202), 'quad_44111':('quad_split',44111),
            'quad_48131':('quad_split',48131), 'quad_48108':('quad_cross',48108),
-           'quad_50123':('quad_cross',50123), 'quad_48131_slow':('quad_split',48131)}
+           'quad_50123':('quad_cross',50123), 'quad_48131_slow':('quad_split',48131),
+           'quad_52101':('quad_cross',52101), 'quad_52124':('quad_split',52124)}
 COURSES = {'fusion':'高速混合越障','fusion_70':'混合 7 cm · #28831','fusion_80':'混合 8 cm · #28704',
           **LONG_COURSES, **quad_world.COURSES,
            'quad_44112':'复合越野道 · #44112', 'quad_43202':'复合越野道 · #43202',
            'quad_43202_slow':'左右错台 · #43202', 'quad_44111':'左右错台 · #44111',
            'quad_48131':'变速错台 · #48131', 'quad_48108':'复合越野道 · #48108',
            'quad_50123':'变速复合道 · #50123', 'quad_48131_slow':'低速起步错台 · #48131',
+           'quad_52101':'复合越野道 · #52101', 'quad_52124':'变速错台 · #52124',
            'stairs_50':'四级 5 cm', 'stairs_60':'四级 6 cm', 'stairs_70':'四级 7 cm',
            'stairs_80':'四级 8 cm', 'mixed_60':'碎路、坡道与 6 cm 楼梯',
            'uneven':'不等高楼梯', 'flat':'平地', 'slalom':'相机绕桩', 'rollers':'连续起伏',
            'bumps':'减速带', 'dip':'缓坡凹坑', 'slope':'ATEC 正坡', 'slope_inv':'ATEC 反坡'}
 PACE_SPLIT = (150,300,450,600,800,1050,1350)
 PACED = {'quad_48131':(.68,.52,PACE_SPLIT), 'quad_48131_slow':(.52,.68,PACE_SPLIT),
-         'quad_50123':(.67,.54,(138,313,442,608,790,1015,1305))}
+         'quad_50123':(.67,.54,(138,313,442,608,790,1015,1305)),
+         'quad_52124':(.66,.53,(122,289,459,586,823,1026,1343))}
 OFFROAD = quad_world.COURSES.keys() | REPLAYS.keys()
 FUSED = MIXED.keys() | LONG_COURSES.keys()
 TIMEOUT = .45
@@ -87,11 +90,14 @@ def validate(packet):
     return token,name
 
 
-@lru_cache(maxsize=len(COURSES)+4)
 def world_for(name,layout=0):
+    """Cache only canonical layouts so route aliases cannot hold stale worlds."""
+    return _cached_world(*REPLAYS.get(name,(name,layout)))
+
+
+@lru_cache(maxsize=len(COURSES)+4)
+def _cached_world(name,layout):
     """Share read-only geometry, never mutable simulation or perception state."""
-    if name in REPLAYS:
-        return world_for(*REPLAYS[name])
     if name in quad_world.COURSES:
         return quad_world.course(name,layout)
     if name in LONG_COURSES:
@@ -217,7 +223,8 @@ class Session:
                  previous=False,blind=False,fusion_weights=None,world=None,baseline=False,recovery_weights=None,
                  balance=True,balance_weights=None,quad=True,quad_weights=None,
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
-                 stride=True,stride_weights=None,tempo=True,tempo_weights=None):
+                 stride=True,stride_weights=None,tempo=True,tempo_weights=None,
+                 support=True,support_weights=None):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.world = world if world is not None else world_for(name,layout)
@@ -237,7 +244,11 @@ class Session:
         self.relay = bool(self.traction and relay and traction_weights is None)
         self.stride = bool(self.relay and stride and relay_weights is None)
         self.tempo = bool(self.stride and tempo and stride_weights is None)
-        if self.tempo:
+        self.support = bool(self.tempo and support and tempo_weights is None)
+        if self.support:
+            from .support_policy import Support
+            self.quad = Support(support_weights,feedback=feedback)
+        elif self.tempo:
             from .tempo_policy import Tempo
             self.quad = Tempo(tempo_weights,feedback=feedback)
         elif self.stride:
@@ -275,6 +286,7 @@ class Session:
         self.gait,self.side = SideStep(),0.
         self.paused = self.started = self.manual = False
         self.terminal = None
+        self.peak_pitch = 0.
         self.last_input = 0.
         for _ in range(START):
             self.step(0.)
@@ -374,6 +386,11 @@ class Session:
                 self.quad.reset()
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
+        if self.name in OFFROAD and p.tick>=START:
+            # Record the peak at 50 Hz even when the UI reads less frequently.
+            r = p.d.xmat[p.b]
+            angle = math.degrees(math.atan2(-r[6],math.hypot(r[0],r[3])))
+            self.peak_pitch = max(self.peak_pitch,abs(angle))
         x,y = p.d.qpos[:2]
         # mj_forward refreshes contacts once more after the final 2 ms step.
         if self.sensors.barriers and any(g in self.sensors.barriers for g in p.d.contact.geom.reshape(-1)):
@@ -448,13 +465,15 @@ class Session:
         extra = {}
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
         if self.name in OFFROAD:
+            # Match wheel loads to this pose even when the actor is reset.
+            from .traction_policy import observe
             front = bool((p.last_legs[:2,2]<-.05).any())
             rear = bool((p.last_legs[2:,2]<-.05).any())
             extra = dict(pieces=self.world.pieces,
                          rocks=[dict(pos=row[:3].tolist(),quat=row[3:].tolist())
                                 for row in p.d.qpos[23:].reshape(-1,7)],
-                         quad=dict(lift=p.last_legs[:,2].tolist(),
-                                   force=self.quad.force if self.quad else [0.]*4,
+                         quad=dict(lift=p.last_legs[:,2].tolist(),peakPitch=self.peak_pitch,
+                                   force=observe(p)[0],
                                    assist=getattr(self.quad,"assist",[0.,0.]),
                                    correction=self.quad.correction if self.quad else [0.,0.],
                                    height=self.quad.height if self.quad else [0.]*4,

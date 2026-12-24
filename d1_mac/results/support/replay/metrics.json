@@ -1,0 +1,3816 @@
+{
+  "quad_sha256": "5c612cbcd0d2692bd5227da68b707ed0e61894f1ef1171185213fcd48b2de091",
+  "fusion_sha256": "a328753de64c8b6b54ef01f74302506fe0504940510fb1fd46e99b05c783e601",
+  "vector_sha256": "e393c54e4e0e5babb78b1213136ea127c5149bbe34fa408928049bb5cf726015",
+  "terrain_sha256": "2482f8b48b1bd4cd1a4bd01844851fc8193efa8f35046c105f36e6c56898a1ca",
+  "recovery_sha256": "ff635ef8e165ff08756757c83ac50baa44998bc9c734b7880ce87a544bd68a22",
+  "summit_sha256": "a2a246fcf03d7e69b69e2cd3a212605647621a28933af6c1f8e22bab2d704055",
+  "traction_sha256": "decccb3df76ee197bafcc2de4834f985e444274196c24c5f6528a4d3c4df7a92",
+  "relay_sha256": "9235500700895f8dd33041c06e22df1ab63551ba68efdf573765e1775ad7fd5d",
+  "stride_sha256": "58738d9c7d103d9249a3fd3a832b28f9ec2eb859b1526bf58d8124006867fde5",
+  "web_stride_sha256": "b30d184639c696eca5504c43824b4181f6462be5dcac0000e7ec8d89ac01020a",
+  "web_relay_sha256": "f887dae26c3fa755e680e87652e12fcc8e6d27cd6ba8cb33225f2d06f75a4f43",
+  "controller_sha256": "9e47f1d7d1e93db915c00383b2e69248408b9466536aea172e7c1559d47c4329",
+  "js_sha256": {
+    "drive_adapter.js": "317077a6890ef82fd1abbcfcd2351f10038c6950ce485bd9c6c1c6fe4a8c44f3",
+    "drive_policy.js": "0799f30b40012f1220724f60afb4f0fe7fecd75b530aa0da8c2557972d530994",
+    "drive_wasm.js": "6c8ec1c6c12f1184265c4a92ebf60eaad7feb6e6223b07ec54a2b14042a1cbbb",
+    "fusion_policy.js": "d5d9736a9d1665058131fbe0ba01c47474d6a9a3971fe00af07310aa9cfc532d",
+    "quad_policy.js": "895f5e74ef8a3d07f2b6ed656371a5f5c5a0408a3956bc64a635ee124cc11650",
+    "recovery_policy.js": "5480f068c803c9476b45e1fc22b524e874acb89b9fffd18d87735ddd7275572c",
+    "relay_policy.js": "81e5b12e598028dec767f234952ba6ff35d81f33857a809ef69cc4e5040cb47b",
+    "stride_policy.js": "4f18c39fa4451039ddc8fc6daa473137362a4453677942a8f755e44d05b5e1bf",
+    "summit_policy.js": "1402dc419e0c0c2c9bdd0ca63ec07d6351aec0b9c2a3b34e3e4efbfa01dcda98",
+    "support_policy.js": "03eab348d82d7b2871a6f3431dd9a2751e0611b8e976ea1cfd8d4ceed3fa81a4",
+    "tempo_policy.js": "fd23258385a48b7e849676c7a64033bcd513686f07feabd4a34162eb0606ff94",
+    "traction_policy.js": "fea88a293d073fd862c37749cad9dc3b4ce404dd273632b7960684244338b135",
+    "vector_obstacle.js": "68dc3461cf6f32cc308c04fccf09eebedaaf60bbdc911eeeccbc7f5a8ffcdc93",
+    "vector_policy.js": "52769a843f3fa6552b1e404aabeef9dec7f74fa312b1d8d2b52efcc4e29b9e5a"
+  },
+  "mujoco_wasm_sha256": "70f991e34b22674611d0cba181a9afb7b66914557c0817d5b5b0f7de10e6d548",
+  "tempo_sha256": "eff97e593e8e3827036a6d6cf14bd2796377d1c8f1df3c4d2f1023fd8cae583a",
+  "web_tempo_sha256": "057a0342c193afb7aab5e747efad43f87965358c6a50502616f0a7aebed8b5ed",
+  "support_sha256": "ae0eea94870dfd43b696db275b5c689d05d36269127e40c9d82fecfe2f34d4c4",
+  "web_support_sha256": "2c74b681d32f6cbce5f7ca989e56a5d45590353eab7d36df61cf003d04289288",
+  "sample_ms": 20,
+  "leg_order": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "cases": {
+    "mac": {
+      "seed": 52101,
+      "platform": "Mac",
+      "focus": "rock_3",
+      "front": 0,
+      "clock": [],
+      "current": {
+        "audit": {
+          "name": "quad_cross",
+          "seed": 52101,
+          "speed": 0.6,
+          "layout": "2a538f6ea1a09cc4b7d5e8c3c415ecb47a25ecbefa84c70ec2dc925ae4c39071",
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "goal": 20.6,
+          "time_s": 33.44,
+          "x": 20.60850709316001,
+          "max_y_m": 0.08023187305448834,
+          "roll_deg": 4.9160607698508425,
+          "pitch_deg": 6.5022239240571205,
+          "yaw_deg": 6.107254303592379,
+          "roll_rms_deg": 0.8866745871297992,
+          "mean_mps": 0.6198289090034707,
+          "speed_rmse": 0.07320303131718273,
+          "min_mps": 0.31374642527049185,
+          "slide_mm": [
+            12.570797059682755,
+            2.3384703008815277,
+            7.457767434776692,
+            2.1896939608286363,
+            11.406309240552357,
+            5.513502429005412
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.3818499582014346,
+            0.35034034848405576
+          ],
+          "max_split_rad": 0.4172341165655048,
+          "smooth": 0.006891098768201069,
+          "targets": 24,
+          "lifted": 24,
+          "aligned": 24,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 44.603
+            },
+            {
+              "piece": "split_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 44.032
+            },
+            {
+              "piece": "split_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.752
+            },
+            {
+              "piece": "split_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.717
+            },
+            {
+              "piece": "split_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 54.429
+            },
+            {
+              "piece": "split_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 56.636
+            },
+            {
+              "piece": "low_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 21.795
+            },
+            {
+              "piece": "low_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 23.427
+            },
+            {
+              "piece": "split_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.306
+            },
+            {
+              "piece": "split_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 66.155
+            },
+            {
+              "piece": "low_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 20.442
+            },
+            {
+              "piece": "low_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 22.193
+            },
+            {
+              "piece": "rock_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 38.673
+            },
+            {
+              "piece": "rock_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 42.059
+            },
+            {
+              "piece": "rock_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.109
+            },
+            {
+              "piece": "rock_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 48.823
+            },
+            {
+              "piece": "rock_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.092
+            },
+            {
+              "piece": "rock_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 49.579
+            },
+            {
+              "piece": "rock_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 41.795
+            },
+            {
+              "piece": "rock_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 44.101
+            },
+            {
+              "piece": "rock_4",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.114
+            },
+            {
+              "piece": "rock_4",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.382
+            },
+            {
+              "piece": "rock_5",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.33
+            },
+            {
+              "piece": "rock_5",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.609
+            }
+          ],
+          "early": 17,
+          "lateral_rms_mps": 0.12432693506061294,
+          "slip_rms_mps": 0.01288492288048545,
+          "rear_max_mm": 0.25399063278053885,
+          "rear_updates": 59
+        },
+        "ticks": 1672,
+        "duration_s": 33.44,
+        "advance_2_5_m": 1.5368004752374773,
+        "max_stone_slide_mm": 12.570797059682755,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.3818499582014346,
+          0.35034034848405576
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 336,
+            "distance_mm": 113.03458163049918,
+            "first_load_n": 0.0,
+            "unloaded_tick": 336,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 350,
+            "cross_hub_mm": 41.141546757503285,
+            "cross_load_n": 393.6721890971837
+          },
+          "rear": {
+            "first_tick": 365,
+            "distance_mm": 142.46091749765276,
+            "first_load_n": 0.0,
+            "unloaded_tick": 365,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 381,
+            "cross_hub_mm": 45.774697930344026,
+            "cross_load_n": 0.0
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": -6.5022239240571205,
+            "tick": 347,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "roll": {
+            "peak": 4.9160607698508425,
+            "tick": 440,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": 6.107254303592379,
+            "tick": 714,
+            "limit": 15.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "y": {
+            "peak": 0.08023187305448834,
+            "tick": 809,
+            "limit": 0.2,
+            "first_tick": null,
+            "outside_ms": 0
+          }
+        },
+        "handoff": {
+          "start_s": 6.6,
+          "stop_s": 8.1,
+          "front_share": 0.5353820719627087,
+          "progress_m": 0.8992498622248832,
+          "both_loaded_ms": 1460,
+          "rear_unloaded_ms": 40,
+          "front_unloaded_ms": 0,
+          "front_longest_unloaded_ms": 0,
+          "rear_longest_unloaded_ms": 40,
+          "per_wheel_unloaded_ms": [
+            160,
+            160,
+            260,
+            260
+          ],
+          "peak_pitch_deg": 6.5022239240571205,
+          "peak_yaw_deg": 4.837535499999558
+        }
+      },
+      "previous": {
+        "audit": {
+          "name": "quad_cross",
+          "seed": 52101,
+          "speed": 0.6,
+          "layout": "2a538f6ea1a09cc4b7d5e8c3c415ecb47a25ecbefa84c70ec2dc925ae4c39071",
+          "terminal": "stall",
+          "passed": false,
+          "stable": false,
+          "goal": 20.6,
+          "time_s": 29.34,
+          "x": 14.512065406876154,
+          "max_y_m": 1.2717315747422429,
+          "roll_deg": 5.710465305964195,
+          "pitch_deg": 23.656537413786104,
+          "yaw_deg": 27.99936462288292,
+          "roll_rms_deg": 1.716446835086244,
+          "mean_mps": 0.4942731139089549,
+          "speed_rmse": 0.2822066914769517,
+          "min_mps": -0.5098122223989109,
+          "slide_mm": [
+            12.570797059682755,
+            2.3384703008815277,
+            7.457767434776692,
+            14.263393700105935,
+            7.390989768130466e-07,
+            1.3541101031030465e-07
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.3954631101141357,
+            0.394310703205834
+          ],
+          "max_split_rad": 0.40453983440029195,
+          "smooth": 0.005987238423252711,
+          "targets": 24,
+          "lifted": 14,
+          "aligned": 14,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.266
+            },
+            {
+              "piece": "split_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.978
+            },
+            {
+              "piece": "split_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 52.513
+            },
+            {
+              "piece": "split_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 53.202
+            },
+            {
+              "piece": "split_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 15.883
+            },
+            {
+              "piece": "split_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 5.535
+            },
+            {
+              "piece": "low_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 21.339
+            },
+            {
+              "piece": "low_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 22.836
+            },
+            {
+              "piece": "split_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 71.4
+            },
+            {
+              "piece": "split_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.533
+            },
+            {
+              "piece": "low_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 138.097
+            },
+            {
+              "piece": "low_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 64.987
+            },
+            {
+              "piece": "rock_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 38.673
+            },
+            {
+              "piece": "rock_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 42.059
+            },
+            {
+              "piece": "rock_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.109
+            },
+            {
+              "piece": "rock_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 48.823
+            },
+            {
+              "piece": "rock_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 48.092
+            },
+            {
+              "piece": "rock_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 49.579
+            },
+            {
+              "piece": "rock_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.67
+            },
+            {
+              "piece": "rock_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 43.504
+            },
+            {
+              "piece": "rock_4",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.083
+            },
+            {
+              "piece": "rock_4",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.076
+            },
+            {
+              "piece": "rock_5",
+              "leg": 0,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 2.261
+            },
+            {
+              "piece": "rock_5",
+              "leg": 2,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.005
+            }
+          ],
+          "early": 7,
+          "lateral_rms_mps": 0.11751414143917248,
+          "slip_rms_mps": 0.027529185021018514,
+          "rear_max_mm": 0.4062601840051361,
+          "rear_updates": 315
+        },
+        "ticks": 1467,
+        "duration_s": 29.34,
+        "advance_2_5_m": 0.03893443912750705,
+        "max_stone_slide_mm": 14.263393700105935,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.3954631101141357,
+          0.394310703205834
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 336,
+            "distance_mm": 113.03458163049918,
+            "first_load_n": 0.0,
+            "unloaded_tick": 336,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 377,
+            "cross_hub_mm": 41.9245934030652,
+            "cross_load_n": 95.30982064268741
+          },
+          "rear": {
+            "first_tick": 401,
+            "distance_mm": 51.95703949533392,
+            "first_load_n": 93.33392298305422,
+            "unloaded_tick": 406,
+            "early": false,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 408,
+            "cross_hub_mm": 45.54363310021209,
+            "cross_load_n": 50.55322665191681
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": -23.656537413786104,
+            "tick": 1021,
+            "limit": 12.0,
+            "first_tick": 1011,
+            "outside_ms": 980
+          },
+          "roll": {
+            "peak": -5.710465305964195,
+            "tick": 1314,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": 27.99936462288292,
+            "tick": 362,
+            "limit": 15.0,
+            "first_tick": 355,
+            "outside_ms": 3700
+          },
+          "y": {
+            "peak": 1.2717315747422429,
+            "tick": 874,
+            "limit": 0.2,
+            "first_tick": 440,
+            "outside_ms": 20540
+          }
+        },
+        "handoff": {
+          "start_s": 6.6,
+          "stop_s": 8.1,
+          "front_share": 0.5078903790508903,
+          "progress_m": 0.6091704989417912,
+          "both_loaded_ms": 1300,
+          "rear_unloaded_ms": 180,
+          "front_unloaded_ms": 20,
+          "front_longest_unloaded_ms": 20,
+          "rear_longest_unloaded_ms": 100,
+          "per_wheel_unloaded_ms": [
+            400,
+            180,
+            260,
+            380
+          ],
+          "peak_pitch_deg": 7.277310031506135,
+          "peak_yaw_deg": 27.99936462288292
+        }
+      },
+      "shots": {
+        "front": 336,
+        "rear": 365,
+        "yaw": 362,
+        "pitch": 1021,
+        "failure": 1467,
+        "current": 347
+      },
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 330,
+          "name": "接近第 4 块松石"
+        },
+        {
+          "tick": 336,
+          "name": "本轮左前轮抬升"
+        },
+        {
+          "tick": 347,
+          "name": "本轮俯仰峰值"
+        },
+        {
+          "tick": 362,
+          "name": "上轮偏航峰值"
+        },
+        {
+          "tick": 365,
+          "name": "本轮左后轮抬升"
+        },
+        {
+          "tick": 1021,
+          "name": "上轮俯仰峰值"
+        },
+        {
+          "tick": 1342,
+          "name": "上轮停滞窗口起点"
+        },
+        {
+          "tick": 1467,
+          "name": "上轮卡住"
+        }
+      ],
+      "evidence": {
+        "front": {
+          "time_s": 6.72,
+          "new": {
+            "x": 4.010801531664729,
+            "y": -0.009482154111471847,
+            "z": 0.44318072676056297,
+            "yaw": -2.3563263018740033,
+            "pitch": -1.9587865227581487,
+            "roll": -1.259324419342484,
+            "slide": 11.309494122843248,
+            "hub": [
+              10.278806961553478,
+              0.4187243099789961,
+              0.20991678046672346,
+              50.00075960724637
+            ],
+            "ahead": [
+              113.03458163049918,
+              119.91680079983792,
+              488.2964918576729,
+              485.9879430854024
+            ],
+            "lift": [
+              0.23927010992824807,
+              0.016856224464938813,
+              -0.013548329054739275,
+              0.22630156039640617
+            ],
+            "load": [
+              0.0,
+              202.3960308626586,
+              162.2597046256948,
+              85.54637761602703
+            ],
+            "wheel": [
+              5.296067747462706,
+              7.63860049535829,
+              6.022849624936065,
+              5.568037432582847
+            ],
+            "assist": [
+              0.4701389781049621,
+              0.5818561436934604
+            ],
+            "speed": 0.6893473444409057
+          },
+          "old": {
+            "x": 4.010801531664729,
+            "y": -0.009482154111471847,
+            "z": 0.44318072676056297,
+            "yaw": -2.3563263018740033,
+            "pitch": -1.9587865227581487,
+            "roll": -1.259324419342484,
+            "slide": 11.309494122843248,
+            "hub": [
+              10.278806961553478,
+              0.4187243099789961,
+              0.20991678046672346,
+              50.00075960724637
+            ],
+            "ahead": [
+              113.03458163049918,
+              119.91680079983792,
+              488.2964918576729,
+              485.9879430854024
+            ],
+            "lift": [
+              0.23927010992824807,
+              0.016856224464938813,
+              -0.013548329054739275,
+              0.22630156039640617
+            ],
+            "load": [
+              0.0,
+              202.3960308626586,
+              162.2597046256948,
+              85.54637761602703
+            ],
+            "wheel": [
+              5.296067747462706,
+              7.63860049535829,
+              6.022849624936065,
+              5.568037432582847
+            ],
+            "assist": [
+              0.4701389781049621,
+              0.5818561436934604
+            ],
+            "speed": 0.6893473444409057
+          }
+        },
+        "rear": {
+          "time_s": 7.3,
+          "new": {
+            "x": 4.346543051811033,
+            "y": -0.006824474181662976,
+            "z": 0.43995354058281727,
+            "yaw": -0.023708195844393043,
+            "pitch": 1.4135162777329195,
+            "roll": -1.3832541192766596,
+            "slide": 11.309494122843248,
+            "hub": [
+              41.99911241013718,
+              0.8048163414773601,
+              12.887504712083803,
+              0.30962791164076964
+            ],
+            "ahead": [
+              -244.0293024350133,
+              -238.47961158390606,
+              142.46091749765276,
+              131.60129345666948
+            ],
+            "lift": [
+              0.21124536222310608,
+              0.031135566264923687,
+              0.2533836902988881,
+              0.005190202976483763
+            ],
+            "load": [
+              221.79414361847037,
+              18.979408239216024,
+              0.0,
+              208.66426618036263
+            ],
+            "wheel": [
+              10.159822238706912,
+              6.042775322926545,
+              7.915312860311293,
+              7.686143413527561
+            ],
+            "assist": [
+              0.2778796460681612,
+              0.29835704533436036
+            ],
+            "speed": 0.49317782190721765
+          },
+          "old": {
+            "x": 4.175001502634174,
+            "y": -0.07080908243483251,
+            "z": 0.4334631408259201,
+            "yaw": 27.371149150299722,
+            "pitch": 1.0681140438413572,
+            "roll": -0.3815900937118492,
+            "slide": 11.309494122843248,
+            "hub": [
+              48.31229134774681,
+              2.0577779894057624,
+              1.0375146955225178,
+              -0.6752885378273066
+            ],
+            "ahead": [
+              58.04986286800151,
+              -172.1094779190908,
+              378.296104127545,
+              160.70353743821374
+            ],
+            "lift": [
+              0.36994951925026703,
+              -0.0034639289061855795,
+              -0.0036342074082629304,
+              -0.009058535675155945
+            ],
+            "load": [
+              0.0,
+              0.0,
+              175.54675381343486,
+              214.87171533458994
+            ],
+            "wheel": [
+              13.948434383795107,
+              0.11735570091410853,
+              -0.09701158860828292,
+              1.9380500133344882
+            ],
+            "assist": [
+              0.32842489329286817,
+              0.7712093302884981
+            ],
+            "speed": -0.1870185798568729
+          }
+        },
+        "yaw": {
+          "time_s": 7.24,
+          "new": {
+            "x": 4.314472883017501,
+            "y": -0.016184054593427945,
+            "z": 0.446017374652839,
+            "yaw": 0.19555507732290073,
+            "pitch": 0.38944287702385016,
+            "roll": -0.10569208648945198,
+            "slide": 11.309494122843248,
+            "hub": [
+              45.03265268213929,
+              0.4582309226893455,
+              0.8947321514647111,
+              0.06856619254019813
+            ],
+            "ahead": [
+              -202.04165840408007,
+              -207.31869517747282,
+              174.97826564751938,
+              166.6370686266525
+            ],
+            "lift": [
+              0.239190487451699,
+              0.0031955433841671316,
+              0.06475362034540934,
+              -0.012274308731066018
+            ],
+            "load": [
+              126.33301161988393,
+              86.83954441174244,
+              33.746769114063625,
+              166.76897818795447
+            ],
+            "wheel": [
+              7.0930552576984685,
+              5.44702843397398,
+              6.472453063531367,
+              6.030107922423412
+            ],
+            "assist": [
+              0.1540629356029764,
+              0.14866501278121774
+            ],
+            "speed": 0.4431116752942729
+          },
+          "old": {
+            "x": 4.179866600586006,
+            "y": -0.07296045963432433,
+            "z": 0.4293587112578752,
+            "yaw": 27.99936462288292,
+            "pitch": 0.42115074659701907,
+            "roll": -0.9552042368211774,
+            "slide": 11.309494122843248,
+            "hub": [
+              25.799179040608966,
+              1.1181094566340977,
+              1.4746437095460307,
+              -1.954125251860478
+            ],
+            "ahead": [
+              53.56266659220754,
+              -169.5108392243334,
+              374.33595011194853,
+              175.06887268702
+            ],
+            "lift": [
+              0.35517765970470505,
+              0.011142970095525239,
+              -0.006853650221834731,
+              0.02010114204981789
+            ],
+            "load": [
+              0.0,
+              90.63262655757117,
+              145.83442504722927,
+              289.97715888437085
+            ],
+            "wheel": [
+              12.271911361831751,
+              4.092771706013628,
+              -0.8868494905467492,
+              7.224481595663327
+            ],
+            "assist": [
+              0.4533242929108301,
+              0.646309930670536
+            ],
+            "speed": -0.19037022366860298
+          }
+        },
+        "pitch": {
+          "time_s": 20.42,
+          "new": {
+            "x": 12.596556717366662,
+            "y": 0.03816897335180099,
+            "z": 0.45499939324474026,
+            "yaw": 2.4861571932033386,
+            "pitch": -0.9236029229927957,
+            "roll": 0.09318253422707969,
+            "slide": 11.353976551484697,
+            "hub": [
+              0.46810956722903585,
+              0.23812386682758868,
+              64.33612564098473,
+              20.974382317416772
+            ],
+            "ahead": [
+              -8471.529239516485,
+              -8476.258175361818,
+              -8106.365764867938,
+              -8099.5612027950865
+            ],
+            "lift": [
+              -0.02151157326368597,
+              -0.023615390599646565,
+              0.2501842792344048,
+              0.07201199902611322
+            ],
+            "load": [
+              68.5459506106101,
+              175.01044364721741,
+              151.95652462442342,
+              77.59794881584502
+            ],
+            "wheel": [
+              7.570163296756413,
+              7.334085385614906,
+              7.391307888352334,
+              7.386355014394597
+            ],
+            "assist": [
+              0.39582414645575326,
+              0.3945012511191993
+            ],
+            "speed": 0.6253997592687824
+          },
+          "old": {
+            "x": 11.534826623012673,
+            "y": 1.1786869616453197,
+            "z": 0.4132161255623636,
+            "yaw": -2.0280095601091914,
+            "pitch": -23.656537413786104,
+            "roll": -0.018529871906926672,
+            "slide": 11.309494122843248,
+            "hub": [
+              -1.4588951906555625,
+              -0.6162322028942235,
+              88.09270670342706,
+              87.62204330478014
+            ],
+            "ahead": [
+              -7289.486161052707,
+              -7288.499797926838,
+              -6921.356147219963,
+              -6904.992469789879
+            ],
+            "lift": [
+              0.4,
+              0.4,
+              0.0932433584839431,
+              0.0923323629826493
+            ],
+            "load": [
+              312.77773340804606,
+              200.42356878757886,
+              0.0,
+              0.0
+            ],
+            "wheel": [
+              0.005835916850756734,
+              0.0022467366761559525,
+              15.341980542018876,
+              10.586825868788251
+            ],
+            "assist": [
+              0.5092501507972189,
+              0.25474356606971416
+            ],
+            "speed": 0.170831628825992
+          }
+        },
+        "failure": {
+          "time_s": 29.34,
+          "new": {
+            "x": 18.08374232020189,
+            "y": -0.0012699341257656907,
+            "z": 0.44368853203549274,
+            "yaw": -1.2970891275387346,
+            "pitch": -0.11609502577150535,
+            "roll": -0.580329793757278,
+            "slide": 11.353976551484697,
+            "hub": [
+              16.61075508767232,
+              -12.257045562604151,
+              -6.288020430220892,
+              7.545087338824308
+            ],
+            "ahead": [
+              -13965.0258875229,
+              -13963.273319174921,
+              -13590.382365717236,
+              -13593.961762347377
+            ],
+            "lift": [
+              0.05440666903639829,
+              -0.07259022689973046,
+              0.031089518314627862,
+              0.037294404570046825
+            ],
+            "load": [
+              331.9657068481227,
+              82.64655566981342,
+              98.03488018892156,
+              141.60531818969838
+            ],
+            "wheel": [
+              4.53816313333673,
+              7.866473073705319,
+              6.709908933059226,
+              7.136046222500133
+            ],
+            "assist": [
+              0.13974725145199762,
+              0.11013540678807059
+            ],
+            "speed": 0.5798850112734727
+          },
+          "old": {
+            "x": 14.512065406876154,
+            "y": 0.9465735962560227,
+            "z": 0.39698994292938616,
+            "yaw": 2.058637613848321,
+            "pitch": 7.751532998262516,
+            "roll": -4.713386663793181,
+            "slide": 11.309494122843248,
+            "hub": [
+              -100.72735464400029,
+              -42.221149431538876,
+              -144.58328601608372,
+              -87.33764178867287
+            ],
+            "ahead": [
+              -10438.655519934688,
+              -10440.871576126312,
+              -10099.506193183843,
+              -10108.52659361531
+            ],
+            "lift": [
+              -0.4,
+              -0.1809993014058293,
+              -0.4,
+              -0.30264675114440126
+            ],
+            "load": [
+              152.0814243473721,
+              0.0,
+              149.69953959348848,
+              171.9838865340466
+            ],
+            "wheel": [
+              0.0006106483606668422,
+              5.559842889264132,
+              0.00024104846420555055,
+              0.00041259749815826893
+            ],
+            "assist": [
+              0.424336680750272,
+              0.6752975428310939
+            ],
+            "speed": 0.00014491027405424067
+          }
+        },
+        "current": {
+          "time_s": 6.94,
+          "new": {
+            "x": 4.177724323213348,
+            "y": 0.017676278972460616,
+            "z": 0.436381135201172,
+            "yaw": 4.715609021577242,
+            "pitch": -6.5022239240571205,
+            "roll": -3.700533969624545,
+            "slide": 11.309494122843248,
+            "hub": [
+              35.24810108993595,
+              1.6197177254590744,
+              0.999824591303794,
+              43.606124511218894
+            ],
+            "ahead": [
+              27.918939447698854,
+              -42.238103080625145,
+              367.53175756058585,
+              322.1892221361311
+            ],
+            "lift": [
+              0.4,
+              0.04022365208077684,
+              -0.05467521799875405,
+              0.10966707841306318
+            ],
+            "load": [
+              276.50388459074014,
+              123.9229892506786,
+              67.67647736743827,
+              0.0
+            ],
+            "wheel": [
+              6.324933837336849,
+              7.029556042085725,
+              4.31214851719947,
+              4.810506123457162
+            ],
+            "assist": [
+              -0.43355905681336016,
+              0.05930154879765148
+            ],
+            "speed": 0.7560970418324382
+          },
+          "old": {
+            "x": 4.171024930582237,
+            "y": 0.011557803104278293,
+            "z": 0.4333949551098063,
+            "yaw": 5.765500750590278,
+            "pitch": -6.423483253164858,
+            "roll": -3.5274096845390925,
+            "slide": 11.309494122843248,
+            "hub": [
+              14.494023980552578,
+              1.6951576572275806,
+              1.3638783781871056,
+              38.596568054760944
+            ],
+            "ahead": [
+              52.23306840325037,
+              -36.379281615546155,
+              368.55837172914096,
+              334.15653546914956
+            ],
+            "lift": [
+              0.31062214587632253,
+              0.05586344446775893,
+              -0.0031556554863966385,
+              0.10563263923604803
+            ],
+            "load": [
+              261.5247717169489,
+              147.76671797521783,
+              0.0,
+              0.0
+            ],
+            "wheel": [
+              -1.4262732900262756,
+              6.337889573431118,
+              8.717657789144816,
+              4.9199371021283405
+            ],
+            "assist": [
+              0.7490094622112072,
+              0.28511061991056363
+            ],
+            "speed": 0.7225175061437897
+          }
+        }
+      }
+    },
+    "web": {
+      "seed": 52124,
+      "platform": "WASM",
+      "focus": "split_3",
+      "front": 1,
+      "clock": [
+        [
+          122,
+          0.53
+        ],
+        [
+          289,
+          0.66
+        ],
+        [
+          459,
+          0.53
+        ],
+        [
+          586,
+          0.66
+        ],
+        [
+          823,
+          0.53
+        ],
+        [
+          1026,
+          0.66
+        ],
+        [
+          1343,
+          0.53
+        ]
+      ],
+      "current": {
+        "audit": {
+          "early": 6,
+          "lateral_rms_mps": null,
+          "slip_rms_mps": null,
+          "rear_max_mm": 2.8033398,
+          "rear_updates": 576,
+          "name": "quad_split",
+          "seed": 52124,
+          "layout": "26926e01f87018459891ff95f1e85c145e41d6a141c1c349036a259b1e3c9dda",
+          "goal": 8,
+          "speed": 0.66,
+          "switches": [
+            [
+              2.44,
+              0.53
+            ],
+            [
+              5.78,
+              0.66
+            ],
+            [
+              9.18,
+              0.53
+            ],
+            [
+              11.72,
+              0.66
+            ],
+            [
+              16.46,
+              0.53
+            ],
+            [
+              20.52,
+              0.66
+            ],
+            [
+              26.86,
+              0.53
+            ]
+          ],
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "time_s": 15,
+          "x": 8.0060241,
+          "max_y_m": 0.0472509,
+          "roll_deg": 3.3207107,
+          "pitch_deg": 11.7578424,
+          "yaw_deg": 14.0430699,
+          "roll_rms_deg": 0.9759002,
+          "mean_mps": 0.5343251,
+          "speed_rmse": 0.231895,
+          "min_mps": -0.3054403,
+          "slide_mm": [],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "max_split_rad": 0.4030932,
+          "smooth": 0.0066957,
+          "valid_ticks": 700,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 53.204
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.391
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.881
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.819
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 63.649
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.812
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 25.85
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 26.704
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 69.189
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 69.302
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 31.416
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 28.375
+            }
+          ],
+          "targets": 12,
+          "lifted": 12,
+          "aligned": 12
+        },
+        "ticks": 750,
+        "duration_s": 15.0,
+        "advance_2_5_m": 1.7638413493348954,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 475,
+            "distance_mm": 113.90928903742115,
+            "first_load_n": 0,
+            "unloaded_tick": 475,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 535,
+            "cross_hub_mm": 69.22070794869475,
+            "cross_load_n": 58.03026388837917
+          },
+          "rear": {
+            "first_tick": 562,
+            "distance_mm": 199.1834257604266,
+            "first_load_n": 0,
+            "unloaded_tick": 562,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 617,
+            "cross_hub_mm": 69.2196403705985,
+            "cross_load_n": 198.91690971704347
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": -11.75784241462877,
+            "tick": 492,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "roll": {
+            "peak": -3.320710682839174,
+            "tick": 637,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": -14.04306991901371,
+            "tick": 514,
+            "limit": 15.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "y": {
+            "peak": -0.04725085089307693,
+            "tick": 416,
+            "limit": 0.2,
+            "first_tick": null,
+            "outside_ms": 0
+          }
+        },
+        "handoff": {
+          "start_s": 9.18,
+          "stop_s": 11.88,
+          "front_share": 0.5263061897298905,
+          "progress_m": 0.6491560186300642,
+          "both_loaded_ms": 2640,
+          "rear_unloaded_ms": 40,
+          "front_unloaded_ms": 20,
+          "front_longest_unloaded_ms": 20,
+          "rear_longest_unloaded_ms": 20,
+          "per_wheel_unloaded_ms": [
+            360,
+            860,
+            780,
+            340
+          ],
+          "peak_pitch_deg": 11.75784241462877,
+          "peak_yaw_deg": 14.04306991901371
+        }
+      },
+      "previous": {
+        "audit": {
+          "early": 6,
+          "lateral_rms_mps": null,
+          "slip_rms_mps": null,
+          "rear_max_mm": 2.8033398,
+          "rear_updates": 511,
+          "name": "quad_split",
+          "seed": 52124,
+          "layout": "26926e01f87018459891ff95f1e85c145e41d6a141c1c349036a259b1e3c9dda",
+          "goal": 8,
+          "speed": 0.66,
+          "switches": [
+            [
+              2.44,
+              0.53
+            ],
+            [
+              5.78,
+              0.66
+            ],
+            [
+              9.18,
+              0.53
+            ],
+            [
+              11.72,
+              0.66
+            ],
+            [
+              16.46,
+              0.53
+            ],
+            [
+              20.52,
+              0.66
+            ],
+            [
+              26.86,
+              0.53
+            ]
+          ],
+          "terminal": "finish",
+          "passed": true,
+          "stable": false,
+          "time_s": 15,
+          "x": 8.0069427,
+          "max_y_m": 0.1168227,
+          "roll_deg": 2.6302457,
+          "pitch_deg": 15.8621463,
+          "yaw_deg": 14.5363973,
+          "roll_rms_deg": 0.8373755,
+          "mean_mps": 0.5343995,
+          "speed_rmse": 0.2288142,
+          "min_mps": -0.3381549,
+          "slide_mm": [],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.4
+          ],
+          "max_split_rad": 0.4366738,
+          "smooth": 0.0060833,
+          "valid_ticks": 700,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 53.204
+            },
+            {
+              "piece": "split_0",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.391
+            },
+            {
+              "piece": "split_1",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.881
+            },
+            {
+              "piece": "split_1",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 58.819
+            },
+            {
+              "piece": "split_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 63.649
+            },
+            {
+              "piece": "split_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.812
+            },
+            {
+              "piece": "low_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 25.85
+            },
+            {
+              "piece": "low_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 26.704
+            },
+            {
+              "piece": "split_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 93.044
+            },
+            {
+              "piece": "split_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 69.533
+            },
+            {
+              "piece": "low_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 31.408
+            },
+            {
+              "piece": "low_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 29.541
+            }
+          ],
+          "targets": 12,
+          "lifted": 11,
+          "aligned": 12
+        },
+        "ticks": 750,
+        "duration_s": 15.0,
+        "advance_2_5_m": 1.7494958838306278,
+        "max_stone_slide_mm": 0.0,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 476,
+            "distance_mm": 100.90838324020623,
+            "first_load_n": 0,
+            "unloaded_tick": 476,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 561,
+            "cross_hub_mm": 88.14141946003937,
+            "cross_load_n": 0
+          },
+          "rear": {
+            "first_tick": 597,
+            "distance_mm": 189.43931105313362,
+            "first_load_n": 0,
+            "unloaded_tick": 597,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 620,
+            "cross_hub_mm": 69.28034645086802,
+            "cross_load_n": 211.67876196062016
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": 15.862146265034838,
+            "tick": 575,
+            "limit": 12.0,
+            "first_tick": 567,
+            "outside_ms": 300
+          },
+          "roll": {
+            "peak": -2.630245724067399,
+            "tick": 539,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": -14.536397332023299,
+            "tick": 510,
+            "limit": 15.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "y": {
+            "peak": -0.1168227289590744,
+            "tick": 684,
+            "limit": 0.2,
+            "first_tick": null,
+            "outside_ms": 0
+          }
+        },
+        "handoff": {
+          "start_s": 9.18,
+          "stop_s": 11.88,
+          "front_share": 0.43664815191069756,
+          "progress_m": 0.4766743845763788,
+          "both_loaded_ms": 2380,
+          "rear_unloaded_ms": 60,
+          "front_unloaded_ms": 260,
+          "front_longest_unloaded_ms": 140,
+          "rear_longest_unloaded_ms": 40,
+          "per_wheel_unloaded_ms": [
+            360,
+            1980,
+            880,
+            120
+          ],
+          "peak_pitch_deg": 15.862146265034838,
+          "peak_yaw_deg": 14.536397332023299
+        }
+      },
+      "shots": {
+        "switch": 459,
+        "front": 475,
+        "rear": 562,
+        "yaw": 510,
+        "failure": 575,
+        "current": 492
+      },
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 122,
+          "name": "目标 0.53 m/s"
+        },
+        {
+          "tick": 289,
+          "name": "目标 0.66 m/s"
+        },
+        {
+          "tick": 459,
+          "name": "目标 0.53 m/s"
+        },
+        {
+          "tick": 475,
+          "name": "本轮右前轮抬升"
+        },
+        {
+          "tick": 492,
+          "name": "本轮俯仰峰值"
+        },
+        {
+          "tick": 510,
+          "name": "上轮偏航峰值"
+        },
+        {
+          "tick": 562,
+          "name": "本轮右后轮抬升"
+        },
+        {
+          "tick": 567,
+          "name": "上轮俯仰超限"
+        },
+        {
+          "tick": 575,
+          "name": "上轮俯仰峰值"
+        },
+        {
+          "tick": 582,
+          "name": "上轮俯仰回落"
+        },
+        {
+          "tick": 586,
+          "name": "目标 0.66 m/s"
+        }
+      ],
+      "evidence": {
+        "switch": {
+          "time_s": 9.18,
+          "new": {
+            "x": 5.51262288221219,
+            "y": -0.005024878973874165,
+            "z": 0.4417159293407719,
+            "yaw": 3.248980694285968,
+            "pitch": -3.837960386356131,
+            "roll": -0.37713412563368426,
+            "slide": 0.0,
+            "hub": [
+              -3.5392546745609543,
+              15.241596619579523,
+              62.51335346430259,
+              26.477487299009116
+            ],
+            "ahead": [
+              361.6877326098349,
+              324.69838112610194,
+              720.2798102394113,
+              714.5444487994492
+            ],
+            "lift": [
+              0.051020881531617025,
+              0.12679097132361966,
+              0.2292812162789447,
+              0.11766170796509215
+            ],
+            "load": [
+              197.83510493991932,
+              69.53394360869753,
+              188.58040321091897,
+              60.43080036678361
+            ],
+            "wheel": [
+              9.425858186268698,
+              8.315453598571148,
+              7.030452252476875,
+              6.91295511828193
+            ],
+            "assist": [
+              -0.016767018527911404,
+              -0.011053094435870214
+            ],
+            "speed": 0.752156352404935
+          },
+          "old": {
+            "x": 5.51262288221219,
+            "y": -0.005024878973874165,
+            "z": 0.4417159293407719,
+            "yaw": 3.248980694285968,
+            "pitch": -3.837960386356131,
+            "roll": -0.37713412563368426,
+            "slide": 0.0,
+            "hub": [
+              -3.5392546745609543,
+              15.241596619579523,
+              62.51335346430259,
+              26.477487299009116
+            ],
+            "ahead": [
+              361.6877326098349,
+              324.69838112610194,
+              720.2798102394113,
+              714.5444487994492
+            ],
+            "lift": [
+              0.051020881531617025,
+              0.12679097132361966,
+              0.2292812162789447,
+              0.11766170796509215
+            ],
+            "load": [
+              197.83510493991932,
+              69.53394360869753,
+              188.58040321091897,
+              60.43080036678361
+            ],
+            "wheel": [
+              9.425858186268698,
+              8.315453598571148,
+              7.030452252476875,
+              6.91295511828193
+            ],
+            "assist": [
+              -0.016767018527911404,
+              -0.011053094435870214
+            ],
+            "speed": 0.752156352404935
+          }
+        },
+        "front": {
+          "time_s": 9.5,
+          "new": {
+            "x": 5.7343935822725705,
+            "y": -0.0012509606830394507,
+            "z": 0.44795854153308773,
+            "yaw": 2.046924569782064,
+            "pitch": -3.5985377312391207,
+            "roll": 1.0310932847737644,
+            "slide": 0.0,
+            "hub": [
+              -0.08882807807267246,
+              10.00278661664153,
+              62.75577347198891,
+              26.334455018897778
+            ],
+            "ahead": [
+              124.27313945639983,
+              113.90928903742115,
+              500.1972624606008,
+              496.29083648847416
+            ],
+            "lift": [
+              0.013071547723505252,
+              0.22948698746870777,
+              0.2650919610919742,
+              0.08020907299617333
+            ],
+            "load": [
+              222.29386015083242,
+              0,
+              69.96698573503224,
+              163.0434544266198
+            ],
+            "wheel": [
+              7.615251993479202,
+              5.3081559712868485,
+              6.591528095622429,
+              6.102295364946319
+            ],
+            "assist": [
+              0.22378562192667317,
+              0.056047555124218995
+            ],
+            "speed": 0.6398523203396023
+          },
+          "old": {
+            "x": 5.7343788363961785,
+            "y": -0.0012565815926856526,
+            "z": 0.4479570271428649,
+            "yaw": 2.0457025356271865,
+            "pitch": -3.5994043804439015,
+            "roll": 1.0313717484155884,
+            "slide": 0.0,
+            "hub": [
+              -0.08888191286521296,
+              9.994844839077421,
+              62.755814008824515,
+              26.334597290292862
+            ],
+            "ahead": [
+              124.29884035653504,
+              113.9369127297325,
+              500.22318873512273,
+              496.3201131652797
+            ],
+            "lift": [
+              0.013075716243217234,
+              0.2294475223546556,
+              0.2650933037980656,
+              0.08020650960982631
+            ],
+            "load": [
+              222.31119286484937,
+              0,
+              69.93200023528868,
+              163.07729838862568
+            ],
+            "wheel": [
+              7.61506393215245,
+              5.30975172050195,
+              6.59148373736084,
+              6.1032298154393185
+            ],
+            "assist": [
+              0.22378209288275275,
+              0.05579374778642909
+            ],
+            "speed": 0.6397356998866367
+          }
+        },
+        "rear": {
+          "time_s": 11.24,
+          "new": {
+            "x": 6.028719774165174,
+            "y": 0.008882009708186237,
+            "z": 0.4424857550827404,
+            "yaw": -3.147101081004324,
+            "pitch": -0.09185267057415779,
+            "roll": -0.29511619456574517,
+            "slide": 0.0,
+            "hub": [
+              28.7429482740712,
+              68.91266205785318,
+              -0.3055437247844184,
+              10.476530087394325
+            ],
+            "ahead": [
+              -206.35783939264041,
+              -192.09289445407674,
+              166.44238306755898,
+              199.1834257604266
+            ],
+            "lift": [
+              0.206201570473189,
+              0.32672382953686513,
+              -0.009708608137623548,
+              0.17022628455050287
+            ],
+            "load": [
+              87.64498655424924,
+              193.64374255135425,
+              195.98970457929354,
+              0
+            ],
+            "wheel": [
+              5.772303632398731,
+              8.555304110865924,
+              5.638494405091585,
+              8.495283433123138
+            ],
+            "assist": [
+              0.17443622971972927,
+              0.18728406046951984
+            ],
+            "speed": 0.5697757521005856
+          },
+          "old": {
+            "x": 5.815890928692419,
+            "y": 0.01878589413678031,
+            "z": 0.42845628715234807,
+            "yaw": -4.98892916054197,
+            "pitch": 10.406293875152727,
+            "roll": -0.5262003678570731,
+            "slide": 0.0,
+            "hub": [
+              2.266989021183219,
+              87.5825267085306,
+              0.5359965033339548,
+              -2.333983508443688
+            ],
+            "ahead": [
+              -26.25982209252875,
+              -16.70503360889075,
+              308.0366769810627,
+              300.7862070990992
+            ],
+            "lift": [
+              -0.0037447828748125352,
+              0.4,
+              0.24943000572722318,
+              0.09545788136876328
+            ],
+            "load": [
+              168.8526385887978,
+              0,
+              110.29130109582312,
+              275.70022794962375
+            ],
+            "wheel": [
+              0.741506144733995,
+              11.905462509167213,
+              2.5523622711662735,
+              6.552094182495012
+            ],
+            "assist": [
+              0.8679816382856378,
+              0.9297165757782697
+            ],
+            "speed": 0.06475599580109578
+          }
+        },
+        "yaw": {
+          "time_s": 10.2,
+          "new": {
+            "x": 5.822417187217272,
+            "y": -0.008263011964930792,
+            "z": 0.4344625839289042,
+            "yaw": -14.000832359543633,
+            "pitch": -2.7510151708163004,
+            "roll": 1.3505259831526664,
+            "slide": 0.0,
+            "hub": [
+              1.2637877622973526,
+              39.64087908791472,
+              1.162588377330992,
+              25.048584770727718
+            ],
+            "ahead": [
+              -24.04745203248737,
+              75.78212654743143,
+              336.3507849774976,
+              416.8779959941498
+            ],
+            "lift": [
+              0.019297693458322586,
+              0.4,
+              0.027209419792582602,
+              0.07192406504005144
+            ],
+            "load": [
+              204.0683170302296,
+              0,
+              44.71107529579986,
+              242.97054347131922
+            ],
+            "wheel": [
+              -0.13723809651695706,
+              12.371296885456834,
+              1.283879301345068,
+              -0.780691469652232
+            ],
+            "assist": [
+              1.1707808817338916,
+              1.363815927763121
+            ],
+            "speed": -0.08031732616883172
+          },
+          "old": {
+            "x": 5.809300252249654,
+            "y": 0.009815058918919248,
+            "z": 0.4329221907776116,
+            "yaw": -14.536397332023299,
+            "pitch": -0.6161594275163236,
+            "roll": 0.4556201377906715,
+            "slide": 0.0,
+            "hub": [
+              0.9226409134784341,
+              47.86520735138619,
+              30.939573118860945,
+              25.779451020428944
+            ],
+            "ahead": [
+              -23.439602236589252,
+              79.52564790688754,
+              350.0658226943214,
+              421.86635624633163
+            ],
+            "lift": [
+              0.00655281679193159,
+              0.4,
+              0.2610808588859183,
+              0.08380794828999676
+            ],
+            "load": [
+              236.23983703070957,
+              0,
+              0,
+              237.92017192755233
+            ],
+            "wheel": [
+              -0.2202487425963883,
+              12.229182999673403,
+              4.802181618540985,
+              -1.1288155609174353
+            ],
+            "assist": [
+              1.0990031771444773,
+              1.200213494175858
+            ],
+            "speed": -0.05931909214790469
+          }
+        },
+        "failure": {
+          "time_s": 11.5,
+          "new": {
+            "x": 6.138870245272414,
+            "y": -0.02257720962495435,
+            "z": 0.4312799704921063,
+            "yaw": 0.6705793206785494,
+            "pitch": 4.694564160673402,
+            "roll": 2.2272770518228295,
+            "slide": 0.0,
+            "hub": [
+              29.521588212539946,
+              67.90059811780205,
+              1.629614374681676,
+              32.57253411175573
+            ],
+            "ahead": [
+              -323.41883027796035,
+              -364.79388562463646,
+              28.425890912529006,
+              69.90653323693685
+            ],
+            "lift": [
+              0.15362010745117502,
+              0.2870292758504192,
+              0.022745171333507206,
+              0.4
+            ],
+            "load": [
+              49.86586610486736,
+              194.54371495370935,
+              174.91973029416235,
+              94.84420604420639
+            ],
+            "wheel": [
+              7.809909649718806,
+              0.5694016337322173,
+              4.537943942673529,
+              1.8565030109259
+            ],
+            "assist": [
+              0.6153569509518619,
+              0.6468594673261845
+            ],
+            "speed": 0.3901829187206489
+          },
+          "old": {
+            "x": 5.822027434127237,
+            "y": 0.02367991454797954,
+            "z": 0.4345995372568432,
+            "yaw": -5.510158288562128,
+            "pitch": 15.862146265034838,
+            "roll": -0.8707568303978007,
+            "slide": 0.0,
+            "hub": [
+              34.80786749664111,
+              120.17580321679041,
+              -0.11026268789186833,
+              -0.18273090256892832
+            ],
+            "ahead": [
+              -95.11075800725078,
+              -44.400296575004994,
+              257.2282421991883,
+              273.61936255262884
+            ],
+            "lift": [
+              -0.02169301925753537,
+              0.4,
+              0.22597965281370913,
+              0.1189082339209378
+            ],
+            "load": [
+              0,
+              0,
+              192.72398061841832,
+              223.3106956457828
+            ],
+            "wheel": [
+              5.3878019651941385,
+              10.88964199751938,
+              4.714082181750559,
+              -0.03972207621853947
+            ],
+            "assist": [
+              0.8065708576985127,
+              1.0107722795607186
+            ],
+            "speed": 0.014690274936452712
+          }
+        },
+        "current": {
+          "time_s": 9.84,
+          "new": {
+            "x": 5.873270067048229,
+            "y": 0.008781536539760963,
+            "z": 0.4092088849927059,
+            "yaw": -8.715861404788793,
+            "pitch": -11.75784241462877,
+            "roll": 0.07240716370045416,
+            "slide": 0.0,
+            "hub": [
+              -0.9577528998931384,
+              0.1665308465194637,
+              2.224444044863161,
+              27.200984273387824
+            ],
+            "ahead": [
+              -22.75156059999084,
+              86.82036846463248,
+              353.2275552164732,
+              410.948584456615
+            ],
+            "lift": [
+              0.29327606355618274,
+              0.4,
+              0.008411346876344523,
+              0.10367087898410027
+            ],
+            "load": [
+              308.61122939344347,
+              161.88908057598448,
+              0,
+              81.5864764406356
+            ],
+            "wheel": [
+              -0.05106297327610283,
+              0.6978504782741052,
+              1.7488279145151915,
+              3.241501528110414
+            ],
+            "assist": [
+              3.269229994971578,
+              1.7366884923112995
+            ],
+            "speed": 0.22561127587598795
+          },
+          "old": {
+            "x": 5.85987176765945,
+            "y": 0.012053688381646256,
+            "z": 0.41708037852925706,
+            "yaw": -11.782696326745603,
+            "pitch": -8.997616755177768,
+            "roll": 0.5882163917170571,
+            "slide": 0.0,
+            "hub": [
+              -0.5535693798464081,
+              2.696072555810697,
+              1.89540855305384,
+              27.25804797157838
+            ],
+            "ahead": [
+              -22.056640004039174,
+              87.0715838516274,
+              354.1573430829361,
+              421.95478089086527
+            ],
+            "lift": [
+              0.1466333741109782,
+              0.4,
+              0.019366496592607457,
+              0.07962949735555523
+            ],
+            "load": [
+              429.01517562910703,
+              66.2006675849223,
+              0,
+              88.47065958860968
+            ],
+            "wheel": [
+              -1.011755292189633,
+              1.1459793007415675,
+              2.6695796424476366,
+              -0.8706894371670197
+            ],
+            "assist": [
+              1.6258626105821252,
+              1.0329235027871502
+            ],
+            "speed": 0.15617976220452845
+          }
+        }
+      }
+    },
+    "cross": {
+      "seed": 52101,
+      "platform": "WASM",
+      "focus": "rock_3",
+      "front": 0,
+      "clock": [],
+      "current": {
+        "audit": {
+          "early": 17,
+          "lateral_rms_mps": 0.1272508,
+          "slip_rms_mps": 0.0134451,
+          "rear_max_mm": 3.5174693,
+          "rear_updates": 1916,
+          "name": "quad_cross",
+          "seed": 52101,
+          "layout": "2a538f6ea1a09cc4b7d5e8c3c415ecb47a25ecbefa84c70ec2dc925ae4c39071",
+          "goal": 20.6,
+          "speed": 0.6,
+          "terminal": "finish",
+          "passed": true,
+          "stable": true,
+          "time_s": 35.08,
+          "x": 20.6100606,
+          "max_y_m": 0.0587382,
+          "roll_deg": 5.1541502,
+          "pitch_deg": 7.8502527,
+          "yaw_deg": 7.0247276,
+          "roll_rms_deg": 0.9623858,
+          "mean_mps": 0.5906918,
+          "speed_rmse": 0.0751769,
+          "min_mps": 0.2393801,
+          "slide_mm": [
+            10.8964406,
+            0.2183849,
+            8.9999695,
+            2.2476982,
+            10.1728531,
+            11.8709998
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.4,
+            0.3710825
+          ],
+          "max_split_rad": 0.4174097,
+          "smooth": 0.0066941,
+          "valid_ticks": 1700,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 43.294
+            },
+            {
+              "piece": "split_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 43.92
+            },
+            {
+              "piece": "split_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.181
+            },
+            {
+              "piece": "split_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.795
+            },
+            {
+              "piece": "split_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 55.514
+            },
+            {
+              "piece": "split_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 56.938
+            },
+            {
+              "piece": "low_2",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 22.308
+            },
+            {
+              "piece": "low_2",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 24.046
+            },
+            {
+              "piece": "split_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 64.014
+            },
+            {
+              "piece": "split_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 65.588
+            },
+            {
+              "piece": "low_3",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 21.146
+            },
+            {
+              "piece": "low_3",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 22.611
+            },
+            {
+              "piece": "rock_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 38.551
+            },
+            {
+              "piece": "rock_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 41.176
+            },
+            {
+              "piece": "rock_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 46.456
+            },
+            {
+              "piece": "rock_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 47.771
+            },
+            {
+              "piece": "rock_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 48.298
+            },
+            {
+              "piece": "rock_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.288
+            },
+            {
+              "piece": "rock_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 37.751
+            },
+            {
+              "piece": "rock_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 42.968
+            },
+            {
+              "piece": "rock_4",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 52.422
+            },
+            {
+              "piece": "rock_4",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.817
+            },
+            {
+              "piece": "rock_5",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 53.94
+            },
+            {
+              "piece": "rock_5",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.709
+            }
+          ],
+          "targets": 24,
+          "lifted": 24,
+          "aligned": 24
+        },
+        "ticks": 1754,
+        "duration_s": 35.08,
+        "advance_2_5_m": 1.5051640496485525,
+        "max_stone_slide_mm": 11.870999754465743,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.4,
+          0.37108250573517776
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 351,
+            "distance_mm": 92.0674475017389,
+            "first_load_n": 0,
+            "unloaded_tick": 351,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 364,
+            "cross_hub_mm": 40.047531354599016,
+            "cross_load_n": 264.0178502872432
+          },
+          "rear": {
+            "first_tick": 383,
+            "distance_mm": 138.461089195137,
+            "first_load_n": 0,
+            "unloaded_tick": 383,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 399,
+            "cross_hub_mm": 45.29965572722297,
+            "cross_load_n": 45.36117810752145
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": -7.850252731479125,
+            "tick": 361,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "roll": {
+            "peak": -5.154150199920438,
+            "tick": 546,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": 7.024727567608603,
+            "tick": 369,
+            "limit": 15.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "y": {
+            "peak": 0.058738220961769075,
+            "tick": 848,
+            "limit": 0.2,
+            "first_tick": null,
+            "outside_ms": 0
+          }
+        },
+        "handoff": {
+          "start_s": 6.9,
+          "stop_s": 8.4,
+          "front_share": 0.5252258469809965,
+          "progress_m": 0.8289298504971052,
+          "both_loaded_ms": 1360,
+          "rear_unloaded_ms": 140,
+          "front_unloaded_ms": 0,
+          "front_longest_unloaded_ms": 0,
+          "rear_longest_unloaded_ms": 140,
+          "per_wheel_unloaded_ms": [
+            220,
+            100,
+            280,
+            260
+          ],
+          "peak_pitch_deg": 7.850252731479125,
+          "peak_yaw_deg": 7.024727567608603
+        }
+      },
+      "previous": {
+        "audit": {
+          "early": 6,
+          "lateral_rms_mps": 0.1033315,
+          "slip_rms_mps": 0.0181362,
+          "rear_max_mm": 4.8427051,
+          "rear_updates": 677,
+          "name": "quad_cross",
+          "seed": 52101,
+          "layout": "2a538f6ea1a09cc4b7d5e8c3c415ecb47a25ecbefa84c70ec2dc925ae4c39071",
+          "goal": 20.6,
+          "speed": 0.6,
+          "terminal": "stall",
+          "passed": false,
+          "stable": false,
+          "time_s": 18.1,
+          "x": 8.7128422,
+          "max_y_m": 1.1051926,
+          "roll_deg": 5.2608128,
+          "pitch_deg": 18.4338897,
+          "yaw_deg": 29.1400557,
+          "roll_rms_deg": 1.4266975,
+          "mean_mps": 0.4812325,
+          "speed_rmse": 0.2698939,
+          "min_mps": -0.3388325,
+          "slide_mm": [
+            10.8964406,
+            0.2183849,
+            8.9999695,
+            16.9237319,
+            7e-07,
+            55.1521777
+          ],
+          "peak_flex": [
+            0.4,
+            0.4,
+            0.3415728,
+            0.3741008
+          ],
+          "max_split_rad": 0.4036336,
+          "smooth": 0.0056107,
+          "valid_ticks": 851,
+          "events": [
+            {
+              "piece": "split_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.257
+            },
+            {
+              "piece": "split_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.716
+            },
+            {
+              "piece": "split_1",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 23.942
+            },
+            {
+              "piece": "split_1",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "split_2",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "split_2",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "low_2",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "low_2",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "split_3",
+              "leg": 0,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "split_3",
+              "leg": 2,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "low_3",
+              "leg": 1,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "low_3",
+              "leg": 3,
+              "crossed": false,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0
+            },
+            {
+              "piece": "rock_0",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 38.551
+            },
+            {
+              "piece": "rock_0",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 41.176
+            },
+            {
+              "piece": "rock_1",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 46.456
+            },
+            {
+              "piece": "rock_1",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 47.771
+            },
+            {
+              "piece": "rock_2",
+              "leg": 1,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 48.298
+            },
+            {
+              "piece": "rock_2",
+              "leg": 3,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 50.288
+            },
+            {
+              "piece": "rock_3",
+              "leg": 0,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": true,
+              "peak_mm": 43.026
+            },
+            {
+              "piece": "rock_3",
+              "leg": 2,
+              "crossed": true,
+              "aligned": true,
+              "lifted": true,
+              "early": false,
+              "peak_mm": 45.858
+            },
+            {
+              "piece": "rock_4",
+              "leg": 1,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 0.306
+            },
+            {
+              "piece": "rock_4",
+              "leg": 3,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.274
+            },
+            {
+              "piece": "rock_5",
+              "leg": 0,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.672
+            },
+            {
+              "piece": "rock_5",
+              "leg": 2,
+              "crossed": true,
+              "aligned": false,
+              "lifted": false,
+              "early": false,
+              "peak_mm": 1.13
+            }
+          ],
+          "targets": 24,
+          "lifted": 8,
+          "aligned": 8
+        },
+        "ticks": 905,
+        "duration_s": 18.1,
+        "advance_2_5_m": 0.030481001232713467,
+        "max_stone_slide_mm": 55.15217766226724,
+        "max_applied_lift_rad": [
+          0.4,
+          0.4,
+          0.3415728185423353,
+          0.3741008247850435
+        ],
+        "approach": {
+          "front": {
+            "first_tick": 351,
+            "distance_mm": 92.0674475017389,
+            "first_load_n": 0,
+            "unloaded_tick": 351,
+            "early": true,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 394,
+            "cross_hub_mm": 45.15598084649447,
+            "cross_load_n": 142.0574272740685
+          },
+          "rear": {
+            "first_tick": 420,
+            "distance_mm": 57.31907322236829,
+            "first_load_n": 76.80433335993385,
+            "unloaded_tick": null,
+            "early": false,
+            "crossed": true,
+            "aligned": true,
+            "cross_tick": 427,
+            "cross_hub_mm": 46.72792853124158,
+            "cross_load_n": 55.13141982554323
+          }
+        },
+        "attitude": {
+          "pitch": {
+            "peak": -18.433889702874016,
+            "tick": 792,
+            "limit": 12.0,
+            "first_tick": 786,
+            "outside_ms": 1340
+          },
+          "roll": {
+            "peak": 5.260812768343364,
+            "tick": 816,
+            "limit": 12.0,
+            "first_tick": null,
+            "outside_ms": 0
+          },
+          "yaw": {
+            "peak": 29.140055699539474,
+            "tick": 379,
+            "limit": 15.0,
+            "first_tick": 369,
+            "outside_ms": 3540
+          },
+          "y": {
+            "peak": 1.1051925925127264,
+            "tick": 795,
+            "limit": 0.2,
+            "first_tick": 468,
+            "outside_ms": 8740
+          }
+        },
+        "handoff": {
+          "start_s": 6.9,
+          "stop_s": 8.4,
+          "front_share": 0.5343046678002445,
+          "progress_m": 0.5308106348716786,
+          "both_loaded_ms": 1280,
+          "rear_unloaded_ms": 200,
+          "front_unloaded_ms": 20,
+          "front_longest_unloaded_ms": 20,
+          "rear_longest_unloaded_ms": 160,
+          "per_wheel_unloaded_ms": [
+            400,
+            80,
+            240,
+            420
+          ],
+          "peak_pitch_deg": 9.727922511277464,
+          "peak_yaw_deg": 29.140055699539474
+        }
+      },
+      "shots": {
+        "front": 351,
+        "rear": 383,
+        "yaw": 379,
+        "pitch": 792,
+        "failure": 905,
+        "current": 361
+      },
+      "events": [
+        {
+          "tick": 0,
+          "name": "起点"
+        },
+        {
+          "tick": 345,
+          "name": "接近第 4 块松石"
+        },
+        {
+          "tick": 351,
+          "name": "本轮左前轮抬升"
+        },
+        {
+          "tick": 361,
+          "name": "本轮俯仰峰值"
+        },
+        {
+          "tick": 379,
+          "name": "上轮偏航峰值"
+        },
+        {
+          "tick": 383,
+          "name": "本轮左后轮抬升"
+        },
+        {
+          "tick": 780,
+          "name": "上轮停滞窗口起点"
+        },
+        {
+          "tick": 792,
+          "name": "上轮俯仰峰值"
+        },
+        {
+          "tick": 905,
+          "name": "上轮卡住"
+        }
+      ],
+      "evidence": {
+        "front": {
+          "time_s": 7.02,
+          "new": {
+            "x": 4.03763201402829,
+            "y": -0.01916327812208426,
+            "z": 0.43995756899579197,
+            "yaw": -1.7303096307864154,
+            "pitch": -2.6129283484974795,
+            "roll": -1.5605114430036855,
+            "slide": 9.802708318014904,
+            "hub": [
+              15.293629304259703,
+              0.3982232312208789,
+              -0.14298828212697123,
+              50.6617549582884
+            ],
+            "ahead": [
+              92.0674475017389,
+              94.18503998045847,
+              465.76946196948876,
+              467.08769235210036
+            ],
+            "lift": [
+              0.30257943399741005,
+              0.026178316635855837,
+              -0.03137660058326574,
+              0.23480434693925237
+            ],
+            "load": [
+              0,
+              237.09086263858617,
+              199.4487698470351,
+              50.80838824810964
+            ],
+            "wheel": [
+              5.251600919925661,
+              7.69639701671711,
+              6.049684175879481,
+              5.2112052699521385
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": 0.6999758797702218
+          },
+          "old": {
+            "x": 4.03763201402829,
+            "y": -0.01916327812208426,
+            "z": 0.43995756899579197,
+            "yaw": -1.7303096307864154,
+            "pitch": -2.6129283484974795,
+            "roll": -1.5605114430036855,
+            "slide": 9.802708318014904,
+            "hub": [
+              15.293629304259703,
+              0.3982232312208789,
+              -0.14298828212697123,
+              50.6617549582884
+            ],
+            "ahead": [
+              92.0674475017389,
+              94.18503998045847,
+              465.76946196948876,
+              467.08769235210036
+            ],
+            "lift": [
+              0.30257943399741005,
+              0.026178316635855837,
+              -0.03137660058326574,
+              0.23480434693925237
+            ],
+            "load": [
+              0,
+              237.09086263858617,
+              199.4487698470351,
+              50.80838824810964
+            ],
+            "wheel": [
+              5.251600919925661,
+              7.69639701671711,
+              6.049684175879481,
+              5.2112052699521385
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": 0.6999758797702218
+          }
+        },
+        "rear": {
+          "time_s": 7.66,
+          "new": {
+            "x": 4.353196067061442,
+            "y": -0.023235283427380415,
+            "z": 0.4381886150408182,
+            "yaw": 1.834021089446997,
+            "pitch": 3.1293917636842563,
+            "roll": -1.4789005877401407,
+            "slide": 9.802708318014904,
+            "hub": [
+              40.11967338282682,
+              1.0793562383889233,
+              10.205236102873826,
+              0.5100358644081759
+            ],
+            "ahead": [
+              -258.50797776813204,
+              -258.7589893360729,
+              138.461089195137,
+              105.13689776588109
+            ],
+            "lift": [
+              0.1915519030090731,
+              0.021539561289014998,
+              0.2673927469503938,
+              0.017096749902786056
+            ],
+            "load": [
+              136.65563638266946,
+              51.94223140568806,
+              0,
+              213.3890816718811
+            ],
+            "wheel": [
+              10.042630529947685,
+              5.952867700860735,
+              9.197684205916278,
+              6.742567091283803
+            ],
+            "assist": [
+              0.03011149382800915,
+              0.032402412388042645
+            ],
+            "speed": 0.4788868588477874
+          },
+          "old": {
+            "x": 4.190437064604859,
+            "y": -0.06526180811106823,
+            "z": 0.43133081355036645,
+            "yaw": 27.99054725272684,
+            "pitch": -0.4444349469669507,
+            "roll": -1.2553907384810141,
+            "slide": 9.802708318014904,
+            "hub": [
+              32.431621731539714,
+              1.5796158005194627,
+              0.31575538807271375,
+              0.6158797482149203
+            ],
+            "ahead": [
+              52.192768893465136,
+              -178.23991493273184,
+              367.25449091192354,
+              156.9471520960759
+            ],
+            "lift": [
+              0.342401720034464,
+              0.020083998214066718,
+              -0.02280410347797719,
+              0.02280410347797719
+            ],
+            "load": [
+              0,
+              102.35150284866954,
+              249.28589999007815,
+              104.11535585818483
+            ],
+            "wheel": [
+              12.126435498120696,
+              0.006353290678632899,
+              1.5132637273027947,
+              -0.1861461584916282
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": -0.09805291925908219
+          }
+        },
+        "yaw": {
+          "time_s": 7.58,
+          "new": {
+            "x": 4.311447466526918,
+            "y": -0.03487918030283852,
+            "z": 0.4456064387006381,
+            "yaw": 3.374998871112431,
+            "pitch": 2.0170362109520017,
+            "roll": -0.2704527209421678,
+            "slide": 9.802708318014904,
+            "hub": [
+              44.94890121575093,
+              0.8523193416055397,
+              1.174106910887207,
+              0.20407381374207278
+            ],
+            "ahead": [
+              -200.82333339345038,
+              -221.0514186345893,
+              165.19782058683586,
+              144.85121123100785
+            ],
+            "lift": [
+              0.21360862237638756,
+              0.0033544561564034154,
+              0.07759843452718622,
+              0.003119890793220984
+            ],
+            "load": [
+              119.82835370236455,
+              66.91158569207363,
+              71.36339079277862,
+              182.2802734686524
+            ],
+            "wheel": [
+              7.072159010703562,
+              4.391096483978337,
+              5.454476774995657,
+              4.598953393682985
+            ],
+            "assist": [
+              0.04945954632594496,
+              0.07610282025816983
+            ],
+            "speed": 0.3773814289467034
+          },
+          "old": {
+            "x": 4.1903584464970605,
+            "y": -0.07089373681991792,
+            "z": 0.43181690784417,
+            "yaw": 29.140055699539474,
+            "pitch": -0.3686210376732075,
+            "roll": -1.0401778070764236,
+            "slide": 9.802708318014904,
+            "hub": [
+              17.348724242353093,
+              1.4673512005529132,
+              1.0365937508142187,
+              -0.6634039739575048
+            ],
+            "ahead": [
+              57.855419753718884,
+              -175.41714236275396,
+              368.9233016981022,
+              162.3174656276962
+            ],
+            "lift": [
+              0.2480272487817893,
+              0.01598718162361377,
+              -0.02164711023809993,
+              0.02164711023809993
+            ],
+            "load": [
+              0,
+              65.09052437737894,
+              176.53446895324657,
+              179.07739111658526
+            ],
+            "wheel": [
+              11.41025010078846,
+              2.80697398040716,
+              -0.25708797567677916,
+              3.6946363622792107
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": -0.1862501408178541
+          }
+        },
+        "pitch": {
+          "time_s": 15.84,
+          "new": {
+            "x": 9.193745106917046,
+            "y": 0.04176667428748828,
+            "z": 0.4451856378097334,
+            "yaw": -0.35190507590268705,
+            "pitch": 1.8534712707370276,
+            "roll": -0.3596779615183697,
+            "slide": 11.822464010371775,
+            "hub": [
+              52.70811052203456,
+              0.46930166122741146,
+              52.55581739044976,
+              0.7661846560752528
+            ],
+            "ahead": [
+              -5100.825357929314,
+              -5084.799512662287,
+              -4718.905689431307,
+              -4719.007735355535
+            ],
+            "lift": [
+              0.22430874262602007,
+              -0.009966288258882587,
+              0.25688249073701014,
+              -0.00921909109450492
+            ],
+            "load": [
+              128.59341906322229,
+              67.1086100476833,
+              209.85785641089026,
+              104.06739909735815
+            ],
+            "wheel": [
+              6.677014895772226,
+              5.959534570743094,
+              8.19410798817381,
+              5.203284382994172
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": 0.5553584760088688
+          },
+          "old": {
+            "x": 8.748913073855666,
+            "y": 1.0992649014423772,
+            "z": 0.4119502317562067,
+            "yaw": -1.3663715994261825,
+            "pitch": -18.433889702874016,
+            "roll": -3.6838928219254194,
+            "slide": 55.140262788495775,
+            "hub": [
+              -1.6335159340602479,
+              0.6118685580993877,
+              19.2080479494999,
+              62.3070651057
+            ],
+            "ahead": [
+              -4523.3771810435155,
+              -4522.165461782625,
+              -4138.445952601889,
+              -4141.015200162861
+            ],
+            "lift": [
+              0.3472297081808714,
+              0.291774902086946,
+              -0.06927243698442075,
+              0.03886317748727114
+            ],
+            "load": [
+              512.4866465179788,
+              97.77464172482412,
+              0,
+              0
+            ],
+            "wheel": [
+              0.04824504184742018,
+              1.6710784566262389,
+              12.802419950914853,
+              4.438352390839674
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": 0.19323753596826637
+          }
+        },
+        "failure": {
+          "time_s": 18.1,
+          "new": {
+            "x": 10.541581882435477,
+            "y": 0.02814341750550892,
+            "z": 0.44438360975813135,
+            "yaw": 1.0302751911128651,
+            "pitch": 2.0172230174534485,
+            "roll": 0.1748369998581815,
+            "slide": 11.822464010371775,
+            "hub": [
+              22.693284319780044,
+              56.00902812390418,
+              22.78762452652594,
+              55.556480843697855
+            ],
+            "ahead": [
+              -6450.332781640472,
+              -6450.565344241249,
+              -6051.150012008816,
+              -6069.819112569548
+            ],
+            "lift": [
+              0.09352360349899161,
+              0.2356496649578761,
+              0.13696504379588081,
+              0.27823908004398956
+            ],
+            "load": [
+              67.71145020694395,
+              119.24329355948699,
+              81.87737544497531,
+              219.73059227197015
+            ],
+            "wheel": [
+              3.250902303875221,
+              5.070006133101518,
+              6.4250064868523085,
+              6.705736129522018
+            ],
+            "assist": [
+              0.4338113313725689,
+              0.4338113313725689
+            ],
+            "speed": 0.4770785602486652
+          },
+          "old": {
+            "x": 8.712842188928498,
+            "y": 1.0335385564922102,
+            "z": 0.4007192111835792,
+            "yaw": -1.209358780314654,
+            "pitch": -12.365424454354878,
+            "roll": -0.024615444272430082,
+            "slide": 55.140262788495775,
+            "hub": [
+              0.025772815973212904,
+              0.20639605025746244,
+              0.4277629668963945,
+              0.45986811236889413
+            ],
+            "ahead": [
+              -4524.004017116844,
+              -4523.502396888391,
+              -4167.909196789686,
+              -4152.267717557091
+            ],
+            "lift": [
+              0.4,
+              0.4,
+              -0.013959442623461778,
+              -0.016107991177444807
+            ],
+            "load": [
+              170.17620593768083,
+              126.8940268869903,
+              74.69190829393081,
+              113.75017388952128
+            ],
+            "wheel": [
+              0.05276018447388982,
+              0.052902328634694386,
+              -0.002071421519975443,
+              0.001752673532024478
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": -0.010245083463758443
+          }
+        },
+        "current": {
+          "time_s": 7.22,
+          "new": {
+            "x": 4.183688304841469,
+            "y": 0.004056491493466764,
+            "z": 0.4361837551659518,
+            "yaw": 4.952026779341434,
+            "pitch": -7.850252731479125,
+            "roll": -3.5137897431936365,
+            "slide": 9.802708318014904,
+            "hub": [
+              34.286012189916114,
+              1.7474632815800695,
+              1.4711117182289735,
+              40.077796399913076
+            ],
+            "ahead": [
+              20.689463939868702,
+              -43.04678967888265,
+              356.88630732516026,
+              326.8618139820414
+            ],
+            "lift": [
+              0.4,
+              0.07122024309140244,
+              -0.039195511713025794,
+              0.0644692090160622
+            ],
+            "load": [
+              341.654409112489,
+              112.43985566038904,
+              0,
+              0
+            ],
+            "wheel": [
+              5.66118455301592,
+              6.578744600848832,
+              8.81944577690873,
+              4.531962008382719
+            ],
+            "assist": [
+              2.025334744944664,
+              0.870890558513592
+            ],
+            "speed": 0.7332565150695669
+          },
+          "old": {
+            "x": 4.182301848639945,
+            "y": 0.0018935412232168759,
+            "z": 0.4367285859155188,
+            "yaw": 5.3246207012067455,
+            "pitch": -7.580071352009105,
+            "roll": -3.3929524205364783,
+            "slide": 9.802708318014904,
+            "hub": [
+              16.61223724720859,
+              1.7036210097418902,
+              1.413859031815956,
+              37.621182961247115
+            ],
+            "ahead": [
+              45.3559418553775,
+              -36.40034364715916,
+              364.9999466846778,
+              334.3130792016824
+            ],
+            "lift": [
+              0.30402036670809945,
+              0.05846535154043127,
+              -0.05459388586063954,
+              0.05459388586063954
+            ],
+            "load": [
+              267.7310191696727,
+              136.71853400867676,
+              0,
+              0
+            ],
+            "wheel": [
+              -1.862128137658722,
+              5.1647841920231405,
+              7.7344375475170954,
+              3.7803076240839633
+            ],
+            "assist": [
+              0,
+              0
+            ],
+            "speed": 0.7262952001176306
+          }
+        }
+      }
+    }
+  }
+}

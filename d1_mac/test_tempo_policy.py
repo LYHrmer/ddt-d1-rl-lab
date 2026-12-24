@@ -63,7 +63,7 @@ class TempoTests(unittest.TestCase):
                 ('quad_50123','quad_cross',50123,.67,changes()),
                 ('quad_48131_slow','quad_split',48131,.52,speed_changes(.52)),
                 ('quad_48131','quad_split',48131,.68,speed_changes(.68))]:
-            s = Session(key)
+            s = Session(key,support=False)
             self.assertIs(s.world,world_for(name,seed))
             self.assertIs(type(s.quad),Tempo)
             offset = s.p.tick

@@ -17,16 +17,16 @@ try{
   };
   const {courses,dt}=await config();
   assert.equal(dt,.02);
-  for(const id of ['quad_48131','quad_48108','quad_48131_slow','quad_50123'])assert.ok(courses.some(c=>c.id===id));
+  for(const id of ['quad_48131','quad_48108','quad_48131_slow','quad_50123','quad_52101','quad_52124'])assert.ok(courses.some(c=>c.id===id));
 }finally{globalThis.fetch=fetchAsset}
 
 
 // A disabled load sensor must not leak into the rear fold correction.
 // Feed identical synthetic split heights and commands with opposite loads.
 {
-  const {Tempo}=await import(pathToFileURL(resolve(dir,'tempo_policy.js')).href);
-  const {quad,traction,relay,stride,tempo}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-  const actors=[0,1].map(()=>new Tempo(quad,traction,relay,stride,tempo,false));
+  const {Support}=await import(pathToFileURL(resolve(dir,'support_policy.js')).href);
+  const {quad,traction,relay,stride,tempo,support}=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+  const actors=[0,1].map(()=>new Support(quad,traction,relay,stride,tempo,support,false));
   const rot=[1,0,0,0,1,0,0,0,1];
   let exercised=false;
   for(let t=0;t<220;t++){
@@ -54,16 +54,18 @@ const request=(ms,options={})=>{
   now+=ms;
   return drive({course:'quad_48131',speed:.68,...options});
 };
-const snapshot=r=>[r.status,r.target,r.x,r.y,r.speed,r.pitch,r.roll,r.yaw,r.quad.lift,r.quad.force,r.quad.assist];
+const snapshot=r=>[r.status,r.target,r.x,r.y,r.speed,r.pitch,r.roll,r.yaw,r.quad.peakPitch,r.quad.lift,r.quad.force,r.quad.assist];
 
-async function run({course,speed,alternate,times},intervals,reference){
+async function run({course,speed,alternate,times,until=times.at(-1)+200},intervals,reference){
   const samples=new Map();
   const ready=await request(20,{course,speed,reset:true});
   assert.deepEqual([ready.t,ready.status,ready.target],[0,'ready',0]);
-  const until=times.at(-1)+200;
+  assert.ok(ready.quad.force.every(v=>v>90&&v<150));
+  let peak=Math.abs(ready.pitch);
+  assert.equal(ready.quad.peakPitch,peak);
   let elapsed=0;
   for(let i=0;elapsed<until;i++){
-    const ms=intervals[i%intervals.length];
+    const ms=Math.min(intervals[i%intervals.length],until-elapsed);
     elapsed+=ms;
     const packet=await request(ms,{course,speed});
     // The packet at exactly 3 s reports the tick that began at 2.98 s.
@@ -72,6 +74,10 @@ async function run({course,speed,alternate,times},intervals,reference){
     assert.equal(Math.round(packet.t*1000),elapsed);
     const changes=times.filter(ms=>elapsed>ms).length;
     assert.equal(packet.target,changes%2 ? alternate : speed);
+    if(!reference){
+      peak=Math.max(peak,Math.abs(packet.pitch));
+      assert.equal(packet.quad.peakPitch,peak);
+    }
     const state=snapshot(packet);
     if(reference)assert.deepEqual(state,reference.get(elapsed),course+' diverged at '+elapsed+' ms');
     samples.set(elapsed,state);
@@ -86,7 +92,9 @@ try{
   for(const plan of [
     {course:'quad_48131',speed:.68,alternate:.52,times:split},
     {course:'quad_48131_slow',speed:.52,alternate:.68,times:split},
-    {course:'quad_50123',speed:.67,alternate:.54,times:[2760,6260,8840,12160,15800,20300,26100]}
+    {course:'quad_50123',speed:.67,alternate:.54,times:[2760,6260,8840,12160,15800,20300,26100]},
+    {course:'quad_52124',speed:.66,alternate:.53,times:[2440,5780,9180,11720]},
+    {course:'quad_52101',speed:.60,times:[],until:12000}
   ]){
     const steady=await run(plan,[20]);
     await run(plan,[60,20,20],steady);

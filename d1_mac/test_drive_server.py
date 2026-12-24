@@ -33,7 +33,44 @@ assert s.snapshot()['t'] > 0.
                        dict(course='invalid'),dict(session=''),dict(session=1)):
             with self.assertRaises(ValueError):
                 drive.validate(sample|change)
-        self.assertEqual(len(drive.config()['courses']),30)
+        self.assertEqual(len(drive.config()['courses']),32)
+
+    def test_support_speed_schedule(self):
+        from .support_policy import Support
+        from .tempo_audit import TEST_CLOCK, changes
+        from .tempo_policy import Tempo, load
+        import math
+        for route,name,seed,speed in [('quad_52101','quad_cross',52101,.60),
+                                      ('quad_52124','quad_split',52124,.66)]:
+            s = drive.Session(route)
+            self.assertIs(s.world, drive.world_for(name,seed))
+            self.assertIs(type(s.quad),Support)
+            offset = s.p.tick
+            last = speed
+            for when,other in changes(.66,.53,TEST_CLOCK):
+                s.p.tick = offset+math.ceil(when/drive.DT)-1
+                self.assertEqual(s._pace(speed,0.,0.),last)
+                s.p.tick += 1
+                last = other if route=='quad_52124' else speed
+                self.assertEqual(s._pace(speed,0.,0.),last)
+                self.assertEqual(s._pace(speed,0.,-.4),speed)
+                self.assertEqual(s._pace(speed,.15,0.),speed)
+                self.assertEqual(s._pace(.58,0.,0.),.58)
+        self.assertIs(type(drive.Session('quad_cross',support=False).quad),Tempo)
+        self.assertIs(type(drive.Session('quad_cross',tempo_weights=load()).quad),Tempo)
+
+    def test_support_pitch_peak(self):
+        s = drive.Session('quad_52124')
+        self.assertTrue(all(90<v<150 for v in s.snapshot()['quad']['force']))
+        s.command(dict(speed=.66),0.)
+        peak = abs(s.snapshot()['pitch'])
+        for i in range(200):
+            s.step(0.)
+            r = s.p.d.xmat[s.p.b]
+            angle = np.degrees(np.arctan2(-r[6],np.hypot(r[0],r[3])))
+            peak = max(peak,abs(angle))
+            if (i+1)%25==0:
+                self.assertAlmostEqual(s.snapshot()['quad']['peakPitch'],peak)
 
     def test_all_courses_load_and_emit_real_map(self):
         for name in drive.COURSES:

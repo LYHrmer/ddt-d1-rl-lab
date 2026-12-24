@@ -76,6 +76,14 @@ select{padding-right:8px;max-width:245px;font-weight:620}
  padding:10px 0 1px;margin-top:7px;border-top:1px solid var(--line);font-size:12px;
  text-align:center;font-variant-numeric:tabular-nums}
 #legs[hidden],.hud[hidden]{display:none}
+#axles{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-bottom:3px;color:var(--muted);white-space:nowrap}
+#legs #axles b{color:var(--cyan)}
+#legs #axles .aft{color:#b9b6ff}
+#axles .bar{height:5px;background:#a59dff;border-radius:4px;flex:1;overflow:hidden}
+#axles .bar i{display:block;height:100%;background:var(--cyan);transform-origin:left}
+#axles .bar.empty{background:var(--line)}
+#axles .peak{margin-left:8px;padding-left:12px;border-left:1px solid var(--line)}
+#legs #axles .limit{color:#ffac76}
 #legs small{text-align:left;color:var(--muted);font-size:inherit}
 #legs b{color:#e3f0fe;font-weight:600}
 #legs output{color:#7de2d3}
@@ -175,6 +183,10 @@ header{height:41px}header .sub,footer,#spark,.hide{display:none}h1{font-size:15p
 <canvas id="surface" width="1152" height="120" aria-label="左为车后，右为车前，上方为车体左侧"></canvas>
 <div id="axis"><span>−0.6 m</span><span style="left:18.75%">车身</span><span style="left:50%">前方 1 m</span><span style="left:81.25%">2 m</span><span>2.6 m</span></div>
 <div id="legs" hidden aria-label="四轮承重、相机估高、后轮修正与收腿指令">
+<div id="axles" title="前后轴各占四轮总轮载的比例。俯仰绝对值峰值按 50 Hz 记录，重开后清零。稳定通过要求低于 12°。">
+<span>前轴 <b id="frontShare">—</b></span><span id="shareBar" class="bar empty" aria-hidden="true"><i></i></span><span>后轴 <b class="aft" id="rearShare">—</b></span>
+<span class="peak">俯仰峰值 <b id="pitchPeak">—</b> / 12°</span>
+</div>
 <small>四腿状态</small><b>左前</b><b>右前</b><b>左后</b><b>右后</b>
 <small title="仿真轮地接触力的向上分量">承重 / N</small><span class="load"></span><span class="load"></span><span class="load"></span><span class="load"></span>
 <small title="后轮估高已包含前轮反馈修正">估高 / cm</small><output>—</output><output>—</output><output>—</output><output>—</output>
@@ -230,8 +242,9 @@ let mode='follow',zoom=1,angle=0,tilt=0;
 const mixed=id=>id.startsWith('fusion');
 const quad=id=>id.startsWith('quad_');
 const recommended={quad_43202:.68,quad_43202_slow:.52,quad_48108:.60,
-                   quad_48131:.68,quad_48131_slow:.52,quad_50123:.67};
-const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54};
+                   quad_48131:.68,quad_48131_slow:.52,quad_50123:.67,
+                   quad_52101:.60,quad_52124:.66};
+const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.53};
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
 const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
@@ -388,6 +401,14 @@ function legReadout(q){
  $('legs').hidden=!q;
  document.querySelector('.hud').hidden=!!q;
  if(!q)return;
+ const [lf,rf,lr,rr]=q.force,weight=lf+rf+lr+rr;
+ const front=weight>0 ? (lf+rf)/weight : 0,percent=Math.round(100*front);
+ $('frontShare').textContent=weight>0?percent+'%':'—';
+ $('rearShare').textContent=weight>0?(100-percent)+'%':'—';
+ $('shareBar').classList.toggle('empty',!(weight>0));
+ $('shareBar').firstChild.style.transform='scaleX('+front+')';
+ $('pitchPeak').textContent=q.peakPitch.toFixed(2)+'°';
+ $('pitchPeak').classList.toggle('limit',q.peakPitch>=12);
  for(let i=0;i<4;i++){
    const valid=!!q.valid[i],height=100*q.height[i],flex=-q.lift[i]*180/Math.PI;
    const extra=q.assist?.[i>>1];

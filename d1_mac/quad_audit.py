@@ -23,7 +23,7 @@ def digest(obj):
 
 def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,traction=False,traction_weights=None,feedback=True,
         relay=False,relay_weights=None,switches=(),stride=False,stride_weights=None,
-        tempo=False,tempo_weights=None):
+        tempo=False,tempo_weights=None,support=False,support_weights=None):
     """Record commanded and physical motion separately at 50 Hz, incl. the startup stance."""
     if name not in COURSES or not .3<=speed<=.8:
         raise ValueError('Expected an off-road track and a forward command')
@@ -31,6 +31,7 @@ def run(name,seed=0,speed=.6,*,quad=True,weights=None,callback=None,blind=False,
         s=Session(name,layout=seed,quad=True,quad_weights=weights,blind=blind,
                   traction=traction,traction_weights=traction_weights,feedback=feedback,
                   tempo=tempo,tempo_weights=tempo_weights,
+                  support=support,support_weights=support_weights,
                   stride=stride,stride_weights=stride_weights,relay=relay,relay_weights=relay_weights)
     else:
         # Allow the complete earlier fused Summit stack to see these same pieces.

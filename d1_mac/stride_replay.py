@@ -281,14 +281,14 @@ def schedule(index,scene):
     return frames,delays
 
 
-def capture(out,scenes,stills=False,*,html=HTML,gif=GIF):
+def capture(out,scenes,stills=False,*,html=HTML,gif=GIF,scheduler=schedule):
     frames,delays,shots = [],[],[]
     for index,scene in enumerate(scenes):
         prefix = scene['key']+'-'
         shots += [[dict(index=index,tick=t),0,prefix+name]
                   for name,t in (scene['shots']|{'result':scene['ticks']}).items()]
         if not stills:
-            part,times = schedule(index,scene)
+            part,times = scheduler(index,scene)
             frames.extend(part)
             delays.extend(times)
     with TemporaryDirectory() as folder:
