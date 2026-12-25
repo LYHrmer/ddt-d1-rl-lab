@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workdir', type=Path)
     parser.add_argument('--workers', type=int, default=3)
+    parser.add_argument('--reference', choices=('e3f47f0','09c27a4'), default='e3f47f0')
     parser.add_argument('--summarize-only', action='store_true')
     args = parser.parse_args()
     root = args.workdir.resolve()
@@ -50,9 +51,14 @@ def main():
             for job in jobs:
                 job.result()
     jump = jump_report(root)
-    nominal.summarize(root, specs, 'e3f47f0')
+    nominal.summarize(root, specs, args.reference)
     path = root / 'regression.json'
     report = json.loads(path.read_text())
+    if args.reference == '09c27a4':
+        previous = base.HERE / 'results/stair_adaptive/regression.json'
+        if json.loads(previous.read_text())['jump'] != jump:
+            raise ValueError('Jump data differs from 09c27a4')
+        jump['matched_release'] = args.reference
     report['jump'] = jump
     path.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     print(jump['exact_trials'], 'exact jump matches')

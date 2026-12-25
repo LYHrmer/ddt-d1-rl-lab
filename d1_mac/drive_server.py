@@ -480,8 +480,8 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            from .grip_adaptive import Adaptive
-            self.grip = Adaptive()
+            from .grip_brake import Transfer
+            self.grip = Transfer()
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:

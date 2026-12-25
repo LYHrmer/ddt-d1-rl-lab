@@ -25,6 +25,8 @@ python -m d1_mac.power_replay --baseline e3f47f0 \
     --stairs "$out/stairs/old.json" "$out/stairs/new.json" \
     --web "$out/web/old.json" "$out/web/new.json" --out "$out/D1-Adaptive.html"
 node d1_mac/power_replay_frames.cjs "$out/D1-Adaptive.html" "$out/frames" --frames --cases=0,1,3,11
+
+For the 09c27a4 comparison and live axle/step telemetry see wide_replay.py.
 """
 import argparse
 import json
@@ -58,6 +60,7 @@ def track(row, parts):
     peak_time = 0.
     touch = None
     active = 0
+    switched = 0
     wasm = row.get('engine') == 'wasm'
     if wasm:
         from .drive_server import poses
@@ -91,6 +94,26 @@ def track(row, parts):
             if sample['upwardNs'] < old or (not i and sample['upwardNs']!=0):
                 raise ValueError('Expected a cumulative upward impulse from zero')
             sample['edgeN'] = (sample['upwardNs']-old)/.02
+        if 'stepStates' in f:
+            stages = f['stepStates']
+            currents = f['stepNs']
+            if len(stages)!=4 or len(currents)!=4 or not all(v in (0,1,2) for v in stages):
+                raise ValueError('Expected four active-lift indicators and impulses')
+            if not math.isclose(sum(currents), sample['upwardNs'], abs_tol=1e-6):
+                raise ValueError('Stage support and total impulse disagree')
+            sample.update(stepStates=stages, stepNs=currents, frontNs=f['frontNs'],
+                          rearNs=max(0.,sample['upwardNs']-f['frontNs']))
+            delay = row['domain'].get('delay',0)
+            sample['setpoint'] = f.get('setpoint',row['command'] if i>delay else 0.)
+            if 'switchGain' in f:
+                sample['switchGain'] = f['switchGain']
+            if 'switchCount' in f:
+                if f['switchCount']-switched not in (0,1):
+                    raise ValueError('Expected at most one transfer intervention per control tick')
+                sample['switchOn'] = f['switchCount'] > switched
+                switched = f['switchCount']
+            a,b,c,d = f['force']
+            sample.update(frontLoad=a+b,rearLoad=c+d)
         if 'uncertainty' in sample:
             u = sample['uncertainty']
             if u < 0 or (wasm and u > 1):
@@ -127,11 +150,12 @@ def track(row, parts):
             if not math.isclose(row['energy'][key],prev[key],abs_tol=1e-4):
                 raise ValueError('Trace does not match '+key+' summary')
     for key in ('gap','bottom','risk','confidence','correcting','impact','transfer','lifts','frontShare','boost',
-                'upwardNs','edgeN','shareRisk','errorN','adaptiveGain','crossings'):
+                'upwardNs','edgeN','shareRisk','errorN','adaptiveGain','crossings',
+                'frontNs','rearNs','frontLoad','rearLoad','setpoint','switchGain'):
         if any(key in f for f in result):
             if any(not isinstance(f.get(key), (int,float)) or not math.isfinite(f[key]) for f in result):
                 raise ValueError('Incomplete '+key+' signal')
-            if key in ('risk','confidence','frontShare','boost','adaptiveGain') and not all(0 <= f[key] <= 1 for f in result):
+            if key in ('risk','confidence','frontShare','boost','adaptiveGain','switchGain') and not all(0 <= f[key] <= 1 for f in result):
                 raise ValueError('Expected a normalized '+key+' signal')
     data = dict(base=base,frames=result,seconds=result[-1]['t'],status=frames[-1]['status'],
                 success=row['success'],peakW=prev['peakW'],peak100W=prev['peak100W'],
@@ -148,6 +172,11 @@ def track(row, parts):
         if len(row['stages'])!=4 or (wasm and sum(row['stages'])!=result[-1]['lifts']):
             raise ValueError('Active lift count mismatch')
         data['stages'] = row['stages']
+        if 'stepStates' in result[0]:
+            if [v==2 for v in result[-1]['stepStates']] != data['stages']:
+                raise ValueError('Timeline does not match final active lift count')
+            data['stepTimes'] = [next((f['t'] for f in result if f['stepStates'][k]),None)
+                                 for k in range(4)]
         if wasm:
             data['actual'] = row['actual']
     if 'upwardNs' in result[-1]:
@@ -184,6 +213,9 @@ def comparison(old, new, parts, expected, baseline=None):
     impact = all('impactTime' in r for r in pair)
     forecast = 'boost' in b['frames'][0]
     adaptive = any('upwardNs' in r for r in pair)
+    wide = all('stepTimes' in r for r in pair)
+    if wide and any(f['setpoint'] != g['setpoint'] for f,g in zip(a['frames'],b['frames'])):
+        raise ValueError('Unequal commands in the shared part of the trial')
     if adaptive:
         if not all('upwardNs' in r for r in pair):
             raise ValueError('Both versions must include support measurements')
@@ -214,12 +246,14 @@ def comparison(old, new, parts, expected, baseline=None):
             focus = a['edgeTime']
         if adaptive and not b['success']:
             focus = max(b['frames'], key=lambda f: abs(f['pitch']))['t']
+        if wide and a['status']=='stall':
+            focus = min(a['seconds'],b['seconds'])
         if enhanced:
             if not all(k in b['frames'][0] for k in ('confidence','risk')):
                 raise ValueError('Expected risk and confidence in the online grip trace')
             subtitle = f"{case_id.removeprefix('heldout_')}    /    指令 {old['command']:.3f} m/s"
             if 'rampEnd' in domain:
-                subtitle = f"{case_id}    /    {domain['rampStart']}–{domain['rampEnd']} s    /    指令 {old['command']:.3f} → {domain['end']:.3f} m/s"
+                subtitle = f"{case_id}    /    {domain['rampStart']:.3g}–{domain['rampEnd']:.3g} s    /    指令 {old['command']:.3f} → {domain['end']:.3f} m/s"
             if web and not adaptive:
                 subtitle += '    /    四轮主动抬升'
     if 'mu' in domain:
@@ -242,7 +276,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
-                web=web,impact=impact,forecast=forecast,adaptive=adaptive)
+                web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
 
 def build(jump, stairs, destination, baseline=None, web=None):
@@ -262,7 +296,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['adaptive'] for c in cases):
+    if any(c['wide'] for c in cases):
+        text = text.replace('跳越与低附着上楼','四级 8 cm 台阶与前后轴换载')
+    elif any(c['adaptive'] for c in cases):
         text = text.replace('跳越与低附着上楼','低附着上楼与台沿支撑')
     for token,value in [('__RENDER__',source),('__THREE_LICENSE__',license_text),
                         ('__TRACES__',archive(compact(cases).encode()))]:

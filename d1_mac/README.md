@@ -1,6 +1,6 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> **[D1 低附着楼梯对比](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairGrip=smooth&stairPolicy=adaptive&v=eea898327e71)**　选侧视，按住 W。切换「上轮试验」复跑同一工况，可对比四级主动抬轮、台沿支撑冲量及俯仰。原生 2 次、网页 8 次历史失败均已通过。新测宽速和减速工况仍有翻倒。[训练结果与 3D 回放方法](STAIR_ADAPTIVE.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=eea898327e71) · [上轮报告](JUMP_IMPACT.md)
+> **[D1 低附着减速试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairGrip=low&stairRamp=brake&stairPolicy=wide&v=a045ab1a53bb)**　选侧视，按住 W。第 3 秒开始减速，切换「上轮试验」可用相同路面和指令复跑。原生 15 个历史难例及网页减速翻倒均已通过，独立测试仍有失败。[训练、消融与原厂 3D 回放](STAIR_WIDE.md) · [上轮结果](STAIR_ADAPTIVE.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=a045ab1a53bb)
 
 > **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
 

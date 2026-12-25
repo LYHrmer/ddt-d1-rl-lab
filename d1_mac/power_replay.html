@@ -14,6 +14,11 @@ nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap;background:#102635;bo
 button,select{font:inherit;color:inherit;background:#1c3546;border:1px solid #3a5365;cursor:pointer;border-radius:7px;padding:8px 11px}
 #case{max-width:100%}#case,#plot{font-variant-numeric:tabular-nums}
 button:hover,select:hover{border-color:#70e4ca}
+[hidden]{display:none!important}
+#stages{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#stages label{color:#acc3d3;font-size:13px}
+#stages button{font-variant-numeric:tabular-nums;padding:8px 10px}
+#stages button:disabled{opacity:.46;cursor:default}
 #play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
 #at{flex:1;min-width:120px;accent-color:#71e6d0;cursor:ew-resize}
 #stamp{font-size:13px;font-variant-numeric:tabular-nums;min-width:94px}
@@ -39,6 +44,14 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <button id="impactA" hidden>上轮落地冲击</button><button id="impactB" hidden>本轮落地冲击</button>
    <button id="edgeA" hidden>上轮台沿支撑峰值</button><button id="edgeB" hidden>本轮台沿支撑峰值</button>
    <button id="uncertain" hidden>预测不确定性峰值</button>
+   <button id="ramp" hidden>开始减速</button>
+   <button id="switch" hidden>本轮换载补偿峰值</button>
+   <div id="stages" hidden>
+     <label for="track">定位四轮过沿</label>
+     <select id="track"><option value="1">本轮</option><option value="0">上轮</option></select>
+     <button type="button">第 1 级</button><button type="button">第 2 级</button>
+     <button type="button">第 3 级</button><button type="button">第 4 级</button>
+   </div>
    <button id="closest" hidden>本轮最小间距帧</button>
    <select id="plot" aria-label="曲线指标"></select>
    <select id="view" aria-label="两侧视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
@@ -102,7 +115,7 @@ __RENDER__
    mode=$('view').value;
    angle=mode==='side'?(jump?-.135:-.24):mode==='follow'?.18:0;
    tilt=mode==='side'?(jump?-.05:.028):0;
-   zoom=mode==='top'?(jump?.24:.81):mode==='side'?(jump?.55:.8):mode==='follow'?(jump?.65:1.25):1;
+   zoom=mode==='top'?(jump?.24:.81):mode==='side'?(jump?.55:row.stepTimes?.89:.8):mode==='follow'?(jump?.65:1.25):1;
    render(u*clamp(1000*(next.t-f.t),16,80));
    if(u===0)return f;
    const interp={...f};
@@ -124,6 +137,8 @@ function circle(x,y,r,color){
 }
 function outcome(row){
  if(row.status==='fallen')return '翻倒判停';
+ if(row.status==='stall')return '卡阶判停';
+ if(row.status==='timeout')return '超时判停';
  if(row.status==='collision')return '碰撞判停';
  return row.success?'已通过':'未通过';
 }
@@ -156,7 +171,11 @@ const line={
  pitch:{title:'机身俯仰',unit:'°',digits:1},
  impact:{title:'冲击累计峰值',unit:'g',digits:2},
  transfer:{title:'前后轴载荷差',unit:'N',digits:0},
+ frontLoad:{title:'前后轴承重',unit:'N',digits:0},
  upwardNs:{title:'台沿支撑冲量',unit:'N·s',digits:1},
+ frontNs:{title:'前轮台沿冲量',unit:'N·s',digits:1},
+ rearNs:{title:'后轮台沿冲量',unit:'N·s',digits:1},
+ switchGain:{title:'换载补偿强度',unit:'',digits:2},
  edgeN:{title:'20 ms 台沿支撑',unit:'N',digits:0},
  errorN:{title:'预计轴载误差',unit:'N',digits:1},
  shareRisk:{title:'承重占比风险',unit:'',digits:2},
@@ -177,8 +196,13 @@ function chart(x,row,f,t,accent,data){
  const u=sec=>x+20+650*sec/data.duration,v=val=>718-58*(clamp(val,lo,hi)-lo)/(hi-lo);
  const missing=f[key]===undefined;
  const val=key==='gap'&&!missing?showGap(f):missing?'—':(f[key]*scale).toFixed(digits)+' '+unit;
+ const axle=key==='frontLoad',command=data.wide&&key==='speed';
+ const frontColor='#75cffb',rearColor='#f7ba99';
  text(x+20,648,title,18,dim);
- text(x+175,648,missing?'未估计':t>row.seconds+1e-6?'已结束':key==='p'&&!f.t?'—':val,20,ink,650);
+ if(axle){
+   text(x+145,648,'前轴 '+f.frontLoad.toFixed(0)+' N',19,frontColor,650);
+   text(x+290,648,'后轴 '+f.rearLoad.toFixed(0)+' N',19,rearColor,650);
+ }else text(x+175,648,missing?'未估计':t>row.seconds+1e-6?'已结束':key==='p'&&!f.t?'—':val,20,ink,650);
  let legend='累计电耗   '+f.j.toFixed(0)+' J';
  if(data.enhanced&&key!=='p'){
    if(data.adaptive&&key!=='transfer'){
@@ -198,7 +222,18 @@ function chart(x,row,f,t,accent,data){
    }
    else legend='仅在起步阶段估计附着';
  }
+ if(axle||key==='switchGain')legend='轮心过沿   '+f.crossings+' / 16';
+ if(command)legend='虚线指令   '+f.setpoint.toFixed(3)+' m/s';
  text(x+670,648,legend,18,ink,600,'right');
+ if(data.wide&&data.domain.rampEnd){
+   const left=u(data.domain.rampStart),right=u(Math.min(data.duration,data.domain.rampEnd));
+   rect(left,656,Math.max(0,right-left),68,'#aab5fb29');
+ }
+ if(data.wide){
+   for(const sec of row.stepTimes)if(sec!=null)rect(u(sec),656,1.5,68,'#cbeaff48');
+   for(const s of row.frames)if(s.switchGain>0||s.switchOn)
+     rect(u(s.t-.02),717,650*.02/data.duration+.15,4,'#c0afff');
+ }
  if(row.touch!=null&&key!=='p'){
    const left=u(row.touch),right=u(Math.min(row.seconds,row.touch+.4));
    rect(left,656,right-left,68,'#81adce36',3);
@@ -214,7 +249,15 @@ function chart(x,row,f,t,accent,data){
  if(!missing){
    c.save();c.lineJoin='round';c.beginPath();
    for(const sample of row.frames)c.lineTo(u(sample.t),v(sample[key]));
-   c.lineWidth=2.5;c.strokeStyle=accent;c.stroke();c.restore();
+   c.lineWidth=2.5;c.strokeStyle=axle?frontColor:accent;c.stroke();c.restore();
+   if(axle||command){
+     c.save();c.lineJoin='round';c.beginPath();
+     if(command)c.setLineDash([4,3]);
+     for(const point of row.frames)c.lineTo(u(point.t),v(axle?point.rearLoad:point.setpoint));
+     c.strokeStyle=axle?rearColor:ink;c.lineWidth=axle?2.5:1.75;
+     c.stroke();c.restore();
+     if(axle&&t<=row.seconds+1e-6)circle(u(t),v(f.rearLoad),4.5,rearColor);
+   }
    if(key==='transfer'&&data.forecast&&f.boost!=null){
      c.save();c.beginPath();c.setLineDash([4,3]);
      let ready=false;
@@ -226,7 +269,7 @@ function chart(x,row,f,t,accent,data){
      c.strokeStyle=ink;c.lineWidth=1.75;c.stroke();c.restore();
    }
    if(key==='p')rect(u(row.peakTime)-1,659,2,64,accent);
-   if(t<=row.seconds+1e-6)circle(u(t),v(f[key]),4.5,ink);
+   if(t<=row.seconds+1e-6)circle(u(t),v(f[key]),4.5,axle?frontColor:ink);
  }
  rect(u(t)-1,656,2,68,ink);
 }
@@ -275,7 +318,8 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
  if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
- const label=data.adaptive?(data.web?(i?'连续速度下的承重调整':'低速试验步态'):(i?'按预测误差修正承重':'前后轴承重预测')):
+ const label=data.wide?(data.web?(i?'变速时前后轴换载':'低速自适应步态'):(i?'宽速度承重预测与换载':'按预测误差修正承重')):
+   data.adaptive?(data.web?(i?'连续速度下的承重调整':'低速试验步态'):(i?'按预测误差修正承重':'前后轴承重预测')):
    data.impact?(i?'落地冲击吸收':'净空与落地恢复'):
    data.web?(i?'低速主动抬轮':'网页低速基线'):
    data.forecast?(i?'低附着承重预测':'沿途修正附着估计'):
@@ -286,9 +330,15 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+14,152,266,40,'#091b2fed',8);
  text(x+29,179,statusAt(row,f,done,data.kind),19,accent,650);
  text(x+265,179,f.speed.toFixed(2)+' m/s',19,ink,600,'right');
+ if(data.wide)for(const [j,state] of f.stepStates.entries()){
+   const left=x+288+j*34;
+   rect(left,152,30,40,state===2?mint:state===1?'#ecbd84':'#162d40ed',7);
+   text(left+15,179,j+1,18,state?'#0a2534':dim,700,'center');
+ }
  contact(x+428,152,f);
  rect(x+14,555,662,42,'#091b2fed',8);
- const left=f.gap!=null?'间距  '+showGap(f):'位置  '+f.x.toFixed(2)+' m';
+ const left=data.wide&&data.domain.rampEnd?'指令  '+f.setpoint.toFixed(3)+' m/s':
+   f.gap!=null?'间距  '+showGap(f):'位置  '+f.x.toFixed(2)+' m';
  const right=data.adaptive?'台沿支撑  '+f.edgeN.toFixed(0)+' N':
    data.impact&&f.t>=row.touch?'冲击峰值  '+f.impact.toFixed(2)+' g':
    f.bottom!=null?'最低轮底高度  '+(f.bottom*100).toFixed(1)+' cm':'机身高度  '+(f.z*100).toFixed(1)+' cm';
@@ -313,9 +363,11 @@ function dimensions(rows){
  for(const key of Object.keys(line)){
    const values=rows.flatMap(r=>r.frames.map(f=>f[key])).filter(Number.isFinite);
    if(key==='transfer')values.push(...rows.flatMap(r=>r.frames.map(f=>f.forecast)).filter(Number.isFinite));
+   if(key==='frontLoad')values.push(...rows.flatMap(r=>r.frames.map(f=>f.rearLoad)).filter(Number.isFinite));
+   if(key==='speed')values.push(...rows.flatMap(r=>r.frames.map(f=>f.setpoint)).filter(Number.isFinite));
    if(!values.length)continue;
    const hi=Math.max(.1,...values),lo=Math.min(0,...values);
-   bounds[key]=key==='risk'||key==='confidence'||key==='shareRisk'?[0,1]:[lo,hi];
+   bounds[key]=['risk','confidence','shareRisk','switchGain'].includes(key)?[0,1]:[lo,hi];
  }
  return {duration:Math.max(...rows.map(r=>r.seconds)),bounds};
 }
@@ -341,7 +393,19 @@ function details(data){
      return r.frames[0][key]==null?'—':Math.max(...r.frames.map(f=>f[key])).toFixed(2)+(data.web?'':' N');
    });
    if(!data.web)metric('自适应增益达到 0.03 的时长',r=>r.frames[0].adaptiveGain==null?'—':20*r.frames.filter(s=>s.adaptiveGain>=.03).length+' ms');
-   if(data.web)metric('累计轮心过沿次数',r=>r.frames.at(-1).crossings+' / 16');
+   if(data.web||data.wide)metric('累计轮心过沿次数',r=>r.frames.at(-1).crossings+' / 16');
+   if(data.wide){
+     metric('新增换载调整时长',r=>r===a?'—':20*r.frames.filter(s=>s.switchGain>0||s.switchOn).length+' ms');
+     metric('前轮台沿向上冲量',r=>r.frames.at(-1).frontNs.toFixed(2)+' N·s');
+     metric('后轮台沿向上冲量',r=>r.frames.at(-1).rearNs.toFixed(2)+' N·s');
+     for(let j=0;j<4;j++){
+       metric('第 '+(j+1)+' 级 · 过沿与冲量',r=>{
+         const s=r.frames.at(-1),sec=r.stepTimes[j];
+         return (sec==null?'未完成':(s.stepStates[j]===2?'主动':'过沿')+' '+sec.toFixed(2)+' s')+
+           ' · '+s.stepNs[j].toFixed(1)+' N·s';
+       });
+     }
+   }
  }
  if(data.web)metric('区间速度',r=>r.actual==null?'—':r.actual.toFixed(3)+' m/s');
  if(a.stages&&b.stages)metric('四轮均主动的级次',stageList);
@@ -366,6 +430,7 @@ function details(data){
  if(data.web)note.textContent='网页 WASM 原始关节轨迹驱动原厂外观。每级四轮均需在首次接触台阶前屈腿且轮底离地超过 10 mm 至少 20 ms，轮心越过台沿后计入。均速按首级前 0.5 m 到末级后 0.6 m 统计。';
  if(data.adaptive){
    if(!data.web)note.textContent='右侧用预测误差调整轮腿补偿。预计误差反映未来轴载估计的不确定性，单位为牛顿。';
+   if(data.wide&&!data.web)note.textContent+='画面按三维姿态计算俯仰角，评估器取机身纵向投影角，有偏航时两者会略有差异。';
    else note.textContent+='承重风险为前轴承重占比预测误差的归一化指标，不代表实车概率。';
    if(!data.web&&a.stages&&b.stages)note.textContent+='每级四轮分别在接触台阶前屈腿并离地超过 10 mm 持续至少 20 ms，且都已越沿，该级才计入四轮主动。';
    if(data.domain.mode)note.textContent+='蓝色标记附着下降区，颜色深浅仅指示相对变化。每个轮子的摩擦系数由所处位置决定。';
@@ -375,6 +440,9 @@ function details(data){
  if(b.active!=null&&!data.web)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
  if(data.forecast)note.textContent+=(data.adaptive?'白线短段为相应版本预测增益达到 0.03 的区间。':'白色短线为预测补偿。')+'载荷差曲线中，实线为每帧前轴减后轴的支撑力，虚线为该步开始时对未来 20–40 ms 的平均载荷差预测。';
  if(data.web)note.textContent+='载荷差曲线取前轴减后轴的支撑力，前轴承重比例为该步开始时对 20 ms 后的预测。';
+ if(data.wide)note.textContent='画面上方四格按台阶编号排列。绿色为四轮主动抬起，橙色为已越过但未满足主动标准，深色为四轮尚未全部越过。曲线上的浅色竖线标记各级四轮全部越沿的时刻。'+
+   '紫色短线标出新增换载调整时段。'+
+   (data.domain.rampEnd?'阴影区间为变速阶段，速度曲线的虚线为指令。':'')+note.textContent;
  note.hidden=!note.textContent;
 }
 
@@ -393,7 +461,8 @@ function stageList(r){
    const id=r.caseId?r.caseId.replace(/^heldout_/,''):r.domain.mu?'μ '+r.domain.mu.toFixed(3):r.enhanced?'标称':'';
    const ramp=r.domain.rampEnd?' → '+r.domain.end.toFixed(3):'';
    const speed=r.adaptive?' · '+r.command.toFixed(3)+ramp+' m/s':'';
-   select.add(new Option((i+1)+' · '+r.title+(id?' · '+id:'')+speed,i));
+   const verdict=r.wide?' · '+r.pair.map(outcome).join(' → '):'';
+   select.add(new Option((i+1)+' · '+r.title+(id?' · '+id:'')+speed+verdict,i));
  });
  select.hidden=cases.length===1;
  function draw(time,rate=auto?+$('rate').value:null){
@@ -442,7 +511,7 @@ function stageList(r){
      '上轮 '+a.seconds.toFixed(2)+' s '+outcome(a)+'     ·     本轮 '+b.seconds.toFixed(2)+' s '+outcome(b)+'     ·     各侧仅统计到终止时刻，电耗不可直接比较';
    text(20,892,summary,22,ink,620);
    text(20,925,'本末科技 D1    /    原厂外观与 D435 支架    ·    MuJoCo '+(data.web?'WASM ':'')+'仿真    ·    姿态采样间隔 '+data.dt+' ms',17,dim);
-   text(1418,925,'电池侧估算    /    参数未经实车标定',18,dim,500,'right');
+   text(1418,925,data.wide?'四格表示各级进度    /    绿为主动抬轮    ·    橙为已过沿':'电池侧估算    /    参数未经实车标定',18,dim,500,'right');
    return shown;
  }
  function play(on){
@@ -456,7 +525,7 @@ function stageList(r){
    const plot=$('plot'),event=$('event');
    plot.replaceChildren();
    for(const key in data.bounds)plot.add(new Option(line[key].title,key));
-   plot.value=data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.enhanced?'pitch':'p';
+   plot.value=data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.wide?'frontLoad':data.enhanced?'pitch':'p';
    const candidate=data.pair[1],jump=data.kind==='jump';
    const point=jump?candidate.touch:candidate.frames.find(f=>f.correcting)?.t??
       candidate.frames.find(f=>f.confidence>0&&f.x>=1.5)?.t;
@@ -472,6 +541,27 @@ function stageList(r){
      event.textContent='本轮首次自适应补偿';
      event.onclick=()=>{plot.value='transfer';seek(first.t)};
    }
+   $('stages').hidden=!data.wide;
+   $('track').onchange=()=>{
+     const row=data.pair[Number($('track').value)];
+     for(const [j,button] of [...$('stages').querySelectorAll('button')].entries()){
+       const sec=row.stepTimes?.[j];
+       button.disabled=sec==null;
+       button.title=button.disabled?'该级未完成':sec.toFixed(2)+' s';
+       button.onclick=()=>{plot.value='frontLoad';seek(sec)};
+     }
+   };
+   $('track').onchange();
+   $('ramp').hidden=!data.wide||!data.domain.rampEnd;
+   $('ramp').textContent=data.domain.end>data.command?'开始加速':'开始减速';
+   $('ramp').onclick=()=>{plot.value='speed';seek(data.domain.rampStart)};
+   const intervention=candidate.frames.find(f=>f.switchOn);
+   $('switch').hidden=!data.wide||(!intervention&&!candidate.frames.some(f=>f.switchGain>0));
+   $('switch').textContent=intervention?'本轮首次换载调整':'换载补偿强度峰值';
+   $('switch').onclick=()=>{
+     plot.value=intervention?'frontLoad':'switchGain';
+     seek(intervention?.t??candidate.frames.reduce((a,b)=>a.switchGain>=b.switchGain?a:b).t);
+   };
    for(const [j,id] of ['edgeA','edgeB'].entries()){
      $(id).hidden=!data.adaptive;
      $(id).onclick=()=>{plot.value='edgeN';seek(data.pair[j].edgeTime)};

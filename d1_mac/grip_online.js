@@ -180,3 +180,66 @@ export class Adaptive extends Load {
   }
 }
 function sumForce(f){return f[0]+f[1]+f[2]+f[3]}
+
+// Blend action residuals using a filtered drop in requested speed and the
+// predicted fore/aft load split. Retime overlapping swings at confirmed edges.
+export class Wide extends Adaptive {
+  constructor(params){
+    super(params);
+    this.transfer=params.transfer;
+    this.timing=params.timing;
+    if(this.transfer?.length!==12||!this.transfer.every(Number.isFinite)||
+       this.timing?.length!==4||!this.timing.every(Number.isFinite))
+      throw Error('Invalid deceleration policy');
+  }
+  reset(){
+    super.reset();
+    this.shift=this.gain=this.braking=0;
+    this.command=null;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    const cmd=obs.body[0];
+    if(cmd<=0)return a;
+    // A 20 ms tick and 0.10 m/s² define unit command deceleration.
+    // Retain its effect through a brief transfer after the ramp finishes.
+    const decel=clip(((this.command??cmd)-cmd)/.002);
+    this.command=cmd;
+    this.braking=Math.max(.955*this.braking,.71*this.braking+.29*decel);
+    this.gain=0;
+    let front=0,rear=0;
+    for(const e of surface.faces){
+      if(e.n<2)continue;
+      const h=clip((e.h-.072)/.006),dx=e.x-surface.x;
+      if(!h)continue;
+      // Correct a planned approach once, before the paired swing. The
+      // camera measurement stays immutable. A replan creates a new trigger.
+      if(e.trigger&&e.trigger!==e.widePlan&&dx>.40){
+        const p=this.timing;
+        const overlap=surface.faces.some(x=>x.n>=2&&x.x<e.x&&e.x-x.x<.43);
+        if(overlap){
+          const v=clip((.64-cmd)/.06)*clip((this.risk-.055)*7),q=clip((cmd-.45)/.15);
+          this.shift=Math.max(this.shift,h*v);
+          for(let j=0;j<2;j++){
+            const lead=(1-q)*p[j]+q*p[j+2];
+            e.trigger[j]=Math.max(.06,Math.min(.30,e.trigger[j]+h*v*lead));
+          }
+        }
+        e.widePlan=e.trigger;
+      }
+      front=Math.max(front,h*(1-Math.abs(dx-.299)/.13));
+      rear=Math.max(rear,h*(1-Math.abs(dx+.021)/.133));
+    }
+    if(!(front||rear))return a;
+    const u=this.liveWeight();
+    const load=(1-u)*this.frontShare+u*this.share;
+    const bias=load*2-1,err=clip((cmd-obs.speed)*3);
+    const p=this.transfer,brake=this.braking;
+    const v=[front*(p[0]+bias*p[6]),front*(p[1]+bias*p[7]),rear*(p[2]+err*p[8]),
+      rear*(p[3]-bias*p[9]),rear*(p[4]-bias*p[10]),front*(p[5]+err*p[11])];
+    this.gain=brake*Math.max(front,rear);
+    if(!this.gain)return a;
+    const cap=[.25,.4,5,.25,.4,5];
+    return this.queue=a.map((x,i)=>Math.max(-cap[i],Math.min(cap[i],x+brake*v[i])));
+  }
+}

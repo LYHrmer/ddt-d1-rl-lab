@@ -1,22 +1,23 @@
 // Record the same 0.50 m/s nominal stairs as test_power_regression.collect_navigator.
-// Run from the repo root: node d1_mac/grip_replay.mjs SITE OUTPUT_DIRECTORY [--adaptive]
+// Run from the repo root: node d1_mac/grip_replay.mjs SITE OUTPUT_DIRECTORY [--adaptive | --wide [GROUP:INDEX ...]]
 // With --adaptive, pair every missed continuous-speed trial from e3f47f0
 // with its newly simulated counterpart, then compare a full 0.50 m/s climb.
 // Store the 23 actual WASM joint coordinates. The offline viewer instantiates
 // the OEM geometry with drive_server.poses, without advancing native physics.
 import assert from 'node:assert/strict';
-import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {audit} from './test_drive_contacts.mjs';
 
-const [dir,out,mode]=process.argv.slice(2),adaptive=mode==='--adaptive';
-assert.ok(!mode||adaptive,'Expected [--adaptive]');
+const [dir,out,mode,...extra]=process.argv.slice(2),wide=mode==='--wide',adaptive=wide||mode==='--adaptive';
+assert.ok(wide||(!extra.length&&(!mode||adaptive)),'Expected [--adaptive | --wide [GROUP:INDEX ...]]');
 const local=file=>import(pathToFileURL(resolve(dir,file)).href);
 const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+if(!wide)delete params.gripWide;
 const M=await loadMuJoCo('./mujoco'),xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const route=params.courses.find(c=>c.id==='stairs_80');
 const {profile,width,goal}=route;
@@ -27,7 +28,7 @@ const edges=profile.flatMap(([x,top],i)=>{
 assert.equal(edges.length,4);
 const enter=edges[0].x-.5, exit=edges.at(-1).x+.6;
 
-function record(weights,{speed:command=.5,end=command,mu=null}={}){
+function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,offset=0,start=3,duration=1.3}={}){
   const wrapped=Object.create(M),force=new M.DoubleBuffer(6);
   const nav=new Navigator(weights),sim=new Physics(wrapped,makeXML(xml,route));
   try {
@@ -49,7 +50,7 @@ function record(weights,{speed:command=.5,end=command,mu=null}={}){
     sim.workJ=0;
     sim.energy=new EnergyMeter(sim);
     const frames=[];
-    function pose(){
+    function pose(setpoint=command){
       const rad=180/Math.PI, qpos=Array.from(sim.d.qpos),[x,y,z]=qpos;
       frames.push({qpos,t:frames.length*.02,x,y,z,pitch:sim.pitch*rad,roll:sim.roll*rad,
         yaw:sim.yaw*rad,speed:sim.speed,force:sim.wheelFeedback().force,energy:sim.energy.snapshot(),
@@ -60,6 +61,13 @@ function record(weights,{speed:command=.5,end=command,mu=null}={}){
         f.upwardNs=events.flat().reduce((n,e)=>n+e.upward,0);
         f.crossings=events.flat().filter(e=>e.crossed).length;
         if(nav.grip.uncertainty!=null)f.uncertainty=nav.grip.uncertainty;
+        if(wide){
+          f.setpoint=setpoint;
+          f.frontNs=events.reduce((n,row)=>n+row[0].upward+row[1].upward,0);
+          f.stepNs=events.map(row=>row.reduce((n,e)=>n+e.upward,0));
+          f.stepStates=events.map(row=>!row.every(e=>e.crossed)?0:row.every(e=>e.active)?2:1);
+          if(nav.grip.gain!=null)f.switchGain=nav.grip.gain;
+        }
       }
     }
     pose();
@@ -67,10 +75,10 @@ function record(weights,{speed:command=.5,end=command,mu=null}={}){
     let entry=null,finish=null,status='timeout';
     const limit=adaptive?2250:Math.ceil((exit/command+3)*50);
     for(let i=0;i<limit;i++){
-      if(typeof mu==='string')applyRoad(sim,mu);
-      const speed=command+(end-command)*Math.min(1,Math.max(0,(i*.02-3)/1.3));
+      if(typeof mu==='string')applyRoad(sim,mu,low,high,offset);
+      const speed=command+(end-command)*Math.min(1,Math.max(0,(i*.02-start)/duration));
       const x=sim.d.qpos[0],s=nav.step(sim,{speed});
-      pose();
+      pose(speed);
       const at=p=>s.time-.02*(s.x-p)/(s.x-x);
       if(entry===null&&s.x>=enter)entry=at(enter);
       if(finish===null&&s.x>=exit)finish=at(exit);
@@ -84,16 +92,55 @@ function record(weights,{speed:command=.5,end=command,mu=null}={}){
         sim.d.geom_xpos[3*w+2]>edges.at(-1).top));
     const stages=events.map(row=>row.every(e=>e.active&&e.crossed));
     const actual=success?(exit-enter)/(finish-entry):null;
-    const domain=typeof mu==='string'?{mode:mu,mu:.72,low:.38,offset:0}:mu===null?{}:{mu};
-    if(end!==command)Object.assign(domain,{end,rampStart:3,rampEnd:4.3});
-    const index=end!==command?'网页减速':mu==='smooth'?'网页渐滑':mu==='patch'?'网页湿滑':mu===null?'网页标称':'网页低附着';
+    const domain=typeof mu==='string'?{mode:mu,mu:high,low,offset}:mu===null?{}:{mu};
+    if(end!==command)Object.assign(domain,{end,rampStart:start,rampEnd:start+duration});
+    const index=end<command?'网页减速':end>command?'网页加速':mu==='smooth'?'网页渐滑':mu==='patch'?'网页湿滑':mu===null?'网页标称':'网页低附着';
     return {engine:'wasm',domain,command,index,success,actual,stages,frames};
   } finally {sim.dispose();force.delete()}
 }
 
 mkdirSync(out,{recursive:true});
 assert.ok(params.gripLoad?.loadControl.some(Boolean),'Build the site with trained web parameters first');
-if(adaptive){
+if(wide){
+  const base=JSON.parse(readFileSync(new URL('./results/grip_adaptive_web/paired.json',import.meta.url)));
+  const file=new URL('./results/grip_wide_web/paired.json',import.meta.url);
+  const tested=existsSync(file)?JSON.parse(readFileSync(file)):null;
+  const failed=base.changes.rows.filter(r=>!r.adaptive.passed);
+  assert.equal(failed.length,1);
+  const cases=[failed[0],base.surface.rows.find(r=>r.speed===.50&&r.mu==null)];
+  const same=(a,b)=>['speed','end','mu','low','high','offset','start','duration'].every(k=>a[k]===b[k]);
+  const reports=cases.map((c,i)=>tested?.[i?'surface':'changes'].rows.find(r=>same(r,c)));
+  for(const selection of extra){
+    assert.match(selection,/^\w+:\d+$/);
+    const [name,id]=selection.split(':');
+    const c=tested[name].rows[Number(id)];
+    assert.ok(!c.route||c.route===route.id);
+    assert.ok(!cases.some(r=>same(r,c)));
+    cases.push(c);
+    reports.push(c);
+  }
+  assert.ok(params.gripWide,'Build the site with the wide-speed policy first');
+  for(const [name,weights] of [['old',{...params,gripWide:undefined}],['new',params]]){
+    const traces=cases.map((c,i)=>{
+      const data=record(weights,c);
+      const final=data.frames.at(-1),peak=Math.max(...data.frames.map(f=>Math.abs(f.pitch)));
+      const r=name==='old'?c.adaptive:reports[i]?.wide;
+      if(name==='new')assert.ok(data.frames.every(f=>Number.isFinite(f.switchGain)));
+      if(tested||name==='old')assert.ok(r,'Missing paired validation '+name+' '+i);
+      if(r){
+        assert.equal(data.success,r.passed);
+        assert.equal(final.status,r.state);
+        assert.equal(data.frames.length,r.ticks+1);
+        assert.equal(final.lifts,r.active);
+        assert.ok(Math.abs(peak-r.peak)<.0001);
+        assert.ok(Math.abs(final.upwardNs-r.upwardNs)<.0001);
+      }
+      console.log(name,c.mu,c.speed,final.status,final.lifts,peak,final.upwardNs);
+      return JSON.stringify(data);
+    });
+    writeFileSync(resolve(out,name+'.json'),traces.join('\n')+'\n');
+  }
+}else if(adaptive){
   const ref=JSON.parse(readFileSync(new URL('./results/grip_web/paired.json',import.meta.url)));
   const cases=[...ref.shifted.rows,...ref.holdout.rows].filter(r=>!r.current.passed);
   cases.push(ref.surface.rows.find(r=>r.speed===.5&&r.mu==null));

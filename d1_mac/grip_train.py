@@ -27,8 +27,14 @@ def samples(rng,n):
                    damping=rng.uniform(.80,1.20),delay=int(rng.integers(0,6)))
 
 
-def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
+def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeline=False,
+        schedule=None,stage_detail=False):
     domain,cmd,w,train = job
+    if stage_detail and not audit:
+        raise ValueError('Stage contact detail requires audit=True')
+    # Drive the actuator command at 50 Hz, never expose the schedule to the policy.
+    setpoint = 0.
+    targets = []
     s = Session('stairs_80')
     p = s.p
     apply_domain(p,domain)
@@ -40,6 +46,8 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
     def capture():
         if trace is not None:
             f = s.snapshot()
+            if schedule is not None:
+                f['setpoint'] = setpoint
             f['energy'] = s.sensors.energy.snapshot()
             f['force'] = observe(p)[0]
             if hasattr(s.grip,'risk'):
@@ -48,6 +56,17 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
                 f.update(support=list(s.grip.support),boost=float(s.grip.boost))
             if audit:
                 f.update(upwardNs=sum(map(sum,monitor.upward.values())))
+                if timeline:
+                    # Observe completed crossings at the physics step. The
+                    # renderer reads these states only after the trial ends.
+                    f['frontNs'] = sum(sum(u[:2]) for u in monitor.upward.values())
+                    f['stepNs'] = [sum(monitor.upward[t]) for t in monitor.stairs]
+                    f['stepStates'] = [0 if None in t.cross_ms else
+                                       2 if min(t.peak_command_air)>=20 else 1
+                                       for t in monitor.stairs]
+                    f['crossings'] = sum(c is not None for t in monitor.stairs for c in t.cross_ms)
+                    if hasattr(s.grip,'count'):
+                        f['switchCount'] = int(s.grip.count)
             if hasattr(s.grip,'uncertainty'):
                 f.update(uncertainty=float(s.grip.uncertainty),adaptiveGain=float(s.grip.adaptive_gain))
             if index is not None:
@@ -72,8 +91,12 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
     risks = []
     state = 'timeout'
     for i in range(SPEC['ticks']):
-        if i>=domain.get('delay',0):
-            s.command(dict(speed=cmd),i*DT)
+        elapsed = i-domain.get('delay',0)
+        if elapsed>=0:
+            setpoint = cmd if schedule is None else schedule(elapsed*DT)
+            s.command(dict(speed=setpoint),i*DT)
+        if schedule is not None:
+            targets.append(setpoint)
         if road is not None:
             road(p)
         s.step(i*DT)
@@ -106,7 +129,8 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
     elev = wheels[:,2].min()-edges[-1][1]
     passed = bool(state=='finish' and seen.all() and margin>=0 and elev>0)
     region = (x>=edges[0][0]-.5) & (x<=edges[-1][0]+.5)
-    rmse = float(np.sqrt(np.mean((v[region]-cmd)**2))) if region.any() else 1.
+    requested = cmd if schedule is None else np.asarray(targets)[region]
+    rmse = float(np.sqrt(np.mean((v[region]-requested)**2))) if region.any() else 1.
     peak = float(abs(pitch).max())
     extra = {}
     if audit:
@@ -114,15 +138,21 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
         extra['front_Ns'] = float(sum(sum(u[:2]) for u in monitor.upward.values()))
         stages = [bool(min(t.peak_command_air)>=20 and None not in t.cross_ms) for t in monitor.stairs]
         extra['active_steps'] = sum(stages)
+        if stage_detail:
+            extra['stages'] = [
+                dict(active=active, upward_Ns=float(sum(monitor.upward[t])))
+                for active,t in zip(stages,monitor.stairs,strict=True)]
     if train:
         # Terminal success, worst-case posture and maintaining momentum under slip.
         if not region.any():
             return -30.
         return (float(passed)*15 + float(x[-1])*2 - peak*.12 - rmse*4
-                - abs(float(v[region].mean())-cmd)*9 + min(.22,float(v[region].min()))*2
+                - abs(float(v[region].mean())-float(np.mean(requested)))*9 + min(.22,float(v[region].min()))*2
                 + (.23*extra['active_steps']-.02*extra['upward_Ns'] if audit else 0.))
     if trace is not None:
         meta = dict(index=index,command=cmd) if index is not None else {}
+        if timeline:
+            frames[-1]['status'] = state
         if audit:
             meta['stages'] = stages
         trace.write(json.dumps(dict(**meta,domain=domain,success=passed,frames=frames),separators=(',',':'))+'\n')

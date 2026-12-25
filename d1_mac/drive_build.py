@@ -44,6 +44,7 @@ def build(out,archive=None):
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
+    data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})

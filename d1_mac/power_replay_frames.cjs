@@ -44,6 +44,31 @@ async function verify(page){
     for(const [j,f] of shot.samples.entries())assert.ok(Math.abs(f.t-Math.min(focus,lengths[j]))<1e-5);
     await save('compare-'+i);
     const initial=await page.locator('#plot').inputValue();
+    if(await page.locator('#stages').isVisible()){
+      for(const j of [0,1]){
+        await page.selectOption('#track',String(j));
+        const buttons=page.locator('#stages button');
+        assert.equal(await buttons.count(),4);
+        let previous=0;
+        for(let k=0;k<4;k++){
+          const button=buttons.nth(k);
+          if(await button.isDisabled())continue;
+          await button.click();
+          const s=await state();
+          assert.ok(s.t>=previous&&s.t<=lengths[j]);
+          previous=s.t;
+          assert.equal(await page.locator('#plot').inputValue(),'frontLoad');
+        }
+      }
+      for(const [id,key] of [['ramp','speed'],['switch','switchGain']]){
+        if(await page.locator('#'+id).isVisible()){
+          await page.click('#'+id);
+          const value=await page.locator('#plot').inputValue();
+          assert.ok(value===key||id==='switch'&&value==='frontLoad');
+          await save(id+'-'+i);
+        }
+      }
+    }
     if(await page.locator('#event').isVisible()){
       await page.click('#event');
       const event=await state();

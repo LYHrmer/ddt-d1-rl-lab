@@ -108,17 +108,23 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 #settings output{text-align:right;white-space:nowrap;font-size:13px}
 #settings input{margin:0;width:100%;min-width:0;accent-color:var(--cyan);height:24px}
 #settings .row{margin-bottom:3px}
-#stairGrip,#stairPolicy{width:100%;max-width:none;font-size:12px;min-height:34px;margin:0 0 5px;padding:5px 6px}
-#stairHUD:not([hidden]){display:grid;grid-template-columns:1.35fr 1fr .9fr 1fr;gap:14px;
+#stairGrip,#stairPolicy,#stairRamp{width:100%;max-width:none;font-size:12px;min-height:32px;margin:0 0 5px;padding:4px 6px}
+#stairHUD:not([hidden]){display:grid;grid-template-columns:1.35fr 1fr .9fr 1fr 1.65fr;gap:14px;
  background:#0c1d2b;border-top:1px solid var(--line);padding:11px 18px;font-size:12px}
 #stairHUD small{display:block;margin-bottom:3px}
 #stairHUD b{color:#e6f1ff;font-size:17px;font-weight:600}
 #stairHUD .unit{font-size:11px;color:#b7cddd;margin-left:3px}
+#axleMeter{display:flex;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums}
+#axleMeter span{font-size:12px}
+#axleTrack{height:5px;background:#24394c;display:flex;border-radius:4px;overflow:hidden;margin-top:5px}
+#frontBar{background:#63e2c5}
+#rearBar{background:#8eb8ff}
 #stepMeter{display:flex;gap:4px;max-width:190px}
 #stepMeter i{font:600 12px/24px system-ui;color:#a2b8cd;background:#203649;flex:1;text-align:center;border-radius:5px}
 #stepMeter [data-state="2"]{background:#63e2c5;color:#093531}
 #stepMeter [data-state="1"]{background:#ffbe72;color:#483112}
-@media(max-width:720px){#stairHUD:not([hidden]){grid-template-columns:1.25fr 1fr;gap:7px;padding:9px 14px}
+@media(max-width:1100px){#stairHUD:not([hidden]){grid-template-columns:1.25fr 1fr;gap:7px;padding:9px 14px}
+ #axleGauge{grid-column:1/-1}
  #stairHUD b{font-size:15px}#stairHUD small{font-size:11px}}
 #slipTelemetry{font-size:11px;font-variant-numeric:tabular-nums;color:var(--cyan);margin:1px 0 5px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,54px);gap:6px;margin:11px 0 12px}
@@ -434,6 +440,11 @@ body.nav #densityHUD:not([hidden]){
  <div title="根据前轴预测承重占比与后续反馈之间的偏差估计，显示为 0–1。该量未经概率标定。">
   <small>承重不确定性</small><b id="stairUncertainty">—</b>
  </div>
+ <div id="axleGauge" title="前、后轴当前向上轮载及其占比。换载为本轮动作补偿强度。">
+  <small>前后轴承重 · 换载 <span id="transfer">—</span></small>
+  <div id="axleMeter"><span id="frontLoad"></span><span id="rearLoad"></span></div>
+  <div id="axleTrack"><i id="frontBar"></i><i id="rearBar"></i></div>
+ </div>
 </div>
 <div id="densityHUD" hidden role="group" aria-label="前向深度与自适应车速">
  <div class="gauge"><div class="row">前向占用<output id="occupancy">—</output></div><i class="scaleBar"></i></div>
@@ -576,9 +587,13 @@ body.nav #densityHUD:not([hidden]){
  <option value="slick" data-speed="0.561">低附着 μ 0.377 · 0.561 m/s</option>
  <option value="low" data-speed="0.80">低附着 μ 0.38 · 0.800 m/s</option>
 </select>
+<select id="stairRamp" hidden aria-label="台阶试验速度变化，按住 W 开始">
+ <option value="steady">恒速 · 使用路面预设或滑块</option>
+</select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="adaptive">本轮试验 · 承重不确定性</option>
- <option value="load">上轮试验 · 承重预测</option>
+ <option value="wide">本轮试验 · 减速换载</option>
+ <option value="adaptive">上轮试验 · 承重不确定性</option>
+ <option value="load">早期试验 · 承重预测</option>
  <option value="online" selected>常规驾驶 · 连续滑移估计</option>
  <option value="initial">起步估计</option>
  <option value="classic">早期步态</option>
@@ -1320,7 +1335,13 @@ function limits(){
  $('navPanel').hidden=!isNav(course);
  $('openNav').hidden=isNav(course);
  const max=course==='flat'?5:mixed(course)?2.2:.8;
- $('stairGrip').hidden=$('stairPolicy').hidden=$('stairHUD').hidden=!stairMode();
+ $('stairGrip').hidden=$('stairPolicy').hidden=$('stairRamp').hidden=$('stairHUD').hidden=!stairMode();
+ const ramp=stairMode()&&$('stairRamp').value!=='steady';
+ $('speed').disabled=ramp;
+ if(stairMode())for(const option of $('stairGrip').options){
+   option.dataset.label??=option.textContent;
+   option.textContent=ramp?option.dataset.label.split(' · ')[0]:option.dataset.label;
+ }
  // Set the increment before assigning the command. An HTML range input
  // otherwise rounds the three intermediate speeds to the nearest 0.01.
  $('speed').step=stairMode()?'0.001':fineSpeed()?'0.0001':'0.01';
@@ -1328,15 +1349,21 @@ function limits(){
  $('speed').value=mixed(course)?2.2:quad(course) ? recommended[course]??.60 : Math.min(max,Number($('speed').value));
  if(stairMode()&&$('stairGrip').value!=='normal')
    $('speed').value=$('stairGrip').selectedOptions[0].dataset.speed;
+ if(ramp)$('speed').value=$('stairRamp').selectedOptions[0].dataset.start;
  $('speed').oninput();
  $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
  if(!Object.hasOwn(alternate,course))$('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
  if(stairMode())$('hint').textContent='按住 W 试跑 · 切换策略对比';
+ if(ramp){
+   $('hint').textContent='按住 W · 第 3 秒变速';
+   $('limit').textContent='3.0–4.3 s 线性变速';
+ }
 }
-$('stairGrip').onchange=()=>{
- $('stairGrip').blur();
- $('stairPolicy').value=$('stairGrip').value==='normal'?'online':'adaptive';
+const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'wide';
+$('stairGrip').onchange=$('stairRamp').onchange=event=>{
+ event.target.blur();
+ $('stairPolicy').value=stairDefault();
  limits();restart();
 };
 $('stairPolicy').onchange=()=>{$('stairPolicy').blur();restart()};
@@ -1490,6 +1517,16 @@ function readout(r){
      $('stairImpulse').textContent=scan.impulse.toFixed(1);
      $('stairPitch').textContent=scan.peak.toFixed(2);
      $('stairUncertainty').textContent=Number.isFinite(g?.uncertainty)?g.uncertainty.toFixed(2):'—';
+     const [front,rear]=scan.load,total=front+rear;
+     $('frontLoad').textContent='前 '+Math.round(front)+' N';
+     $('rearLoad').textContent='后 '+Math.round(rear)+' N';
+     $('frontBar').style.width=(total>1?100*front/total:0)+'%';
+     $('rearBar').style.width=(total>1?100*rear/total:0)+'%';
+     $('transfer').textContent=Number.isFinite(scan.transfer)?Math.round(100*scan.transfer)+'%':'—';
+     if($('speed').disabled&&r.target>0){
+       $('speed').value=r.target;
+       $('set').firstChild.nodeValue=speedText(r.target)+' ';
+     }
    }
    slip.textContent=g?'打滑风险 '+Math.round(100*g.risk)+'% · 轮载可信度 '+Math.round(100*g.confidence)+
      '% · 补偿 '+(g.ticks*.02).toFixed(2)+' s'+(Number.isFinite(g.predictedFront)?
@@ -1560,6 +1597,7 @@ async function send(){
  if(stairMode()){
    command.stairGrip=$('stairGrip').value;
    command.stairPolicy=$('stairPolicy').value;
+   command.stairRamp=$('stairRamp').value;
  }
  if(hasTraffic())command.motionSeed=motionSeed;
  if(interactive())command.peopleReact=$('peopleReact').checked;
@@ -1928,7 +1966,13 @@ async function run(){
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
- for(const id of ['challenge','localMode','preference','costMode','stairGrip']){
+ for(const [id,[start,end]] of Object.entries(config.stairRamps??{})){
+   const option=new Option(({brake:'减速复测',nearby:'邻近减速',rise:'加速复测'})[id]+
+     ' · '+start.toFixed(3)+' → '+end.toFixed(3)+' m/s',id);
+   option.dataset.start=start;
+   $('stairRamp').add(option);
+ }
+ for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
    const value=query.get(id);
    if([...$(id).options].some(option=>option.value===value))$(id).value=value;
@@ -1940,7 +1984,7 @@ async function run(){
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
  const policy=query.get('stairPolicy');
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
-   Array.isArray(legacy)?legacy[1]:$('stairGrip').value==='normal'?'online':'adaptive';
+   Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');
  $('peopleReact').checked=query.get('peopleReact')!=='false';
  if(/^\d{1,6}$/.test(seedParam)){
@@ -1950,7 +1994,7 @@ async function run(){
  if(Object.hasOwn(navMethods,query.get('method')))$('algorithm').value=query.get('method');
  $('route').disabled=false;limits();
  const initialSpeed=Number(query.get('stairSpeed'));
- if(stairMode()&&initialSpeed>=.45&&initialSpeed<=.80){
+ if(stairMode()&&!$('speed').disabled&&initialSpeed>=.45&&initialSpeed<=.80){
    $('speed').value=initialSpeed;
    $('speed').oninput();
  }
