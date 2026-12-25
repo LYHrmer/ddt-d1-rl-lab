@@ -1,23 +1,23 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=3f3978c512b9';
-import {balanceAction} from './jump_balance.js?v=3f3978c512b9';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=3f3978c512b9';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=3f3978c512b9';
-import {Pilot} from './drive_policy.js?v=3f3978c512b9';
-import {VectorPolicy} from './vector_policy.js?v=3f3978c512b9';
-import {Obstacle} from './vector_obstacle.js?v=3f3978c512b9';
-import {Fusion} from './fusion_policy.js?v=3f3978c512b9';
-import {Recovery} from './recovery_policy.js?v=3f3978c512b9';
-import {Summit} from './summit_policy.js?v=3f3978c512b9';
-import {Quad} from './quad_policy.js?v=3f3978c512b9';
-import {Traction} from './traction_policy.js?v=3f3978c512b9';
-import {Relay} from './relay_policy.js?v=3f3978c512b9';
-import {Stride} from './stride_policy.js?v=3f3978c512b9';
-import {Tempo} from './tempo_policy.js?v=3f3978c512b9';
-import {Support} from './support_policy.js?v=3f3978c512b9';
-import {Flow} from './flow_policy.js?v=3f3978c512b9';
-import {Range} from './range_policy.js?v=3f3978c512b9';
-import {Crossing} from './jump_control.js?v=3f3978c512b9';
+import {generatePeople,peopleModes} from './nav_people.js?v=936cc365477f';
+import {balanceAction} from './jump_balance.js?v=936cc365477f';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=936cc365477f';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats} from './drive_wasm.js?v=936cc365477f';
+import {Pilot} from './drive_policy.js?v=936cc365477f';
+import {VectorPolicy} from './vector_policy.js?v=936cc365477f';
+import {Obstacle} from './vector_obstacle.js?v=936cc365477f';
+import {Fusion} from './fusion_policy.js?v=936cc365477f';
+import {Recovery} from './recovery_policy.js?v=936cc365477f';
+import {Summit} from './summit_policy.js?v=936cc365477f';
+import {Quad} from './quad_policy.js?v=936cc365477f';
+import {Traction} from './traction_policy.js?v=936cc365477f';
+import {Relay} from './relay_policy.js?v=936cc365477f';
+import {Stride} from './stride_policy.js?v=936cc365477f';
+import {Tempo} from './tempo_policy.js?v=936cc365477f';
+import {Support} from './support_policy.js?v=936cc365477f';
+import {Flow} from './flow_policy.js?v=936cc365477f';
+import {Range} from './range_policy.js?v=936cc365477f';
+import {Crossing} from './jump_control.js?v=936cc365477f';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -205,8 +205,10 @@ export class Navigator {
       if(this.jumpFrame==null&&!this.crossing)return sim.step(action);
       const c=this.crossing;
       let applied=c?c.override(action):{...action,jumpFrame:this.jumpFrame};
-      if(c?.skill==='jump'&&c.frame!=null)
+      if(c?.skill==='jump'&&c.frame!=null){
+        if(c.frame===0)sim.landing?.arm();
         applied=balanceAction(c.frame,sim.pitch,sim.roll,sim.d.qvel.subarray(3,6),applied);
+      }
       const state=sim.step(applied);
       this.front=sim.applied[2]<-.125;
       this.rear=sim.applied[10]<-.125;
@@ -249,7 +251,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=3f3978c512b9',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=936cc365477f',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -290,7 +292,16 @@ function movingObjects(motion,t){
   return motion.people?motion.people.map(p=>p.snapshot()):moversAt(motion,t);
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null}){
+// An arrived point navigator stops issuing commands. Keep its idle clock
+// current so a new selection cannot integrate time spent reading the result.
+export function holdLinkClock(){
+  if(route?.challenge?.startsWith('link')){
+    carry=0;
+    lastTime=performance.now();
+  }
+}
+
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs}){
   if(![null,'align','scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,params]=assets;
@@ -324,7 +335,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(challenge.startsWith('leap')||challenge.startsWith('link')){
       actor.crossing=new Crossing(params.jumpMotor,challenge.startsWith('link'));
       if(challenge.startsWith('leap'))actor.crossing.capture(sim);
-      else sim.workJ=0;
+      else {sim.workJ=0;sim.landing=new LandingStats()}
       actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
         ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
       actor.railGeom=actor.rails[0].id;
@@ -337,7 +348,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     peakPitch=Math.abs(state.pitch)*deg;
     started=false; terminal=''; carry=0; lastTime=now;
   }
-  if(terminal || paused || stop || fresh || now-lastTime>450){
+  const blocked=terminal || paused || stop || fresh || now-lastTime>450;
+  const fixed=!blocked&&route.challenge.startsWith('link')&&[20,40,60,80].includes(navPeriodMs);
+  if(blocked){
     side=speed=turn=vy=yaw_rate=0;
     actor.resetTargets();
     actor.quad?.reset();
@@ -347,9 +360,11 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   speed=Math.max(-.45,Math.min(cap,speed));
   vy=Math.max(-.25,Math.min(.25,vy));
   yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
-  started ||= !!(vy || speed || yaw_rate);
+  started ||= fixed || !!(vy || speed || yaw_rate);
   // Hold the settled initial state until the first input.
-  carry=paused || !started ? 0 : Math.min(80,carry+now-lastTime);
+  // A link command spans exactly 1–4 simulation ticks, even on a slow
+  // display. Manual input and callers without this field retain wall time.
+  carry=paused || !started ? 0 : fixed ? navPeriodMs : Math.min(80,carry+now-lastTime);
   lastTime=now;
   while(carry>=20 && !terminal){
     const target=scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate);
@@ -380,6 +395,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(actor.crossing){
     const c=actor.crossing;
     if(sim.workJ!=null)extra.workJ=sim.workJ;
+    if(sim.landing)extra.landing={...sim.landing.totals};
     Object.assign(extra,{rail:c.view,skill:c.skill,jumpPhase:c.phase,airborne:sim.d.ncon===0,
                          trigger:c.trigger,wheelContact:sim.wheelContact});
   }
