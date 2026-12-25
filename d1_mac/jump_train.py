@@ -113,10 +113,13 @@ def approach(s,case):
 
 class Rollout:
     """Cache exact states from a driven approach, including the actuator FIFO."""
-    def __init__(self,case,legs):
+    def __init__(self,case,legs,domain=None):
         self.case = case
         s = scene(case)
         p = self.p = s.p
+        if domain:
+            from .p0_meter import apply_domain
+            apply_domain(p,domain)
         self.rail = p.m.geom('barrier_'+str(len(s.world.boxes)-1)).id
         self.geoms = [p.w[0],p.w[2]]
         if legs:

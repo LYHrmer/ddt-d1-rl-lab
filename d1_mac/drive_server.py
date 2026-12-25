@@ -465,6 +465,8 @@ class Session:
         self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
+        from .grip_policy import Grip
+        self.grip = None if legacy else Grip()
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:
@@ -488,8 +490,9 @@ class Session:
         self.last_input = 0.
         for _ in range(START):
             self.step(0.)
-        if self.navigation and challenge.startswith('link'):
+        if self.navigation and challenge.startswith(('link','leap')):
             from .p0_meter import LiveMeter
+            self.sensors.work_j = 0.
             self.sensors.landing = LandingStats()
             self.sensors.energy = LiveMeter(self.p)
         if self.navigation and not self.blind:
@@ -498,11 +501,10 @@ class Session:
             self._capture_rear_depth()
             if challenge.startswith(('leap','link')):
                 from .jump_control import Crossing
-                self.crossing = Crossing(global_route=True) if challenge.startswith('link') else Crossing()
+                self.crossing = Crossing(global_route=challenge.startswith('link'),
+                                         power=challenge!='leapPrevious')
                 if challenge.startswith('leap'):
                     self.crossing.capture(self.p)
-                else:
-                    self.sensors.work_j = 0.
                 self.rails = [(b, self.p.m.geom(f'barrier_{i}').id)
                               for i,b in enumerate(self.world.boxes) if b['kind']=='hurdle']
                 self.rail_geom = self.rails[0][1]
@@ -760,6 +762,8 @@ class Session:
             delta = manual_climb(cmd,speed,delta,edges)
             if self.recovery:
                 delta = self.recovery.drive(self.driver.map,body,speed,delta)
+        if self.grip is not None and not self.manual:
+            delta = self.grip.step(body,speed,edges,delta)
         if self.target<0.:
             # No rear depth camera. Reverse is bounded manual rolling only.
             wheel = self.target*.689-.019

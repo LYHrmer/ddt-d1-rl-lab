@@ -1,0 +1,134 @@
+"""Build synchronized native jump and stair replays. Keep outputs local (OEM meshes).
+
+python -m d1_mac.power_replay --jump jump_old.json jump_new.json \
+    --stairs stairs_old.json stairs_new.json --out D1-Power.html
+
+Input pairs are JSONL, one {domain,success,frames} per scenario. Each frame is
+Session.snapshot() with energy from LiveMeter.snapshot() and optionally force
+from traction_policy.observe(p)[0]. Record t=0 and every 20 ms up to termination.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+
+from .p0_replay import assets, archive, compact
+
+
+def terrain(base):
+    if base['course'] == 'nav_hub':
+        bar, = [g for g in base['boxes'] if g['kind'] == 'hurdle']
+        if not math.isclose(2*bar['hz'], .11):
+            raise ValueError('Expected an 11 cm hurdle')
+        return 'jump', '11 cm 跳越', f"障碍厚度 {200*bar['hx']:.1f} cm"
+    if base['course'] != 'stairs_80':
+        raise ValueError('Expected the 8 cm stairs course')
+    profile = base['profile']
+    steps = [(x,h-z) for (a,z),(x,h) in zip(profile,profile[1:]) if a == x and h > z]
+    if len(steps) != 4 or not all(math.isclose(h,.08) for _,h in steps):
+        raise ValueError('Expected four 8 cm steps')
+    return 'stairs', '四级 8 cm 台阶', ''
+
+
+def track(row, parts):
+    frames = row['frames']
+    first = frames[0]
+    base = {key:first[key] for key in ('course','profile','width','goal','boxes','surfaces') if key in first}
+    result = []
+    prev = None
+    peak_time = 0.
+    for i, f in enumerate(frames):
+        e = f['energy']
+        if len(f['poses']) != parts or any(len(p) != 7 for p in f['poses']):
+            raise ValueError(f'Incomplete native mesh poses at frame {i}')
+        if not math.isclose(f['t'], i*.02, abs_tol=1e-6) or not math.isclose(
+                e['elapsedS'], f['t'], abs_tol=1e-6):
+            raise ValueError(f'Missing or unsynchronized meter at frame {i}')
+        if e['overloadJ'] > 0:
+            raise ValueError('Battery outside pack power envelope')
+        if prev and e['peakW'] < prev['peakW']:
+            raise ValueError('Meter restarted')
+        if prev and e['peakW'] > prev['peakW']:
+            peak_time = f['t']
+        watts = (e['batteryJ'] - prev['batteryJ']) / .02 if prev else 0.
+        sample = {k:f[k] for k in ('t','x','y','z','yaw','pitch','roll','speed','poses')}
+        sample.update(p=watts,j=e['batteryJ'],phase=f.get('jumpPhase',''),airborne=f.get('airborne',False),
+                      movers=[],force=f.get('force'))
+        result.append(sample)
+        prev = e
+    if len(result) < 2:
+        raise ValueError('Empty trace')
+    return dict(base=base,frames=result,seconds=result[-1]['t'],status=frames[-1]['status'],
+                success=row['success'],peakW=prev['peakW'],peak100W=prev['peak100W'],
+                batteryJ=prev['batteryJ'],peakTime=peak_time,maxPitch=max(abs(f['pitch']) for f in frames))
+
+
+def comparison(old, new, parts, expected):
+    if old['domain'] != new['domain']:
+        raise ValueError('Unmatched dynamics or motor parameters')
+    a, b = pair = [track(r, parts) for r in (old,new)]
+    if a['base'] != b['base'] or a['frames'][0]['poses'] != b['frames'][0]['poses']:
+        raise ValueError('Unmatched map or starting pose')
+    kind,title,subtitle = terrain(a['base'])
+    if kind != expected:
+        raise ValueError('Wrong scenario')
+    domain = old['domain']
+    if kind == 'jump':
+        flight = [f for f in b['frames'] if f['airborne'] and f['phase'] in ('tuck','land','push')]
+        if not flight:
+            raise ValueError('No airborne jump in candidate trace')
+        bar = next(g for g in a['base']['boxes'] if g['kind']=='hurdle')
+        focus = min(flight, key=lambda f: abs(f['x']-bar['x']))['t']
+        landings = [r['frames'][-1].get('landing') for r in (old,new)]
+        if all(v and v['count']==1 for v in landings):
+            times = ' → '.join(f"{1000*v['settleS']:.0f}" for v in landings)
+            subtitle += '    /    落地恢复 ' + times + ' ms'
+    else:
+        focus = max(a['frames'], key=lambda f: abs(f['pitch']))['t']
+    if 'mu' in domain:
+        subtitle += ('    /    ' if subtitle else '') + f"摩擦系数 μ = {domain['mu']:.2f}"
+    if 'mass' in domain:
+        subtitle += f"    /    质量 {domain['mass']:.2f}×"
+    if 'delay' in domain:
+        subtitle += f"    /    指令延迟 {domain['delay']*20} ms"
+    print(title, subtitle, 'focus', focus)
+    for r in pair:
+        print(r['status'],r['success'],r['seconds'],'s',
+              round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',round(r['maxPitch'],2),'deg')
+    return dict(kind=kind, title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20)
+
+
+def build(jump, stairs, destination):
+    source, license_text, parts = assets()
+    # Anchor the side view to the floor during the jump so the climb and
+    # descent remain visible instead of moving the horizon with the chassis.
+    key = 'cam.position.copy(target).add(V(span'
+    if source.count(key) != 1:
+        raise ValueError('Review camera after drive_ui changed')
+    source = source.replace(key, "if(side&&isNav(r.course))target.z=.335;\n     "+key)
+    cases = []
+    for kind, paths in [('jump',jump),('stairs',stairs)]:
+        if paths:
+            with paths[0].open() as left, paths[1].open() as right:
+                for a,b in zip(map(json.loads,left),map(json.loads,right),strict=True):
+                    cases.append(comparison(a,b,parts,kind))
+    if not cases:
+        raise ValueError('No comparisons supplied')
+    text = Path(__file__).with_suffix('.html').read_text()
+    for token,value in [('__RENDER__',source),('__THREE_LICENSE__',license_text),
+                        ('__TRACES__',archive(compact(cases).encode()))]:
+        if text.count(token) != 1:
+            raise ValueError('Expected exactly one '+token)
+        text = text.replace(token,value)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(text)
+    print(destination,len(text.encode()),'bytes,',parts,'mesh instances per side')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--jump',type=Path,nargs=2,metavar=('OLD','NEW'))
+    parser.add_argument('--stairs',type=Path,nargs=2,metavar=('OLD','NEW'))
+    parser.add_argument('--out',required=True,type=Path)
+    args = parser.parse_args()
+    build(args.jump,args.stairs,args.out)

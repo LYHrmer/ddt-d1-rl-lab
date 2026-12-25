@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 
 // Each simulator receives the same held commands. The native side has no
 // route or target. Reuse its process to avoid repeated Python imports.
-export async function native(dt,withPoses=false){
+export async function native(dt,withPoses=false,previousJump=false){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session, DT
@@ -24,6 +24,10 @@ for line in sys.stdin:
             s.p.m.geom_friction[:,0] = override
             override = None
         s = Session('nav_hub', challenge=req['challenge'])
+        if ${previousJump?'True':'False'}:
+            from d1_mac.jump_motor import motor_weights
+            s.crossing.weights = motor_weights()
+            s.grip = None
         delay, pending = 0, []
         if req.get('domain') is not None:
             from d1_mac.p0_meter import apply_domain, P0Meter
@@ -90,13 +94,17 @@ for line in sys.stdin:
     async close(){child.stdin.end();assert.equal((await exit)[0],0)}
   };
 }
-export async function wasm(dt,site){
+export async function wasm(dt,site,previousJump=false){
   const dir=resolve(site||'.mac-cache/site');
   const {drive,config}=await import(pathToFileURL(resolve(dir,'drive_adapter.js')).href);
   const fetch=globalThis.fetch;
   try{
     globalThis.fetch=async url=>{
-      if(String(url).startsWith('./controller.json'))return new Response(readFileSync(resolve(dir,'controller.json')));
+      if(String(url).startsWith('./controller.json')){
+        const config=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+        if(previousJump){config.jumpMotor=config.jumpPrevious;delete config.grip}
+        return Response.json(config);
+      }
       if(String(url).endsWith('/robot.xml'))return new Response(readFileSync('.d1-mjcf/robot.xml'));
       throw Error('Unexpected asset '+url);
     };

@@ -2,16 +2,18 @@
 from math import hypot
 from statistics import median
 
-from .jump_motor import jump_action, motor_weights, trigger_distance
+from .jump_motor import jump_action, motor_weights, power_weights, trigger_distance, knee_load
 from .jump_vision import jump_vision
 
 
 class Crossing:
-    def __init__(self, global_route=False):
+    def __init__(self, global_route=False, power=True):
         self.global_route = global_route
+        self.weights = power_weights() if power else motor_weights()
         self._reset()
 
     def _reset(self):
+        self.load = 0.
         self.centre = self.direction = self.start_y = None
         self.confirmed = self.released = False
         self.frames = []
@@ -107,7 +109,7 @@ class Crossing:
             self.phase = 'done' if self.dx<-.82 else request
             return .80,0.,0.
         manual = request=='manual'
-        w = None if manual else motor_weights()
+        w = None if manual else self.weights
         pace = 1.2 if manual else w['runupMps']
         if self.frame is None:
             # Independent veto just before precompression. At this range the
@@ -127,6 +129,8 @@ class Crossing:
             if self.dx<threshold-.047 or abs(speed-pace)>.105 or rot[2,2]<.997:
                 return self.abort()
             self.frame = 0
+            if not manual and 'loaded' in w:
+                self.load = knee_load(plant.d.qpos)
             self.takeoff = [self.dx,speed]
         else:
             self.frame += 1
@@ -143,7 +147,7 @@ class Crossing:
             from .jump_step import step_delta
             return wheel,steer,None,step_delta(self.dx,.80)
         if self.frame is not None and self.skill=='jump':
-            wheel,legs = jump_action(self.frame)
+            wheel,legs = jump_action(self.frame,self.weights,self.load)
             return wheel,0.,legs,delta
         return wheel,steer,legs,delta
 

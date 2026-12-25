@@ -4,6 +4,7 @@ import {balanceAction} from './jump_balance.js';
 import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
+import {Grip} from './grip_policy.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
 import {Fusion} from './fusion_policy.js';
@@ -81,6 +82,7 @@ export function navigationRanges(points,rot,yaw){
 export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
+    this.grip=weights.grip?new Grip(weights.grip):null;
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
     this.traction=['traction','relay','stride','tempo','support','range','flow'].includes(assist);
@@ -226,6 +228,7 @@ export class Navigator {
     this.terrain.recovery=terrain?this.recovery:null;
     this.terrain.summit=terrain?this.summit:null;
     let action=this.terrain.act(obs,speed,0);
+    if(this.grip)action.delta=this.grip.step(obs,this.terrain.surface,action.delta);
     if(this.quad){
       if(speed>0){
         if(this.traction){
@@ -301,7 +304,7 @@ export function holdLinkClock(){
   }
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs,stairGrip='normal'}){
   if(![null,'align','scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,params]=assets;
@@ -315,14 +318,16 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(!Number.isInteger(motionSeed)||motionSeed<0||motionSeed>999999)throw Error('随机种子应为 0 至 999999 的整数');
   if(!dynamic&&challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
     throw Error('未知的临时障碍场景');
-  const fresh=!sim || course!==route.id || reset;
+  if(stairGrip!=='normal'&&(course!=='stairs_80'||!['low','previous'].includes(stairGrip)))
+    throw Error('仅四级 8 cm 台阶可切换附着条件');
+  const fresh=!sim || course!==route.id || reset || stairGrip!==route.stairGrip;
   if(fresh){
     const base=params.courses.find(x=>x.id===course);
     if(!base)throw Error('找不到地形');
     // Keep the cached course immutable. A reset with no challenge removes the boxes.
     const motion=people?generatePeople(challenge,motionSeed,peopleReact):
       dynamic?generateMotion(challenge,motionSeed):null;
-    const spec={...base,challenge,motionSeed,motion,movers:movingObjects(motion,0),
+    const spec={...base,challenge,motionSeed,motion,stairGrip,movers:movingObjects(motion,0),
       boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
@@ -331,11 +336,18 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad||navigation?'quad':course==='slalom'||fusion);
     actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
+    if(stairGrip!=='normal'){
+      // Change both sides of the contact pair after identical settling.
+      for(let i=0;i<sim.m.ngeom;i++)
+        if(sim.m.geom_bodyid[i]===0||sim.wheels.includes(i))sim.m.geom_friction[3*i]=.38;
+      if(stairGrip==='previous')actor.grip=null;
+    }
     if(challenge==='jump')actor.rail=spec.boxes.at(-1);
     if(challenge.startsWith('leap')||challenge.startsWith('link')){
-      actor.crossing=new Crossing(params.jumpMotor,challenge.startsWith('link'));
+      const motor=challenge==='leapPrevious'?params.jumpPrevious:params.jumpMotor;
+      actor.crossing=new Crossing(motor,challenge.startsWith('link'));
       if(challenge.startsWith('leap'))actor.crossing.capture(sim);
-      else {sim.workJ=0;sim.landing=new LandingStats();sim.energy=new EnergyMeter(sim)}
+      sim.workJ=0;sim.landing=new LandingStats();sim.energy=new EnergyMeter(sim);
       actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
         ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
       actor.railGeom=actor.rails[0].id;

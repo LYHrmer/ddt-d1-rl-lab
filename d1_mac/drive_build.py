@@ -33,7 +33,10 @@ def build(out,archive=None):
     # Keep model, obstacle layout and imports on the same cache revision.
     modules = ('drive_adapter.js','nav_carts.js','nav_people.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js','recovery_policy.js','summit_policy.js','quad_policy.js','traction_policy.js','relay_policy.js','stride_policy.js','tempo_policy.js','support_policy.js','range_policy.js','flow_approach.js','flow_policy.js')
     modules += ('jump_control.js','jump_vision.js','jump_step.js','jump_balance.js')
-    data = {'jumpMotor':json.loads((HERE/'results/nav_jump_rl/motor.json').read_text())}
+    from .jump_motor import motor_weights, power_weights
+    data = {'jumpMotor':power_weights(),'jumpPrevious':motor_weights()}
+    modules += ('grip_policy.js',)
+    data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})

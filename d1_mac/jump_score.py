@@ -14,6 +14,10 @@ from .drive_server import Session, DT
 
 def audit(row):
     s = Session('nav_hub',challenge=row['challenge'])
+    if row.get('previous'):
+        from .jump_motor import motor_weights
+        s.crossing.weights = motor_weights()
+        s.grip = None
     p,rail = s.p,s.rail_geom
     m,d = p.m,p.d
     radius,half = m.geom_size[p.w[0],:2]

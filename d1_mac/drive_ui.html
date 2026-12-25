@@ -108,6 +108,7 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 #settings output{text-align:right;white-space:nowrap;font-size:13px}
 #settings input{margin:0;width:100%;min-width:0;accent-color:var(--cyan);height:24px}
 #settings .row{margin-bottom:3px}
+#stairGrip{width:100%;font-size:12px;margin:3px 0 5px;padding:5px 6px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,54px);gap:6px;margin:11px 0 12px}
 .pad button{touch-action:none;flex-direction:column;gap:0;padding:0;font-size:13px}
 .pad strong{font-size:17px;line-height:1.4}
@@ -468,7 +469,8 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
-   <option value="leap">11 cm 横条</option><option value="leapLow">1.5 cm 压条</option>
+   <option value="leap">11 cm · 分腿控功</option><option value="leapPrevious">11 cm · 上轮策略</option>
+   <option value="leapLow">1.5 cm 压条</option>
    <option value="leapStep">5 cm 横条</option><option value="leapLong">11 cm 厚障碍</option>
    <option value="leapBlock">11 cm 落区受阻</option><option value="leapTall">18 cm 高障碍</option>
    <option value="leapManual">11 cm 旧动作对照</option>
@@ -500,6 +502,7 @@ body.nav #densityHUD:not([hidden]){
  <div class="row"><b id="crossState">相机测量</b><label>接近速度
  <select id="crossSpeed" aria-label="接近速度并复位"><option value=".32">0.32 m/s</option><option value=".55" selected>0.55 m/s</option><option value=".8">0.80 m/s</option></select></label></div>
  <output id="crossView">等待相机</output>
+ <output id="crossPower" aria-label="仿真电耗与峰值功率"></output>
 </div>
 <div id="motionRow" hidden>
  <output id="motionLabel">移动搬运车</output>
@@ -537,6 +540,11 @@ body.nav #densityHUD:not([hidden]){
 <div class="triplet"><div><small>前向位置</small><b id="position">0.00 m</b></div><div><small>俯仰</small><b id="pitch">0.0°</b></div><div><small>横滚</small><b id="roll">0.0°</b></div></div>
 </section>
 <section id="settings">
+<select id="stairGrip" hidden aria-label="四级 8 cm 附着与策略，切换后复位">
+ <option value="normal">正常附着 · 当前策略</option>
+ <option value="low">低附着 μ 0.38 · 当前策略</option>
+ <option value="previous">低附着 μ 0.38 · 上轮策略</option>
+</select>
 <div class="row"><h2>指令幅值</h2><small id="limit">巡航上限 2.20 m/s</small></div>
 <label>前进<input type="range" id="speed" min="0.45" max="2.20" value="2.20" step="0.01" aria-label="前进速度 m/s"><output id="set" for="speed">2.20 <span class="unit">m/s</span></output></label>
 <label>横移<input type="range" id="lateralSpeed" min="0.10" max="0.25" value="0.18" step="0.01" aria-label="横移速度 m/s"><output id="setSide" for="lateralSpeed">0.18 <span class="unit">m/s</span></output></label>
@@ -984,6 +992,9 @@ function pilotReadout(r){
    const status=nav.state==='arrived'?'已停车':phase[r.jumpPhase]||'';
    $('crossState').textContent=(act||'感知决策')+(status?' · '+status:'');
    const cm=v=>(100*v).toFixed(1);
+   const e=r.energy;
+   $('crossPower').textContent=e?'仿真电耗 '+Math.round(e.batteryJ)+' J · 峰值 '+Math.round(e.peakW)+
+     ' W (2 ms) / '+Math.round(e.peak100W)+' W (100 ms)':'';
    $('crossView').textContent=b?'高 '+cm(b.height)+' · 进深 '+cm(b.depth)+' · 横宽 '+cm(b.width)+' cm  /  落区'+
      ({clear:'可用',blocked:'受阻',unknown:'未确认'}[b.landing]):'未检出完整横条';
    $('pilotState').textContent=s?.action==='manual'?'手工时序对照':s?.obs?'PPO 决策车速 '+s.obs[4].toFixed(2)+' m/s':'D435 · 深度测量';
@@ -1263,16 +1274,19 @@ function limits(){
  $('navPanel').hidden=!isNav(course);
  $('openNav').hidden=isNav(course);
  const max=course==='flat'?5:mixed(course)?2.2:.8;
+ $('stairGrip').hidden=!meta.wasm||course!=='stairs_80';
  // Set the increment before assigning the command. An HTML range input
  // otherwise rounds the three intermediate speeds to the nearest 0.01.
  $('speed').step=fineSpeed()?'0.0001':'0.01';
  $('speed').max=max;
  $('speed').value=mixed(course)?2.2:quad(course) ? recommended[course]??.60 : Math.min(max,Number($('speed').value));
+ if(!$('stairGrip').hidden&&$('stairGrip').value!=='normal')$('speed').value=.8;
  $('speed').oninput();
  $('limit').textContent=(course==='flat'?'直线上限 ':mixed(course)?'巡航上限 ':'前进上限 ')+max.toFixed(2)+' m/s';
  $('journey').hidden=!mixed(course)&&!quad(course);
  if(!Object.hasOwn(alternate,course))$('hint').textContent=quad(course)?'按住 W 独立抬腿':mixed(course)?'按住 W 自主驾驶':course==='flat'?'直行可调至 5 m/s':course==='slalom'?'按 W 相机绕障':'W + Q / E 斜行';
 }
+$('stairGrip').onchange=()=>{$('stairGrip').blur();restart()};
 $('route').onchange=()=>{
  const last=course;
  course=$('route').value;
@@ -1472,6 +1486,7 @@ async function send(){
  const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
                 side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
  if(course==='nav_hub')command.challenge=({transfer:'pair',detour:'jump',leapManual:'leap'})[$('challenge').value]||$('challenge').value;
+ if(meta.wasm&&course==='stairs_80')command.stairGrip=$('stairGrip').value;
  if(hasTraffic())command.motionSeed=motionSeed;
  if(interactive())command.peopleReact=$('peopleReact').checked;
  if(paused||brake||reset)command.speed=command.turn=command.side=0;
@@ -1839,7 +1854,7 @@ async function run(){
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
- for(const id of ['challenge','localMode','preference','costMode']){
+ for(const id of ['challenge','localMode','preference','costMode','stairGrip']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
    const value=query.get(id);
    if([...$(id).options].some(option=>option.value===value))$(id).value=value;
