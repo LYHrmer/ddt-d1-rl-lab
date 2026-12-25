@@ -317,22 +317,35 @@ body.nav #densityHUD:not([hidden]){
  #navPanel.linked .legend span{gap:3px}
 }
 #navPanel.linked #floorLegend,#navPanel.linked #zoneLegend,#navPanel.linked #compare,
-#navPanel.linked #localMode,#navPanel:not(.linked) #preference{display:none}
-#navPanel #preference{flex:0 1 106px;color:var(--cyan)}
+#navPanel.linked #localMode,#navPanel:not(.linked) #preference,#navPanel:not(.linked) #costMode{display:none}
+#navPanel #preference,#navPanel #costMode{flex:0 1 106px;color:var(--cyan)}
+#navPanel.linked #pilotRow{gap:4px 8px;flex-wrap:wrap}
 #linkHUD{padding:7px 9px;background:#0c202f;border:1px solid #254353;border-radius:10px;font-size:12px;color:#b9cddd}
 #linkHUD table{width:100%;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #linkHUD th,#linkHUD td{padding:3px 2px;font-weight:500}
 #linkHUD th:first-child{text-align:left}
 #linkHUD thead{color:#a8bacc;font-size:11px}
+#linkHUD.legacy .prediction{display:none}
+#linkHUD:not(.legacy) tr>:nth-child(5){display:none}
 #linkHUD .chosen{color:var(--cyan);background:#15363c}
 #linkHUD .chosen th{font-weight:700}
 #linkHUD .chosen th::before{content:"✓ ";font-size:10px}
 #linkEvent{display:block;border-top:1px solid var(--line);margin-top:5px;padding:6px 2px 0}
 #linkEvent.veto{color:#ffbc75}
 @media(max-width:1130px){
+ #navPanel.linked #methodLabel{display:none}
+ #navPanel.linked .plannerRow{gap:5px}
+ #navPanel.linked .plannerRow select{font-size:12px;padding:4px 5px}
+ #navPanel #preference,#navPanel #costMode{flex-basis:92px}
  #linkHUD{padding:5px 6px;font-size:11px}
  #linkHUD thead{font-size:10px}
  #linkHUD th,#linkHUD td{padding:4px 1px}
+ #linkHUD:not(.legacy) th span{display:block}
+ #linkHUD:not(.legacy) th[scope=row]{white-space:normal;word-break:keep-all;max-width:68px}
+}
+@media(max-width:360px){
+ #linkHUD:not(.legacy) th[scope=row]{width:47px}
+ #linkHUD:not(.legacy) td{padding-left:3px}
 }
 #pilotChoice{border-top:1px solid var(--line);padding-top:8px}
 #pilotChoice select{max-width:100%}
@@ -431,6 +444,9 @@ body.nav #densityHUD:not([hidden]){
  <select id="preference" aria-label="全局选路偏好">
   <option value="balanced">均衡</option><option value="fast">省时</option><option value="eco">节能</option><option value="ground">禁跳 · 地面</option>
  </select>
+ <select id="costMode" aria-label="代价模型，切换后从起点复跑当前目标" title="切换后从起点复跑当前目标">
+  <option value="learned" selected>学习代价</option><option value="legacy">上一轮</option>
+ </select>
 </div>
 <div class="plannerRow" id="pilotChoice">
  <label for="localMode" id="pilotLabel" class="muted">局部导航</label>
@@ -459,10 +475,14 @@ body.nav #densityHUD:not([hidden]){
 </div>
 <div id="linkHUD" hidden>
  <table aria-label="本次规划预估值，打勾表示选中">
-  <thead><tr><th scope="col">方案</th><th scope="col">里程 m</th><th scope="col">预计 s</th><th scope="col">正机械功 J</th><th scope="col">落地风险分</th></tr></thead>
+  <thead><tr>
+   <th scope="col">方案</th><th scope="col">里程<span> m</span></th><th scope="col">耗时<span> s</span></th>
+   <th scope="col" aria-label="正机械功，焦耳">正功<span> J</span></th><th scope="col">落地<span>风险分</span></th>
+   <th scope="col" class="prediction">落地<span>倾角</span></th><th scope="col" class="prediction">成功<span>估计</span></th>
+  </tr></thead>
   <tbody>
-   <tr id="linkGround"><th scope="row">纯地面</th><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-   <tr id="linkCross"><th scope="row">越障</th><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+   <tr id="linkGround"><th scope="row">纯地面</th><td>—</td><td>—</td><td>—</td><td>—</td><td class="prediction">—</td><td class="prediction">—</td></tr>
+   <tr id="linkCross"><th scope="row">越障</th><td>—</td><td>—</td><td>—</td><td>—</td><td class="prediction">—</td><td class="prediction">—</td></tr>
   </tbody>
  </table>
  <output id="linkEvent">选择目标后比较方案</output>
@@ -479,7 +499,7 @@ body.nav #densityHUD:not([hidden]){
  <input id="motionSeed" type="number" min="0" max="999999" step="1" inputmode="numeric" value="42" required title="输入 0 至 999999 的整数，使用相同种子可复现初始场景">
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
-<div class="row"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
+<div class="row" id="pilotRow"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
 <p id="navHelp">点击地图空地出发，或选择下方目的地。</p>
 <div class="preset">
 <button data-waypoint="A">A 东厅</button><button data-waypoint="B">B 北厅</button><button data-waypoint="C">C 南厅</button><button data-waypoint="D">D 换乘</button><button data-waypoint="E">E 西厅</button>
@@ -653,7 +673,7 @@ function navigateTo(goal,experiment=false){
  release();
  nav.method=$('algorithm').value;
  nav.localMode=$('localMode').value;
- if(isLink())nav.preference=$('preference').value;
+ if(isLink())configureLinkPlan();
  const test=experiment===true&&isCross()?{speed:+$('crossSpeed').value,
    decide:$('challenge').value==='leapManual'?()=>'manual':undefined}:null;
  if(!nav.select(navSensors(packet),goal,$('challenge').value==='jump'&&!packet.jumpPhase,test))brake=true;
@@ -679,8 +699,34 @@ $('mapHere').onclick=()=>{
  if(nav&&packet)mapControl.focus(Math.max(mapControl.scale,course==='nav_hub'?8:2.5),packet.x,packet.y);
 };
 const sectors=Array.from({length:13},()=>$('ppoScan').appendChild(document.createElement('i')));
-let trial=false;
+let trialGoal=null;
 const isLink=()=>course==='nav_hub'&&$('challenge').value.startsWith('link');
+const requestedPeriod=Number(new URLSearchParams(location.search).get('navPeriodMs'));
+const linkPeriodMs=[20,40,60,80].includes(requestedPeriod)?requestedPeriod:60;
+const linkPeriods=[];
+function configureLinkPlan(){
+ nav.preference=$('preference').value;
+ nav.costMode=$('costMode').value;
+ if(meta.wasm)nav.periodMs=linkPeriodMs;
+ else if(!nav.active){
+   linkPeriods.length=0;
+   nav.periodMs=60;
+ }
+}
+// The remote Mac service uses elapsed simulation time. A short
+// window tolerates one late frame, and rejects irregular or sparse samples.
+function sampleLinkPeriod(seconds){
+ const ms=Math.round(seconds*1000);
+ if(ms<0||ms>90||!Number.isFinite(ms))linkPeriods.length=0;
+ else if(ms>0)linkPeriods.push(ms);
+ if(linkPeriods.length>7)linkPeriods.shift();
+ if(linkPeriods.length<4)return 60;
+ const sorted=[...linkPeriods].sort((a,b)=>a-b);
+ const stable=sorted.length>=6?sorted.slice(1,-1):sorted;
+ if(stable.at(-1)-stable[0]>20)return 60;
+ const mean=stable.reduce((sum,x)=>sum+x,0)/stable.length;
+ return clamp(Math.round(mean/20),1,4)*20;
+}
 // A new target cannot safely interrupt a crossing between takeoff and recovery.
 const linkBusy=()=>nav?.active&&['scan','jump','step','roll','recover'].includes(nav.trip?.phase);
 const challengeGoal=()=>(isLink()?linkDestinations.E:$('challenge').value==='transfer'?{x:-1,y:11}:
@@ -759,10 +805,18 @@ $('preference').onchange=()=>{
  if(nav.active)navigateTo(nav.goal);
  else navReadout(packet);
 };
+$('costMode').onchange=()=>{
+ $('costMode').blur();
+ if(!isLink())return;
+ // Start the comparison with identical pose, goal and camera history.
+ const goal=nav?.goal??trialGoal;
+ restart();
+ trialGoal=goal;
+};
 $('runLocal').onclick=()=>{
  if(course!=='nav_hub')return;
  restart();
- trial=true;
+ trialGoal=challengeGoal();
 };
 function gauge(id,value,max){
  const el=$(id),meter=el.closest('.gauge'),valid=Number.isFinite(value);
@@ -775,14 +829,20 @@ const linkPhases={drive:'接近越障点',align:'对准通道',scan:'相机复�
 const linkReasons={landing:'落区受阻',view:'视野不足',pose:'姿态不符',policy:'策略未通过',cost:'代价过高',geometry:'几何不符'};
 function linkReadout(r){
  const trip=nav.trip,selected=trip?.selected;
+ const legacy=nav.costMode==='legacy';
+ $('linkHUD').classList.toggle('legacy',legacy);
+ $('plannerNote').textContent=legacy?'上一轮公式估算，落地风险分越低越好。':
+   selected&&!selected.pred?.supported?'超出训练范围，优先地面路线。估算仅供参考。':
+   '预测按计划完成时的耗时和正功。成功估计来自相似进近路线。';
  const actions=row=>row?.edges.map(e=>skillNames[e.action]).join(' → ');
  function row(id,plan,title){
    const el=$(id),chosen=!!plan&&plan===selected;
    el.classList.toggle('chosen',chosen);
    el.cells[0].textContent=title;
    el.cells[0].setAttribute('aria-label',title+(chosen?'，已选中':''));
-   [plan?.length,plan?.seconds,plan?.joules,plan?.risk].forEach((v,i)=>{
-     const text=Number.isFinite(v)?v.toFixed([1,1,0,2][i]):'—';
+   const pred=plan?.pred;
+   [plan?.length,plan?.seconds,plan?.joules,plan?.risk,pred?.tilt,pred?.success].forEach((v,i)=>{
+     const text=!Number.isFinite(v)?'—':i===5?(v*100).toFixed(1)+'%':i===4?v.toFixed(1)+'°':v.toFixed([1,1,0,2][i]);
      if(el.cells[i+1].textContent!==text)el.cells[i+1].textContent=text;
    });
  }
@@ -796,6 +856,7 @@ function linkReadout(r){
  event.classList.toggle('veto',!!veto);
  const chosen=actions(selected)||'纯地面',other=selected?.edges.length?trip?.ground:trip?.alternative;
  const difference=(a,b,digits,unit)=>{
+   if(!Number.isFinite(a)||!Number.isFinite(b))return '未知';
    const d=Number(a.toFixed(digits))-Number(b.toFixed(digits));
    return d===0?'相同':(d<0?'少':'多')+Math.abs(d).toFixed(digits)+' '+unit;
  };
@@ -807,7 +868,11 @@ function linkReadout(r){
  const stage=({runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲'})[r.jumpPhase];
  $('pilotState').textContent=(linkPhases[trip?.phase]||navLabels[nav.state]||'全局选路')+
    (linkBusy()&&stage?' · '+stage:'');
- $('pilotExtra').textContent=Number.isFinite(r.workJ)?'仿真累计正机械功 '+r.workJ.toFixed(0)+' J':'';
+ const landing=r.landing?.count>0&&Number.isFinite(r.landing.tiltDeg)?'实测落地倾角峰值 '+r.landing.tiltDeg.toFixed(1)+'°':'';
+ const work=Number.isFinite(r.workJ)?'仿真累计正机械功 '+r.workJ.toFixed(0)+' J':'';
+ const period=meta.wasm?'导航周期 '+linkPeriodMs+' ms':'';
+ const elapsed=trip?.history.length&&Number.isFinite(r.t)?'实测 '+(r.t-trip.history[0].t).toFixed(2)+' s':'';
+ $('pilotExtra').textContent=[period,elapsed,landing,work].filter(Boolean).join(' · ');
 }
 function pilotReadout(r){
  const scan=r.navDepth;
@@ -869,6 +934,7 @@ function pilotReadout(r){
  if(isLink())linkReadout(r);
  $('localMode').disabled=paused||reset||isLink();
  $('preference').disabled=paused||reset||ended(r)||linkBusy();
+ $('costMode').disabled=paused||reset;
  $('runLocal').disabled=paused||reset;
  $('runLocal').textContent=r.t>0?'重新试跑':'试跑';
 }
@@ -886,7 +952,7 @@ function navReadout(r){
    nav.staticBoxes=boxes;
    if(isLink()){
      nav.links=nav.staticBoxes.filter(b=>b.kind==='hurdle');
-     nav.preference=$('preference').value;
+     configureLinkPlan();
    }
    showMap();
    // Keep the same field of view in metres when the station expands.
@@ -905,7 +971,7 @@ function navReadout(r){
  $('navState').classList.toggle('warn',bad||ended(r));
  $('navHelp').textContent=ended(r)?'请重开场景，再选择目的地。':paused?'按继续或 P 恢复行驶。':
    isLink()?(bad?'已停车，请在可通行的空地重新选点。':linkBusy()?'越障中，恢复后可换点或调整偏好。空格制动。':
-     active?'点地图换目标，或切换偏好实时重规划。':
+     active?'点地图换目标。切换代价模型将从起点复跑。':
      arrived?'已到达。调整偏好后可重新试跑，或在地图上另选目标。':
      '相机在进近时复核横条和落区，未通过时重新规划。'):
    isCross()&&r.jumpPhase==='aborted'?'动作已取消，请复位后再试。':
@@ -935,7 +1001,7 @@ function navReadout(r){
  const floor=nav.floorAt(navSensors(r));
  $('surfaceBadge').hidden=!floor;
  if(floor)$('surfaceBadge').textContent=navTerrainNames[floor.kind]+(active?' · 减速通行':'');
- $('plannerNote').textContent=isLink()?'表中为本次规划的预估值，落地风险分越低越好。':result&&goal?
+ if(!isLink())$('plannerNote').textContent=result&&goal?
     [result.cross?skillNames[result.cross]:result.jump?'已标定直线跳越':navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
      result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地',policyCount(result)].filter(Boolean).join(' · '):
     isPolicy($('algorithm').value)?'强化学习 · 点选目的地后，使用已训练的路网策略选路。':
@@ -1097,7 +1163,7 @@ function input(k,id,on){
 }
 function release(){for(const key of Object.values(keys))key.clear();highlight()}
 function halt(){
- trial=false;
+ trialGoal=null;
  if(nav?.active)nav.cancel('cancelled');
  release();brake=true;invalidate++;reschedule()
 }
@@ -1105,7 +1171,7 @@ function pause(value){
  release();paused=value;invalidate++;$('pause').firstChild.textContent=value?'继续 ':'暂停 ';reschedule()
 }
 function restart(){
- trial=false;
+ trialGoal=null;
  nav=null;mapControl.reset();$('surfaceBadge').hidden=true;
  reset=true;brake=false;pause(false);packet=null;prev=null;historyData=[];message('正在复位…');dirty=true;
 }
@@ -1356,13 +1422,30 @@ async function send(){
  command.vy=Number($('lateralSpeed').value)*command.side;
  command.yaw_rate=Number($('yawRate').value)*command.turn;
  try{
+   const linked=meta.wasm&&isLink()&&nav?.trip&&!paused&&!brake&&!reset;
+   const advancing=linked&&nav.active;
    if(nav?.active&&!paused&&!brake&&!reset){
      if(start-lastPacket>450){nav.cancel('cancelled');command.stop=true}
-     else Object.assign(command,nav.step(navSensors(packet)));
+     else{
+       Object.assign(command,nav.step(navSensors(packet)));
+       if(linked&&nav.active&&!command.stop)command.navPeriodMs=linkPeriodMs;
+     }
+   }
+   // The last packet was already at rest when the navigator confirmed
+   // arrival. Do not send another command or integrate idle actuator work.
+   if(linked&&!nav.active&&nav.state==='arrived'&&!command.stop){
+     api.holdLinkClock();
+     lastPacket=start;prev=null;
+     if(advancing||packet.status!=='stopped'){
+       packet={...packet,status:'stopped'};readout(packet);dirty=true;
+     }
+     return;
    }
    const r=await api.drive(command);
    if(gen!==invalidate||r.course!==course)return;
    const now=performance.now();
+   if(!meta.wasm&&nav?.active&&nav.trip&&packet?.t>0&&!paused&&!brake&&!reset)
+     nav.periodMs=sampleLinkPeriod(r.t-packet.t);
    online=true;reset=brake=false;
    if(packet&&r.t<packet.t)nav?.cancel('cancelled');
    if(!packet||r.t<packet.t)historyData=[];
@@ -1370,9 +1453,10 @@ async function send(){
    signal(meta.wasm?'浏览器仿真':'仿真已连接','ok');
    $('latency').textContent=(meta.wasm?'计算 ':'往返 ')+Math.round(now-start)+' ms';
    readout(r);dirty=true;
-   if(trial&&nav&&course==='nav_hub'&&r.status==='ready'){
-     trial=false;
-     navigateTo(challengeGoal(),true);
+   if(trialGoal&&nav&&course==='nav_hub'&&r.status==='ready'){
+     const goal=trialGoal;
+     trialGoal=null;
+     navigateTo(goal,true);
    }
  }catch(e){
    if(nav?.active)nav.cancel('cancelled');
@@ -1380,7 +1464,8 @@ async function send(){
    message(e.name==='AbortError'?'仿真超时，已请求制动':'正在恢复连接 · '+String(e.message).slice(0,144),true);
  }finally{
    waiting=false;
-   const interval=paused?180:meta.wasm?20:34;
+   const idle=meta.wasm&&isLink()&&nav?.state==='arrived';
+   const interval=paused?180:idle?100:command.navPeriodMs??(meta.wasm?20:34);
    retry=setTimeout(send,gen!==invalidate?0:online?Math.max(1,interval-(performance.now()-start)):1200);
  }
 }
@@ -1697,7 +1782,7 @@ async function run(){
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
- for(const id of ['challenge','localMode','preference']){
+ for(const id of ['challenge','localMode','preference','costMode']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
    const value=query.get(id);
    if([...$(id).options].some(option=>option.value===value))$(id).value=value;

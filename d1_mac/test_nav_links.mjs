@@ -29,6 +29,7 @@ async function run([name,challenge,preference,expected,x=15.5,y=-8]){
   const n=new PointNavigator(planner);
   n.links=boxes.filter(b=>b.kind==='hurdle');
   n.preference=preference;
+  n.costMode='legacy'; // reference planner from 403d2af
   assert.ok(n.select(r,{x,y}));
   const trip=n.trip,plan=trip.selected;
   const replay=o.trace?{base:{course:'nav_hub',boxes:p.boxes,surfaces:p.surfaces,

@@ -219,6 +219,41 @@ function jumpLegs(frame){
   return [...front,...front,...rear,...rear];
 }
 
+// Read-only 2 ms monitor. Ignore compression chatter until there have been
+// 100 ms without contact, then observe the first touchdown for 400 ms.
+export class LandingStats {
+  totals={count:0,pitchDeg:0,rollDeg:0,tiltDeg:0,settleS:0};
+  armed=0;
+  samples=0;
+  arm(){
+    this.armed=500;
+    this.flight=0;
+  }
+  record(sim){
+    const d=sim.d;
+    if(this.armed){
+      this.armed--;
+      if(!d.ncon){this.flight++;return}
+      if(this.flight<50){this.flight=0;return}
+      this.armed=0;
+      this.samples=200;
+      this.lastBad=0;
+      this.totals.count++;
+    }
+    if(!this.samples)return;
+    const t=this.totals,p=Math.abs(sim.pitch)*180/Math.PI,r=Math.abs(sim.roll)*180/Math.PI;
+    t.pitchDeg=Math.max(t.pitchDeg,p);
+    t.rollDeg=Math.max(t.rollDeg,r);
+    t.tiltDeg=Math.max(t.tiltDeg,Math.hypot(p,r));
+    this.samples--;
+    if(!d.ncon||Math.max(p,r)>1||Math.abs(d.qvel[2])>.15||
+       Math.max(Math.abs(d.qvel[3]),Math.abs(d.qvel[4]))>.20)this.lastBad=200-this.samples;
+    // The final stable interval must last at least 100 ms.
+    if(!this.samples&&this.lastBad>150)this.lastBad=200;
+    t.settleS=Math.max(t.settleS,this.lastBad*.002);
+  }
+}
+
 export class Physics {
   constructor(Module,xml,wheelScale=20,wideCamera=undefined) {
     if(wheelScale!==20&&wheelScale!==34)throw Error('Unexpected wheel speed limit');
@@ -320,6 +355,7 @@ export class Physics {
       }
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
+        if(this.landing)this.landing.record(this);
         if(this.workJ!=null){
           const f=d.actuator_force,v=d.actuator_velocity;
           for(let j=0;j<f.length;j++)this.workJ+=.002*Math.max(0,f[j]*v[j]);

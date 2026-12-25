@@ -1,6 +1,8 @@
 # D1 在换乘枢纽里选择绕行或越障
 
-[打开全局选路](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=balanced&v=a73b8a44b0d4) · [连续抬腿与跳越](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&v=a73b8a44b0d4) · [临时阻挡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=a73b8a44b0d4)
+> 本页记录 403d2af 的固定权重基线。当前默认使用[从实测回报学习的路线代价](NAV_COST.md)。要复现本页结果，请在驾驶面板选择「上一轮」。
+
+[打开全局选路](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=balanced&costMode=legacy&v=855a54f2f074) · [连续抬腿与跳越](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&costMode=legacy&v=855a54f2f074) · [临时阻挡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&costMode=legacy&v=855a54f2f074)
 
 点「试跑」前往 E 点，也可在地图选一个目标。表格比较地面方案和越障方案的预估里程、通行时间、机械正功与风险。紫色虚线为备选，橙色表示已选越障段。切换「均衡」「省时」「节能」「禁跳」可以观察规划变化。进入越障动作后仍可紧急制动。Mac 可用 [本地启动器](../run_nav.command) 打开原厂外观，在线版使用轻量外观。
 
@@ -12,12 +14,12 @@
 | --- | --- | ---: | ---: | ---: |
 | 双横条，禁跳或节能 | 绕行 | 23.83 | 34.98 | 1955 |
 | 双横条，均衡 | 跳过 11 cm 横条 | 20.10 | 31.68 | 1930 |
-| [落区较窄，均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRisk&v=a73b8a44b0d4) | 绕行 | 23.83 | 34.98 | 1955 |
-| [落区较窄，省时](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRisk&preference=fast&v=a73b8a44b0d4) | 跳越 | 20.10 | 31.68 | 1930 |
+| [落区较窄，均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRisk&costMode=legacy&v=855a54f2f074) | 绕行 | 23.83 | 34.98 | 1955 |
+| [落区较窄，省时](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRisk&preference=fast&costMode=legacy&v=855a54f2f074) | 跳越 | 20.10 | 31.68 | 1930 |
 | 落区临时受阻，均衡 | 起跳前取消并重规划 | 25.77 | 42.90 | 2340 |
 | 连续通道，禁跳 | 绕行 | 30.31 | 43.50 | 2369 |
 | 连续通道，均衡 | 抬腿过 5 cm 再跳过 11 cm | 25.40 | 44.82 | 2326 |
-| [低压条通道，均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRoll&v=a73b8a44b0d4) | 滚过 1.5 cm 再跳过 11 cm | 25.40 | 45.06 | 2270 |
+| [低压条通道，均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkRoll&costMode=legacy&v=855a54f2f074) | 滚过 1.5 cm 再跳过 11 cm | 25.40 | 45.06 | 2270 |
 
 - 标准路线节省 3.30 s，连续通道的抬腿加跳越比绕行慢 1.32 s。模型预计连续越障耗时 41.94 s，低估了转向、对齐和重新起步的时间。
 - 节能偏好只最小化估算成本。标准路线预计绕行少用 57 J，实测绕行多用约 26 J。40 ms 周期下绕行反而少用约 58 J。驱动器正功不含电损和制动回收，不能推断续航。

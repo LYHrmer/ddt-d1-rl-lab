@@ -239,6 +239,49 @@ def rear_ranges(p,yaw):
     return depth
 
 
+class LandingStats:
+    """Read-only 2 ms monitor for learned jumps on a global route."""
+    def __init__(self):
+        self.totals = dict(count=0,pitchDeg=0.,rollDeg=0.,tiltDeg=0.,settleS=0.)
+        self.armed = self.flight = self.samples = self.last_bad = 0
+
+    def arm(self):
+        # Reject short rebounds during compression and ignore unrelated
+        # contacts if no sustained flight occurs within the motor sequence.
+        self.armed,self.flight = 500,0
+
+    def record(self,p):
+        d = p.d
+        if self.armed:
+            self.armed -= 1
+            if not d.ncon:
+                self.flight += 1
+                return
+            if self.flight<50:
+                self.flight = 0
+                return
+            self.armed = 0
+            self.samples,self.last_bad = 200,0
+            self.totals['count'] += 1
+        if not self.samples:
+            return
+        r = d.xmat[p.b]
+        pitch = abs(math.degrees(math.atan2(-r[6],math.hypot(r[0],r[3]))))
+        roll = abs(math.degrees(math.atan2(r[7],r[8])))
+        agg = self.totals
+        agg['pitchDeg'] = max(agg['pitchDeg'],pitch)
+        agg['rollDeg'] = max(agg['rollDeg'],roll)
+        agg['tiltDeg'] = max(agg['tiltDeg'],math.hypot(pitch,roll))
+        self.samples -= 1
+        if (not d.ncon or max(pitch,roll)>1. or abs(d.qvel[2])>.15 or
+                max(abs(d.qvel[3]),abs(d.qvel[4]))>.20):
+            self.last_bad = 200-self.samples
+        # Require the final 100 ms of the 400 ms window to remain stable.
+        if not self.samples and self.last_bad>150:
+            self.last_bad = 200
+        agg['settleS'] = max(agg['settleS'],self.last_bad*.002)
+
+
 class SteeringSensors(Sensors):
     """Project the same integrated IMU velocity onto the current heading."""
     def __init__(self):
@@ -252,11 +295,13 @@ class SteeringSensors(Sensors):
         self.people = False
         self.motion_ticks = 0
         self.motion_active = False
-        self.work_j = None
+        self.work_j = self.landing = None
 
     def record(self,p,action):
         if self.work_j is not None:
             self.work_j += .002*float(np.maximum(0,p.d.actuator_force*p.d.actuator_velocity).sum())
+        if self.landing is not None:
+            self.landing.record(p)
         if self.motion_active:
             self.motion_ticks += 1
             if self.people:
@@ -441,6 +486,8 @@ class Session:
         self.last_input = 0.
         for _ in range(START):
             self.step(0.)
+        if self.navigation and challenge.startswith('link'):
+            self.sensors.landing = LandingStats()
         if self.navigation and not self.blind:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])
@@ -646,6 +693,8 @@ class Session:
         if self.crossing:
             wheel,steer,legs,delta = self.crossing.override(wheel,steer,legs,delta)
             if self.crossing.skill=='jump' and self.crossing.frame is not None:
+                if self.crossing.frame==0 and self.sensors.landing is not None:
+                    self.sensors.landing.arm()
                 from .jump_balance import balance_action
                 roll = math.atan2(rot[2,1],rot[2,2])
                 pitch = math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
@@ -740,6 +789,8 @@ class Session:
                 extra.update(self.crossing.snapshot(p.d),wheelContact=self.sensors.wheel_contact)
                 if self.sensors.work_j is not None:
                     extra['workJ'] = self.sensors.work_j
+            if self.sensors.landing is not None:
+                extra['landing'] = self.sensors.landing.totals.copy()
             if self.challenge=='jump':
                 extra['jumpPhase'] = self.jump_phase
                 extra['airborne'] = bool(self.p.d.ncon==0)

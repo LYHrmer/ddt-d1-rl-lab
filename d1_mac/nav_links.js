@@ -1,5 +1,6 @@
 // A directed overlay on the collision-free ground planner. All lengths in m,
-// durations in s, positive joint work in J. Risk is a surcharge, not a probability.
+// durations in s, positive joint work in J. Only legacy uses a risk surcharge.
+import {scoreRouteCosts} from './nav_cost.js';
 import {makeNavSpace} from './nav_space.js';
 import {chooseCrossing,crossingObs} from './nav_cross.js';
 
@@ -41,10 +42,11 @@ function linkOptions(planner,rails,excluded){
 
 // Each state is an oriented exit, so the next approach and its turn cost
 // depend only on that state. Ground-only stays available as a separate path.
-export function planLinks(planner,rails,start,goal,preference='balanced',method='astar',excluded=new Set()){
-  const weights=linkPrefs[preference]??linkPrefs.balanced;
+export function planLinks(planner,rails,start,goal,preference='balanced',method='astar',excluded=new Set(),context={}){
+  const legacy=context.mode==='legacy';
+  const weights=legacy?(linkPrefs[preference]??linkPrefs.balanced):null;
   const options=linkOptions(planner,rails,excluded);
-  const first={path:[linkPose(start)],edges:[],length:0,seconds:0,joules:0,risk:0,
+  const first={path:[linkPose(start)],edges:[],length:0,seconds:0,joules:0,risk:0,legs:[],
     yaw:start.yaw*Math.PI/180,score:0};
   const open=[first],best=new Map();
   let ground=null,alternative=null;
@@ -62,26 +64,55 @@ export function planLinks(planner,rails,start,goal,preference='balanced',method=
     if(edge){
       turn+=Math.abs(linkAngle(edge.yaw-yaw));yaw=edge.yaw;
     }
-    // 52.1 J/m steady cruise, plus steering, turn and floor allowances.
     const p={path:row.path.concat(drive.path.slice(1)),edges:row.edges,yaw,
-      length:row.length+drive.length,
-      seconds:row.seconds+drive.length/.80+1.48*turn+.40*drive.penalty,
-      joules:row.joules+(52.1+11)*drive.length+80*turn+20*drive.penalty,
-      risk:row.risk};
+      legs:row.legs.concat({distance:drive.length,turn,floor:drive.penalty,bends:drive.path.length-2}),
+      length:row.length+drive.length};
     if(edge){
       p.path.push(edge.exit);
       p.edges=row.edges.concat({...edge,approach:drive.path});
       p.length+=linkDistance(edge.entry,edge.exit);
+    }else p.tail=drive.path;
+    if(!legacy)return p;
+    p.seconds=row.seconds+drive.length/.80+1.48*turn+.40*drive.penalty;
+    p.joules=row.joules+(52.1+11)*drive.length+80*turn+20*drive.penalty;
+    p.risk=row.risk;
+    if(edge){
       // Survey-to-exit costs include alignment, scan, run-up, landing
       // and settling. Allow 58 J per stop/start beyond steady traversal.
       const [time,work]={roll:[9,327],step:[9,395],jump:[7.8,650]}[edge.action];
       p.seconds+=time;p.joules+=work+58;p.risk+=edge.risk;
     }else{
-      p.tail=drive.path;
       p.seconds+=.9;
     }
     p.score=linkScore(p,weights);
     return p;
+  }
+  if(!legacy){
+    // Enumerate simple sequences rather than discarding a prefix based on
+    // the old weighted cost. Reusing an obstacle would introduce cycles.
+    const routes=[];
+    function visit(row){
+      const finish=extend(row,null);
+      if(finish)routes.push(finish);
+      for(const edge of options){
+        if(row.edges.some(e=>e.rail===edge.rail))continue;
+        const from=row.path.at(-1);
+        // A normal approach connects opposite sides of a surveyed strip.
+        if(edge.sign*(edge.rail.x-from.x)<=0||edge.sign*(goal.x-edge.rail.x)<=0)continue;
+        const next=extend(row,edge);
+        if(next)visit(next);
+      }
+    }
+    visit(first);
+    ground=routes.find(q=>!q.edges.length)??null;
+    const candidates=routes.filter(q=>q.edges.length);
+    if(context.mode!=='collect')scoreRouteCosts(routes,preference,context.period);
+    const rank=(a,b)=>a.score-b.score||b.pred?.success-a.pred?.success||
+      a.pred?.tilt-b.pred?.tilt||a.pred?.settle-b.pred?.settle||a.length-b.length;
+    alternative=candidates.sort(rank)[0]??null;
+    const selected=context.choose?context.choose(routes):
+      preference==='ground'?ground:routes.slice().sort(rank)[0]??null;
+    return {ground,alternative,selected,routes};
   }
   while(open.length){
     open.sort((a,b)=>b.score-a.score);
@@ -117,7 +148,9 @@ export class LinkTrip {
   }
   plan(r){
     const n=this.nav,start=performance.now();
-    Object.assign(this,planLinks(n.planner,n.links,r,this.goal,n.preference,n.method,this.excluded));
+    Object.assign(this,planLinks(n.planner,n.links,r,this.goal,n.preference,n.method,this.excluded,{
+      mode:n.costMode,period:n.periodMs,choose:this.history.length?null:n.routeChoice
+    }));
     if(!this.selected){this.fail('unreachable');return}
     n.goal=this.goal;
     n.path=this.selected.path;

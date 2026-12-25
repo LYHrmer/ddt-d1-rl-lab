@@ -28,6 +28,8 @@ for line in sys.stdin:
         fields += ' rail skill trigger wheelContact z'
     if 'workJ' in r:
         fields += ' workJ roll'
+    if 'landing' in r:
+        fields += ' landing'
     if ${withPoses?'True':'False'}:
         fields += ' poses movers'
         r['bottom']=float(min(s.p.d.geom_xpos[s.p.w,2])-.087)

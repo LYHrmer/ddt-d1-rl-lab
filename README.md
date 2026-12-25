@@ -1,6 +1,6 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> **[全局越障选路](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=balanced&v=a73b8a44b0d4)**　点「试跑」比较地面绕行与跳越，或在地图上选点。可体验[连续抬腿与跳越](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&v=a73b8a44b0d4)和[落区受阻改道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=a73b8a44b0d4)。[落地恢复训练、选路成本与逐次结果](d1_mac/NAV_LINKS.md)
+> **[学习路线代价 · 节能试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=60&v=855a54f2f074)**　点「试跑」，再切换「上一轮」从同一起点复跑。也可比较[连续越障与绕行](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&preference=balanced&v=855a54f2f074)，或观察[相机发现落区受阻后改道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=855a54f2f074)。[训练与独立测试](d1_mac/NAV_COST.md) · [越障与落地恢复](d1_mac/NAV_LINKS.md)
 
 > **[相机自主越障 · 11 cm 横条](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=b70c3d0423c4)**　点「侧视」和「试跑」，观察 D1 测量横条、选择动作并落地。可切换到[旧手工动作](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapManual&v=b70c3d0423c4)或[落区受阻](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapBlock&v=b70c3d0423c4)。封闭仿真试验道中，24 组未参与训练的 11 × 4 cm 横条均跳越到达。[训练方法、逐次数据与适用范围](d1_mac/NAV_LEAP.md)
 
