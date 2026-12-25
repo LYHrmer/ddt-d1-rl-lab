@@ -1,23 +1,23 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=8188a4e44d17';
-import {balanceAction} from './jump_balance.js?v=8188a4e44d17';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=8188a4e44d17';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=8188a4e44d17';
-import {Pilot} from './drive_policy.js?v=8188a4e44d17';
-import {VectorPolicy} from './vector_policy.js?v=8188a4e44d17';
-import {Obstacle} from './vector_obstacle.js?v=8188a4e44d17';
-import {Fusion} from './fusion_policy.js?v=8188a4e44d17';
-import {Recovery} from './recovery_policy.js?v=8188a4e44d17';
-import {Summit} from './summit_policy.js?v=8188a4e44d17';
-import {Quad} from './quad_policy.js?v=8188a4e44d17';
-import {Traction} from './traction_policy.js?v=8188a4e44d17';
-import {Relay} from './relay_policy.js?v=8188a4e44d17';
-import {Stride} from './stride_policy.js?v=8188a4e44d17';
-import {Tempo} from './tempo_policy.js?v=8188a4e44d17';
-import {Support} from './support_policy.js?v=8188a4e44d17';
-import {Flow} from './flow_policy.js?v=8188a4e44d17';
-import {Range} from './range_policy.js?v=8188a4e44d17';
-import {Crossing} from './jump_control.js?v=8188a4e44d17';
+import {generatePeople,peopleModes} from './nav_people.js?v=1f22aeeb2e84';
+import {balanceAction} from './jump_balance.js?v=1f22aeeb2e84';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=1f22aeeb2e84';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=1f22aeeb2e84';
+import {Pilot} from './drive_policy.js?v=1f22aeeb2e84';
+import {VectorPolicy} from './vector_policy.js?v=1f22aeeb2e84';
+import {Obstacle} from './vector_obstacle.js?v=1f22aeeb2e84';
+import {Fusion} from './fusion_policy.js?v=1f22aeeb2e84';
+import {Recovery} from './recovery_policy.js?v=1f22aeeb2e84';
+import {Summit} from './summit_policy.js?v=1f22aeeb2e84';
+import {Quad} from './quad_policy.js?v=1f22aeeb2e84';
+import {Traction} from './traction_policy.js?v=1f22aeeb2e84';
+import {Relay} from './relay_policy.js?v=1f22aeeb2e84';
+import {Stride} from './stride_policy.js?v=1f22aeeb2e84';
+import {Tempo} from './tempo_policy.js?v=1f22aeeb2e84';
+import {Support} from './support_policy.js?v=1f22aeeb2e84';
+import {Flow} from './flow_policy.js?v=1f22aeeb2e84';
+import {Range} from './range_policy.js?v=1f22aeeb2e84';
+import {Crossing} from './jump_control.js?v=1f22aeeb2e84';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -251,7 +251,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=8188a4e44d17',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=1f22aeeb2e84',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){

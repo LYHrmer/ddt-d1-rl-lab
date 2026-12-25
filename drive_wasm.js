@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=8188a4e44d17';
+import {moversAt} from './nav_carts.js?v=1f22aeeb2e84';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -239,12 +239,16 @@ export class EnergyMeter {
     this.normal=new Float64Array(4);
     this.weighted=new Float64Array(4);
     this.ticks=this.slipM=this.slipJ=0;
+    this.pack={batteryJ:0,peakW:0,peak100W:0,busJ:0,busPeakW:0,nominalPeakW:0,overloadJ:0};
+    this.window=new Float64Array(50);
+    this.watts=0;
   }
 
   record(sim){
     const {d,m,wheels}=sim;
     const totals=this.integrals,k=this.coefficients;
     const torque=d.qfrc_actuator,speed=d.actuator_velocity;
+    let bus=0,raw=0;
     for(let j=0;j<16;j++){
       const wheel=j%4===3,i=wheel?0:6,t=torque[6+j],w=speed[j],power=t*w;
       const t2=t*t,w2=w*w;
@@ -256,7 +260,22 @@ export class EnergyMeter {
       totals[i+3]+=w2;
       totals[i+4]+=Math.max(0,electric);
       totals[i+5]+=Math.max(0,-electric);
+      raw+=Math.max(0,electric);
+      bus+=Math.max(0,electric)+k.regen*Math.min(0,electric);
     }
+    // Same illustrative 48 V / 40 milliohm pack as LiveMeter. Evaluate
+    // the sum of simultaneous motor powers before taking either peak.
+    const pack=this.pack,I=Math.min(600,2*bus/(48+Math.sqrt(Math.max(0,48*48-.16*bus))));
+    const battery=bus+.04*I*I,j=this.ticks%50;
+    this.watts+=battery-this.window[j];
+    this.window[j]=battery;
+    pack.batteryJ+=.002*battery;
+    pack.busJ+=.002*bus;
+    pack.overloadJ+=.002*Math.max(0,bus-14400);
+    pack.peakW=Math.max(pack.peakW,battery);
+    pack.peak100W=Math.max(pack.peak100W,this.watts/50);
+    pack.busPeakW=Math.max(pack.busPeakW,bus);
+    pack.nominalPeakW=Math.max(pack.nominalPeakW,raw);
     this.ticks++;
     if(!d.ncon)return;
     const {normal,weighted}=this;
@@ -285,7 +304,7 @@ export class EnergyMeter {
   }
 
   snapshot(){
-    const stats={elapsedS:this.ticks*.002,slipM:this.slipM,slipJ:this.slipJ};
+    const stats={elapsedS:this.ticks*.002,slipM:this.slipM,slipJ:this.slipJ,...this.pack};
     const k=this.coefficients;
     let j=0;
     for(const group of ['wheel','leg']){
