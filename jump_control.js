@@ -1,7 +1,7 @@
 // Fixed-time counterpart to jump_control.py. The rail estimate comes from
 // optical ranges only. Geometry/contact IDs stay inside the simulator.
-import {jumpVision} from './jump_vision.js?v=936cc365477f';
-import {stepDelta} from './jump_step.js?v=936cc365477f';
+import {jumpVision} from './jump_vision.js?v=8188a4e44d17';
+import {stepDelta} from './jump_step.js?v=8188a4e44d17';
 function median(values){
   values.sort((a,b)=>a-b);
   return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;

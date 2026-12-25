@@ -1,23 +1,23 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=936cc365477f';
-import {balanceAction} from './jump_balance.js?v=936cc365477f';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=936cc365477f';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats} from './drive_wasm.js?v=936cc365477f';
-import {Pilot} from './drive_policy.js?v=936cc365477f';
-import {VectorPolicy} from './vector_policy.js?v=936cc365477f';
-import {Obstacle} from './vector_obstacle.js?v=936cc365477f';
-import {Fusion} from './fusion_policy.js?v=936cc365477f';
-import {Recovery} from './recovery_policy.js?v=936cc365477f';
-import {Summit} from './summit_policy.js?v=936cc365477f';
-import {Quad} from './quad_policy.js?v=936cc365477f';
-import {Traction} from './traction_policy.js?v=936cc365477f';
-import {Relay} from './relay_policy.js?v=936cc365477f';
-import {Stride} from './stride_policy.js?v=936cc365477f';
-import {Tempo} from './tempo_policy.js?v=936cc365477f';
-import {Support} from './support_policy.js?v=936cc365477f';
-import {Flow} from './flow_policy.js?v=936cc365477f';
-import {Range} from './range_policy.js?v=936cc365477f';
-import {Crossing} from './jump_control.js?v=936cc365477f';
+import {generatePeople,peopleModes} from './nav_people.js?v=8188a4e44d17';
+import {balanceAction} from './jump_balance.js?v=8188a4e44d17';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=8188a4e44d17';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=8188a4e44d17';
+import {Pilot} from './drive_policy.js?v=8188a4e44d17';
+import {VectorPolicy} from './vector_policy.js?v=8188a4e44d17';
+import {Obstacle} from './vector_obstacle.js?v=8188a4e44d17';
+import {Fusion} from './fusion_policy.js?v=8188a4e44d17';
+import {Recovery} from './recovery_policy.js?v=8188a4e44d17';
+import {Summit} from './summit_policy.js?v=8188a4e44d17';
+import {Quad} from './quad_policy.js?v=8188a4e44d17';
+import {Traction} from './traction_policy.js?v=8188a4e44d17';
+import {Relay} from './relay_policy.js?v=8188a4e44d17';
+import {Stride} from './stride_policy.js?v=8188a4e44d17';
+import {Tempo} from './tempo_policy.js?v=8188a4e44d17';
+import {Support} from './support_policy.js?v=8188a4e44d17';
+import {Flow} from './flow_policy.js?v=8188a4e44d17';
+import {Range} from './range_policy.js?v=8188a4e44d17';
+import {Crossing} from './jump_control.js?v=8188a4e44d17';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -251,7 +251,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=936cc365477f',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=8188a4e44d17',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -335,7 +335,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(challenge.startsWith('leap')||challenge.startsWith('link')){
       actor.crossing=new Crossing(params.jumpMotor,challenge.startsWith('link'));
       if(challenge.startsWith('leap'))actor.crossing.capture(sim);
-      else {sim.workJ=0;sim.landing=new LandingStats()}
+      else {sim.workJ=0;sim.landing=new LandingStats();sim.energy=new EnergyMeter(sim)}
       actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
         ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
       actor.railGeom=actor.rails[0].id;
@@ -396,6 +396,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const c=actor.crossing;
     if(sim.workJ!=null)extra.workJ=sim.workJ;
     if(sim.landing)extra.landing={...sim.landing.totals};
+    if(sim.energy)extra.energy=sim.energy.snapshot();
     Object.assign(extra,{rail:c.view,skill:c.skill,jumpPhase:c.phase,airborne:sim.d.ncon===0,
                          trigger:c.trigger,wheelContact:sim.wheelContact});
   }

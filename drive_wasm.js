@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=936cc365477f';
+import {moversAt} from './nav_carts.js?v=8188a4e44d17';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -219,6 +219,90 @@ function jumpLegs(frame){
   return [...front,...front,...rear,...rear];
 }
 
+// Uncalibrated W/(N m)^2, W/(rad/s)^2 and W per energized axis. Match
+// energy_meter.py. Loss coefficients affect the sign of per-axis power,
+// so aggregate telemetry cannot rescale clipped draw without a replay.
+const motorLosses={wheelCopper:.25,wheelSpeed:.004,wheelIdle:.20,
+                   legCopper:.012,legSpeed:.02,legIdle:.12,regen:0};
+export class EnergyMeter {
+  constructor(sim,coefficients={}){
+    const m=sim.m;
+    if(m.opt.cone!==1||m.nu!==16)throw Error('Expected D1 elliptic contact model');
+    for(let i=0;i<16;i++){
+      if(m.actuator_gear[6*i]!==1||m.jnt_dofadr[m.actuator_trnid[2*i]]!==6+i)
+        throw Error('Expected direct D1 motor transmissions');
+    }
+    const k=this.coefficients={...motorLosses,...coefficients};
+    if(Object.keys(k).some(key=>!Object.hasOwn(motorLosses,key)||!Number.isFinite(k[key])||k[key]<0)||k.regen>1)
+      throw Error('Invalid motor loss coefficients');
+    this.integrals=new Float64Array(12);
+    this.normal=new Float64Array(4);
+    this.weighted=new Float64Array(4);
+    this.ticks=this.slipM=this.slipJ=0;
+  }
+
+  record(sim){
+    const {d,m,wheels}=sim;
+    const totals=this.integrals,k=this.coefficients;
+    const torque=d.qfrc_actuator,speed=d.actuator_velocity;
+    for(let j=0;j<16;j++){
+      const wheel=j%4===3,i=wheel?0:6,t=torque[6+j],w=speed[j],power=t*w;
+      const t2=t*t,w2=w*w;
+      const electric=wheel?power+k.wheelCopper*t2+k.wheelSpeed*w2+k.wheelIdle:
+                           power+k.legCopper*t2+k.legSpeed*w2+k.legIdle;
+      totals[i]+=Math.max(0,power);
+      totals[i+1]+=Math.max(0,-power);
+      totals[i+2]+=t2;
+      totals[i+3]+=w2;
+      totals[i+4]+=Math.max(0,electric);
+      totals[i+5]+=Math.max(0,-electric);
+    }
+    this.ticks++;
+    if(!d.ncon)return;
+    const {normal,weighted}=this;
+    normal.fill(0);weighted.fill(0);
+    // Elliptic cone rows are normal followed by the two tangential
+    // components. Their relative velocities and forces are simultaneous.
+    const force=d.efc_force,vel=d.efc_vel,body=m.geom_bodyid,contacts=d.contact;
+    try{
+      for(let j=0;j<d.ncon;j++){
+        const c=contacts.get(j);
+        try{
+          const i=c.efc_address;
+          if(c.dim<3||i<0||force[i]<=0)continue;
+          const a=wheels.indexOf(c.geom1),k=a>=0?a:wheels.indexOf(c.geom2);
+          if(k<0||body[a>=0?c.geom2:c.geom1]!==0)continue;
+          const v=vel[i+1],w=vel[i+2];
+          normal[k]+=force[i];
+          weighted[k]+=force[i]*Math.hypot(v,w);
+          this.slipJ+=.002*Math.abs(force[i+1]*v+force[i+2]*w);
+        }finally{c.delete()}
+      }
+    }finally{contacts.delete()}
+    let slip=0;
+    for(let j=0;j<4;j++)if(normal[j]>0)slip+=weighted[j]/normal[j];
+    this.slipM+=.002*slip/4;
+  }
+
+  snapshot(){
+    const stats={elapsedS:this.ticks*.002,slipM:this.slipM,slipJ:this.slipJ};
+    const k=this.coefficients;
+    let j=0;
+    for(const group of ['wheel','leg']){
+      for(const name of ['PositiveJ','NegativeJ','Torque2','Speed2','PositiveElectricJ','NegativeElectricJ'])
+        stats[group+name]=this.integrals[j++]*.002;
+      stats[group+'J']=stats[group+'PositiveElectricJ']-k.regen*stats[group+'NegativeElectricJ'];
+    }
+    for(const name of ['PositiveJ','NegativeJ','PositiveElectricJ','NegativeElectricJ'])
+      stats[name[0].toLowerCase()+name.slice(1)]=stats['wheel'+name]+stats['leg'+name];
+    stats.copperJ=k.wheelCopper*stats.wheelTorque2+k.legCopper*stats.legTorque2;
+    stats.speedLossJ=k.wheelSpeed*stats.wheelSpeed2+k.legSpeed*stats.legSpeed2;
+    stats.idleJ=(4*k.wheelIdle+12*k.legIdle)*stats.elapsedS;
+    stats.electricJ=stats.wheelJ+stats.legJ;
+    return stats;
+  }
+}
+
 // Read-only 2 ms monitor. Ignore compression chatter until there have been
 // 100 ms without contact, then observe the first touchdown for 400 ms.
 export class LandingStats {
@@ -359,6 +443,7 @@ export class Physics {
         if(this.workJ!=null){
           const f=d.actuator_force,v=d.actuator_velocity;
           for(let j=0;j<f.length;j++)this.workJ+=.002*Math.max(0,f[j]*v[j]);
+          this.energy?.record(this);
         }
         if(this.motion){
           this.motionTicks++;
