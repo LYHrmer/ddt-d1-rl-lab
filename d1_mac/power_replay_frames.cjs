@@ -49,6 +49,16 @@ async function verify(page){
       const event=await state();
       assert.ok(event.t>0&&event.t<=duration);
       await save('event-'+i);
+      if(await page.locator('#impactB').isVisible()){
+        for(const id of ['impactA','impactB']){
+          await page.click('#'+id);
+          const impact=await state();
+          assert.equal(await page.locator('#plot').inputValue(),'impact');
+          assert.ok(impact.t>0&&impact.t<=duration);
+          if(id==='impactB')assert.ok(impact.t>=event.t&&impact.t<=event.t+.42);
+        }
+        await save('impact-'+i);
+      }
     }
     if(await page.locator('#closest').isVisible()){
       await page.click('#closest');
@@ -71,7 +81,7 @@ async function verify(page){
     if(flag!=='--frames'||(selected&&!selected.includes(i)))continue;
     const filename=()=>String(n++).padStart(4,'0');
     for(let t=0;t<duration;){
-      const rate=kind==='jump'?(Math.abs(t-focus)<=.65?.2:1.5):(Math.abs(t-focus)<=.85?.5:1.25);
+      const rate=kind==='jump'?(Math.abs(t-focus)<=.65?.2:1.5):(t>=focus-1.35&&t<=focus+.85?.5:1.25);
       await save(filename(),t,rate);
       t+=rate/fps;
     }

@@ -14,6 +14,11 @@ from .drive_server import Session, DT
 
 def audit(row,frames=None):
     s = Session('nav_hub',challenge=row['challenge'])
+    if row.get('recoveryBaseline'):
+        from .jump_recovery import recovery_weights
+        from .grip_online import Online
+        s.crossing.weights = recovery_weights()
+        s.grip = Online()
     if row.get('previous'):
         from .jump_motor import motor_weights
         s.crossing.weights = motor_weights()

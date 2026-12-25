@@ -27,7 +27,7 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
 </head>
 <body>
 <main>
- <div id="load" role="status">正在载入原厂外观与原生仿真记录…</div>
+ <div id="load" role="status">正在载入原厂外观与仿真记录…</div>
  <canvas id="screen" width="1440" height="942" aria-label="双视窗 D1 三维轨迹、功率曲线与耗电对照"></canvas>
  <nav aria-label="同步回放控制">
    <button id="play">暂停</button>
@@ -36,6 +36,7 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <select id="case" aria-label="对照工况"></select>
    <button id="focus">关键动作</button><button id="a">左侧功率峰值</button><button id="b">右侧功率峰值</button>
    <button id="event" hidden>触地时刻</button>
+   <button id="impactA" hidden>上轮落地冲击</button><button id="impactB" hidden>本轮落地冲击</button>
    <button id="closest" hidden>本轮最小间距帧</button>
    <select id="plot" aria-label="曲线指标"></select>
    <select id="view" aria-label="两侧视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
@@ -95,6 +96,11 @@ function outcome(row){
  return row.success?'已通过':'未通过';
 }
 function statusAt(row,f,done,kind){
+ if(row.impactTime!=null&&row.success&&f.t>=row.touch){
+   if(f.t<row.touch+.4)return '落地缓冲';
+   if(done)return row.landing.settleS>=.4?'到达 · 回稳超时':'到达 · 已回稳';
+   return '驶向终点';
+ }
  if(done)return outcome(row);
  if(kind==='stairs'){
    if(f.x<1.6)return '接近台阶';
@@ -116,6 +122,8 @@ function contact(x,y,f){
 const line={
  p:{title:'20 ms 平均功率',unit:'W',digits:0},
  pitch:{title:'机身俯仰',unit:'°',digits:1},
+ impact:{title:'冲击累计峰值',unit:'g',digits:2},
+ transfer:{title:'前后轴载荷差',unit:'N',digits:0},
  gap:{title:'全身与障碍间距',unit:'mm',digits:1,scale:1000},
  risk:{title:'低附着风险',unit:'',digits:2},
  confidence:{title:'观测可信度',unit:'',digits:2}
@@ -136,9 +144,13 @@ function chart(x,row,f,t,accent,data){
  text(x+175,648,missing?'无沿途观测':t>row.seconds+1e-6?'已结束':key==='p'&&!f.t?'—':val,20,ink,650);
  let legend='累计电耗   '+f.j.toFixed(0)+' J';
  if(data.enhanced&&key!=='p'){
-   if(data.kind==='jump')legend='阴影为触地后的 400 ms';
+   if(data.web)legend=key==='transfer'&&f.frontShare!=null?'前轴承重预测   '+(100*f.frontShare).toFixed(0)+'%':'当前累计主动抬升   '+f.lifts+' / 4 级';
+   else if(data.forecast&&key==='transfer'){
+     legend=f.boost==null?'正值表示前轴更重':f.forecast==null?'虚线为前后轴载荷差预测':'预测 '+f.forecast.toFixed(0)+' N    /    增益 '+f.boost.toFixed(2);
+   }
+   else if(data.kind==='jump')legend='阴影为触地后的 400 ms';
    else if(f.risk!==undefined){
-     const activity=f.correcting?'修正中   ':'';
+     const activity=f.boost>=.03?'承重补偿   ':f.correcting?'防滑修正   ':'';
      legend=activity+'风险 '+f.risk.toFixed(2)+'    /    可信度 '+f.confidence.toFixed(2);
    }
    else legend='仅在起步阶段估计附着';
@@ -152,6 +164,7 @@ function chart(x,row,f,t,accent,data){
  if(row.active!=null){
    for(const point of row.frames){
      if(point.correcting)rect(u(point.t-.02),722,650*.02/data.duration+.15,4,accent);
+     if(point.boost>=.03)rect(u(point.t-.02),727,650*.02/data.duration+.15,3,ink);
    }
  }
  rect(x+20,v(0),650,1.5,'#497084');
@@ -159,12 +172,34 @@ function chart(x,row,f,t,accent,data){
    c.save();c.lineJoin='round';c.beginPath();
    for(const sample of row.frames)c.lineTo(u(sample.t),v(sample[key]));
    c.lineWidth=2.5;c.strokeStyle=accent;c.stroke();c.restore();
+   if(key==='transfer'&&data.forecast&&f.boost!=null){
+     c.save();c.beginPath();c.setLineDash([4,3]);
+     let ready=false;
+     for(const s of row.frames){
+       if(s.forecast==null){ready=false;continue}
+       if(ready)c.lineTo(u(s.t),v(s.forecast));else c.moveTo(u(s.t),v(s.forecast));
+       ready=true;
+     }
+     c.strokeStyle=ink;c.lineWidth=1.75;c.stroke();c.restore();
+   }
    if(key==='p')rect(u(row.peakTime)-1,659,2,64,accent);
    if(t<=row.seconds+1e-6)circle(u(t),v(f[key]),4.5,ink);
  }
  rect(u(t)-1,656,2,68,ink);
 }
 function headline(row,data){
+ if(data.impact)return [
+   ['落地冲击峰值',row.landing.impactG.toFixed(2)+' g'],
+   ['落地恢复',settled(row)],
+   ['落地最大倾角',row.landing.tiltDeg.toFixed(2)+'°'],
+   ['全身最小净空',(1000*row.bodyGapM).toFixed(1)+' mm']
+ ];
+ if(data.web)return [
+   ['全程主动抬升',row.stages.filter(Boolean).length+' / 4 级'],
+   ['最大俯仰',row.maxPitch.toFixed(1)+'°'],
+   ['区间均速',row.actual==null?'未抵达':row.actual.toFixed(3)+' m/s'],
+   ['最终结果',outcome(row)]
+ ];
  if(!data.enhanced)return [
    [row.success?'全程电耗':'终止时电耗',row.batteryJ.toFixed(1)+' J'],
    ['2 ms 峰值',row.peakW.toFixed(1)+' W'],
@@ -191,7 +226,10 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
  if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
- const label=recovery?(jump?(i?'净空与落地恢复':'跳跃功率分配'):(i?'沿途修正附着估计':'起步估计附着')):
+ const label=data.impact?(i?'落地冲击吸收':'净空与落地恢复'):
+   data.web?(i?'低速主动抬轮':'网页低速基线'):
+   data.forecast?(i?'低附着承重预测':'沿途修正附着估计'):
+   recovery?(jump?(i?'净空与落地恢复':'跳跃功率分配'):(i?'沿途修正附着估计':'起步估计附着')):
    (jump?(i?'跳跃功率分配':'原有跳跃动作'):(i?'低附着上楼':'原有上楼动作'));
  text(x+666,119,label,21,ink,600,'right');
  c.drawImage(canvas,x,138);
@@ -201,7 +239,8 @@ function renderCard(i,row,f,t,canvas,data){
  contact(x+428,152,f);
  rect(x+14,555,662,42,'#091b2fed',8);
  const left=f.gap!=null?'间距  '+showGap(f):'位置  '+f.x.toFixed(2)+' m';
- const right=f.bottom!=null?'最低轮底高度  '+(f.bottom*100).toFixed(1)+' cm':'机身高度  '+(f.z*100).toFixed(1)+' cm';
+ const right=data.impact&&f.t>=row.touch?'冲击峰值  '+f.impact.toFixed(2)+' g':
+   f.bottom!=null?'最低轮底高度  '+(f.bottom*100).toFixed(1)+' cm':'机身高度  '+(f.z*100).toFixed(1)+' cm';
  text(x+30,583,left,19,ink,550);
  text(x+345,583,'俯仰  '+f.pitch.toFixed(1)+'°',19,ink,550,'center');
  text(x+660,583,right,19,ink,550,'right');
@@ -222,6 +261,7 @@ function dimensions(rows){
  const bounds={};
  for(const key of Object.keys(line)){
    const values=rows.flatMap(r=>r.frames.map(f=>f[key])).filter(Number.isFinite);
+   if(key==='transfer')values.push(...rows.flatMap(r=>r.frames.map(f=>f.forecast)).filter(Number.isFinite));
    if(!values.length)continue;
    const hi=Math.max(.1,...values),lo=Math.min(0,...values);
    bounds[key]=key==='risk'||key==='confidence'?[0,1]:[lo,hi];
@@ -242,6 +282,11 @@ function details(data){
  metric('结束时间',r=>r.seconds.toFixed(2)+' s');
  metric('结束位置',r=>r.frames.at(-1).x.toFixed(2)+' m');
  metric('最大俯仰',r=>(r.peakPitchDeg??r.maxPitch).toFixed(2)+'°');
+ if(data.web){
+   metric('区间速度',r=>r.actual==null?'—':r.actual.toFixed(3)+' m/s');
+   metric('四轮均主动的级次',stageList);
+ }
+ if(data.forecast)metric('预测补偿时长',r=>r.frames[0].boost==null?'—':20*r.frames.filter(s=>s.boost>=.03).length+' ms');
  if(b.active!=null)metric('承重修正时长',r=>r.active==null?'—':(20*r.active)+' ms');
  if(data.enhanced&&jump){
    metric('全身最小净空',r=>(r.bodyGapM*1000).toFixed(2)+' mm');
@@ -249,6 +294,7 @@ function details(data){
    metric('最长连续腾空',r=>(r.flightS*1000).toFixed(0)+' ms');
    metric('落地恢复',settled);
    metric('落地最大倾角',r=>r.landing.tiltDeg.toFixed(2)+'°');
+   if(data.impact)metric('落地冲击峰值',r=>r.landing.impactG.toFixed(3)+' g');
  }
  metric('峰值功率',r=>r.peakW.toFixed(1)+' W');
  metric('100 ms 峰值',r=>r.peak100W.toFixed(1)+' W');
@@ -257,8 +303,17 @@ function details(data){
  note.textContent=!data.enhanced?'':jump?
    '全身净空取所有碰撞几何与障碍物的最小间距，包括车轮。净空和俯仰峰值按 2 ms 物理步统计。画面、间距曲线和触地定位每 20 ms 采样，可能略过瞬时极值。落地恢复按触地后 400 ms 内的姿态和速度判定。若末尾 100 ms 未能持续稳定，标记为“超出窗口”。':
    '地面摩擦系数在单次试验中保持不变。右侧根据承重轮的滑差沿途修正低附着风险。风险和观测可信度均为 0 至 1 的归一化指标，不能当作摩擦系数或实测概率。最大俯仰取 20 ms 采样的绝对值峰值。';
- if(b.active!=null)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
+ if(data.impact)note.textContent+='冲击是触地后 400 ms 内机身向上加速度峰值，单位为 9.81 m/s²。冲击按钮定位到首次达到峰值的采样区间末端。';
+ if(data.web)note.textContent='网页 WASM 原始关节轨迹驱动原厂外观。每级四轮均需在首次接触台阶前屈腿且轮底离地超过 10 mm 至少 20 ms，轮心越过台沿后计入。均速按首级前 0.5 m 到末级后 0.6 m 统计。';
+ if(b.active!=null&&!data.web)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
+ if(data.forecast)note.textContent+='白色短线为预测补偿。载荷差曲线中，实线为每帧前轴减后轴的支撑力，虚线为该步开始时对未来 20–40 ms 的平均载荷差预测。';
+ if(data.web)note.textContent+='载荷差曲线取前轴减后轴的支撑力，前轴承重比例为该步开始时对 20 ms 后的预测。';
  note.hidden=!note.textContent;
+}
+
+function stageList(r){
+ const list=r.stages.flatMap((ok,i)=>ok?[i+1]:[]);
+ return list.length?'第 '+list.join('、')+' 级':'无';
 }
 
 (async()=>{
@@ -291,7 +346,16 @@ function details(data){
    });
    rect(20,853,1400,4,'#264455',2);
    if(t>0)rect(20,853,1400*t/duration,4,mint,2);
-   const summary=data.enhanced&&data.kind==='jump'?
+   const summary=data.impact?
+     '落地冲击'+delta(a.landing.impactG,b.landing.impactG,'g',2)+
+     '     ·     瞬时峰值功率   '+a.peakW.toFixed(0)+' → '+b.peakW.toFixed(0)+' W'+
+     '     ·     全程电耗   '+a.batteryJ.toFixed(1)+' → '+b.batteryJ.toFixed(1)+' J':
+     data.web?
+     '四轮均主动抬升     ·     上轮 '+stageList(a)+'     ·     本轮 '+stageList(b)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1):
+     data.forecast?
+     '上轮 '+outcome(a)+'     ·     本轮 '+outcome(b)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1)+
+     '     ·     预测补偿介入 '+20*b.frames.filter(s=>s.boost>=.03).length+' ms':
+     data.enhanced&&data.kind==='jump'?
      '车轮最小净空   '+(a.wheelGapM*1000).toFixed(1)+' → '+(b.wheelGapM*1000).toFixed(1)+' mm'+
      '     ·     落地最大倾角   '+a.landing.tiltDeg.toFixed(2)+'° → '+b.landing.tiltDeg.toFixed(2)+'°'+
      '     ·     '+(a.success&&b.success?'全程电耗':'终止时电耗')+'   '+a.batteryJ.toFixed(1)+' → '+b.batteryJ.toFixed(1)+' J':
@@ -302,7 +366,7 @@ function details(data){
      '上轮 '+outcome(a)+'     ·     本轮 '+outcome(b)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1)+'     ·     低附着风险和观测可信度为归一化指标':
      '上轮 '+a.seconds.toFixed(2)+' s '+outcome(a)+'     ·     本轮 '+b.seconds.toFixed(2)+' s '+outcome(b)+'     ·     各侧仅统计到终止时刻，电耗不可直接比较';
    text(20,892,summary,22,ink,620);
-   text(20,925,'本末科技 D1    /    原厂外观与 D435 支架    ·    MuJoCo 仿真    ·    姿态采样间隔 '+data.dt+' ms',17,dim);
+   text(20,925,'本末科技 D1    /    原厂外观与 D435 支架    ·    MuJoCo '+(data.web?'WASM ':'')+'仿真    ·    姿态采样间隔 '+data.dt+' ms',17,dim);
    text(1418,925,'电池侧估算    /    参数未经实车标定',18,dim,500,'right');
    return shown;
  }
@@ -321,9 +385,17 @@ function details(data){
    const candidate=data.pair[1],jump=data.kind==='jump';
    const point=jump?candidate.touch:candidate.frames.find(f=>f.correcting)?.t??
       candidate.frames.find(f=>f.confidence>0&&f.x>=1.5)?.t;
-   event.hidden=point==null||!data.enhanced;
+   event.hidden=point==null||!data.enhanced||data.web;
    event.textContent=jump?'本轮触地':candidate.active?'首次修正':'承重观测';
    event.onclick=()=>seek(point);
+   if(data.forecast&&candidate.frames.some(s=>s.boost>=.03)){
+     event.textContent='首次预测补偿';
+     event.onclick=()=>{plot.value='transfer';seek(candidate.frames.find(s=>s.boost>=.03).t)};
+   }
+   for(const [j,id] of ['impactA','impactB'].entries()){
+     $(id).hidden=!data.impact;
+     $(id).onclick=()=>{plot.value='impact';seek(data.pair[j].impactTime)};
+   }
    $('closest').hidden=!jump||!data.bounds.gap;
    $('closest').onclick=()=>{
      plot.value='gap';

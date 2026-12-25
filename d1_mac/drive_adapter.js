@@ -5,7 +5,7 @@ import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
-import {Online,applyRoad} from './grip_online.js';
+import {Load,Online,applyRoad} from './grip_online.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
 import {Fusion} from './fusion_policy.js';
@@ -83,7 +83,8 @@ export function navigationRanges(points,rot,yaw){
 export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
-    this.grip=weights.grip?(weights.gripOnline?new Online(weights.gripOnline):new Grip(weights.grip)):null;
+    this.grip=!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
+      weights.gripLoad?new Load({...weights.gripOnline,...weights.gripLoad}):new Online(weights.gripOnline);
     this.vector=new VectorPolicy(vector);
     // Keep 'quad' for the archived, depth-only off-road audit.
     this.traction=['traction','relay','stride','tempo','support','range','flow'].includes(assist);
@@ -211,6 +212,7 @@ export class Navigator {
       if(c?.skill==='jump'&&c.frame!=null){
         if(c.frame===0)sim.landing?.arm();
         applied=balanceAction(c.frame,sim.pitch,sim.roll,sim.d.qvel.subarray(3,6),applied,c.gains);
+        applied=c.absorb(sim.pitch,sim.d.qvel[4],applied);
       }
       const state=sim.step(applied);
       this.front=sim.applied[2]<-.125;
@@ -322,7 +324,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(!Number.isInteger(motionSeed)||motionSeed<0||motionSeed>999999)throw Error('随机种子应为 0 至 999999 的整数');
   if(!dynamic&&challenge!=='off'&&(!navigation||typeof challenge!=='string'||!variants||!Object.hasOwn(variants,challenge)))
     throw Error('未知的临时障碍场景');
-  if(stairGrip!=='normal'&&(course!=='stairs_80'||!['low','previous','classic','smooth',
+  if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
   const fresh=!sim || course!==route.id || reset || stairGrip!==route.stairGrip;
@@ -339,22 +341,25 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     route=spec;
     // Navigation and the quad policy both use full-width 40 x 120 depth.
     sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion?34:20,quad||navigation?'quad':course==='slalom'||fusion);
-    actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
+    // Keep the released gait for ordinary driving. The load-transfer pilot
+    // improves the 0.50 m/s trial but lost one pass on the speed holdout.
+    const weights=stairGrip==='slow'?params:{...params,gripLoad:undefined};
+    actor=new Navigator(weights,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     if(stairGrip.startsWith('smooth')||stairGrip.startsWith('patch')){
       route.road=stairGrip.startsWith('smooth')?'smooth':'patch';
       applyRoad(sim,route.road);
-    }else if(stairGrip!=='normal'){
+    }else if(stairGrip!=='normal'&&!stairGrip.startsWith('slow')){
       // Change both sides of the contact pair after identical settling.
       for(let i=0;i<sim.m.ngeom;i++)
         if(sim.m.geom_bodyid[i]===0||sim.wheels.includes(i))sim.m.geom_friction[3*i]=.38;
       if(stairGrip==='classic')actor.grip=null;
     }
-    if(stairGrip==='previous'||stairGrip.endsWith('Previous'))actor.grip=new Grip(params.grip);
+    if(['previous','smoothPrevious','patchPrevious'].includes(stairGrip))actor.grip=new Grip(params.grip);
     if(challenge==='jump')actor.rail=spec.boxes.at(-1);
     if(challenge.startsWith('leap')||challenge.startsWith('link')){
       const motor=challenge==='leapPrevious'?params.jumpPrevious:
-        challenge==='leapPower'?params.jumpPower:params.jumpMotor;
+        challenge==='leapPower'?params.jumpPower:challenge==='leapRecovery'?params.jumpRecovery:params.jumpMotor;
       actor.crossing=new Crossing(motor,challenge.startsWith('link'));
       if(challenge.startsWith('leap'))actor.crossing.capture(sim);
       sim.workJ=0;sim.landing=new LandingStats();sim.energy=new EnergyMeter(sim);
@@ -417,7 +422,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   const moving=speed||vy||yaw_rate||actor.vector.active;
   if(course==='stairs_80'){
     const g=actor.grip;
-    extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active}:null;
+    extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active,predictedFront:g.frontShare}:null;
   }
   if(actor.rail)Object.assign(extra,{jumpPhase:actor.jumpPhase||'',airborne:sim.d.ncon===0});
   if(actor.crossing){

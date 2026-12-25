@@ -44,6 +44,8 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None):
             f['force'] = observe(p)[0]
             if hasattr(s.grip,'risk'):
                 f.update(risk=s.grip.risk,confidence=s.grip.confidence)
+            if hasattr(s.grip,'support'):
+                f.update(support=list(s.grip.support),boost=float(s.grip.boost))
             if index is not None:
                 f.update(active=s.grip.active)
             frames.append(f)

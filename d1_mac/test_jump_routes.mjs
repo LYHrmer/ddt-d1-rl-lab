@@ -14,6 +14,8 @@ async function build(dir){
   const {Navigator,scheduledSpeed}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
   const params=JSON.parse(readFileSync(resolve(dir,'controller.json'),'utf8'));
+  // The browser reserves the experimental load predictor for the slow stair trial.
+  delete params.gripLoad;
   const routes=new Map(params.courses.filter(c=>c.id!=='flat'&&c.id!=='nav'&&c.id!=='nav_hub').map(r=>[r.id,r]));
   assert.deepEqual([...routes.keys()].sort(),specs.map(s=>s.name).sort());
   return {Navigator,scheduledSpeed,Physics,makeXML,params,routes,M:await loadMuJoCo('./mujoco')};
@@ -57,7 +59,9 @@ function run(env,route,spec){
 
 
 const env=await build(process.argv[2]);
-const records=specs.map(spec=>{
+const [part,total]=(process.argv[3]??'0/1').split('/').map(Number);
+assert.ok(Number.isInteger(part)&&Number.isInteger(total)&&part>=0&&part<total);
+const records=specs.filter((_,i)=>i%total===part).map(spec=>{
   const route=env.routes.get(spec.name);
   assert.equal(spec.goal,route.goal??(spec.name==='slalom'?6.2:route.profile.at(-2)[0]+.70));
   return run(env,route,spec);

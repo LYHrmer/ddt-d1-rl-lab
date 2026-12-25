@@ -1,0 +1,241 @@
+{
+  "scope": "Nominal physics, fixed courses and seeds, no link routing or domain shifts.",
+  "reference": "3b2dbe0:d1_mac/results/jump_recovery/regression.json",
+  "reference_sha256": {
+    "terrain.csv": "d4244e4948b8d4ee798d947fb12db5faa70f90f7818ed7b845974a5d3ac29545",
+    "crowd.csv": "826ae22d64f8cebdd1ac533119c4f7b470f06c42281ef92c449288dfa7bfd8f2"
+  },
+  "comparison": "Changed fields as [previous, current] at archived precision. Route digests cover qpos, qvel and ctrl at 50 Hz. Unchanged physical pass criteria.",
+  "gap": "Robot centre to pedestrian surface at 60 ms intervals, planning radius 0.62 m.",
+  "terrain": {
+    "native": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.47282116
+          }
+        }
+      },
+      "changes": []
+    },
+    "wasm": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.48142553
+          }
+        },
+        "terrain": {
+          "trials": 48,
+          "passed": 48,
+          "outside_10pct": [
+            {
+              "route": "stairs_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5276
+            },
+            {
+              "route": "stairs_70",
+              "command_mps": 0.55,
+              "actual_mps": 0.4235
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5275
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.5,
+              "actual_mps": 0.5624
+            }
+          ],
+          "four_active_edges": 31,
+          "active_edges": 163
+        },
+        "slopes": {
+          "trials": 16,
+          "passed": 16,
+          "outside_10pct": []
+        }
+      },
+      "changes": []
+    }
+  },
+  "crowd": {
+    "native": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6304,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6414
+    },
+    "wasm": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6305,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6498
+    }
+  },
+  "navigator": {
+    "scope": "Extra WASM sweep through Navigator.step with the optional load-transfer gait when available versus the selected release. Six routes at 0.45 to 0.80 m/s. Four edges require 16 forward wheel crossings. An active edge requires all four wheels to flex and rise >10 mm for 20 ms before touching the new tread. Both requires four active edges and speed within 10%.",
+    "previous": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 31,
+        "active_edges": 162,
+        "within_10pct": 44,
+        "both": 28,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.027983
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 5,
+        "active_edges": 25,
+        "within_10pct": 8,
+        "both": 5,
+        "max_pitch_deg": 20.9661,
+        "finish_mae_mps": 0.015437
+      }
+    },
+    "current": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028363
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.017712
+      }
+    },
+    "changes": [
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.45,
+        "fields": {
+          "actual_mps": [
+            "0.4754",
+            "0.4772"
+          ],
+          "peak_pitch_deg": [
+            "20.0934",
+            "16.8848"
+          ],
+          "active_edges": [
+            "2",
+            "3"
+          ]
+        }
+      },
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.5,
+        "fields": {
+          "actual_mps": [
+            "0.5006",
+            "0.5115"
+          ],
+          "peak_pitch_deg": [
+            "20.9661",
+            "16.3137"
+          ],
+          "active_edges": [
+            "1",
+            "4"
+          ]
+        }
+      },
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.55,
+        "fields": {
+          "actual_mps": [
+            "0.5587",
+            "0.5642"
+          ],
+          "peak_pitch_deg": [
+            "17.3825",
+            "16.6212"
+          ],
+          "active_edges": [
+            "2",
+            "3"
+          ]
+        }
+      }
+    ],
+    "outside_10pct": [
+      {
+        "route": "stairs_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5276
+      },
+      {
+        "route": "stairs_70",
+        "command_mps": 0.55,
+        "actual_mps": 0.4235
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5275
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.5,
+        "actual_mps": 0.5624
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> **[11 cm 跳跃 · 落地恢复](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=f61af14cfc01)**　选侧视并点「试跑」，切换「上轮分腿控功」比较最小净空和恢复时间。[四级 8 cm 台阶 · 逐渐变滑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=smooth&v=f61af14cfc01)按住 W，以 0.77 m/s 对比沿途估计与起步估计。原生仿真在两种变附着路面的 48 组新测试中全部通过。固定低附着新样本仍有 1/80 翻倒。[训练、回放与边界](JUMP_RECOVERY.md) · [连续滑差估计](GRIP_ONLINE.md)
+> **[11 cm 跳跃 · 落地缓冲](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=0206b7d9f085)**　选侧视，点「试跑」，切换「上轮落地恢复」对比。6 组旧难例均在 244 ms 内恢复。标称跳跃平均冲击下降 18%，恢复时间增加约 19 ms。[四级 8 cm 楼梯 · 低速抬轮](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=slow&v=0206b7d9f085)按住 W 以 0.50 m/s 行驶。原生低附着历史翻倒样本已通过，两版在 128 组新测试中仍各翻倒 2 次。[训练报告与回放](JUMP_IMPACT.md) · [上轮数据](JUMP_RECOVERY.md)
 
 > **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
 

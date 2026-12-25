@@ -40,7 +40,7 @@ class TestRecovery(unittest.TestCase):
 
     def test_jump_and_meter(self):
         results = []
-        for name in ('leapPower','leap'):
+        for name in ('leapPower','leapRecovery'):
             s = Session('nav_hub',challenge=name)
             for i in range(210):
                 s.command(dict(speed=.55 if i<21 else .8,skill='scan' if i<21 else 'jump'),i*DT)

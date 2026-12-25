@@ -59,3 +59,77 @@ export function applyRoad(sim,mode='smooth',low=.38,high=.72,offset=0){
   for(let i=0;i<m.ngeom;i++)if(m.geom_bodyid[i]===0)m.geom_friction[3*i]=.05;
   for(const w of wheels)m.geom_friction[3*w]=surfaceMu(d.geom_xpos[3*w],mode,low,high,offset);
 }
+
+// Predict the front share of total vertical reaction one servo tick ahead.
+// Use the queued command, because the actuators have a one-tick delay.
+export class Load extends Online {
+  constructor(params){
+    super(params);
+    this.loadControl=params.loadControl;
+    this.loadEstimator=params.loadEstimator;
+    this.stallControl=params.stallControl;
+    this.minRise=params.minRise??.072;
+    this.ramp=params.ramp??.006;
+    if(![10,14].includes(this.loadControl?.length)||!this.loadControl.every(Number.isFinite)||
+       this.loadEstimator?.length!==14||!this.loadEstimator.every(Number.isFinite))
+      throw Error('Invalid predictive load policy');
+  }
+  reset(){
+    super.reset();
+    this.frontShare=this.share=.5;
+    this.queue=[0,0,0,0,0,0];
+    this.pulse=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=this.adjust(obs,surface,d,axle,force);
+    if(!this.stallControl||obs.body[0]<=0||obs.body[0]>=.60)return a;
+    // Near a stall the position-indexed gait can stop in mid-flexion.
+    // Complete the transfer in time and let the regular pose regain control.
+    if(!this.pulse&&obs.speed<.105&&a[1]<-.20&&a[3]>.02&&surface.faces.some(
+      e=>e.n>=2&&e.h>this.minRise&&Math.abs(e.x-surface.x)<.40))this.pulse=1;
+    if(!this.pulse)return a;
+    const [fh,fk,rh,rk,decay]=this.stallControl;
+    const offset=[fh,fk,0,rh,rk,0],cap=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((v,j)=>Math.min(cap[j],Math.max(-cap[j],v+this.pulse*offset[j])));
+    this.pulse*=decay;
+    if(this.pulse<.02)this.pulse=0;
+    return this.queue;
+  }
+  adjust(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    if(obs.body[0]<=0)return a;
+    const front=force[0]+force[1], rear=force[2]+force[3];
+    const s=front+rear>=30?front/(front+rear):.5;
+    const q=this.queue,b=obs.body;
+    const x=[1,s-.5,this.share-.5,clip(front/480),clip(rear/480),b[3]*.4,b[4],
+      b[1]-obs.speed,q[0]*4,q[1]*2.5,q[3]*4,q[4]*2.5,q[2]*.2,q[5]*.2];
+    this.features=x;
+    this.share=s;
+    this.frontShare=clip(x.reduce((v,u,i)=>v+u*this.loadEstimator[i],0));
+    const slow=clip((.60-b[0])/.05);
+    if(!slow)return this.queue=a;
+    // Gradual blending at the same crossover used by the light gait.
+    const w=this.loadControl,t=2*this.frontShare-1;
+    let f=0,r=0;
+    for(const e of surface.faces){
+      if(e.n<2)continue;
+      const h=clip((e.h-this.minRise)/this.ramp),dx=e.x-surface.x;
+      if(!h)continue;
+      if(e.trigger && !e.loadPlan && w.length>10){
+        // Adjust a confirmed edge once before swing, without changing the
+        // range measurement. Separate entry from overlapping swing phases.
+        const overlap=surface.faces.some(p=>p.n>=2 && p.x<e.x && e.x-p.x<.46);
+        const lead=overlap?w.slice(10,12):w.slice(12,14);
+        for(let j=0;j<2;j++)e.trigger[j]=Math.max(.06,Math.min(.30,e.trigger[j]+h*slow*lead[j]));
+        e.loadPlan=true;
+      }
+      f=Math.max(f,h*(1-Math.abs(dx-.268)/.119));
+      r=Math.max(r,h*(1-Math.abs(dx+.045)/.115));
+    }
+    if(!(f||r))return this.queue=a;
+    const delta=[f*w[0],f*(w[1]+t*w[2]),r*(w[3]+t*w[4]),
+      r*w[5],r*(w[6]-t*w[7]),f*(w[8]-t*w[9])];
+    const cap=[.25,.40,5,.25,.40,5];
+    return this.queue=a.map((v,i)=>Math.max(-cap[i],Math.min(cap[i],v+slow*delta[i])));
+  }
+}

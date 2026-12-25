@@ -1,4 +1,4 @@
-"""Nominal regression against 6ba68d1 or f791951. Run from the repository root.
+"""Nominal regression against archived releases. Run from the repository root.
 
 python -m d1_mac.test_power_regression .mac-cache/powercheck
 python -m d1_mac.test_power_regression .mac-cache/recoverycheck --reference f791951 --workers 3
@@ -16,7 +16,8 @@ import subprocess
 from . import test_jump_terrain as terrain
 from . import test_p0_regression as base
 
-REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power'}
+REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery'}
+RECOVERY_SHA256 = '28f3b233f2fe8a04128a5c85d7e868356a755f743ecc665e6279cf5207243104'
 POWER_SHA256 = '0227e0ba100fdfa71867edf697d9ee21a06d7c77b49972613081d368af7a8232'
 
 
@@ -153,6 +154,21 @@ def sweep_stats(rows):
     return dict(all=metrics(rows), stairs_80=metrics([r for r in rows if r['route'] == 'stairs_80']))
 
 
+def restore(rows,engine,changes):
+    """Reconstruct the published scores without editing the underlying CSV."""
+    rows = [r.copy() for r in rows]
+    for change in changes:
+        match = [r for r in rows if r['engine']==engine and r['test']==change['test']
+                 and r['route']==change['route'] and r['command_mps']==text(change['command_mps'])]
+        if len(match)!=1:
+            raise ValueError(('Ambiguous baseline',change))
+        for field,(before,after) in change['fields'].items():
+            if match[0]['new_'+field]!=before:
+                raise ValueError(('Unexpected baseline score',change))
+            match[0]['new_'+field] = after
+    return rows
+
+
 def summarize(root, specs, reference='6ba68d1'):
     path = Path('results') / REFERENCES[reference] / 'regression.json'
     raw = (base.HERE / path).read_bytes()
@@ -164,6 +180,13 @@ def summarize(root, specs, reference='6ba68d1'):
             or any(prior['terrain'][e]['changes'] for e in base.ENGINES)):
         raise ValueError('Expected the unchanged f791951 fixed-suite report')
     trials, terrain_hash = base.table('terrain.csv')
+    navigator_trials = trials
+    if reference=='3b2dbe0':
+        if sha256(raw).hexdigest()!=RECOVERY_SHA256:
+            raise ValueError('Changed 3b2dbe0 regression data')
+        navigator_trials = restore(trials,'wasm',prior['navigator']['changes'])
+        for engine in base.ENGINES:
+            trials = restore(trials,engine,prior['terrain'][engine]['changes'])
     people, crowd_hash = base.table('crowd.csv')
     if (len(trials), len(people)) != (154, 200) or prior['reference_sha256'] != {
             'terrain.csv': terrain_hash, 'crowd.csv': crowd_hash}:
@@ -183,13 +206,14 @@ def summarize(root, specs, reference='6ba68d1'):
         result['terrain'][engine] = compare(engine, run, specs, trials)
     deployed = json.loads((root / 'navigator.json').read_text())
     sweep = compare('wasm', dict(routes=[], sprint=dict(records=[]), terrain=deployed),
-                    [], trials, sweep=True)
+                    [], navigator_trials, sweep=True)
     before = [dict(v=float(r['command_mps']), route=r['route'], actual=float(r['new_actual_mps']),
                    active=int(r['new_active_edges']), pitchDeg=float(r['new_peak_pitch_deg']),
                    speedOK=r['new_within_10pct'] == 'True', passed=r['new_passed'] == 'True')
-              for r in trials if r['engine'] == 'wasm' and r['test'] == 'terrain']
+              for r in navigator_trials if r['engine'] == 'wasm' and r['test'] == 'terrain']
     result['navigator'] = dict(
-        scope='Extra WASM sweep through Navigator.step versus the archived Pilot scores. '
+        scope='Extra WASM sweep through Navigator.step with the optional load-transfer gait '
+              'when available versus the selected release. '
               'Six routes at 0.45 to 0.80 m/s. Four edges require 16 forward wheel crossings. '
               'An active edge requires all four wheels to flex and rise >10 mm for 20 ms '
               'before touching the new tread. Both requires four active edges and speed within 10%.',

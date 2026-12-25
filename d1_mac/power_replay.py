@@ -10,6 +10,8 @@ Add --baseline f791951 for the recovery comparison. Jump rows may include
 500 Hz audit metrics (bodyGapM, wheelGapM, flightS, peakPitchDeg), with
 per-pose gap and bottom in metres. Stair cases may contain index and command
 plus the candidate's online risk and confidence signals in [0, 1].
+For 3b2dbe0 comparisons use landing.impactG for the running peak and
+--web OLD NEW for optional WASM qpos traces from grip_replay.mjs.
 """
 import argparse
 import json
@@ -43,8 +45,15 @@ def track(row, parts):
     peak_time = 0.
     touch = None
     active = 0
+    wasm = row.get('engine') == 'wasm'
+    if wasm:
+        from .drive_server import poses
     for i, f in enumerate(frames):
         e = f['energy']
+        if wasm:
+            if len(f['qpos']) != 23 or f['qpos'][:3] != [f[k] for k in ('x','y','z')]:
+                raise ValueError('Invalid web pose')
+            f['poses'] = poses(f['qpos'])
         if len(f['poses']) != parts or any(len(p) != 7 for p in f['poses']):
             raise ValueError(f'Incomplete native mesh poses at frame {i}')
         if not math.isclose(f['t'], i*.02, abs_tol=1e-6) or not math.isclose(
@@ -60,9 +69,22 @@ def track(row, parts):
         sample = {k:f[k] for k in ('t','x','y','z','yaw','pitch','roll','speed','poses')}
         sample.update(p=watts,j=e['batteryJ'],phase=f.get('jumpPhase',''),airborne=f.get('airborne',False),
                       movers=[],force=f.get('force'))
-        for key in ('gap','bottom','risk','confidence'):
+        for key in ('gap','bottom','risk','confidence','lifts','frontShare','boost'):
             if key in f:
                 sample[key] = f[key]
+        if 'support' in f:
+            front, rear = f['support']
+            if not all(math.isfinite(v) and v >= 0 for v in (front,rear)):
+                raise ValueError('Invalid axle load prediction')
+            if front+rear > 0:
+                sample['forecast'] = front-rear
+        if 'bodyGapM' in row and 'impactG' in row.get('landing',{}):
+            sample['impact'] = f['landing']['impactG']
+            if not 0 <= (result[-1]['impact'] if result else 0) <= sample['impact']:
+                raise ValueError('Expected a running landing impact peak')
+        if sample['force'] is not None:
+            a,b,c,d = sample['force']
+            sample['transfer'] = a+b-c-d
         if 'active' in f:
             if f['active'] - active not in (0,1):
                 raise ValueError('Invalid accumulated intervention count')
@@ -80,11 +102,11 @@ def track(row, parts):
         for key in ('batteryJ','peakW','peak100W'):
             if not math.isclose(row['energy'][key],prev[key],abs_tol=1e-4):
                 raise ValueError('Trace does not match '+key+' summary')
-    for key in ('gap','bottom','risk','confidence','correcting'):
+    for key in ('gap','bottom','risk','confidence','correcting','impact','transfer','lifts','frontShare','boost'):
         if any(key in f for f in result):
             if any(not isinstance(f.get(key), (int,float)) or not math.isfinite(f[key]) for f in result):
                 raise ValueError('Incomplete '+key+' signal')
-            if key in ('risk','confidence') and not all(0 <= f[key] <= 1 for f in result):
+            if key in ('risk','confidence','frontShare','boost') and not all(0 <= f[key] <= 1 for f in result):
                 raise ValueError('Expected a normalized '+key+' signal')
     data = dict(base=base,frames=result,seconds=result[-1]['t'],status=frames[-1]['status'],
                 success=row['success'],peakW=prev['peakW'],peak100W=prev['peak100W'],
@@ -92,6 +114,15 @@ def track(row, parts):
                 maxPitch=max(abs(f['pitch']) for f in frames))
     if touch is not None:
         data['landing'] = frames[-1]['landing']
+        if 'impact' in result[-1]:
+            peak = result[-1]['impact']
+            if peak <= 0 or not math.isclose(peak,row['landing']['impactG']):
+                raise ValueError('Landing impact summary mismatch')
+            data['impactTime'] = next(f['t'] for f in result if f['impact']==peak)
+    if wasm:
+        if len(row['stages'])!=4 or sum(row['stages'])!=result[-1]['lifts']:
+            raise ValueError('Active lift count mismatch')
+        data.update(stages=row['stages'], actual=row['actual'])
     if 'correcting' in result[0]:
         data['active'] = active
     for key in ('bodyGapM','wheelGapM','flightS','peakPitchDeg'):
@@ -103,18 +134,25 @@ def track(row, parts):
 def comparison(old, new, parts, expected, baseline=None):
     if old['domain'] != new['domain']:
         raise ValueError('Unmatched dynamics or motor parameters')
-    for key in ('command','index','approachCommand','challenge','periodMs'):
+    if expected=='jump' and 'index' not in old and 'index' in new:
+        # Early jump traces name the layout but omit its sampled dynamics ID.
+        # Match the actual layout, domain, periods and commands independently.
+        old = dict(old,index=new['index'])
+    for key in ('command','index','approachCommand','challenge','periodMs','engine'):
         if old.get(key) != new.get(key):
             raise ValueError('Unmatched '+key)
     a, b = pair = [track(r, parts) for r in (old,new)]
     if a['base'] != b['base'] or a['frames'][0]['poses'] != b['frames'][0]['poses']:
         raise ValueError('Unmatched map or starting pose')
     kind,title,subtitle = terrain(a['base'])
-    if kind != expected:
+    web = old.get('engine')=='wasm'
+    if ('web' if web and kind=='stairs' else kind) != expected:
         raise ValueError('Wrong scenario')
     domain = old['domain']
     case_id = old.get('index') or old.get('challenge','')
     enhanced = 'bodyGapM' in a or 'bodyGapM' in b or 'risk' in b['frames'][0]
+    impact = all('impactTime' in r for r in pair)
+    forecast = 'boost' in b['frames'][0]
     if kind == 'jump':
         flight = [f for f in b['frames'] if f['airborne'] and f['phase'] in ('tuck','land','push')]
         if not flight:
@@ -137,6 +175,8 @@ def comparison(old, new, parts, expected, baseline=None):
             if not all(k in b['frames'][0] for k in ('confidence','risk')):
                 raise ValueError('Expected risk and confidence in the online grip trace')
             subtitle = f"{case_id.removeprefix('heldout_')}    /    指令 {old['command']:.3f} m/s"
+            if web:
+                subtitle += '    /    四轮主动抬升'
     if 'mu' in domain:
         subtitle += ('    /    ' if subtitle else '') + f"μ = {domain['mu']:.3f}"
     if 'mass' in domain:
@@ -149,10 +189,11 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
-                caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced)
+                caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
+                web=web,impact=impact,forecast=forecast)
 
 
-def build(jump, stairs, destination, baseline=None):
+def build(jump, stairs, destination, baseline=None, web=None):
     source, license_text, parts = assets()
     # Anchor the side view to the floor during the jump so the climb and
     # descent remain visible instead of moving the horizon with the chassis.
@@ -161,7 +202,7 @@ def build(jump, stairs, destination, baseline=None):
         raise ValueError('Review camera after drive_ui changed')
     source = source.replace(key, "if(side&&isNav(r.course))target.z=.335;\n     "+key)
     cases = []
-    for kind, paths in [('jump',jump),('stairs',stairs)]:
+    for kind, paths in [('jump',jump),('stairs',stairs),('web',web)]:
         if paths:
             with paths[0].open() as left, paths[1].open() as right:
                 for a,b in zip(map(json.loads,left),map(json.loads,right),strict=True):
@@ -183,7 +224,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jump',type=Path,nargs=2,metavar=('OLD','NEW'))
     parser.add_argument('--stairs',type=Path,nargs=2,metavar=('OLD','NEW'))
+    parser.add_argument('--web',type=Path,nargs=2,metavar=('OLD','NEW'))
     parser.add_argument('--baseline',help='Previous commit label for the clearance and recovery comparison')
     parser.add_argument('--out',required=True,type=Path)
     args = parser.parse_args()
-    build(args.jump,args.stairs,args.out,args.baseline)
+    build(args.jump,args.stairs,args.out,args.baseline,args.web)

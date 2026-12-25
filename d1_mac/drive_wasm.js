@@ -325,7 +325,7 @@ export class EnergyMeter {
 // Read-only 2 ms monitor. Ignore compression chatter until there have been
 // 100 ms without contact, then observe the first touchdown for 400 ms.
 export class LandingStats {
-  totals={count:0,pitchDeg:0,rollDeg:0,tiltDeg:0,settleS:0};
+  totals={count:0,pitchDeg:0,rollDeg:0,tiltDeg:0,settleS:0,impactG:0};
   watchRail(sim,rail){
     // Test-lane measurement only. Never included in the camera observation.
     this.rail=rail;
@@ -359,6 +359,7 @@ export class LandingStats {
     }
     if(!this.samples)return;
     const t=this.totals,p=Math.abs(sim.pitch)*180/Math.PI,r=Math.abs(sim.roll)*180/Math.PI;
+    t.impactG=Math.max(t.impactG,d.qacc[2]/9.81);
     t.pitchDeg=Math.max(t.pitchDeg,p);
     t.rollDeg=Math.max(t.rollDeg,r);
     t.tiltDeg=Math.max(t.tiltDeg,Math.hypot(p,r));

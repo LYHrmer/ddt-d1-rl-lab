@@ -5,15 +5,19 @@ from statistics import median
 from .jump_motor import jump_action, motor_weights, power_weights, trigger_distance, knee_load
 from .jump_vision import jump_vision
 from .jump_recovery import recovery_weights, conditioned
+from .jump_impact import impact_weights,blend,soften
 
 
 class Crossing:
-    def __init__(self, global_route=False, power=True, recovery=True):
+    def __init__(self, global_route=False, power=True, recovery=True, impact=True):
         self.global_route = global_route
         self.weights = (recovery_weights() if recovery else power_weights()) if power else motor_weights()
+        if power and recovery and impact:
+            self.weights = impact_weights()
         self._reset()
 
     def _reset(self):
+        self.compliance = None
         self.load = 0.
         self.program = self.weights
         self.centre = self.direction = self.start_y = None
@@ -155,6 +159,11 @@ class Crossing:
             wheel,legs = jump_action(self.frame,self.program,self.load)
             return wheel,0.,legs,delta
         return wheel,steer,legs,delta
+
+    def absorb(self,pitch,rate,wheel,legs):
+        if self.frame==31 and 'impact' in self.program:
+            self.compliance = blend(self.program['impact'],pitch,rate)
+        return soften(self.frame,rate,wheel,legs,self.compliance)
 
     def snapshot(self,d):
         return dict(rail=self.view,skill=self.skill,jumpPhase=self.phase,

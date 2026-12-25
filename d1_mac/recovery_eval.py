@@ -16,9 +16,11 @@ from .power_eval import HERE
 OUT = HERE/'results/jump_recovery'
 
 
-def run(site,suite,old,engine='native',rows=None):
+def run(site,suite,old,engine='native',rows=None,baseline=None):
     cmd = ['node',str(HERE/'test_nav_cross.mjs'),str(site),'--set='+suite]
-    if old:
+    if baseline=='recovery':
+        cmd.append('--recoveryBaseline')
+    elif old:
         cmd.append('--powerBaseline')
     if engine=='native':
         cmd += ['--native','--trace']
@@ -41,7 +43,7 @@ def summary(records):
 def measure(task):
     site,engine,label,old = task
     rows = list(varied(830479 if label=='fresh' else 502187)) if label in ('fresh','varied') else None
-    runs = run(site,'varied' if rows else label,old,engine,rows)
+    runs = run(site,'varied' if rows else label,old,engine,rows,None if old else 'recovery')
     assert len(runs)==dict(fresh=48,varied=48,eval=24,stress=15)[label]
     results = []
     for row in runs:
@@ -65,7 +67,7 @@ def film(site,folder,second):
     rows = [dict(challenge='leap',pace=.55,domain={}),second]
     for old,name in ((True,'old'),(False,'new')):
         with (folder/f'jump_{name}.json').open('w') as dest:
-            for row in run(site,'varied',old,rows=rows):
+            for row in run(site,'varied',old,rows=rows,baseline=None if old else 'recovery'):
                 frames = []
                 report = audit(row,frames)
                 assert row['success'] and row['action']=='jump'

@@ -24,7 +24,12 @@ for line in sys.stdin:
             s.p.m.geom_friction[:,0] = override
             override = None
         s = Session('nav_hub', challenge=req['challenge'])
-        if ${previousJump==='power'?'True':'False'}:
+        if ${previousJump==='recovery'?'True':'False'}:
+            from d1_mac.jump_recovery import recovery_weights
+            from d1_mac.grip_online import Online
+            s.crossing.weights = recovery_weights()
+            s.grip = Online()
+        elif ${previousJump==='power'?'True':'False'}:
             from d1_mac.jump_motor import power_weights
             from d1_mac.grip_policy import Grip
             s.crossing.weights = power_weights()
@@ -107,8 +112,10 @@ export async function wasm(dt,site,previousJump=false){
     globalThis.fetch=async url=>{
       if(String(url).startsWith('./controller.json')){
         const config=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-        if(previousJump)delete config.gripOnline;
-        if(previousJump==='power')config.jumpMotor=config.jumpPower;
+        if(previousJump)delete config.gripLoad;
+        if(previousJump&&previousJump!=='recovery')delete config.gripOnline;
+        if(previousJump==='recovery')config.jumpMotor=config.jumpRecovery;
+        else if(previousJump==='power')config.jumpMotor=config.jumpPower;
         else if(previousJump){config.jumpMotor=config.jumpPrevious;delete config.grip}
         return Response.json(config);
       }

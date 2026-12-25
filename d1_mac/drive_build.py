@@ -35,11 +35,14 @@ def build(out,archive=None):
     modules += ('jump_control.js','jump_vision.js','jump_step.js','jump_balance.js')
     from .jump_motor import motor_weights, power_weights
     from .jump_recovery import recovery_weights
-    data = {'jumpMotor':recovery_weights(),'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
+    from .jump_impact import impact_weights
+    data = {'jumpMotor':impact_weights(),'jumpRecovery':recovery_weights(),
+            'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
     modules += ('grip_online.js',)
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
+    data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})

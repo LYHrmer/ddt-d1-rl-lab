@@ -243,7 +243,7 @@ class LandingStats:
     """Read-only 2 ms monitor for learned jumps on a global route."""
     def __init__(self):
         self.rail = None
-        self.totals = dict(count=0,pitchDeg=0.,rollDeg=0.,tiltDeg=0.,settleS=0.)
+        self.totals = dict(count=0,pitchDeg=0.,rollDeg=0.,tiltDeg=0.,settleS=0.,impactG=0.)
         self.armed = self.flight = self.samples = self.last_bad = 0
 
     def watch_rail(self,m,rail):
@@ -278,6 +278,8 @@ class LandingStats:
         pitch = abs(math.degrees(math.atan2(-r[6],math.hypot(r[0],r[3]))))
         roll = abs(math.degrees(math.atan2(r[7],r[8])))
         agg = self.totals
+        # World-up acceleration of the floating base, sampled at the physics rate.
+        agg['impactG'] = max(agg['impactG'],float(d.qacc[2])/9.81)
         agg['pitchDeg'] = max(agg['pitchDeg'],pitch)
         agg['rollDeg'] = max(agg['rollDeg'],roll)
         agg['tiltDeg'] = max(agg['tiltDeg'],math.hypot(pitch,roll))
@@ -474,8 +476,8 @@ class Session:
         self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
-        from .grip_online import Online
-        self.grip = None if legacy else Online()
+        from .grip_load import Predictive
+        self.grip = None if legacy else Predictive()
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:
@@ -511,7 +513,8 @@ class Session:
             if challenge.startswith(('leap','link')):
                 from .jump_control import Crossing
                 self.crossing = Crossing(global_route=challenge.startswith('link'),
-                                         power=challenge!='leapPrevious',recovery=challenge!='leapPower')
+                                         power=challenge!='leapPrevious',recovery=challenge!='leapPower',
+                                         impact=challenge!='leapRecovery')
                 if challenge.startswith('leap'):
                     self.crossing.capture(self.p)
                 self.rails = [(b, self.p.m.geom(f'barrier_{i}').id)
@@ -717,6 +720,7 @@ class Session:
                 pitch = math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
                 wheel,legs = balance_action(self.crossing.frame,pitch,roll,p.d.qvel[3:6],
                                             wheel,legs,self.crossing.program.get('gains'))
+                wheel,legs = self.crossing.absorb(pitch,p.d.qvel[4],wheel,legs)
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
