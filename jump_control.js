@@ -1,7 +1,7 @@
 // Fixed-time counterpart to jump_control.py. The rail estimate comes from
 // optical ranges only. Geometry/contact IDs stay inside the simulator.
-import {jumpVision} from './jump_vision.js?v=1f22aeeb2e84';
-import {stepDelta} from './jump_step.js?v=1f22aeeb2e84';
+import {jumpVision} from './jump_vision.js?v=aa968dba9dc2';
+import {stepDelta} from './jump_step.js?v=aa968dba9dc2';
 function median(values){
   values.sort((a,b)=>a-b);
   return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
@@ -13,6 +13,7 @@ export class Crossing {
     this.reset();
   }
   reset(){
+    this.load=0;
     this.centre=this.direction=this.startY=null;
     this.confirmed=this.released=false;
     this.stamp=-1;
@@ -100,6 +101,10 @@ export class Crossing {
       if(this.dx>threshold){this.phase='runup';return [pace,0,0]}
       if(this.dx<threshold-.047||Math.abs(sim.speed-pace)>.105||sim.rot[8]<.997)return this.abort();
       this.frame=0;this.trigger=[this.dx,sim.speed];
+      if(!manual&&w.loaded){
+        const q=sim.d.qpos,angle=.25*(q[9]+q[13]+q[17]+q[21]);
+        this.load=Math.max(0,Math.min(1,(-1.5385-angle)/.004));
+      }
     }else this.frame++;
     if(this.frame>=50){this.phase='done';this.frame=null;return [x,y,yaw]}
     const ends=manual?[14,19,29,50]:w.ends;
@@ -110,6 +115,12 @@ export class Crossing {
     if(this.phase==='step')return {...action,legs:null,delta:stepDelta(this.dx,.8)};
     if(this.frame==null)return action;
     if(this.skill==='manual')return {jumpFrame:this.frame};
+    if(this.w.version==='D1-power-1'){
+      const row=this.w.frames[this.frame];
+      const [base,a,b,c,d,e,f,g,h]=this.load?
+        row.map((v,j)=>v+this.load*(this.w.loaded[this.frame][j]-v)):row;
+      return {base,legs:[0,a,b,0,c,d,0,e,f,0,g,h]};
+    }
     const [a,b,c,d,base]=this.w.frames[this.frame];
     return {base,legs:[0,a,b,0,a,b,0,c,d,0,c,d]};
   }
