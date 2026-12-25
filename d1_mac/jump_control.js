@@ -1,0 +1,82 @@
+// Fixed-time counterpart to jump_control.py. The rail estimate comes from
+// optical ranges only. Geometry/contact IDs stay inside the simulator.
+import {jumpVision} from './jump_vision.js';
+import {stepDelta} from './jump_step.js';
+function median(values){
+  values.sort((a,b)=>a-b);
+  return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
+}
+export class Crossing {
+  constructor(weights){
+    this.w=weights;
+    this.frames=[];
+    this.phase='';
+    this.view=this.skill=this.frame=this.trigger=null;
+    this.ticks=0;
+  }
+  capture(sim){
+    if(this.stamp===sim.tick)return;
+    this.stamp=sim.tick;
+    const view=jumpVision(sim);
+    if(!view){this.view=null;return}
+    const x=sim.d.qpos[0];
+    this.frames.push({...view,x});
+    this.frames=this.frames.slice(-5);
+    this.centre=median(this.frames.map(v=>v.distance+v.x));
+    this.view={...view,distance:this.centre-x,depth:median(this.frames.map(v=>v.depth))};
+  }
+  abort(){
+    this.phase='aborted';
+    this.frame=null;
+    return [0,0,0];
+  }
+  update(sim,request,x,y,yaw){
+    if(this.phase==='scan'&&request==='detour'){
+      this.phase='done';this.skill='detour';return [x,y,yaw];
+    }
+    if(this.phase==='done'||this.phase==='aborted')return request?[0,0,0]:[x,y,yaw];
+    if(!request||x<=0||y||yaw){
+      if(this.phase)this.abort();
+      return [x,y,yaw];
+    }
+    if(!this.skill){
+      if(this.ticks%5===0)this.capture(sim);
+      this.phase='scan';this.ticks++;
+      if(request==='scan')return this.ticks<=32?[x,0,0]:this.abort();
+      if(this.ticks<=20||this.view?.landing!=='clear')return this.abort();
+      this.skill=request;
+    }
+    if(this.skill!==request)return this.abort();
+    this.dx=this.centre-sim.d.qpos[0];
+    if(this.frame==null&&(Math.abs(sim.d.qpos[1])>.09||sim.rot[0]<.98))return this.abort();
+    if(request==='roll'||request==='step'){
+      this.phase=this.dx<-.82?'done':request;
+      return [.8,0,0];
+    }
+    const manual=request==='manual',w=this.w,pace=manual?1.2:w.runupMps;
+    if(this.frame==null){
+      if(this.dx<1.1&&!manual&&!this.confirmed){
+        const latest=jumpVision(sim);
+        if(!latest||latest.landing!=='clear'||Math.abs(latest.distance-this.dx)>.04||
+           Math.abs(latest.height-this.view.height)>.015||
+           Math.abs(latest.depth-this.view.depth)>.035)return this.abort();
+        this.confirmed=true;
+      }
+      const threshold=manual?.74:w.triggerM+w.triggerSlope*(sim.speed-pace);
+      if(this.dx>threshold){this.phase='runup';return [pace,0,0]}
+      if(this.dx<threshold-.047||Math.abs(sim.speed-pace)>.105||sim.rot[8]<.997)return this.abort();
+      this.frame=0;this.trigger=[this.dx,sim.speed];
+    }else this.frame++;
+    if(this.frame>=50){this.phase='done';this.frame=null;return [x,y,yaw]}
+    const ends=manual?[14,19,29,50]:w.ends;
+    this.phase=['crouch','push','tuck','land'][ends.findIndex(e=>this.frame<e)];
+    return [pace,0,0];
+  }
+  override(action){
+    if(this.phase==='step')return {...action,legs:null,delta:stepDelta(this.dx,.8)};
+    if(this.frame==null)return action;
+    if(this.skill==='manual')return {jumpFrame:this.frame};
+    const [a,b,c,d,base]=this.w.frames[this.frame];
+    return {base,legs:[0,a,b,0,a,b,0,c,d,0,c,d]};
+  }
+}

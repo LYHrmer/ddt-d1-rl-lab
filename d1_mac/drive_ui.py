@@ -23,6 +23,7 @@ def page(wasm=False) -> bytes:
                                 'nav_planner.js','results/nav_ppo/policy.js','nav_ppo.js',
                                 'results/nav_motion/policy.js','results/nav_people/policy.js','nav_motion.js',
                                 'results/nav_density/policy.js','nav_rear.js','nav_density.js',
+                                'results/nav_jump_rl/choice.js','nav_cross.js',
                                 'nav_control.js','nav_map.js','nav_scene.js')
                     for line in (Path(__file__).parent / src).read_text(encoding='utf-8').splitlines()
                     if not line.startswith('import '))

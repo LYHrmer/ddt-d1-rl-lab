@@ -273,6 +273,8 @@ export class Physics {
     d.qpos[2]+=.002-gap;
     M.mj_forward(m,d);
     this.obstacleHit=false;
+    this.wheelSurface=null;
+    this.wheelContact=false;
     this.wheelScale=this.initialWheelScale;
     this.applied=this.last=new Float64Array(16);
     this.tick=this.speed=this.v=this.ax=this.ay=0;
@@ -354,7 +356,10 @@ export class Physics {
       const contacts=d.contact;
       for(let j=0;j<d.ncon;j++){
         const c=contacts.get(j);
-        this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
+        const allowed=(c.geom1===this.wheelSurface&&this.wheels.includes(c.geom2))||
+                      (c.geom2===this.wheelSurface&&this.wheels.includes(c.geom1));
+        if(allowed)this.wheelContact=true;
+        else this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
         c.delete();
       }
       contacts.delete();

@@ -304,6 +304,11 @@ body.nav #densityHUD:not([hidden]){
 #densityHUD:not([hidden])+.info #surface{height:52px}
 #ppoScan{height:24px;display:flex;align-items:flex-end;gap:3px;margin:5px 0 0}
 #ppoScan i{flex:1;min-height:3px;border-radius:3px;background:#465f74}
+#crossHUD{padding:9px 10px;background:#0c202f;border:1px solid #254353;border-radius:10px;font-size:12px;color:#b9cddd}
+#crossHUD .row{gap:6px;flex-wrap:wrap}
+#crossHUD b{color:var(--cyan);font-size:14px}
+#crossHUD select{padding:3px 5px;font-size:12px}
+#crossHUD output{display:block;margin-top:5px;font-variant-numeric:tabular-nums}
 #pilotChoice{border-top:1px solid var(--line);padding-top:8px}
 #pilotChoice select{max-width:100%}
 #navPanel #runLocal{padding:5px 12px;color:var(--cyan);background:#1a393e;border-color:#326461}
@@ -403,12 +408,23 @@ body.nav #densityHUD:not([hidden]){
  <select id="localMode" aria-label="局部导航策略"><option value="density">PPO 自适应车速</option><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
  <select id="challenge" aria-label="选择障碍场景并复位">
   <option value="off">无临时障碍</option>
-  <optgroup label="封闭试验道"><option value="jump">5 cm 横条 · 跳越</option><option value="detour">同一横条 · 绕行</option></optgroup>
+  <optgroup label="相机自主越障">
+   <option value="leap">11 cm 横条</option><option value="leapLow">1.5 cm 压条</option>
+   <option value="leapStep">5 cm 横条</option><option value="leapLong">11 cm 厚障碍</option>
+   <option value="leapBlock">11 cm 落区受阻</option><option value="leapTall">18 cm 高障碍</option>
+   <option value="leapManual">11 cm 旧动作对照</option>
+  </optgroup>
+  <optgroup label="已标定试验道"><option value="jump">5 cm 横条 · 跳越</option><option value="detour">同一横条 · 绕行</option></optgroup>
   <optgroup label="站厅人流"><option value="rear">13 人前后交汇</option><option value="peak">12 人柱后交汇</option><option value="dense">8 人双向交汇</option><option value="rush">高峰人流</option><option value="walk">随机行人</option><option value="group">人群聚集</option><option value="blind">柱后横穿</option><option value="social">互动让行</option></optgroup>
   <optgroup label="移动搬运车"><option value="random">随机动态</option><option value="cross">横穿</option><option value="oncoming">迎面驶来</option><option value="pause">走走停停</option><option value="traffic">双车交错</option></optgroup>
   <optgroup label="固定周转箱"><option value="center">居中箱</option><option value="left">左偏箱</option><option value="right">右偏箱</option><option value="pair">连续双箱</option><option value="transfer">双箱转弯</option></optgroup>
  </select>
  <button id="runLocal">试跑</button>
+</div>
+<div id="crossHUD" hidden>
+ <div class="row"><b id="crossState">相机测量</b><label>接近速度
+ <select id="crossSpeed" aria-label="接近速度并复位"><option value=".32">0.32 m/s</option><option value=".55" selected>0.55 m/s</option><option value=".8">0.80 m/s</option></select></label></div>
+ <output id="crossView">等待相机</output>
 </div>
 <div id="motionRow" hidden>
  <output id="motionLabel">移动搬运车</output>
@@ -580,16 +596,18 @@ function showMap(){
 }
 // The 3D scene draws simulated carts and people. Only sensor returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
-function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase}){
- return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase};
+function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail}){
+ return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail};
 }
-function navigateTo(goal){
+function navigateTo(goal,experiment=false){
  if(!nav||!online||paused||brake||reset||ended(packet))return;
  mapControl.reveal(goal);
  release();
  nav.method=$('algorithm').value;
  nav.localMode=$('localMode').value;
- if(!nav.select(navSensors(packet),goal,$('challenge').value==='jump'&&!packet.jumpPhase))brake=true;
+ const test=experiment===true&&isCross()?{speed:+$('crossSpeed').value,
+   decide:$('challenge').value==='leapManual'?()=>'manual':undefined}:null;
+ if(!nav.select(navSensors(packet),goal,$('challenge').value==='jump'&&!packet.jumpPhase,test))brake=true;
  invalidate++;dirty=true;navReadout(packet);reschedule();
 }
 function mapControls(canvas,prefix,redraw,onSelect){
@@ -615,8 +633,15 @@ const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',
 const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak','rear'].includes($('challenge').value);
 const interactive=()=>course==='nav_hub'&&['social','rush','peak','rear'].includes($('challenge').value);
 const hasTraffic=()=>hasPeople()||course==='nav_hub'&&($('challenge').value==='random'||Object.hasOwn(motionLabels,$('challenge').value));
+const isCross=()=>course==='nav_hub'&&$('challenge').value.startsWith('leap');
+const skillNames={jump:'跳越',manual:'旧动作',step:'抬腿',roll:'滚过',detour:'绕行'};
+$('crossSpeed').onchange=()=>{$('crossSpeed').blur();restart()};
 const defaultPilot=()=>hasPeople()?'density':hasTraffic()?'motion':'ppo';
 function pilotGuide(){
+ if(isCross()){
+   document.querySelector('footer span').textContent='封闭试验道 · 接近时测量横条，落地区未确认时禁跳 · 侧视可看起落';
+   return;
+ }
  if(course==='nav_hub'&&['jump','detour'].includes($('challenge').value)){
    document.querySelector('footer span').textContent='封闭仿真 · 已知固定横条 · 跳越助跑 1.20 m/s · 其他路线绕行';
    return;
@@ -627,6 +652,7 @@ function pilotGuide(){
 }
 function showMotion(){
  $('motionRow').hidden=!hasTraffic();
+ $('crossHUD').hidden=!isCross();
  $('peopleToggle').hidden=!interactive();
  pilotGuide();
 }
@@ -715,6 +741,16 @@ function pilotReadout(r){
    const stage={runup:'直线助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲落地',done:'恢复行驶',aborted:'条件不符，制动'};
    $('pilotState').textContent=(stage[r.jumpPhase]||'校验起跳区')+(r.airborne&&r.jumpPhase==='tuck'?' · 四轮离地':'');
  }
+ if(isCross()){
+   const s=nav.crossing,b=r.rail,act=skillNames[s?.action]||skillNames[r.skill];
+   const phase={scan:'观察进近',runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲',done:'恢复导航',aborted:'已取消'};
+   const status=nav.state==='arrived'?'已停车':phase[r.jumpPhase]||'';
+   $('crossState').textContent=(act||'感知决策')+(status?' · '+status:'');
+   const cm=v=>(100*v).toFixed(1);
+   $('crossView').textContent=b?'高 '+cm(b.height)+' · 进深 '+cm(b.depth)+' · 横宽 '+cm(b.width)+' cm  /  落区'+
+     ({clear:'可用',blocked:'受阻',unknown:'未确认'}[b.landing]):'未检出完整横条';
+   $('pilotState').textContent=s?.action==='manual'?'手工时序对照':s?.obs?'PPO 决策车速 '+s.obs[4].toFixed(2)+' m/s':'D435 · 深度测量';
+ }
  $('localMode').disabled=paused||reset;
  $('runLocal').disabled=paused||reset;
  $('runLocal').textContent=r.t>0?'重新试跑':'试跑';
@@ -728,7 +764,7 @@ $('algorithm').onchange=()=>{
 };
 function navReadout(r){
  if(!nav){
-   const boxes=r.boxes.filter(b=>b.kind!=='temporary');
+   const boxes=isCross()?crossingPlan(r.boxes,navSensors(r)):r.boxes.filter(b=>b.kind!=='temporary');
    nav=new PointNavigator(makePlanner(boxes,floorBounds(r),r.surfaces),$('algorithm').value,$('localMode').value);
    nav.staticBoxes=boxes;
    showMap();
@@ -746,6 +782,10 @@ function navReadout(r){
  $('navState').textContent=label;
  $('navState').classList.toggle('warn',bad||ended(r));
  $('navHelp').textContent=ended(r)?'请重开场景，再选择目的地。':paused?'按继续或 P 恢复行驶。':
+   isCross()&&r.jumpPhase==='aborted'?'动作已取消，请复位后再试。':
+   isCross()&&nav.crossing?.action==='manual'?'沿用上轮关节时序，碰到横条即终止。':
+   isCross()&&!active&&!arrived?($('challenge').value==='leapManual'?'强制测试旧动作，预计会碰撞。':'点「试跑」，让 PPO 选择滚过、抬腿、跳越或绕行。'):
+   isCross()&&active?'相机进近测量 · 按空间键制动可终止动作。':
    r.jumpPhase==='aborted'?'起跳条件不符。请复位或选择绕行。':
    r.challenge==='jump'&&!active&&!arrived?'点「试跑」穿过封闭试验道。横条高 5 cm、进深 4 cm，位置已标定。':
    nav.jumping?'固定横条 · 按定位和车速触发跳跃，落地后恢复导航。':
@@ -770,7 +810,7 @@ function navReadout(r){
  $('surfaceBadge').hidden=!floor;
  if(floor)$('surfaceBadge').textContent=navTerrainNames[floor.kind]+(active?' · 减速通行':'');
  $('plannerNote').textContent=result&&goal?
-    [result.jump?'已标定直线跳越':navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
+    [result.cross?skillNames[result.cross]:result.jump?'已标定直线跳越':navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
      result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地',policyCount(result)].filter(Boolean).join(' · '):
     isPolicy($('algorithm').value)?'强化学习 · 点选目的地后，使用已训练的路网策略选路。':
     course==='nav_hub'?(span*r.width).toLocaleString('zh-CN')+' m²  ·  '+r.surfaces.length+' 处起伏路面  ·  点击「定位」查看车身周围':'已知静态地图  ·  可滚轮或双指缩放';
@@ -1151,7 +1191,7 @@ function readout(r){
  else if(nav){
    $('status').textContent=nav.active||nav.state==='arrived'?navLabels[nav.state]:names[r.status];
    message(nav.state==='arrived'?'已到达 · 停车误差 '+Math.round(100*navDistance(r,nav.goal))+' cm':
-           nav.state==='idle'?(r.challenge==='jump'?($('challenge').value==='jump'?'点「试跑」跳越横条 · 侧视可看起落':'点「试跑」绕过同一横条'):
+           nav.state==='idle'?(isCross()?'点「试跑」开始越障实验':r.challenge==='jump'?($('challenge').value==='jump'?'点「试跑」跳越横条 · 侧视可看起落':'点「试跑」绕过同一横条'):
              hasPeople()?'点「试跑」穿过站厅人流':hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
  }
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
@@ -1182,7 +1222,7 @@ async function send(){
  const gen=invalidate,start=performance.now(),v=Number($('speed').value);
  const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
                 side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
- if(course==='nav_hub')command.challenge=({transfer:'pair',detour:'jump'})[$('challenge').value]||$('challenge').value;
+ if(course==='nav_hub')command.challenge=({transfer:'pair',detour:'jump',leapManual:'leap'})[$('challenge').value]||$('challenge').value;
  if(hasTraffic())command.motionSeed=motionSeed;
  if(interactive())command.peopleReact=$('peopleReact').checked;
  if(paused||brake||reset)command.speed=command.turn=command.side=0;
@@ -1206,7 +1246,7 @@ async function send(){
    readout(r);dirty=true;
    if(trial&&nav&&course==='nav_hub'&&r.status==='ready'){
      trial=false;
-     navigateTo(challengeGoal());
+     navigateTo(challengeGoal(),true);
    }
  }catch(e){
    if(nav?.active)nav.cancel('cancelled');

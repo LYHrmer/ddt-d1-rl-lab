@@ -1,5 +1,7 @@
 """D435 housing, USB plug and visual-only mounting hardware for offline replay."""
 from hashlib import sha256
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 import numpy as np
@@ -15,6 +17,14 @@ DIGESTS = {
 }
 
 
+def _publish(path, data):
+    # Concurrent simulator processes can build this model simultaneously.
+    # Publish only complete files to readers of the shared mesh cache.
+    with NamedTemporaryFile(dir=path.parent,delete=False) as tmp:
+        tmp.write(data)
+    Path(tmp.name).replace(path)
+
+
 def fetch(name):
     path = CACHE/name
     if path.is_file():
@@ -25,7 +35,7 @@ def fetch(name):
     if sha256(raw).hexdigest()!=DIGESTS[name]:
         raise ValueError(f'D435 asset checksum mismatch: {name}')
     if not path.exists():
-        path.write_bytes(raw)
+        _publish(path,raw)
     return raw
 
 
@@ -88,7 +98,7 @@ def visuals(root):
         path = CACHE/(name+'.stl')
         stl = np.zeros(len(triangles),dtype='3<f4,(3,3)<f4,<u2')
         stl['f1'] = triangles
-        path.write_bytes(bytes(80)+len(stl).to_bytes(4,'little')+stl.tobytes())
+        _publish(path,bytes(80)+len(stl).to_bytes(4,'little')+stl.tobytes())
         ET.SubElement(root.find('asset'),'mesh',name=name,file=str(path.resolve()),inertia='shell')
         ET.SubElement(parent,'geom',type='mesh',name=name,mesh=name,group='2',density='0',
                       contype='0',conaffinity='0',rgba=color+' 1')

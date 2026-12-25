@@ -1,3 +1,4 @@
+import {crossingObs,chooseCrossing} from './nav_cross.js';
 import {DensityPilot} from './nav_density.js';
 import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {DepthPilot} from './nav_ppo.js';
@@ -16,6 +17,7 @@ export class PointNavigator {
   }
   get crowd(){return this.localMode==='people'||this.localMode==='density'}
   cancel(state='idle'){
+    this.crossing=null;
     this.jumping=false;
     this.state=state;
     this.active=false;
@@ -39,7 +41,7 @@ export class PointNavigator {
     this.recoveryUsed=false;
     return true;
   }
-  select(r,goal,allowJump=false){
+  select(r,goal,allowJump=false,trial=null){
     // A new waypoint does not restore visibility of an object alongside
     // the body. Keep the current camera history across a live reroute.
     const previous=this.active?this.local:null;
@@ -77,6 +79,11 @@ export class PointNavigator {
       this.path=[navXY(r),this.goal];
       this.result={...this.result,path:this.path,length:navDistance(r,goal),jump:true,kinds:[],penalty:0,learnedSteps:0};
     }
+    if(trial&&!crossingObs(r.rail,r.speed)){this.cancel('blocked');return false}
+    if(trial&&Math.abs(r.yaw)<1&&Math.abs(r.speed)<.06&&
+       Math.abs(r.y)<.03&&Math.abs(goal.y)<.03&&r.rail.distance>2&&goal.x-r.x-r.rail.distance>=1.9){
+      this.crossing={start:r.t,speed:trial.speed,decide:trial.decide??chooseCrossing};
+    }
     this.trace=[navXY(r)];
     this.active=true;
     this.state='moving';
@@ -111,6 +118,30 @@ export class PointNavigator {
       return navStop();
     }
     if(navDistance(r,this.trace.at(-1))>.045)this.trace.push(navXY(r));
+    const cross=this.crossing;
+    if(cross&&!cross.finished){
+      if(r.jumpPhase==='aborted'){this.cancel('blocked');return navStop()}
+      if(!cross.action){
+        if(r.t-cross.start<.4-1e-6)return {...navStop(),speed:cross.speed,skill:'scan'};
+        cross.obs=crossingObs(r.rail,r.speed);
+        if(!cross.obs){this.cancel('blocked');return navStop()}
+        cross.raw=cross.decide(cross.obs);
+        cross.action=r.rail.clipped||r.rail.landing!=='clear'?'detour':cross.raw;
+        if(cross.action==='detour'){
+          cross.finished=true;
+          if(!this.route(r)){this.cancel('blocked');return navStop()}
+          return {...navStop(),skill:'detour'};
+        }
+        this.path=[navXY(r),this.goal];
+        this.result={...this.result,path:this.path,length:navDistance(r,this.goal),kinds:[],cross:cross.action};
+        this.index=1;
+      }
+      if(r.jumpPhase!=='done')return {...navStop(),speed:.8,skill:cross.action};
+      // Leave enough room for the entire base to exit the planning envelope.
+      if(!this.planner.free(r)&&r.t-cross.start<9)return {...navStop(),speed:.8};
+      cross.finished=true;
+      this.lastProgress=r.t;this.best=Infinity;
+    }
     if(this.jumping){
       if(r.jumpPhase==='aborted'||(!r.jumpPhase&&!this.jumpViewClear(r))){
         this.cancel('blocked');return navStop();

@@ -8,6 +8,7 @@ from d1_gpu_lab import assets
 from .d435 import install
 from . import nav_carts, nav_people
 from .mixed_scene import Course
+from .jump_lanes import lanes
 
 
 COURSES = {'nav':'站厅 · 点选导航', 'nav_hub':'枢纽 · 多区换乘'}
@@ -41,6 +42,7 @@ CHALLENGES = {
     'nav_hub': _challenges(2.6, [(-.48,2.75),(-1.72,5.90)]),
 }
 CHALLENGES['nav_hub'].update({
+    **dict(lanes()),
     # A surveyed low rail in a closed test lane. It remains a fatal collider.
     'jump': [box('hurdle', 2.50, 0., .020, .82, .050)],
     'hold1': [box('temporary', 2.215,  .081, .346, .321, .925)],

@@ -97,6 +97,8 @@ def validate(packet):
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
     nav_world.check_challenge(name,packet.get('challenge','off'))
+    if packet.get('skill') not in (None,'scan','roll','step','jump','detour','manual'):
+        raise ValueError('无效的试验道动作')
     nav_carts.check_seed(packet.get('motionSeed',42))
     cap = 5. if name=='flat' else 2.2 if name in FUSED else .8
     for key,low,high in [('speed',-.45,cap),('turn',-1.,1.),('side',-1.,1.),
@@ -243,6 +245,8 @@ class SteeringSensors(Sensors):
         super().__init__(None,True,elevation=True)
         self.velocity = np.zeros(2)
         self.barriers = set()
+        self.wheel_surface = None
+        self.wheel_contact = False
         self.collision = False
         self.tracks = ()
         self.people = False
@@ -259,7 +263,21 @@ class SteeringSensors(Sensors):
         rot = p.d.xmat[p.b].reshape(3,3)
         self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
         if self.barriers and not self.collision:
-            self.collision = any(g in self.barriers for g in p.d.contact.geom.reshape(-1))
+            self.check_contacts(p)
+
+    def check_contacts(self,p):
+        if self.wheel_surface is None:
+            self.collision |= any(g in self.barriers for g in p.d.contact.geom.reshape(-1))
+            return
+        # Only a wheel on the target rail is a permitted rolling contact.
+        # Body, second obstacle and all jump contacts remain terminal.
+        for a,b in p.d.contact.geom:
+            if b==self.wheel_surface:
+                a,b = b,a
+            if a==self.wheel_surface and b in p.w:
+                self.wheel_contact = True
+            elif a in self.barriers or b in self.barriers:
+                self.collision = True
 
     def lateral_speed(self,rot):
         axis = rot[:2,1]
@@ -330,6 +348,7 @@ class Session:
         self.jump_request = False
         self.jumpFrame = None
         self.jump_phase = ''
+        self.crossing = self.skill_request = None
         self.motion_seed = motion_seed
         people = challenge in nav_people.MODES
         if people:
@@ -423,6 +442,12 @@ class Session:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])
             self._capture_rear_depth()
+            if challenge.startswith('leap'):
+                from .jump_control import Crossing
+                self.crossing = Crossing()
+                self.crossing.capture(self.p)
+                i = next(i for i,b in enumerate(self.world.boxes) if b['kind']=='hurdle')
+                self.rail_geom = self.p.m.geom(f'barrier_{i}').id
 
     def _capture_rear_depth(self):
         p = self.p
@@ -459,10 +484,12 @@ class Session:
                 self.p.enable_sprint()
         self.request = (0.,0.,0.) if brake else (x,y,r)
         self.jump_request = packet.get('jump') is True and not brake
+        self.skill_request = packet.get('skill') if not brake else None
         self.started |= any(self.request)
         # Hub replies immediately after each input. Keep the last executed
         # depth-guided command visible until the next 50 Hz planning tick.
-        if not (self.obstacle and self.request[0]>0. and not any(self.request[1:])):
+        if not (self.obstacle and self.request[0]>0. and not any(self.request[1:])) and not (
+                self.crossing and self.skill_request and self.started and not brake):
             self._set_command(self._pace(*self.request),*self.request[1:])
 
     def _pace(self,x,y,r):
@@ -536,6 +563,11 @@ class Session:
         x,y,r = self.request
         if self.challenge=='jump' and p.tick>=START:
             x,y,r = self._jump(x,y,r,speed,rot)
+        if self.crossing:
+            c = self.crossing
+            x,y,r = c.update(p,self.skill_request,x,y,r,speed,rot)
+            self.sensors.wheel_surface = self.rail_geom if c.phase in ('roll','step') else None
+            self.jumpFrame = c.frame if c.skill=='manual' else None
         x = self._pace(x,y,r)
         # A held turn or side step after a sprint starts only once both the
         # wheel-speed reference and the longitudinal estimate have slowed.
@@ -592,6 +624,8 @@ class Session:
         if self.navigation and type(frame) is int and 0<=frame<50:
             wheel,steer = (13.79*1.20+.40)/20.,0.
             legs,delta = jump_legs(frame),np.zeros(6)
+        if self.crossing:
+            wheel,steer,legs,delta = self.crossing.override(wheel,steer,legs,delta)
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
@@ -601,8 +635,8 @@ class Session:
             self.peak_pitch = max(self.peak_pitch,abs(angle))
         x,y = p.d.qpos[:2]
         # mj_forward refreshes contacts once more after the final 2 ms step.
-        if self.sensors.barriers and any(g in self.sensors.barriers for g in p.d.contact.geom.reshape(-1)):
-            self.sensors.collision = True
+        if self.sensors.barriers:
+            self.sensors.check_contacts(p)
         if self.sensors.collision:
             self.terminal = 'collision'
         elif self.navigation:
@@ -678,6 +712,8 @@ class Session:
         extra = {}
         if self.navigation:
             extra['surfaces'] = self.world.surfaces
+            if self.crossing:
+                extra.update(self.crossing.snapshot(p.d),wheelContact=self.sensors.wheel_contact)
             if self.challenge=='jump':
                 extra['jumpPhase'] = self.jump_phase
                 extra['airborne'] = bool(self.p.d.ncon==0)
@@ -689,7 +725,7 @@ class Session:
                          navDepthPose=self.nav_depth_pose,rearDepth=self.rear_depth,
                          rearDepthTime=self.rear_depth_time,rearDepthPose=self.rear_depth_pose)
         front,rear = gait.swing or bool(p.last[1]<-.05),gait.swing or bool(p.last[4]<-.05)
-        if self.jumpFrame is not None:
+        if self.jumpFrame is not None or (self.crossing and self.crossing.frame is not None):
             front,rear = bool((p.last_legs[:2,2]<-.05).any()),bool((p.last_legs[2:,2]<-.05).any())
         if self.name in OFFROAD:
             # Match wheel loads to this pose even when the actor is reset.

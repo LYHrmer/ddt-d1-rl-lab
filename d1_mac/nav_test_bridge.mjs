@@ -24,6 +24,8 @@ for line in sys.stdin:
     fields = 'x y t yaw pitch speed lateral_speed gyro_z status navDepth navDepthTime navDepthPose challenge'
     if 'jumpPhase' in r:
         fields += ' jumpPhase airborne'
+    if 'rail' in r:
+        fields += ' rail skill trigger wheelContact z'
     if req.get('reset'):
         fields += ' boxes width profile surfaces'
     print(json.dumps({k:r[k] for k in fields.split()}, allow_nan=False))
