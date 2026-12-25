@@ -320,6 +320,7 @@ body.nav #densityHUD:not([hidden]){
 #navPanel.linked #localMode,#navPanel:not(.linked) #preference,#navPanel:not(.linked) #costMode{display:none}
 #navPanel #preference,#navPanel #costMode{flex:0 1 106px;color:var(--cyan)}
 #navPanel.linked #pilotRow{gap:4px 8px;flex-wrap:wrap}
+#navPanel.linked #pilotExtra{word-break:keep-all}
 #linkHUD{padding:7px 9px;background:#0c202f;border:1px solid #254353;border-radius:10px;font-size:12px;color:#b9cddd}
 #linkHUD table{width:100%;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #linkHUD th,#linkHUD td{padding:3px 2px;font-weight:500}
@@ -330,6 +331,12 @@ body.nav #densityHUD:not([hidden]){
 #linkHUD .chosen{color:var(--cyan);background:#15363c}
 #linkHUD .chosen th{font-weight:700}
 #linkHUD .chosen th::before{content:"✓ ";font-size:10px}
+#linkHUD .costForecast td{text-align:left;padding:0 3px 5px;font-size:11px}
+#linkHUD .costForecast.unavailable,#plannerNote.fallback{color:#ffbc75}
+#linkEnergy{font-size:12px;font-variant-numeric:tabular-nums;color:#bfd5e4}
+#linkEnergy small{color:#a7bfce;font-size:11px}
+#linkEnergy output{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px}
+#linkEnergy output span{white-space:nowrap}
 #linkEvent{display:block;border-top:1px solid var(--line);margin-top:5px;padding:6px 2px 0}
 #linkEvent.veto{color:#ffbc75}
 @media(max-width:1130px){
@@ -445,7 +452,7 @@ body.nav #densityHUD:not([hidden]){
   <option value="balanced">均衡</option><option value="fast">省时</option><option value="eco">节能</option><option value="ground">禁跳 · 地面</option>
  </select>
  <select id="costMode" aria-label="代价模型，切换后从起点复跑当前目标" title="切换后从起点复跑当前目标">
-  <option value="learned" selected>学习代价</option><option value="legacy">上一轮</option>
+  <option value="energy" selected>本轮电耗</option><option value="learned">上轮正功</option><option value="legacy">固定权重</option>
  </select>
 </div>
 <div class="plannerRow" id="pilotChoice">
@@ -476,13 +483,15 @@ body.nav #densityHUD:not([hidden]){
 <div id="linkHUD" hidden>
  <table aria-label="本次规划预估值，打勾表示选中">
   <thead><tr>
-   <th scope="col">方案</th><th scope="col">里程<span> m</span></th><th scope="col">耗时<span> s</span></th>
+   <th scope="col">预测</th><th scope="col">里程<span> m</span></th><th scope="col">耗时<span> s</span></th>
    <th scope="col" aria-label="正机械功，焦耳">正功<span> J</span></th><th scope="col">落地<span>风险分</span></th>
    <th scope="col" class="prediction">落地<span>倾角</span></th><th scope="col" class="prediction">成功<span>估计</span></th>
   </tr></thead>
   <tbody>
    <tr id="linkGround"><th scope="row">纯地面</th><td>—</td><td>—</td><td>—</td><td>—</td><td class="prediction">—</td><td class="prediction">—</td></tr>
+   <tr id="linkGroundEnergy" class="costForecast" hidden><td colspan="6"></td></tr>
    <tr id="linkCross"><th scope="row">越障</th><td>—</td><td>—</td><td>—</td><td>—</td><td class="prediction">—</td><td class="prediction">—</td></tr>
+   <tr id="linkCrossEnergy" class="costForecast" hidden><td colspan="6"></td></tr>
   </tbody>
  </table>
  <output id="linkEvent">选择目标后比较方案</output>
@@ -500,6 +509,10 @@ body.nav #densityHUD:not([hidden]){
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
 <div class="row" id="pilotRow"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
+<div id="linkEnergy" hidden>
+ <output aria-label="仿真累计量"><span id="electricEstimate"></span><span id="slipDistance" title="四轮平均累计滑移距离"></span><span id="slipWork"></span></output>
+ <small>电机参数未标定，电机侧电耗估算仅供对比。</small>
+</div>
 <p id="navHelp">点击地图空地出发，或选择下方目的地。</p>
 <div class="preset">
 <button data-waypoint="A">A 东厅</button><button data-waypoint="B">B 北厅</button><button data-waypoint="C">C 南厅</button><button data-waypoint="D">D 换乘</button><button data-waypoint="E">E 西厅</button>
@@ -664,8 +677,8 @@ function showMap(){
 }
 // The 3D scene draws simulated carts and people. Only sensor returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
-function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail}){
- return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail};
+function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail,energy}){
+ return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail,energy};
 }
 function navigateTo(goal,experiment=false){
  if(!nav||!online||paused||brake||reset||ended(packet)||linkBusy())return;
@@ -702,11 +715,13 @@ const sectors=Array.from({length:13},()=>$('ppoScan').appendChild(document.creat
 let trialGoal=null;
 const isLink=()=>course==='nav_hub'&&$('challenge').value.startsWith('link');
 const requestedPeriod=Number(new URLSearchParams(location.search).get('navPeriodMs'));
+const serviceStops=Number(new URLSearchParams(location.search).get('serviceStops'));
 const linkPeriodMs=[20,40,60,80].includes(requestedPeriod)?requestedPeriod:60;
 const linkPeriods=[];
 function configureLinkPlan(){
  nav.preference=$('preference').value;
  nav.costMode=$('costMode').value;
+ nav.serviceStops=serviceStops;
  if(meta.wasm)nav.periodMs=linkPeriodMs;
  else if(!nav.active){
    linkPeriods.length=0;
@@ -763,6 +778,8 @@ function showMotion(){
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=linked?'全局选路':'局部导航';
  $('linkHUD').hidden=$('linkLegend').hidden=!linked;
+ $('linkEnergy').hidden=!linked;
+ $('plannerNote').classList.remove('fallback');
  $('altLegend').hidden=true;
  if(linked)$('localMode').value='classic';
  else $('pilotExtra').textContent='橙点前视 · 紫点后视';
@@ -829,10 +846,21 @@ const linkPhases={drive:'接近越障点',align:'对准通道',scan:'相机复�
 const linkReasons={landing:'落区受阻',view:'视野不足',pose:'姿态不符',policy:'策略未通过',cost:'代价过高',geometry:'几何不符'};
 function linkReadout(r){
  const trip=nav.trip,selected=trip?.selected;
- const legacy=nav.costMode==='legacy';
+ const legacy=nav.costMode==='legacy',energy=nav.costMode==='energy',eco=energy&&nav.preference==='eco';
+ const feasible=(trip?.routes??[trip?.ground,trip?.alternative]).filter(p=>p&&Number.isFinite(p.score));
+ const supported=p=>p?.pred?.energySupported===true&&Number.isFinite(p.pred.electricJ);
+ const fallback=eco&&feasible.length>1&&feasible.some(p=>!supported(p));
+ const electric=eco&&feasible.length>1&&!fallback;
  $('linkHUD').classList.toggle('legacy',legacy);
- $('plannerNote').textContent=legacy?'上一轮公式估算，落地风险分越低越好。':
+ $('plannerNote').classList.toggle('fallback',fallback);
+ $('plannerNote').textContent=legacy?'固定权重公式估算，落地风险分越低越好。':
+   fallback?'有可行路线超出电耗训练范围，全部沿用上轮正功评分与安全约束。':
    selected&&!selected.pred?.supported?'超出训练范围，优先地面路线。估算仅供参考。':
+   eco&&feasible.length===1?'仅一条可行路线，沿用原规划。':
+   electric&&selected?.pred?.tieJ?'预计电耗差在 '+selected.pred.tieJ.toFixed(0)+' J 误差范围内，按正功择优。':
+   eco?'在符合安全约束的路线中，优先选预计电机侧电耗较低的路线。':
+   energy?'切换到「节能」可按电耗选路。当前偏好沿用上轮策略。':
+   nav.preference==='eco'?'上轮节能策略按预测正机械功选路。':
    '预测按计划完成时的耗时和正功。成功估计来自相似进近路线。';
  const actions=row=>row?.edges.map(e=>skillNames[e.action]).join(' → ');
  function row(id,plan,title){
@@ -845,6 +873,15 @@ function linkReadout(r){
      const text=!Number.isFinite(v)?'—':i===5?(v*100).toFixed(1)+'%':i===4?v.toFixed(1)+'°':v.toFixed([1,1,0,2][i]);
      if(el.cells[i+1].textContent!==text)el.cells[i+1].textContent=text;
    });
+   const detail=$(id+'Energy');
+   detail.hidden=!energy||!plan;
+   if(detail.hidden)return;
+   detail.classList.toggle('chosen',chosen);
+   detail.classList.toggle('unavailable',!supported(plan));
+   const slip=Number.isFinite(pred?.slipM)?pred.slipM.toFixed(2)+' m':'—';
+   const estimate=supported(plan)?'电机侧电耗估算 '+pred.electricJ.toFixed(0)+' J · 预计滑移 '+slip:
+     pred?.energySupported===false?'超出电耗训练范围':'暂无电耗估算';
+   if(detail.cells[0].textContent!==estimate)detail.cells[0].textContent=estimate;
  }
  row('linkGround',trip?.ground,'纯地面');
  row('linkCross',trip?.alternative,actions(trip?.alternative)||'越障');
@@ -864,15 +901,24 @@ function linkReadout(r){
    !selected?'没有可行路线，请重新选点。':
    veto?veto.t.toFixed(1)+' s · '+(linkReasons[veto.reason]||'复核未通过')+'，改选'+chosen:
    !other?'已选'+chosen+' · '+(trip.ground?'无可用越障段':'地面不连通'):
-   '已选'+chosen+' · 耗时'+difference(selected.seconds,other.seconds,1,'s')+' · 正功'+difference(selected.joules,other.joules,0,'J');
+   '已选'+chosen+' · 耗时'+difference(selected.seconds,other.seconds,1,'s')+
+   (electric&&supported(selected)&&supported(other)?' · 预计电耗'+difference(selected.pred.electricJ,other.pred.electricJ,0,'J'):
+     ' · 正功'+difference(selected.joules,other.joules,0,'J'));
  const stage=({runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲'})[r.jumpPhase];
  $('pilotState').textContent=(linkPhases[trip?.phase]||navLabels[nav.state]||'全局选路')+
    (linkBusy()&&stage?' · '+stage:'');
  const landing=r.landing?.count>0&&Number.isFinite(r.landing.tiltDeg)?'实测落地倾角峰值 '+r.landing.tiltDeg.toFixed(1)+'°':'';
- const work=Number.isFinite(r.workJ)?'仿真累计正机械功 '+r.workJ.toFixed(0)+' J':'';
- const period=meta.wasm?'导航周期 '+linkPeriodMs+' ms':'';
+ const meter=r.energy,positiveJ=r.workJ??meter?.positiveJ;
+ const work=Number.isFinite(positiveJ)?'仿真累计正机械功 '+positiveJ.toFixed(0)+' J':'';
+ const period='导航控制周期 '+nav.periodMs+' ms';
  const elapsed=trip?.history.length&&Number.isFinite(r.t)?'实测 '+(r.t-trip.history[0].t).toFixed(2)+' s':'';
- $('pilotExtra').textContent=[period,elapsed,landing,work].filter(Boolean).join(' · ');
+ const service=trip?.service;
+ const schedule=service?.planned?'计划停车 '+service.count+' / '+service.planned:'';
+ $('pilotExtra').textContent=[period,schedule,elapsed,landing,work].filter(Boolean).join(' · ');
+ const revision=trip?.feedback?' · 前 2 m 修正后预计全程 '+trip.feedback.electricJ.toFixed(0)+' J':'';
+ $('electricEstimate').textContent=Number.isFinite(meter?.electricJ)?'累计电耗估算 '+meter.electricJ.toFixed(0)+' J'+revision:'';
+ $('slipDistance').textContent=Number.isFinite(meter?.slipM)?'累计滑移 '+meter.slipM.toFixed(2)+' m':'';
+ $('slipWork').textContent=Number.isFinite(meter?.slipJ)?'滑移耗散 '+meter.slipJ.toFixed(0)+' J':'';
 }
 function pilotReadout(r){
  const scan=r.navDepth;

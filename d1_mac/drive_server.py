@@ -295,13 +295,15 @@ class SteeringSensors(Sensors):
         self.people = False
         self.motion_ticks = 0
         self.motion_active = False
-        self.work_j = self.landing = None
+        self.work_j = self.landing = self.energy = None
 
     def record(self,p,action):
         if self.work_j is not None:
             self.work_j += .002*float(np.maximum(0,p.d.actuator_force*p.d.actuator_velocity).sum())
         if self.landing is not None:
             self.landing.record(p)
+        if self.energy is not None:
+            self.energy.record(p)
         if self.motion_active:
             self.motion_ticks += 1
             if self.people:
@@ -487,7 +489,9 @@ class Session:
         for _ in range(START):
             self.step(0.)
         if self.navigation and challenge.startswith('link'):
+            from .energy_meter import EnergyMeter
             self.sensors.landing = LandingStats()
+            self.sensors.energy = EnergyMeter(self.p)
         if self.navigation and not self.blind:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])
@@ -791,6 +795,8 @@ class Session:
                     extra['workJ'] = self.sensors.work_j
             if self.sensors.landing is not None:
                 extra['landing'] = self.sensors.landing.totals.copy()
+            if self.sensors.energy is not None:
+                extra['energy'] = self.sensors.energy.snapshot()
             if self.challenge=='jump':
                 extra['jumpPhase'] = self.jump_phase
                 extra['airborne'] = bool(self.p.d.ncon==0)

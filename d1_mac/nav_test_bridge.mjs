@@ -12,10 +12,27 @@ export async function native(dt,withPoses=false){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session, DT
+override = None
 for line in sys.stdin:
     req = json.loads(line)
     if req.get('reset'):
+        # A test-only friction override. Restore the cached world before reset.
+        if override is not None:
+            s.p.m.geom_friction[:,0] = override
+            override = None
         s = Session('nav_hub', challenge=req['challenge'])
+        if req.get('motorParameters') is not None:
+            from d1_mac.energy_meter import EnergyMeter, DEFAULTS
+            k = req['motorParameters']
+            if set(k)!=set(DEFAULTS):
+                raise ValueError('Provide the complete D1 parameter set')
+            s.sensors.energy = EnergyMeter(s.p,k)
+        mu = req.get('surfaceMu')
+        if mu is not None:
+            if not .25<=mu<=1.4:
+                raise ValueError('surfaceMu outside [0.25,1.4]')
+            override = s.p.m.geom_friction[:,0].copy()
+            s.p.m.geom_friction[:,0] = mu
     else:
         s.command(req, s.p.tick*DT)
         for _ in range(req['ticks']):
@@ -28,6 +45,8 @@ for line in sys.stdin:
         fields += ' rail skill trigger wheelContact z'
     if 'workJ' in r:
         fields += ' workJ roll'
+    if 'energy' in r:
+        fields += ' energy'
     if 'landing' in r:
         fields += ' landing'
     if ${withPoses?'True':'False'}:

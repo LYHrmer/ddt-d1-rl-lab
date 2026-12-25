@@ -1,6 +1,6 @@
 # 本末科技 D1 实时驾驶
 
-> **[学习路线代价 · 节能试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=60&v=855a54f2f074)**　点「试跑」，再切换「上一轮」从同一起点复跑。也可比较[连续越障与绕行](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&preference=balanced&v=855a54f2f074)，或观察[相机发现落区受阻后改道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=855a54f2f074)。[训练与独立测试](NAV_COST.md) · [越障与落地恢复](NAV_LINKS.md)
+> **[D1 节能试跑 · 三次启停](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=3&v=0fe5155a3014)**　点「试跑」看预计滑移和累计电耗估算，切换「上轮正功」复跑。电机系数尚未用 D1 实测标定。[电耗模型与留出测试](NAV_ENERGY.md) · [原路线代价与耗时](NAV_COST.md) · [越障与落地恢复](NAV_LINKS.md)
 
 **[相机自主越障 · 11 cm 横条](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=b70c3d0423c4)**　点「侧视」和「试跑」，观察 D1 测量横条、选择动作并落地。可切换到[旧手工动作](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapManual&v=b70c3d0423c4)或[落区受阻](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapBlock&v=b70c3d0423c4)。封闭仿真试验道中，24 组未参与训练的 11 × 4 cm 横条均跳越到达。[训练方法、逐次数据与适用范围](NAV_LEAP.md)
 

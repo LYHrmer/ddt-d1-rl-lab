@@ -1,0 +1,213 @@
+{
+  "source": "https://github.com/LYHrmer/Motor-modeling-and-power-control/tree/53ff95406c1d082ca1cff834db0c7d4119d311fc/model_fit",
+  "sourceUnits": "RoboMaster C620 command counts, rpm, W",
+  "d1Calibration": false,
+  "model": "24.56 * current = (0.3 * 187/3591) * (20/16384) * give_current * rpm/9.55 + k1 * rpm^2 + k2 * give_current^2 + c",
+  "scoring": "Signed bus watts, prediction minus observation, unweighted per CSV row.",
+  "rawOLS": {
+    "speedWPerRpm2": -2.2436596325474104e-07,
+    "commandWPerCount2": -1.6223552455135266e-07,
+    "idleW": 3.854916138001672,
+    "scaledCondition": 2.2181393855151064,
+    "fit": {
+      "samples": 175698,
+      "maeW": 4.862425460526903,
+      "rmseW": 8.530651214880255,
+      "biasW": -1.345881128191336e-14
+    },
+    "holdout": {
+      "samples": 211982,
+      "maeW": 2.9821537419979633,
+      "rmseW": 5.770606496118478,
+      "biasW": -2.686737489440272
+    }
+  },
+  "screenedNNLS": {
+    "speedWPerRpm2": 2.4234377853750803e-07,
+    "commandWPerCount2": 1.6962452090227884e-07,
+    "idleW": 1.0795352223035943,
+    "scaledCondition": 1.8617456534441468,
+    "fit": {
+      "samples": 73343,
+      "maeW": 0.39240096002303365,
+      "rmseW": 0.528557539785445,
+      "biasW": 2.9823360890117563e-15
+    },
+    "holdout": {
+      "samples": 211982,
+      "maeW": 0.5280254084739778,
+      "rmseW": 0.845292495573353,
+      "biasW": -0.46522013205269475
+    },
+    "stress": {
+      "samples": 102355,
+      "maeW": 10.1884892205346,
+      "rmseW": 19.580459095962855,
+      "biasW": 8.292517593903762
+    }
+  },
+  "files": {
+    "constantspeed.csv": {
+      "split": "train",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 0,
+      "maxSkewMs": 2,
+      "sha256": "67d82bff8a16b8df2ed5dd6ced634d154aec7b47246756c0d00d605ab69ac566",
+      "samples": 9476,
+      "maeW": 0.336345703405446,
+      "rmseW": 0.4644095980219629,
+      "biasW": 0.01172623548993832
+    },
+    "ramp.csv": {
+      "split": "train",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 0,
+      "maxSkewMs": 3,
+      "sha256": "231234e1b92445b8a35bb8b03de83726af73de69fc33b866113ef76d8c156d90",
+      "samples": 26000,
+      "maeW": 0.23782980127281605,
+      "rmseW": 0.2611110677564918,
+      "biasW": 0.23143181517935843
+    },
+    "sin3.csv": {
+      "split": "train",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 1289,
+      "negativeShaft": 4362,
+      "maxSkewMs": 4,
+      "sha256": "71df15d88e76a9d852f85bfb84edf7107308c14e4a10d9001e5be6efe89a4144",
+      "samples": 31370,
+      "maeW": 0.5151159249555406,
+      "rmseW": 0.6761818683700233,
+      "biasW": -0.23869339023804628
+    },
+    "sin_0.25.csv": {
+      "split": "train",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 533,
+      "negativeShaft": 3268,
+      "maxSkewMs": 2,
+      "sha256": "15e7df7231cedbb0a223a35a7da7ada035c1c4df1b2074e1c95a280c6df9652f",
+      "samples": 6497,
+      "maeW": 0.5002139951594322,
+      "rmseW": 0.5989326056338856,
+      "biasW": 0.2092452900726112
+    },
+    "ramp2.csv": {
+      "split": "stress",
+      "repeatedHeaders": 1,
+      "nearLimit": 9676,
+      "negativeBus": 618,
+      "negativeShaft": 0,
+      "maxSkewMs": 6,
+      "sha256": "c1ba4b8fe6fcf3f66b4aa71faf7c0ebba1966125af781af7941021ad25343464",
+      "samples": 48623,
+      "maeW": 10.91902025324904,
+      "rmseW": 21.688232105631382,
+      "biasW": 9.63851856717639
+    },
+    "sin.csv": {
+      "split": "stress",
+      "repeatedHeaders": 0,
+      "nearLimit": 527,
+      "negativeBus": 1974,
+      "negativeShaft": 2878,
+      "maxSkewMs": 3,
+      "sha256": "56de2711e626b18e26f4f644abecd7381de9c1b9284fbfe1032751799f00cdf5",
+      "samples": 6044,
+      "maeW": 0.9672897213696188,
+      "rmseW": 1.2052606954964842,
+      "biasW": 0.03775976512570124
+    },
+    "sin2.csv": {
+      "split": "stress",
+      "repeatedHeaders": 0,
+      "nearLimit": 16903,
+      "negativeBus": 6836,
+      "negativeShaft": 9230,
+      "maxSkewMs": 3,
+      "sha256": "d539379e18bd39f12422a67569b6f79da8a1815551061c04071187c84951c3c2",
+      "samples": 35945,
+      "maeW": 10.071439166891581,
+      "rmseW": 18.17071340363886,
+      "biasW": 7.98736924784431
+    },
+    "sin_4.csv": {
+      "split": "stress",
+      "repeatedHeaders": 1,
+      "nearLimit": 6219,
+      "negativeBus": 3454,
+      "negativeShaft": 4027,
+      "maxSkewMs": 5,
+      "sha256": "ecfd55faf96a3b7cab7779cea7186743b3e6b562460acec1cf2801a5fd1f9630",
+      "samples": 11743,
+      "maeW": 12.267999017645824,
+      "rmseW": 19.562966497146256,
+      "biasW": 7.9019622241350875
+    },
+    "test1.csv": {
+      "split": "holdout",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 8,
+      "maxSkewMs": 2,
+      "sha256": "14b35c1b189931f0501bb6229e6b69a0b92af10056deb1a164e59f4f7ddcc35f",
+      "samples": 17302,
+      "maeW": 0.7864165572700422,
+      "rmseW": 0.8442647826904922,
+      "biasW": -0.7763820046873867
+    },
+    "test2.csv": {
+      "split": "holdout",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 42,
+      "maxSkewMs": 4,
+      "sha256": "077a83e7c003668ad36d4c59dc1f84d20bad2d1ab2d565caefbe796159953153",
+      "samples": 18042,
+      "maeW": 0.7795137284174419,
+      "rmseW": 0.8607722127803642,
+      "biasW": -0.7759107336435533
+    },
+    "test3.csv": {
+      "split": "holdout",
+      "repeatedHeaders": 1,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 2431,
+      "maxSkewMs": 9,
+      "sha256": "9fc113e11fe2ae4c73ecc1e732b1bada25cb23eb55ceb7b3ef7868ce00bdb36e",
+      "samples": 148174,
+      "maeW": 0.23581603315487518,
+      "rmseW": 0.3824405505532874,
+      "biasW": -0.1514538784877511
+    },
+    "test4.csv": {
+      "split": "holdout",
+      "repeatedHeaders": 0,
+      "nearLimit": 0,
+      "negativeBus": 0,
+      "negativeShaft": 80,
+      "maxSkewMs": 3,
+      "sha256": "84bd03cdc9a18211d8e2e8db482f5d6be28cb6882b6bd14b263e6ba4ad5b1785",
+      "samples": 28464,
+      "maeW": 1.7326978386890994,
+      "rmseW": 1.912327971287029,
+      "biasW": -1.7125078745170097
+    }
+  },
+  "limitations": [
+    "The eight non-test files form the raw fit. Four have repeated readings near the current endpoints (|current| >= 0.818 A counted). They are reported separately as stress data in the constrained fit. Clipping is suspected, not proven.",
+    "All test files are held out intact. Long files dominate the pooled error.",
+    "Original row pairing is preserved despite timestamp skew. Only exact repeated header lines are skipped. Voltage is assumed fixed, not measured per sample.",
+    "Torque uses give_current rather than the device feedback field given_current. The fit is specific to these logs and cannot calibrate D1."
+  ]
+}

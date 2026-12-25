@@ -1,6 +1,7 @@
 // A directed overlay on the collision-free ground planner. All lengths in m,
 // durations in s, positive joint work in J. Only legacy uses a risk surcharge.
 import {scoreRouteCosts} from './nav_cost.js';
+import {scoreDriveEnergy,refineDriveEnergy} from './nav_energy.js';
 import {makeNavSpace} from './nav_space.js';
 import {chooseCrossing,crossingObs} from './nav_cross.js';
 
@@ -65,7 +66,7 @@ export function planLinks(planner,rails,start,goal,preference='balanced',method=
       turn+=Math.abs(linkAngle(edge.yaw-yaw));yaw=edge.yaw;
     }
     const p={path:row.path.concat(drive.path.slice(1)),edges:row.edges,yaw,
-      legs:row.legs.concat({distance:drive.length,turn,floor:drive.penalty,bends:drive.path.length-2}),
+      legs:row.legs.concat({startYaw:row.yaw,distance:drive.length,turn,floor:drive.penalty,bends:drive.path.length-2}),
       length:row.length+drive.length};
     if(edge){
       p.path.push(edge.exit);
@@ -107,7 +108,9 @@ export function planLinks(planner,rails,start,goal,preference='balanced',method=
     ground=routes.find(q=>!q.edges.length)??null;
     const candidates=routes.filter(q=>q.edges.length);
     if(context.mode!=='collect')scoreRouteCosts(routes,preference,context.period);
-    const rank=(a,b)=>a.score-b.score||b.pred?.success-a.pred?.success||
+    if((context.mode??'energy')==='energy')scoreDriveEnergy(routes,preference,context.period,context.stops);
+    const rank=(a,b)=>a.score-b.score||(a.pred?.tieJ&&b.pred?.tieJ?a.joules-b.joules:0)||
+      b.pred?.success-a.pred?.success||
       a.pred?.tilt-b.pred?.tilt||a.pred?.settle-b.pred?.settle||a.length-b.length;
     alternative=candidates.sort(rank)[0]??null;
     const selected=context.choose?context.choose(routes):
@@ -140,6 +143,8 @@ export class LinkTrip {
     this.nav=nav;
     this.goal=linkPose(goal);
     this.history=[];
+    this.service={count:0,planned:[1,2,3,4].includes(nav.serviceStops)?nav.serviceStops:0,
+      until:-1,distance:0,point:linkPose(r)};
     this.excluded=new Set();
     this.plan(r);
   }
@@ -149,9 +154,16 @@ export class LinkTrip {
   plan(r){
     const n=this.nav,start=performance.now();
     Object.assign(this,planLinks(n.planner,n.links,r,this.goal,n.preference,n.method,this.excluded,{
-      mode:n.costMode,period:n.periodMs,choose:this.history.length?null:n.routeChoice
+      mode:n.costMode,period:n.periodMs,stops:this.service.planned-this.service.count,
+      choose:this.history.length?null:n.routeChoice
     }));
     if(!this.selected){this.fail('unreachable');return}
+    this.feedback=null;this.probe=null;
+    if(this.selected.pred?.energySupported&&r.energy&&this.selected.path.length>1){
+      const p=this.selected.path[1];
+      this.probe={point:linkPose(r),distance:0,slip:r.energy.slipM,
+        period:n.periodMs??60,heading:Math.atan2(p.y-r.y,p.x-r.x)-r.yaw*Math.PI/180};
+    }
     n.goal=this.goal;
     n.path=this.selected.path;
     n.result={path:n.path,length:this.selected.length,method:n.method,
@@ -191,6 +203,27 @@ export class LinkTrip {
   }
   step(r){
     const n=this.nav,e=this.edge;
+    if(this.probe&&r.energy){
+      const s=this.probe;
+      s.distance+=linkDistance(s.point,r);
+      s.point=linkPose(r);
+      if(s.distance>=2){
+        this.feedback=refineDriveEnergy(this.selected.pred,s.period,s.heading,s.distance,r.energy.slipM-s.slip);
+        this.probe=null;
+      }
+    }
+    // Optional stop/start evaluation schedule. It is independent of the
+    // scoring policy, and cannot initiate a stop inside a crossing.
+    const service=this.service;
+    if(service.planned){
+      service.distance+=linkDistance(service.point,r);
+      service.point=linkPose(r);
+      if(service.count<service.planned&&['drive','detour'].includes(this.phase)&&
+         r.speed>.45&&service.distance>(service.count+1)*2.2&&r.t>service.until+.5){
+        service.until=r.t+.90;service.count++;
+      }
+      if(r.t<service.until)return linkStop();
+    }
     if(this.phase==='drive'||this.phase==='detour'){
       const cmd=this.pilot.step(r);
       n.state=this.pilot.state;

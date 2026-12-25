@@ -2,7 +2,7 @@
 import {generatePeople,peopleModes} from './nav_people.js';
 import {balanceAction} from './jump_balance.js';
 import {generateMotion,movingModes,moversAt} from './nav_carts.js';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats} from './drive_wasm.js';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
@@ -335,7 +335,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(challenge.startsWith('leap')||challenge.startsWith('link')){
       actor.crossing=new Crossing(params.jumpMotor,challenge.startsWith('link'));
       if(challenge.startsWith('leap'))actor.crossing.capture(sim);
-      else {sim.workJ=0;sim.landing=new LandingStats()}
+      else {sim.workJ=0;sim.landing=new LandingStats();sim.energy=new EnergyMeter(sim)}
       actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
         ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
       actor.railGeom=actor.rails[0].id;
@@ -396,6 +396,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const c=actor.crossing;
     if(sim.workJ!=null)extra.workJ=sim.workJ;
     if(sim.landing)extra.landing={...sim.landing.totals};
+    if(sim.energy)extra.energy=sim.energy.snapshot();
     Object.assign(extra,{rail:c.view,skill:c.skill,jumpPhase:c.phase,airborne:sim.d.ncon===0,
                          trigger:c.trigger,wheelContact:sim.wheelContact});
   }

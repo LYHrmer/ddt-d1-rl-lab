@@ -1,8 +1,10 @@
 # D1 如何学习全局路线的通行代价
 
-[双横条 · 节能](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=60&v=855a54f2f074) · [连续横条 · 均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&preference=balanced&v=855a54f2f074) · [临时阻挡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=855a54f2f074)
+> 本文记录 991eab2 的正机械功基线。当前网页的「本轮电耗」增加了[轮腿电机损耗与滑移反馈](NAV_ENERGY.md)。
 
-先点「试跑」，到达后将「学习代价」切换至「上一轮」，从相同起点重跑同一目标。两轮使用同一套轮腿控制器和跳跃动作。在线版用轻量外观，Mac 本地可用原厂模型。以下均为封闭 MuJoCo 仿真。
+[双横条 · 节能](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=60&costMode=learned&v=0fe5155a3014) · [连续横条 · 均衡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&preference=balanced&costMode=learned&v=0fe5155a3014) · [临时阻挡](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&costMode=learned&v=0fe5155a3014)
+
+先点「试跑」，到达后将「上轮正功」切换至「固定权重」，从相同起点重跑同一目标。两轮使用同一套轮腿控制器和跳跃动作。在线版用轻量外观，Mac 本地可用原厂模型。以下均为封闭 MuJoCo 仿真。
 
 ## 解决了什么
 
@@ -16,7 +18,7 @@
 
 连续动作本身仍有对准、起跳和落地恢复的时间开销。均衡模式通过改变路线节省时间。把第一行改为节能，策略会选正功更低的连续越障。把周期改成 40 ms，该通道抬腿再跳用时 43.20 s，短于绕行的 43.60 s，均衡模式也会选连续越障。
 
-双横条节能模式在 20、60、80 ms 下选跳越，在 [40 ms](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=40&v=855a54f2f074) 下选绕行。40 ms 时绕行耗费 1903.34 J，跳越耗费约 1961 J。关节正机械功按每个执行器正功率积分，不含驱动电损、待机和制动回收，不能换算为续航。
+双横条节能模式在 20、60、80 ms 下选跳越，在 [40 ms](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&navPeriodMs=40&costMode=learned&v=0fe5155a3014) 下选绕行。40 ms 时绕行耗费 1903.34 J，跳越耗费约 1961 J。关节正机械功按每个执行器正功率积分，不含驱动电损、待机和制动回收，不能换算为续航。
 
 ## 一次选路如何学习
 
