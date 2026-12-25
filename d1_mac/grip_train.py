@@ -28,7 +28,7 @@ def samples(rng,n):
 
 
 def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeline=False,
-        schedule=None,stage_detail=False):
+        schedule=None,stage_detail=False,tracking_detail=False):
     domain,cmd,w,train = job
     if stage_detail and not audit:
         raise ValueError('Stage contact detail requires audit=True')
@@ -133,6 +133,10 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
     rmse = float(np.sqrt(np.mean((v[region]-requested)**2))) if region.any() else 1.
     peak = float(abs(pitch).max())
     extra = {}
+    if tracking_detail:
+        error=np.abs(v[region]-requested)
+        extra['p95_mps']=float(np.quantile(error,.95)) if len(error) else None
+        extra['peak_error_mps']=float(error.max()) if len(error) else None
     if audit:
         extra['upward_Ns'] = float(sum(map(sum,monitor.upward.values())))
         extra['front_Ns'] = float(sum(sum(u[:2]) for u in monitor.upward.values()))

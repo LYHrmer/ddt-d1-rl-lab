@@ -594,8 +594,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="reserve">本轮 · 推进与连续换载</option>
- <option value="joint">上轮 · 联合换载与抬轮</option>
+ <option value="axle">本轮 · 牵引分配与姿态恢复</option>
+ <option value="reserve">上轮 · 推进与连续换载</option>
+ <option value="joint">早期试验 · 联合换载与抬轮</option>
  <option value="wide">早期试验 · 减速换载</option>
  <option value="adaptive">早期试验 · 承重不确定性</option>
  <option value="load">早期试验 · 承重预测</option>
@@ -605,6 +606,8 @@ body.nav #densityHUD:not([hidden]){
 </select>
 <div id="slipTelemetry" hidden title="由承重轮速与惯性速度差估计。可信度反映轮载，不代表地面摩擦系数。"></div>
 <div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
+ <span title="前轴正向轮速补偿达到 4.99 rad/s 的累计时长。">前轴近饱和<b id="frontCapMs">—</b></span>
+ <span title="后轴正向轮速补偿达到 4.99 rad/s 的累计时长。">后轴近饱和<b id="rearCapMs">—</b></span>
  <span>前轮触发点偏移<b id="phasePeak">—</b></span>
  <span>单层补偿峰值<b id="wheelPeak">—</b></span>
  <span>跟速均方根误差<b id="stairRMSE">—</b></span>
@@ -1373,7 +1376,7 @@ function limits(){
    $('limit').textContent=trial?trial+' s 线性减速':'3.0–4.3 s 线性变速';
  }
 }
-const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'reserve';
+const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'axle';
 $('stairGrip').onchange=$('stairRamp').onchange=event=>{
  event.target.blur();
  $('stairPolicy').value=stairDefault();
@@ -1540,6 +1543,8 @@ function readout(r){
      if(!$('jointReadout').hidden){
        $('phasePeak').textContent=(scan.phase>0?'+':'')+(scan.phase*1000).toFixed(1)+' mm';
        $('wheelPeak').textContent=scan.wheel.toFixed(2)+' rad/s';
+       $('frontCapMs').textContent=scan.frontCapMs+' ms';
+       $('rearCapMs').textContent=scan.rearCapMs+' ms';
        $('stairRMSE').textContent=scan.rmse==null?'—':scan.rmse.toFixed(3)+' m/s';
        $('stairTV').textContent=scan.rmse==null?'—':scan.loadTV.toFixed(2);
      }
@@ -1996,16 +2001,20 @@ async function run(){
    const group=document.createElement('optgroup');
    group.label='早期减速难例 · 固定路面与指令';
    const recent=document.createElement('optgroup');
-   recent.label='上轮减速难例 · 固定路面与指令';
+   recent.label='联合换载难例 · 固定路面与指令';
+   const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
+   restored.label='上轮新增翻倒 · 7 组';
+   other.label='上轮新样本翻倒 · 6 组';
    for(const [id,c] of Object.entries(config.stairTrials)){
      const road=c.mu===null?'正常':typeof c.mu==='number'?'μ '+c.mu.toFixed(3):
        c.mu==='smooth'?'逐渐变滑':'局部湿滑';
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     (/^[JF]/.test(id)?recent:group).append(option);
+     const bucket=id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     bucket.append(option);
    }
-   $('stairRamp').append(recent,group);
+   $('stairRamp').append(restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

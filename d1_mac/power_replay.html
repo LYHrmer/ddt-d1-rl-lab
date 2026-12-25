@@ -18,7 +18,7 @@ button:hover,select:hover{border-color:#70e4ca}
 #stages{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #stages label{color:#acc3d3;font-size:13px}
 #stages button{font-variant-numeric:tabular-nums;padding:8px 10px}
-#stages button:disabled{opacity:.46;cursor:default}
+#firstCap:disabled,#stages button:disabled{opacity:.46;cursor:default}
 #jointControls{display:flex;flex-wrap:wrap;gap:7px}
 #matched,#slowThird{color:#a7ffdd;border-color:#3e8375}
 #play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
@@ -26,6 +26,13 @@ button:hover,select:hover{border-color:#70e4ca}
 #stamp{font-size:13px;font-variant-numeric:tabular-nums;min-width:94px}
 p,details{color:#a3bac8;line-height:1.65;font-size:13px;margin:7px 5px}
 summary{cursor:pointer}
+#catalog summary{color:#8fecd8;font-weight:650;padding:3px 0}
+#catalog div{overflow:auto;max-height:56vh}
+#catalog table{width:100%;white-space:nowrap}
+#catalog thead th{position:sticky;top:0;background:#132d3d}
+#catalog button{font-size:13px;padding:3px 8px}
+#catalog tr[aria-current="true"]{background:#1c4550}
+#catalog tr[aria-current="true"] button{background:#71e6d0;color:#092129}
 pre{white-space:pre-wrap;word-break:break-word}
 table{border-collapse:collapse;width:min(100%,720px);margin:8px 0;color:#deedf4;font-variant-numeric:tabular-nums}
 td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first-child{text-align:left}
@@ -52,6 +59,8 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <div id="jointControls" hidden>
      <button id="knees">屈腿指令</button><button id="wheels">轮速补偿</button>
      <button id="loads">前后轴承重</button><button id="matched" hidden>共同主动级</button>
+     <button id="timing" hidden>指令与车速</button><button id="pitchRate" hidden>俯仰角速度</button>
+     <button id="smoothLoad" hidden>换载均值</button>
      <button id="room" hidden>轮速补偿余量</button><button id="third" hidden>第三级冲量</button>
    </div>
    <div id="stages" hidden>
@@ -60,11 +69,22 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
      <button type="button">第 1 级</button><button type="button">第 2 级</button>
      <button type="button">第 3 级</button><button type="button">第 4 级</button>
    </div>
+   <button id="firstCap" hidden>前轴首次接近上限</button>
+   <button id="peakRate" hidden>俯仰角速度峰值</button>
    <button id="closest" hidden>本轮最小间距帧</button>
    <select id="plot" aria-label="曲线指标"></select>
    <select id="view" aria-label="两侧视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
  </nav>
+ <details id="catalog" hidden>
+   <summary>对照表</summary>
+   <p>每格从左到右依次为上轮和本轮。这些工况用于逐例复盘。失败侧只统计到判停，两侧覆盖的距离可能不同。</p>
+   <div><table>
+     <thead><tr><th>定位关键帧</th><th>通行结果</th><th>四轮主动 / 级</th><th>前轴近上限 / ms</th>
+       <th>后轴近上限 / ms</th><th>跟速 RMSE / m/s</th><th>最大俯仰 / °</th></tr></thead>
+     <tbody id="episodes"></tbody>
+   </table></div>
+ </details>
  <p>两侧使用同一仿真时钟，先结束的一侧保持末帧。点击曲线可定位，方向键可逐帧查看。右上角为四个轮子的垂直接触力。白线标记当前时间。</p>
  <p id="note"></p>
  <details><summary>查看完整对照数据与仿真参数</summary>
@@ -178,6 +198,8 @@ function contact(x,y,f){
 const line={
  p:{title:'20 ms 平均功率',unit:'W',digits:0},
  pitch:{title:'机身俯仰',unit:'°',digits:1},
+ pitchRate:{title:'俯仰角速度',unit:'°/s',digits:0},
+ speedError:{title:'估计速度偏差',unit:'m/s',digits:2},
  impact:{title:'冲击累计峰值',unit:'g',digits:2},
  transfer:{title:'前后轴载荷差',unit:'N',digits:0},
  frontLoad:{title:'前后轴承重',unit:'N',digits:0},
@@ -215,7 +237,8 @@ function chart(x,row,f,t,accent,data){
  const val=key==='gap'&&!missing?showGap(f):missing?'—':(f[key]*scale).toFixed(digits)+' '+unit;
  const twin=!missing&&{frontLoad:'rearLoad',frontMean:'rearMean',frontKnee:'rearKnee',frontWheel:'rearWheel',frontMM:'rearMM',frontRoom:'rearRoom'}[key];
  const axle=!!twin,command=data.wide&&key==='speed';
- const frontColor=data.reserve?'#9dcbd9':'#75cffb',rearColor=data.reserve?'#eac09e':'#f7ba99';
+ const muted=data.reserve||data.traction;
+ const frontColor=muted?'#9dcbd9':'#75cffb',rearColor=muted?'#eac09e':'#f7ba99';
  text(x+20,648,title,18,dim);
  if(axle){
    text(x+139,648,'前 '+f[key].toFixed(digits)+' '+unit,18,frontColor,650);
@@ -245,6 +268,9 @@ function chart(x,row,f,t,accent,data){
  if(key==='thirdNs')legend='截至当前帧';
  if(key==='frontMean')legend='最近 100 ms';
  if(key==='leadMM'||key==='frontMM')legend=missing?'上轮未配置联合修正':'正值提前';
+ if(data.traction&&key==='speedError')legend='估计车速减去指令';
+ if(data.traction&&key==='pitchRate')legend='俯仰角差分';
+ if(data.traction&&(key==='frontWheel'||key==='frontRoom'))legend='正上限 +5 rad/s';
  if(command)legend='虚线指令   '+f.setpoint.toFixed(3)+' m/s';
  text(x+670,648,legend,18,ink,600,'right');
  if(data.wide&&data.domain.rampEnd){
@@ -261,7 +287,13 @@ function chart(x,row,f,t,accent,data){
    rect(left,656,right-left,68,'#81adce36',3);
    rect(left,656,1.5,68,'#95c9ef');
  }
- if(row.active!=null){
+ if(data.traction){
+   for(const q of row.frames)if(q.reserveWindow){
+     const w=650*.02/data.duration+.15;
+     if(q.frontWheel>=4.99)rect(u(q.t-.02),722,w,3,frontColor);
+     if(q.rearWheel>=4.99)rect(u(q.t-.02),726,w,3,rearColor);
+   }
+ }else if(row.active!=null){
    for(const point of row.frames){
      if(point.correcting)rect(u(point.t-.02),722,650*.02/data.duration+.15,4,accent);
      if((point.adaptiveGain??point.boost)>=.03)rect(u(point.t-.02),727,650*.02/data.duration+.15,3,ink);
@@ -280,7 +312,7 @@ function chart(x,row,f,t,accent,data){
      c.stroke();c.restore();
      if(axle&&t<=row.seconds+1e-6)circle(u(t),v(f[twin]),4.5,rearColor);
    }
-   if(key==='frontRoom'){
+   if(key==='frontRoom'&&!data.traction){
      // Show intervals of a saturated positive rear request at the zero line.
      for(const q of row.frames)if(q.reserveWindow&&q.rearWheel>=4.99)
        rect(u(q.t-.02),v(0)-2,650*.02/data.duration+.15,4,'#e9ad7f');
@@ -301,6 +333,12 @@ function chart(x,row,f,t,accent,data){
  rect(u(t)-1,656,2,68,ink);
 }
 function headline(row,data){
+ if(data.traction)return [
+   ['最终结果',outcome(row)],
+   ['跟速 RMSE',row.speedRMSE.toFixed(3)+' m/s'],
+   ['四轮主动',row.stages.filter(Boolean).length+' / 4 级'],
+   ['最大俯仰',row.maxPitch.toFixed(1)+'°']
+ ];
  if(data.reserve)return [
    ['最终结果',outcome(row)],
    ['跟速 RMSE',row.speedRMSE.toFixed(3)+' m/s'],
@@ -345,13 +383,14 @@ function headline(row,data){
  ];
 }
 function renderCard(i,row,f,t,canvas,data){
- const x=20+710*i,accent=data.reserve?(i?'#95d8c5':'#e9bd95'):i?mint:amber,done=t+1e-7>=row.seconds;
+ const x=20+710*i,accent=(data.reserve||data.traction)?(i?'#95d8c5':'#e9bd95'):i?mint:amber,done=t+1e-7>=row.seconds;
  const jump=data.kind==='jump',recovery=data.enhanced;
  rect(x,79,690,760,sky,16);
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
  if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
- const label=data.reserve?(i?'连续换载与推进余量':'抬轮、换载与轮速联合控制'):
+ const label=data.traction?(i?'前后轴牵引与姿态恢复':'连续换载与推进余量'):
+   data.reserve?(i?'连续换载与推进余量':'抬轮、换载与轮速联合控制'):
    data.joint?(i?'抬轮、换载与轮速联合控制':'宽速承重与减速补偿'):
    data.wide?(data.web?(i?'变速时前后轴换载':'低速自适应步态'):(i?'宽速度承重预测与换载':'按预测误差修正承重')):
    data.adaptive?(data.web?(i?'连续速度下的承重调整':'低速试验步态'):(i?'按预测误差修正承重':'前后轴承重预测')):
@@ -364,7 +403,7 @@ function renderCard(i,row,f,t,canvas,data){
  c.drawImage(canvas,x,138);
  rect(x+14,152,266,40,'#091b2fed',8);
  text(x+29,179,statusAt(row,f,done,data.kind),19,accent,650);
- text(x+265,179,f.speed.toFixed(2)+' m/s',19,ink,600,'right');
+ text(x+265,179,(data.traction?'估速  ':'')+f.speed.toFixed(2)+' m/s',data.traction?18:19,ink,600,'right');
  if(data.wide)for(const [j,state] of f.stepStates.entries()){
    const left=x+288+j*34;
    rect(left,152,30,40,state===2?mint:state===1?'#ecbd84':'#162d40ed',7);
@@ -375,7 +414,8 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+14,555,662,42,'#091b2fed',8);
  const left=data.wide&&data.domain.rampEnd?'指令  '+f.setpoint.toFixed(3)+' m/s':
    f.gap!=null?'间距  '+showGap(f):'位置  '+f.x.toFixed(2)+' m';
- const right=data.adaptive?'台沿支撑  '+f.edgeN.toFixed(0)+' N':
+ const right=data.traction?'俯仰角速度  '+f.pitchRate.toFixed(0)+' °/s':
+   data.adaptive?'台沿支撑  '+f.edgeN.toFixed(0)+' N':
    data.impact&&f.t>=row.touch?'冲击峰值  '+f.impact.toFixed(2)+' g':
    f.bottom!=null?'最低轮底高度  '+(f.bottom*100).toFixed(1)+' cm':'机身高度  '+(f.z*100).toFixed(1)+' cm';
  text(x+30,583,left,19,ink,550);
@@ -426,6 +466,14 @@ function details(data){
  metric('结束时间',r=>r.seconds.toFixed(2)+' s');
  metric('结束位置',r=>r.frames.at(-1).x.toFixed(2)+' m');
  metric('最大俯仰',r=>(r.peakPitchDeg??r.maxPitch).toFixed(2)+'°');
+ if(data.traction){
+   metric('俯仰角速度绝对峰值',r=>r.maxRate.toFixed(1)+' °/s');
+   metric('跟速 RMSE（各自测试区间）',r=>r.speedRMSE.toFixed(3)+' m/s');
+   metric('补偿统计时长',r=>20*r.reserveStats.frames+' ms');
+   metric('前轴正补偿接近上限',r=>r.reserveStats.front_cap_ms+' ms');
+   metric('后轴正补偿接近上限',r=>r.reserveStats.rear_cap_ms+' ms');
+   metric('任一轴正补偿接近上限',r=>r.reserveStats.wheel_cap_ms+' ms');
+ }
  if(data.reserve){
    metric('跟速 RMSE（各自测试区间）',r=>r.speedRMSE.toFixed(3)+' m/s');
    metric('减速策略生效时间',r=>20*r.reserveStats.frames+' ms');
@@ -489,7 +537,7 @@ function details(data){
    note.textContent+='台沿支撑冲量按 2 ms 步长累计轮心过沿前从上一级踏面获得的正向竖直支撑。支撑力取 20 ms 均值。';
    if(!a.success||!b.success)note.textContent+='存在未完成行程，终止前的冲量和电耗不能用来判断是否节省。';
  }
- if(b.active!=null&&!data.web)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
+ if(b.active!=null&&!data.web&&!data.traction)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
  if(data.forecast)note.textContent+=(data.adaptive?'白线短段为相应版本预测增益达到 0.03 的区间。':'白色短线为预测补偿。')+'载荷差曲线中，实线为每帧前轴减后轴的支撑力，虚线为该步开始时对未来 20–40 ms 的平均载荷差预测。';
  if(data.web)note.textContent+='载荷差曲线取前轴减后轴的支撑力，前轴承重比例为该步开始时对 20 ms 后的预测。';
  if(data.wide)note.textContent='画面上方四格按台阶编号排列。绿色为四轮主动抬起，橙色为已越过但未满足主动标准，深色为四轮尚未全部越过。曲线上的浅色竖线标记各级四轮全部越沿的时刻。'+
@@ -497,6 +545,11 @@ function details(data){
    (data.domain.rampEnd?'阴影区间为变速阶段，速度曲线的虚线为指令。':'')+note.textContent;
  if(data.joint)note.textContent='两侧均通过时，编号下的白线标出两版都主动抬轮的级次。共同主动级曲线为这些级次的累计支撑冲量之和除以其数量。屈腿指令取膝关节补偿量的相反数，正值表示收腿。轮速补偿和屈腿指令均为执行延迟前的请求。'+note.textContent;
  if(data.reserve)note.textContent='轮速补偿余量为 +5 rad/s 上限减去当前补偿指令，补偿为负时可超过 5 rad/s。实际牵引力还受附着和轮载限制。减速控制生效时，橙色底线标出后轴补偿达到 4.99 rad/s 以上的时段。承重均值取最近五帧，顶部轮载显示瞬时值。两侧跟速 RMSE 各自统计至离开台阶区或终止，覆盖的区间不同。'+note.textContent;
+ if(data.traction)note.textContent='轮速正补偿达到 4.99 rad/s 时，曲线下沿标出前轴（蓝色）和后轴（橙色）。'+
+   (data.web?'网页统计首级前 0.5 m 至末级后 0.6 m。':'原生统计减速协同控制生效时段。')+
+   '上限为 +5 rad/s，实际牵引力还受轮载和附着影响。车速曲线取传感器估计，跟速 RMSE 用仿真纵向速度计算。每侧仅统计至离开测试区或判停。'+
+   '俯仰角速度用前后相邻帧估算，换载均值取最近五帧。'+
+   (data.web?'编号 RB、RC、RJ 和 RF 分别对应网页减速、确认和两批历史新增组。':'编号 L 为低附着，V 为变附着。T、C 前缀分别指更早的迁移和确认组，N 表示本轮新增工况。')+note.textContent;
  note.hidden=!note.textContent;
 }
 
@@ -519,6 +572,19 @@ function stageList(r){
    select.add(new Option((i+1)+' · '+r.title+(id?' · '+id:'')+speed+verdict,i));
  });
  select.hidden=cases.length===1;
+ if(cases.length>1&&cases.every(r=>r.traction)){
+   $('catalog').hidden=false;
+   $('catalog').querySelector('summary').textContent='对照表 · '+cases.length+' 组工况，点击编号定位关键帧';
+   for(const [i,r] of cases.entries()){
+     const tr=$('episodes').insertRow(),th=document.createElement('th'),jump=document.createElement('button');
+     th.scope='row';tr.append(th);th.append(jump);
+     jump.textContent=(r.web?'网页 ':'原生 ')+r.caseId;
+     jump.onclick=()=>{set(i);seek(data.focus);$('screen').scrollIntoView({block:'start'})};
+     for(const show of [outcome,v=>v.stages.filter(Boolean).length,v=>v.reserveStats.front_cap_ms,
+       v=>v.reserveStats.rear_cap_ms,v=>v.speedRMSE.toFixed(3),v=>v.maxPitch.toFixed(1)])
+       tr.insertCell().textContent=r.pair.map(show).join(' → ');
+   }
+ }
  function draw(time,rate=auto?+$('rate').value:null){
    // HTML range values are decimal strings. A 5.10 s slider endpoint
    // must still reach a last timestamp recorded as 255 * 0.02.
@@ -541,7 +607,10 @@ function stageList(r){
    });
    rect(20,853,1400,4,'#264455',2);
    if(t>0)rect(20,853,1400*t/duration,4,mint,2);
-   const summary=data.reserve?
+   const summary=data.traction?
+     '轮速正补偿 ≥ 4.99 rad/s    ·    前轴    '+[a,b].map(r=>r.reserveStats.front_cap_ms).join(' → ')+' ms    ·    后轴    '+
+       [a,b].map(r=>r.reserveStats.rear_cap_ms).join(' → ')+' ms    ·    '+(data.web?'台阶区间':'减速协同期')+'，各侧统计至判停或离开':
+     data.reserve?
      '减速时后轴补偿接近上限    '+[a,b].map(r=>r.reserveStats.rear_cap_ms).join(' → ')+' ms    ·    双轴较小余量均值    '+
        [a,b].map(r=>r.reserveStats.drive_gap.toFixed(2)).join(' → ')+' rad/s    ·    各自统计至终止':
      data.joint&&data.shared.length?
@@ -580,16 +649,23 @@ function stageList(r){
    toggle.textContent=auto?'暂停':t>=duration?'重播':'播放';
  }
  function set(i){
-   data=cases[i];select.value=i;step=data.dt/1000;at.step=step;
+   data=cases[i];select.value=i;
+   for(const row of $('episodes').rows)row.setAttribute('aria-current',String(row.sectionRowIndex===i));
+   step=data.dt/1000;at.step=step;
    Object.assign(data,dimensions(data.pair));duration=data.duration;at.max=duration;
    $('domain').textContent=Object.keys(data.domain).length?JSON.stringify(data.domain,null,2):'本组使用默认模型参数。';
    const plot=$('plot'),event=$('event');
    plot.replaceChildren();
    for(const key in data.bounds)plot.add(new Option(line[key].title,key));
-   plot.value=data.reserve?'frontRoom':data.joint&&data.shared.length?'matchedNs':data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.wide?'frontLoad':data.enhanced?'pitch':'p';
+   plot.value=data.traction?'frontWheel':data.reserve?'frontRoom':data.joint&&data.shared.length?'matchedNs':data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.wide?'frontLoad':data.enhanced?'pitch':'p';
    $('jointControls').hidden=!data.joint;
    $('matched').hidden=!data.joint||!data.shared.length;
-   $('slowThird').hidden=$('room').hidden=$('third').hidden=!data.reserve;
+   $('slowThird').hidden=$('third').hidden=!data.reserve;
+   $('room').hidden=!data.reserve&&!data.traction;
+   for(const [id,key] of [['pitchRate','pitchRate'],['timing','speed'],['smoothLoad','frontMean']]){
+     $(id).hidden=!data.traction;
+     $(id).onclick=()=>{plot.value=key;draw(t)};
+   }
    $('slowThird').onclick=()=>{
      plot.value='frontRoom';$('rate').value='.25';
      seek(Math.max(0,data.focus-1.4));play(true);
@@ -614,8 +690,19 @@ function stageList(r){
      event.onclick=()=>{plot.value='transfer';seek(first.t)};
    }
    $('stages').hidden=!data.wide;
+   $('firstCap').hidden=$('peakRate').hidden=!data.traction;
    $('track').onchange=()=>{
      const row=data.pair[Number($('track').value)];
+     if(data.traction){
+       const cap=row.frames.find(f=>f.reserveWindow&&f.frontWheel>=4.99);
+       const peak=row.frames.reduce((a,b)=>Math.abs(a.pitchRate)>=Math.abs(b.pitchRate)?a:b);
+       const side=row===candidate?'本轮':'上轮';
+       $('firstCap').disabled=!cap;
+       $('firstCap').textContent=side+(cap?'前轴首次接近上限':'前轴未接近上限');
+       $('firstCap').onclick=()=>{plot.value='frontWheel';seek(cap.t)};
+       $('peakRate').textContent=side+'俯仰角速度峰值';
+       $('peakRate').onclick=()=>{plot.value='pitchRate';seek(peak.t)};
+     }
      for(const [j,button] of [...$('stages').querySelectorAll('button')].entries()){
        const sec=row.stepTimes?.[j];
        button.disabled=sec==null;

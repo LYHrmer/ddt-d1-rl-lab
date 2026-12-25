@@ -1,6 +1,6 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
-> **[D1 四级 8 cm 台阶 · 推进与连续换载](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=J48&stairPolicy=reserve&v=ba657e6e7dde)**　按住 W 复跑网页 J48，切换「上轮 · 联合换载与抬轮」对比。原生 #46 从第三级卡住改善到四级全主动，独立减速通过 175 → 179 / 192，仍有翻倒与卡阶。[#46 回放与配对报告](d1_mac/STAIR_RESERVE.md) · [上一轮](d1_mac/STAIR_JOINT.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=ba657e6e7dde)
+> **[D1 四级 8 cm 台阶 · 牵引分配与姿态恢复](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=RB1&stairPolicy=axle&v=aad32c77e22d)**　按住 W 复跑 RB1，切换「上轮 · 推进与连续换载」对比。新采样减速通过数原生 169 → 177 / 192，网页 126 → 128 / 128。原生前轴正向近上限时长缩短，配对跟速误差略增。[训练、回放与配对报告](d1_mac/STAIR_TRACTION.md) · [上一轮](d1_mac/STAIR_RESERVE.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=aad32c77e22d)
 
 > **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](d1_mac/JUMP_POWER.md) · [楼梯难例与失败边界](d1_mac/GRIP_STAIRS.md)
 

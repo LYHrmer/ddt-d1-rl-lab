@@ -32,7 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workdir', type=Path)
     parser.add_argument('--workers', type=int, default=3)
-    parser.add_argument('--reference', choices=('e3f47f0','09c27a4','d90ff48','4d2b129'), default='e3f47f0')
+    parser.add_argument('--reference', choices=nominal.STAIR_REFERENCES, default='e3f47f0')
     parser.add_argument('--summarize-only', action='store_true')
     args = parser.parse_args()
     root = args.workdir.resolve()
@@ -54,7 +54,7 @@ def main():
     nominal.summarize(root, specs, args.reference)
     path = root / 'regression.json'
     report = json.loads(path.read_text())
-    if args.reference in ('09c27a4','d90ff48','4d2b129'):
+    if args.reference != 'e3f47f0':
         previous = base.HERE / 'results' / nominal.REFERENCES[args.reference] / 'regression.json'
         prior = json.loads(previous.read_text())['jump']
         prior.pop('matched_release',None)

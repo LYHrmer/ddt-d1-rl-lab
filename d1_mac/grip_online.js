@@ -346,3 +346,47 @@ export class Reserve extends Joint {
     return this.queue;
   }
 }
+
+// Jointly learn load-dependent propulsion, tracking and pitch recovery.
+// Use cues available to a driver approaching the edge. Contact feedback and
+// predicted load are already filtered by Reserve. No friction or ramp lookup.
+export class Axle extends Reserve {
+  constructor(params){
+    super(params);
+    this.axleControl=params.axle;
+    if(this.axleControl?.length!==16||!this.axleControl.every(Number.isFinite))
+      throw Error('Invalid axle recovery policy');
+  }
+  reset(){
+    super.reset();
+    this.distribution=0;
+    this.pitchRisk=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    this.distribution=this.pitchRisk=0;
+    if(!this.braking||obs.body[0]<=0)return a;
+    let front=0,rear=0;
+    for(const p of surface.faces){
+      if(p.n<2)continue;
+      const h=clip((p.h-.072)/.006),x=p.x-surface.x;
+      front=Math.max(front,h*(1-Math.abs(x-.312)/.127));
+      rear=Math.max(rear,h*(1-Math.abs(x+.008)/.122));
+    }
+    if(!(front||rear))return a;
+    const w=this.axleControl, b=this.handoff, e=this.deficit;
+    const g=this.braking, f=front*g, r=rear*g, z=Math.max(f,r);
+    const lean=2*clip(.5-(obs.body[3]+1.6*obs.body[4]+1.8)*.32)-1;
+    this.pitchRisk=lean;
+    const slip=2*clip(.5+(axle[0]-axle[1])*.6)-1;
+    const reassign=this.distribution=z*(w[12]*Math.max(0,a[2]-3.5)+w[13]*slip-w[14]*b);
+    const v=[f*(w[0]+w[6]*b),f*(w[1]+w[7]*lean),
+      r*w[2]+z*(w[8]*e+w[15]*lean)-reassign,
+      r*(w[3]-w[9]*b),r*(w[4]-w[10]*lean),
+      f*w[5]+z*(w[11]*e-w[15]*lean)+reassign];
+    const cap=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((x,i)=>Math.min(cap[i],Math.max(-cap[i],x+v[i])));
+    this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}

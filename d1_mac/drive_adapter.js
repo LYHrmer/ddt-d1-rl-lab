@@ -5,7 +5,7 @@ import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
-import {Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
+import {Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
 import {stairObserver} from './stair_observer.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
@@ -85,6 +85,8 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
+      weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new Axle({...weights.gripOnline,...weights.gripLoad,
+        ...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve,...weights.gripAxle}):
       weights.gripReserve&&weights.gripJoint?new Reserve({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve}):
       weights.gripJoint?new Joint({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint}):
       weights.gripWide?new Wide({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide}):
@@ -346,7 +348,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -370,8 +372,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     // speed is a UI preset, never an observation used to identify a case.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
-      stairRamp!=='steady'||stairGrip==='slow'?'reserve':'online';
-    const weights=mode==='reserve'?params:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
+      stairRamp!=='steady'||stairGrip==='slow'?'axle':'online';
+    const weights=mode==='axle'?params:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
@@ -453,6 +455,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       if(m.inside&&!m.done){
         m.error+=(sim.d.qvel[0]-target)**2;
         m.n++;
+        const request=actor.grip.queue;
+        if(request?.[2]>=4.99)m.frontCap=(m.frontCap??0)+20;
+        if(request?.[5]>=4.99)m.rearCap=(m.rearCap??0)+20;
         const fraction=actor.grip.share;
         if(m.prev!=null)m.change+=Math.abs(fraction-m.prev);
         m.prev=fraction;
@@ -492,6 +497,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(g instanceof Joint){
       const m=route.measure;
       Object.assign(extra.stairs,{phase:route.phasePeak??0,wheel:route.wheelPeak??0,
+        frontCapMs:m.frontCap??0,rearCapMs:m.rearCap??0,
         rmse:m.n?Math.sqrt(m.error/m.n):null,loadTV:m.change});
     }
     extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active,predictedFront:g.frontShare,

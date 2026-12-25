@@ -29,6 +29,7 @@ node d1_mac/power_replay_frames.cjs "$out/D1-Adaptive.html" "$out/frames" --fram
 For the 09c27a4 comparison and live axle/step telemetry see wide_replay.py.
 For the d90ff48 comparison with shared active risers see joint_replay.py.
 For the 4d2b129 #46 comparison see reserve_replay.py.
+For the 80d58be traction comparison see axle_replay.py.
 """
 import argparse
 import json
@@ -227,7 +228,8 @@ def comparison(old, new, parts, expected, baseline=None):
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
     reserve = baseline=='4d2b129' and case_id=='brake46'
-    joint = baseline=='d90ff48' or reserve
+    traction = baseline=='80d58be'
+    joint = baseline=='d90ff48' or reserve or traction
     shared = []
     if joint:
         if not wide or not all('frontKnee' in r['frames'][0] for r in pair):
@@ -296,7 +298,7 @@ def comparison(old, new, parts, expected, baseline=None):
         subtitle += f"    /    质量 {domain['mass']:.2f}×"
     if 'delay' in domain:
         subtitle += f"    /    指令延迟 {domain['delay']*20} ms"
-    if reserve:
+    if reserve or traction:
         # Positive command room is the distance from the current additive
         # wheel request to +5 rad/s. Negative requests leave more than five.
         for r, trace in zip(pair,(old,new)):
@@ -311,6 +313,30 @@ def comparison(old, new, parts, expected, baseline=None):
                 recent = r['frames'][max(0,i-4):i+1]
                 for k in ('front','rear'):
                     f[k+'Mean'] = sum(s[k+'Load'] for s in recent)/len(recent)
+            if traction:
+                for i,f in enumerate(r['frames']):
+                    prev=r['frames'][max(0,i-1)]
+                    after=r['frames'][min(len(r['frames'])-1,i+1)]
+                    f['pitchRate']=(after['pitch']-prev['pitch'])/(after['t']-prev['t'])
+                    f['speedError']=f['speed']-f['setpoint']
+                r['maxRate']=max(abs(f['pitchRate']) for f in r['frames'])
+                for axle in ('front','rear'):
+                    count=sum(f['reserveWindow'] and f[axle+'Wheel']>=4.99 for f in r['frames'])
+                    if count*20 != r['reserveStats'][axle+'_cap_ms']:
+                        raise ValueError('Inconsistent saturation time for '+case_id)
+    if traction:
+        subtitle = ('网页 · ' if web else '原生 · ') + subtitle
+        # Stop at the first speed loss after the last completed stair in
+        # a stall. For a fall show the final posture before termination.
+        target = a if not a['success'] else b
+        if target['status']=='stall':
+            last=max((t for t in target['stepTimes'] if t is not None),
+                     default=domain.get('rampStart',1.))
+            focus=next((f['t'] for f in target['frames'] if f['t']>=last and f['speed']<.05),
+                       target['seconds'])
+        elif target['status']=='fallen':
+            focus=target['seconds']
+    if reserve:
         contact = next(f['t'] for f in a['frames'] if f['thirdNs']>0.)
         # End the close-up after the previous policy's rear command saturates.
         focus = min(a['seconds'],round(contact+1.,2))
@@ -321,7 +347,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
-                joint=joint,shared=shared,reserve=reserve,
+                joint=joint,shared=shared,reserve=reserve,traction=traction,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
@@ -343,7 +369,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['reserve'] for c in cases):
+    if any(c['traction'] for c in cases):
+        text = text.replace('跳越与低附着上楼','前后轴牵引、跟速与姿态恢复')
+    elif any(c['reserve'] for c in cases):
         text = text.replace('跳越与低附着上楼','#46 第三级换载与推进')
     elif any(c['joint'] for c in cases):
         text = text.replace('跳越与低附着上楼','减速、抬轮与前后轴承重')

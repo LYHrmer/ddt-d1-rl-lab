@@ -13,7 +13,11 @@ import {audit} from './test_drive_contacts.mjs';
 // --joint includes all 14 braking failures. --joint-extra GROUP:ID ... selects
 // separate paired tests. --joint-previous audits d90ff48 before training.
 const [dir,out,mode,...extra]=process.argv.slice(2);
-const joint=['--joint','--joint-extra','--joint-previous'].includes(mode);
+// --axle compares the seven new regressions in the previous web release.
+// --axle-extra reserveFresh:2 ... selects other paired episodes.
+// --axle-all adds the other six archived misses and all three regressions.
+const traction=['--axle','--axle-all','--axle-extra','--axle-previous'].includes(mode);
+const joint=traction||['--joint','--joint-extra','--joint-previous'].includes(mode);
 const wide=joint||mode==='--wide',adaptive=wide||mode==='--adaptive';
 assert.ok(wide||(!extra.length&&(!mode||adaptive)),'Expected [--adaptive | --wide [GROUP:INDEX ...]]');
 const local=file=>import(pathToFileURL(resolve(dir,file)).href);
@@ -21,7 +25,7 @@ const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-delete params.gripReserve;
+if(!traction){delete params.gripAxle;delete params.gripReserve}
 if(!joint)delete params.gripJoint;
 if(!wide)delete params.gripWide;
 const M=await loadMuJoCo('./mujoco'),xml=readFileSync('.d1-mjcf/robot.xml','utf8');
@@ -91,6 +95,9 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
     }
     pose();
     Object.assign(frames[0],{course:route.id,profile,width,goal,boxes:[]});
+    const caps={front_cap_ms:0,rear_cap_ms:0,wheel_cap_ms:0,frames:0};
+    if(traction)frames[0].reserveWindow=false;
+    let sumErr=0;
     let entry=null,finish=null,status='timeout';
     const limit=adaptive?2250:Math.ceil((exit/command+3)*50);
     for(let i=0;i<limit;i++){
@@ -98,6 +105,18 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
       const speed=command+(end-command)*Math.min(1,Math.max(0,(i*.02-start)/duration));
       const x=sim.d.qpos[0],s=nav.step(sim,{speed});
       pose(speed);
+      if(traction){
+        const f=frames.at(-1);
+        f.reserveWindow=entry!==null&&finish===null;
+        if(f.reserveWindow){
+          const front=request[2]>=4.99,rear=request[5]>=4.99;
+          caps.front_cap_ms+=20*front;
+          caps.rear_cap_ms+=20*rear;
+          caps.wheel_cap_ms+=20*(front||rear);
+          caps.frames++;
+          sumErr+=(sim.d.qvel[0]-speed)**2;
+        }
+      }
       const at=p=>s.time-.02*(s.x-p)/(s.x-x);
       if(entry===null&&s.x>=enter)entry=at(enter);
       if(finish===null&&s.x>=exit)finish=at(exit);
@@ -114,7 +133,8 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
     const domain=typeof mu==='string'?{mode:mu,mu:high,low,offset}:mu===null?{}:{mu};
     if(end!==command)Object.assign(domain,{end,rampStart:start,rampEnd:start+duration});
     const index=end<command?'网页减速':end>command?'网页加速':mu==='smooth'?'网页渐滑':mu==='patch'?'网页湿滑':mu===null?'网页标称':'网页低附着';
-    return {engine:'wasm',domain,command,index,success,actual,stages,frames};
+    return {engine:'wasm',domain,command,index,success,actual,stages,frames,
+      ...(traction?{speedRMSE:Math.sqrt(sumErr/caps.frames),reserveStats:caps}:{})};
   } finally {sim.dispose();force.delete()}
 }
 
@@ -122,19 +142,30 @@ mkdirSync(out,{recursive:true});
 assert.ok(params.gripLoad?.loadControl.some(Boolean),'Build the site with trained web parameters first');
 if(joint){
   const read=name=>JSON.parse(readFileSync(new URL('./results/'+name+'.json',import.meta.url)));
-  const archive={braking:read('grip_wide_web/paired').braking.rows,
-    confirm:read('grip_wide_web/confirmation').rows};
-  const file=new URL('./results/grip_joint_web/paired.json',import.meta.url);
-  const tests=mode==='--joint-previous'&&!existsSync(file)?null:read('grip_joint_web/paired');
+  const prior=traction?read('grip_reserve_web/paired'):null;
+  const archive=traction?Object.fromEntries(['braking','confirm','jointFresh'].map(k=>[k,prior[k].rows])):
+    {braking:read('grip_wide_web/paired').braking.rows,confirm:read('grip_wide_web/confirmation').rows};
+  const dataset=traction?'grip_axle_web/paired':'grip_joint_web/paired';
+  const previousOnly=mode.endsWith('-previous'),custom=mode.endsWith('-extra');
+  const file=new URL('./results/'+dataset+'.json',import.meta.url);
+  const tests=previousOnly&&!existsSync(file)?null:read(dataset);
   const failed=Object.entries(archive).flatMap(([group,rows])=>
-    rows.flatMap((r,i)=>r.wide.passed?[]:[group+':'+i]));
-  assert.equal(failed.length,14);
-  const cases=mode==='--joint-extra'?extra:failed;
+    rows.flatMap((r,i)=>r[traction?'reserve':'wide'].passed?[]:[group+':'+i]));
+  assert.equal(failed.length,traction?7:14);
+  const cases=custom?extra:failed;
+  if(mode==='--axle-all'){
+    for(const [i,r] of tests.reserveFresh.rows.entries())if(!r.reserve.passed)cases.push('reserveFresh:'+i);
+    for(const group of [...Object.keys(archive),'reserveFresh'])
+      for(const [i,r] of tests[group].rows.entries())
+        if(r.reserve.passed&&!r.axle.passed)cases.push(group+':'+i);
+    assert.equal(cases.length,16);
+  }
   assert.ok(cases.length&&new Set(cases).size===cases.length);
-  if(mode!=='--joint-extra')assert.equal(extra.length,0);
-  const versions=[['old',{...params,gripJoint:undefined}]];
-  if(mode!=='--joint-previous'){
-    assert.ok(params.gripJoint,'Please build the joint policy first');
+  if(!custom)assert.equal(extra.length,0);
+  const policy=traction?'gripAxle':'gripJoint';
+  const versions=[['old',{...params,[policy]:undefined}]];
+  if(!previousOnly){
+    assert.ok(params[policy],'Please build '+policy+' first');
     versions.push(['new',params]);
   }
   for(const [name,weights] of versions){
@@ -150,8 +181,10 @@ if(joint){
           assert.equal(c[k],published[k],code+' '+k);
       }
       const data=record(weights,c);
-      data.index=code.replace(':','');
-      const r=name==='old'?published?.wide??c.wide:published?.joint;
+      const prefix={braking:'RB',confirm:'RC',jointFresh:'RJ',reserveFresh:'RF',fresh:'N'};
+      data.index=traction?(prefix[group]??group)+i:code.replace(':','');
+      const r=traction?(name==='old'?published?.reserve??c.reserve:published?.axle):
+        name==='old'?published?.wide??c.wide:published?.joint;
       if(tests)assert.ok(r,'Missing paired evaluation for '+code);
       const last=data.frames.at(-1);
       const peak=Math.max(...data.frames.map(f=>Math.abs(f.pitch)));
@@ -161,6 +194,11 @@ if(joint){
         assert.ok(Math.abs(peak-r.peak)<.0001&&Math.abs(last.upwardNs-r.upwardNs)<.0001,code);
         const active=last.stepNs.reduce((s,v,j)=>s+(data.stages[j]?v:0),0);
         assert.ok(Math.abs(active-r.activeNs)<.0001,code);
+        if(traction){
+          assert.ok(Math.abs(r.rmse-data.speedRMSE)<.0001,code);
+          if(r.frontCapMs!=null)assert.deepEqual([data.reserveStats.front_cap_ms,data.reserveStats.rear_cap_ms],
+            [r.frontCapMs,r.rearCapMs],code);
+        }
         if(r.stages){
           assert.deepEqual(data.stages,r.stages.map(s=>s.active),code);
           assert.ok(r.stages.every((s,j)=>Math.abs(s.upwardNs-last.stepNs[j])<.0001),code);

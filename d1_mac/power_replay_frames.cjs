@@ -34,6 +34,16 @@ async function verify(page){
   assert.ok(total>0);
   const selected=pick?pick.slice(8).split(',').map(Number):null;
   if(selected)assert.ok(selected.every(i=>Number.isInteger(i)&&i>=0&&i<total));
+  if(await page.locator('#catalog').isVisible()){
+    await page.click('#catalog summary');
+    const buttons=page.locator('#episodes button');
+    assert.equal(await buttons.count(),total);
+    await buttons.last().click();
+    assert.equal(await page.locator('#case').inputValue(),String(total-1));
+    const jumped=await state();
+    assert.equal(jumped.t,jumped.focus);
+    await page.click('#catalog summary');
+  }
   let n=0,clip=0;
   for(let i=0;i<total;i++){
     if(total>1)await page.selectOption('#case',String(i));
@@ -46,6 +56,15 @@ async function verify(page){
     const initial=await page.locator('#plot').inputValue();
     const joint=await page.locator('#jointControls').isVisible();
     const reserve=await page.locator('#slowThird').isVisible();
+    const traction=await page.locator('#timing').isVisible();
+    if(traction){
+      assert.equal(initial,'frontWheel');
+      for(const [id,key] of [['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']]){
+        await page.click('#'+id);
+        assert.equal(await page.locator('#plot').inputValue(),key);
+        assert.equal((await state()).t,focus);
+      }
+    }
     if(reserve){
       await page.click('#slowThird');
       assert.equal(await page.locator('#rate').inputValue(),'.25');
@@ -61,7 +80,7 @@ async function verify(page){
     }
     if(joint){
       for(const [id,value] of [['knees','frontKnee'],['wheels','frontWheel'],['loads','frontLoad'],['matched','matchedNs']]){
-        if(id==='matched'&&initial!=='matchedNs')continue;
+        if(id==='matched'&&!await page.locator('#matched').isVisible())continue;
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),value);
         assert.equal((await state()).t,focus);
@@ -70,6 +89,15 @@ async function verify(page){
     if(await page.locator('#stages').isVisible()){
       for(const j of [0,1]){
         await page.selectOption('#track',String(j));
+        if(traction){
+          for(const [id,key] of [['firstCap','frontWheel'],['peakRate','pitchRate']]){
+            const button=page.locator('#'+id);
+            if(await button.isDisabled())continue;
+            await button.click();
+            assert.equal(await page.locator('#plot').inputValue(),key);
+            assert.ok((await state()).t<=lengths[j]);
+          }
+        }
         const buttons=page.locator('#stages button');
         assert.equal(await buttons.count(),4);
         let previous=0;
@@ -163,7 +191,7 @@ async function verify(page){
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
-      const axes=['frontLoad','frontKnee','frontWheel','speed'];
+      const axes=traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
       const view=initial==='matchedNs'?initial:axes[clip++%axes.length];
       await page.selectOption('#plot',view);
       console.log('Clip',i,n,'chart',view);
