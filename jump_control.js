@@ -1,7 +1,7 @@
 // Fixed-time counterpart to jump_control.py. The rail estimate comes from
 // optical ranges only. Geometry/contact IDs stay inside the simulator.
-import {jumpVision} from './jump_vision.js?v=a962b712b521';
-import {stepDelta} from './jump_step.js?v=a962b712b521';
+import {jumpVision} from './jump_vision.js?v=4ecff7612643';
+import {stepDelta} from './jump_step.js?v=4ecff7612643';
 function median(values){
   values.sort((a,b)=>a-b);
   return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
@@ -13,6 +13,7 @@ export class Crossing {
     this.reset();
   }
   reset(){
+    this.compliance=null;
     this.load=0;
     this.light=0;
     this.gains=this.w.gains;
@@ -114,6 +115,25 @@ export class Crossing {
     const ends=manual?[14,19,29,50]:w.ends;
     this.phase=['crouch','push','tuck','land'][ends.findIndex(e=>this.frame<e)];
     return [pace,0,0];
+  }
+  absorb(pitch,rate,action){
+    const i=this.frame;
+    if(!this.w.impact||i==null||i<31||i>=49)return action;
+    const clip=(v,s)=>Math.max(-s,Math.min(s,v));
+    if(i===31){
+      const [a,b]=this.w.impact,t=Math.min(1,Math.max(0,(pitch+.045*rate-.049)/.029));
+      this.compliance=a.map((v,j)=>v+t*(b[j]-v));
+    }
+    const x=this.compliance,fade=Math.min(1,(49-i)/5);
+    const k=5*(i<34?0:i<36?1:i<38?2:i<41?3:4);
+    const damping=clip(rate*x[25+(i<35?0:i<39?1:2)],.06);
+    const legs=Array.from(action.legs);
+    for(let j=0;j<4;j++){
+      const a=j<2?k:k+2;
+      legs[3*j+1]=clip(legs[3*j+1]+fade*x[a],.25);
+      legs[3*j+2]=clip(legs[3*j+2]+fade*(x[a+1]+(j<2?damping:-damping)),.40);
+    }
+    return {...action,base:clip(action.base+fade*x[k+4],1),legs};
   }
   override(action){
     if(this.phase==='step')return {...action,legs:null,delta:stepDelta(this.dx,.8)};
