@@ -1,26 +1,26 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=3171dd1f2849';
-import {balanceAction} from './jump_balance.js?v=3171dd1f2849';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=3171dd1f2849';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=3171dd1f2849';
-import {Pilot} from './drive_policy.js?v=3171dd1f2849';
-import {Grip} from './grip_policy.js?v=3171dd1f2849';
-import {Adaptive,Load,Online,applyRoad} from './grip_online.js?v=3171dd1f2849';
-import {stairObserver} from './stair_observer.js?v=3171dd1f2849';
-import {VectorPolicy} from './vector_policy.js?v=3171dd1f2849';
-import {Obstacle} from './vector_obstacle.js?v=3171dd1f2849';
-import {Fusion} from './fusion_policy.js?v=3171dd1f2849';
-import {Recovery} from './recovery_policy.js?v=3171dd1f2849';
-import {Summit} from './summit_policy.js?v=3171dd1f2849';
-import {Quad} from './quad_policy.js?v=3171dd1f2849';
-import {Traction} from './traction_policy.js?v=3171dd1f2849';
-import {Relay} from './relay_policy.js?v=3171dd1f2849';
-import {Stride} from './stride_policy.js?v=3171dd1f2849';
-import {Tempo} from './tempo_policy.js?v=3171dd1f2849';
-import {Support} from './support_policy.js?v=3171dd1f2849';
-import {Flow} from './flow_policy.js?v=3171dd1f2849';
-import {Range} from './range_policy.js?v=3171dd1f2849';
-import {Crossing} from './jump_control.js?v=3171dd1f2849';
+import {generatePeople,peopleModes} from './nav_people.js?v=5db598cb2f0f';
+import {balanceAction} from './jump_balance.js?v=5db598cb2f0f';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=5db598cb2f0f';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=5db598cb2f0f';
+import {Pilot} from './drive_policy.js?v=5db598cb2f0f';
+import {Grip} from './grip_policy.js?v=5db598cb2f0f';
+import {Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=5db598cb2f0f';
+import {stairObserver} from './stair_observer.js?v=5db598cb2f0f';
+import {VectorPolicy} from './vector_policy.js?v=5db598cb2f0f';
+import {Obstacle} from './vector_obstacle.js?v=5db598cb2f0f';
+import {Fusion} from './fusion_policy.js?v=5db598cb2f0f';
+import {Recovery} from './recovery_policy.js?v=5db598cb2f0f';
+import {Summit} from './summit_policy.js?v=5db598cb2f0f';
+import {Quad} from './quad_policy.js?v=5db598cb2f0f';
+import {Traction} from './traction_policy.js?v=5db598cb2f0f';
+import {Relay} from './relay_policy.js?v=5db598cb2f0f';
+import {Stride} from './stride_policy.js?v=5db598cb2f0f';
+import {Tempo} from './tempo_policy.js?v=5db598cb2f0f';
+import {Support} from './support_policy.js?v=5db598cb2f0f';
+import {Flow} from './flow_policy.js?v=5db598cb2f0f';
+import {Range} from './range_policy.js?v=5db598cb2f0f';
+import {Crossing} from './jump_control.js?v=5db598cb2f0f';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -85,6 +85,7 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
+      weights.gripWide?new Wide({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide}):
       weights.gripAdaptive?new Adaptive({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive}):
       weights.gripLoad?new Load({...weights.gripOnline,...weights.gripLoad}):new Online(weights.gripOnline);
     this.vector=new VectorPolicy(vector);
@@ -262,7 +263,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=3171dd1f2849',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=5db598cb2f0f',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -272,11 +273,23 @@ async function loadController(){
 }
 export async function config(progress){
   assets=await Promise.all([loadMuJoCo('./mujoco',progress),loadRobot(),loadController()]);
-  return {dt:.02,courses:assets[2].courses.map(({id,name})=>({id,name}))};
+  return {dt:.02,stairRamps,courses:assets[2].courses.map(({id,name})=>({id,name}))};
 }
 
 // Reproduce the driver's speed requests at control ticks, independently of
 // rendering. Navigator sees only the resulting command, never the route or clock.
+// Preserve the exact initial and terminal requests from 09c27a4, before
+// display rounding. Switching the road must leave the speed history unchanged.
+const stairRamps={
+  brake:[.5826450216252125,.46834386508504394],
+  nearby:[.576530661014258,.4667548405198613],
+  rise:[.4602350455132546,.5947472889506026]
+};
+export function stairCommand(ramp,tick,speed){
+  if(ramp==='steady'||speed<=0)return speed;
+  const [start,end]=stairRamps[ramp];
+  return start+(end-start)*Math.min(1,Math.max(0,(tick*.02-3.)/1.3));
+}
 const splitTicks=[150,300,450,600,800,1050,1350];
 const crossTicks=[2.76,6.26,8.84,12.16,15.8,20.3,26.1].map(t=>Math.ceil(t/.02));
 const shiftTicks=[131,295,452,596,810,1035,1327];
@@ -312,7 +325,7 @@ export function holdLinkClock(){
   }
 }
 
-export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs,stairGrip='normal',stairPolicy='auto'}){
+export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs,stairGrip='normal',stairPolicy='auto',stairRamp='steady'}){
   if(![null,'align','scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,params]=assets;
@@ -329,16 +342,19 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
-  const fresh=!sim || course!==route.id || reset || stairGrip!==route.stairGrip || stairPolicy!==route.stairPolicy;
+  if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||!Object.hasOwn(stairRamps,stairRamp)))
+    throw Error('无效的台阶变速指令');
+  const fresh=!sim || course!==route.id || reset || stairGrip!==route.stairGrip ||
+    stairPolicy!==route.stairPolicy || stairRamp!==route.stairRamp;
   if(fresh){
     const base=params.courses.find(x=>x.id===course);
     if(!base)throw Error('找不到地形');
     // Keep the cached course immutable. A reset with no challenge removes the boxes.
     const motion=people?generatePeople(challenge,motionSeed,peopleReact):
       dynamic?generateMotion(challenge,motionSeed):null;
-    const spec={...base,challenge,motionSeed,motion,stairGrip,stairPolicy,movers:movingObjects(motion,0),
+    const spec={...base,challenge,motionSeed,motion,stairGrip,stairPolicy,stairRamp,movers:movingObjects(motion,0),
       boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
     if(sim)sim.dispose();
     sim=null;
@@ -349,8 +365,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     // speed is a UI preset, never an observation used to identify a case.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
-      stairGrip==='slow'?'adaptive':'online';
-    const weights=mode==='adaptive'?params:{...params,gripAdaptive:undefined,
+      stairRamp!=='steady'||stairGrip==='slow'?'wide':'online';
+    const weights=mode==='wide'?params:mode==='adaptive'?{...params,gripWide:undefined}:
+      {...params,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
     actor=new Navigator(weights,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     if(mode==='classic')actor.grip=null;
@@ -404,7 +421,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   carry=paused || !started ? 0 : fixed ? navPeriodMs : Math.min(80,carry+now-lastTime);
   lastTime=now;
   while(carry>=20 && !terminal){
-    const target=scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate);
+    const target=stairRamp==='steady'?scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate):
+      stairCommand(stairRamp,sim.tick-10,speed);
     if(route.road)applyRoad(sim,route.road);
     state=actor.step(sim,{speed:target,vy,yaw_rate,jump,skill});
     // Sample every control tick, including intermediate ticks on slower displays.
@@ -432,6 +450,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(course==='stairs_80'){
     const g=actor.grip;
     extra.stairs=sim.stairs.snapshot();
+    const [fl,fr,rl,rr]=sim.wheelFeedback().force;
+    extra.stairs.load=[fl+fr,rl+rr];
+    extra.stairs.transfer=g?.gain??null;
     extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active,predictedFront:g.frontShare,
       uncertainty:g.uncertainty}:null;
   }
