@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 
 // Each simulator receives the same held commands. The native side has no
 // route or target. Reuse its process to avoid repeated Python imports.
-export async function native(dt){
+export async function native(dt,withPoses=false){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session, DT
@@ -26,6 +26,12 @@ for line in sys.stdin:
         fields += ' jumpPhase airborne'
     if 'rail' in r:
         fields += ' rail skill trigger wheelContact z'
+    if 'workJ' in r:
+        fields += ' workJ roll'
+    if ${withPoses?'True':'False'}:
+        fields += ' poses movers'
+        r['bottom']=float(min(s.p.d.geom_xpos[s.p.w,2])-.087)
+        fields += ' bottom'
     if req.get('reset'):
         fields += ' boxes width profile surfaces'
     print(json.dumps({k:r[k] for k in fields.split()}, allow_nan=False))

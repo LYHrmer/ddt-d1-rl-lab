@@ -60,7 +60,7 @@ function landing(points,floor,back){
 
 // No retained state. Call on a settled frame before the front edge leaves
 // the image. A clipped width is only a lower bound. No detection is null.
-export function jumpVision(sim){
+export function jumpVision(sim,transverse=false){
   const {d,cam,rot,yaw}=sim;
   const origin=Array.from(d.xpos.subarray(3*cam,3*cam+3));
   const rotation=Array.from(d.xmat.subarray(9*cam,9*cam+9));
@@ -94,7 +94,21 @@ export function jumpVision(sim){
   if(!face.length)return null;
   const row=face[Math.floor(face.length/2)];
   const line=sample(rays(W,u=>[u,row]));
-  const same=i=>Math.abs(line[3*i]-front)<.004&&line[3*i+2]>floor+.002;
+  // Deskew a transverse face and the landing zone with measured heading.
+  const slope=transverse&&Math.abs(c)>.98?s/c:0;
+  const same=i=>Math.abs(line[3*i]-slope*line[3*i+1]-front)<.004&&line[3*i+2]>floor+.002;
+  if(transverse&&peak-floor<.03){
+    for(const offset of [-1,1,-2,2,-3,3]){
+      if(row+offset<0||row+offset>=H)continue;
+      const more=sample(rays(W,u=>[u,row+offset]));
+      for(let i=0;i<W;i++){
+        const k=i*3;
+        if(!same(i)&&Math.abs(more[k]-slope*more[k+1]-front)<.004&&more[k+2]>floor+.002)
+          line.set(more.subarray(k,k+3),k);
+      }
+    }
+  }
+  if(slope)for(let i=0;i<points.length;i+=3)points[i]-=slope*points[i+1];
   let left=320,right=320;
   while(left&&same(left-1))left--;
   while(right<W-1&&same(right+1))right++;

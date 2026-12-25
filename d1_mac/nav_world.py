@@ -35,6 +35,28 @@ def _challenges(x, pair):
     return scenes
 
 
+def link_hall(name):
+    """Two surveyed crossings in the hub's southern transfer corridor."""
+    objects = []
+    for x, height, spans in (
+        (2.5, .015 if name=='linkRoll' else .05, [(-11.6,-9.02),(-6.98,-4.85)]),
+        (11.8, .11, [(-11.25,-9.02),(-6.98,-5.7)]),
+    ):
+        objects.append(box('hurdle',x,-8.,.02,.82,height))
+        objects.extend(box('divider',x,(lo+hi)/2,.12,(hi-lo)/2,1.1) for lo,hi in spans)
+    if name in ('linkChain','linkRoll'):
+        # Close the diagonal shortcut next to the information desk.
+        objects.append(box('divider',4.35,-4.5,1.53,.12,1.1))
+        objects.append(box('divider',8.,.3,.12,6.,1.1))
+    if name=='linkRisk':
+        # There is still a ground path around the ends of the partitions.
+        objects.append(box('gate',12.92,-7.08,.52,.16,1.05))
+    if name=='linkBlock':
+        # Not on the static map. The camera must veto this landing.
+        objects.append(box('temporary',12.55,-8.,.12,.55,.36))
+    return objects
+
+
 # A separate layer of physical obstacles. The planner's static map is unchanged.
 # Holdouts were frozen before evaluation, with stratified X and random extents.
 CHALLENGES = {
@@ -42,6 +64,7 @@ CHALLENGES = {
     'nav_hub': _challenges(2.6, [(-.48,2.75),(-1.72,5.90)]),
 }
 CHALLENGES['nav_hub'].update({
+    **{name:link_hall(name) for name in ('linkHub','linkRisk','linkBlock','linkChain','linkRoll')},
     **dict(lanes()),
     # A surveyed low rail in a closed test lane. It remains a fatal collider.
     'jump': [box('hurdle', 2.50, 0., .020, .82, .050)],

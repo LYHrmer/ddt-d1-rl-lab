@@ -320,6 +320,10 @@ export class Physics {
       }
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
+        if(this.workJ!=null){
+          const f=d.actuator_force,v=d.actuator_velocity;
+          for(let j=0;j<f.length;j++)this.workJ+=.002*Math.max(0,f[j]*v[j]);
+        }
         if(this.motion){
           this.motionTicks++;
           if(this.motion.people){

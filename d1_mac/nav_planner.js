@@ -170,5 +170,5 @@ export function makePlanner(boxes, bounds={xmin:-3,xmax:19,ymin:-7,ymax:7}, surf
     }
     return null;
   }
-  return {plan,search,free,visible,clearance,radius,bounds,surfaces,exposure,sampleGoal,jumpLane};
+  return {plan,search,free,visible,clearance,radius,bounds,boxes,surfaces,exposure,sampleGoal,jumpLane};
 }

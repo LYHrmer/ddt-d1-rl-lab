@@ -4,6 +4,8 @@ export const hubDestinations={
   A:{x:55,y:0},B:{x:51,y:16},C:{x:43,y:-16},D:{x:24,y:8},E:{x:12,y:-9},
   F:{x:14,y:29},G:{x:34,y:-28},H:{x:72,y:2},I:{x:94,y:26},J:{x:91,y:-25},home:{x:0,y:0}
 };
+// The southern partition in the crossing hall occupies the usual E stop.
+export const linkDestinations={...hubDestinations,E:{x:15.5,y:-8}};
 export const navTerrainNames={threshold:'门槛',ramp:'缓坡',hump:'减速带',tactile:'盲道',pavers:'拼缝地砖',curb:'路缘过渡',cable:'线缆盖'};
 const navLayouts={
   nav:{left:-3,top:7,width:22,height:14,points:navDestinations},
@@ -100,6 +102,14 @@ export function bindNavMap(canvas,{redraw,onSelect}){
   return {zoom:factor=>change(factor),reset:()=>change(0),focus,
     get scale(){return navViewport(canvas).scale},
     frame:(meters,x,y)=>focus(navViewport(canvas).layout.width/meters,x,y),
+    fit:(points,minWidth=0,padding=1.5)=>{
+      if(!points.length)return;
+      const {layout}=navViewport(canvas);
+      const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+      const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+      const width=Math.max(minWidth,x1-x0+2*padding,(y1-y0+2*padding)*layout.width/layout.height);
+      focus(layout.width/width,(x0+x1)/2,(y0+y1)/2);
+    },
     reveal:({x,y})=>{
       const v=navViewport(canvas);
       if(x<v.left||x>v.left+v.width||y>v.top||y<v.top-v.height)change(0);
@@ -215,7 +225,7 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   return floor;
 }
 
-export function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trace=[],returns=[],rear=[],hover,invalid,radius=.62,surfaces=[],alternatives=[]}){
+export function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trace=[],returns=[],rear=[],hover,invalid,radius=.62,surfaces=[],alternatives=[],linkEdges=[],stops}){
   const v=navViewport(canvas,course,bounds);
   v.surfaces=surfaces;
   const {width,height}=canvas.getBoundingClientRect();
@@ -244,7 +254,20 @@ export function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=
     if(alternate)c.setLineDash([]);
   }
   for(const a of alternatives)route(a.path,a.color,true);
-  route(path,'#62ead0');route(trace,'#76adff');
+  route(path,'#62ead0');
+  // The highlighted span includes approach and recovery. It is not airtime.
+  for(const {entry,exit,action} of linkEdges){
+    route([entry,exit],'#ffb54f');
+    for(const p of [entry,exit])circle(p,3*px,'#0c1c28','#ffb54f',1.8*px);
+    if(Math.hypot(exit.x-entry.x,exit.y-entry.y)<35*px)continue;
+    const x=(entry.x+exit.x)/2,y=-(entry.y+exit.y)/2-15*px;
+    c.save();c.translate(x,y);c.scale(px,px);
+    c.fillStyle='#302517';c.fillRect(-15,-8,30,16);
+    c.fillStyle='#ffce86';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';
+    c.fillText(({jump:'跳越',step:'抬腿',roll:'滚过'})[action]||'越障',0,0);
+    c.restore();
+  }
+  route(trace,'#76adff');
   for(const p of returns){
     const fresh=robot.t-p.t<=.15;
     circle(p,(fresh?2.6:1.35)*px,fresh?'#ffad49':'#ef954688',null);
@@ -266,7 +289,7 @@ export function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=
   const start=v.points.home;
   if(!nearby(start))circle(start,dot*.49,'#102432','#76adff',2*px);
   c.font='700 '+(1.22*dot)+'px system-ui';c.textAlign='center';c.textBaseline='middle';
-  for(const [label,p] of Object.entries(v.points)){
+  for(const [label,p] of Object.entries(stops??v.points)){
     if(label==='home'||nearby(p))continue;
     circle(p,dot,'#194347','#62ead0');
     c.fillStyle='#b5fff3';c.fillText(label,p.x,-p.y);

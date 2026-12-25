@@ -97,7 +97,7 @@ def validate(packet):
     if not isinstance(name,str) or name not in COURSES:
         raise ValueError('未知地形')
     nav_world.check_challenge(name,packet.get('challenge','off'))
-    if packet.get('skill') not in (None,'scan','roll','step','jump','detour','manual'):
+    if packet.get('skill') not in (None,'align','scan','roll','step','jump','detour','manual'):
         raise ValueError('无效的试验道动作')
     nav_carts.check_seed(packet.get('motionSeed',42))
     cap = 5. if name=='flat' else 2.2 if name in FUSED else .8
@@ -252,8 +252,11 @@ class SteeringSensors(Sensors):
         self.people = False
         self.motion_ticks = 0
         self.motion_active = False
+        self.work_j = None
 
     def record(self,p,action):
+        if self.work_j is not None:
+            self.work_j += .002*float(np.maximum(0,p.d.actuator_force*p.d.actuator_velocity).sum())
         if self.motion_active:
             self.motion_ticks += 1
             if self.people:
@@ -442,12 +445,16 @@ class Session:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])
             self._capture_rear_depth()
-            if challenge.startswith('leap'):
+            if challenge.startswith(('leap','link')):
                 from .jump_control import Crossing
-                self.crossing = Crossing()
-                self.crossing.capture(self.p)
-                i = next(i for i,b in enumerate(self.world.boxes) if b['kind']=='hurdle')
-                self.rail_geom = self.p.m.geom(f'barrier_{i}').id
+                self.crossing = Crossing(global_route=True) if challenge.startswith('link') else Crossing()
+                if challenge.startswith('leap'):
+                    self.crossing.capture(self.p)
+                else:
+                    self.sensors.work_j = 0.
+                self.rails = [(b, self.p.m.geom(f'barrier_{i}').id)
+                              for i,b in enumerate(self.world.boxes) if b['kind']=='hurdle']
+                self.rail_geom = self.rails[0][1]
 
     def _capture_rear_depth(self):
         p = self.p
@@ -565,7 +572,19 @@ class Session:
             x,y,r = self._jump(x,y,r,speed,rot)
         if self.crossing:
             c = self.crossing
-            x,y,r = c.update(p,self.skill_request,x,y,r,speed,rot)
+            if self.skill_request=='scan' and c.phase!='scan' and len(getattr(self,'rails',()))>1:
+                # Scope the wheel-only contact exception to the observed strip.
+                x0,y0 = p.d.qpos[:2]
+                self.rail_geom = min(self.rails,key=lambda t: math.hypot(
+                    t[0]['x']-x0-2.5*rot[0,0],t[0]['y']-y0-2.5*rot[1,0]))[1]
+            align = c.global_route and self.skill_request=='align'
+            x,y,r = c.update(p,None if align else self.skill_request,x,y,r,speed,rot)
+            if align or (c.global_route and c.phase in ('scan','runup','roll','step')):
+                heading = math.atan2(rot[1,0],rot[0,0])
+                # Track the signed corridor normal during the straight
+                # approach and damp the turn gait's residual yaw.
+                gain = 6.
+                self.actor.heading = heading-gain*math.remainder(heading,math.pi)-.16*p.d.qvel[5]
             self.sensors.wheel_surface = self.rail_geom if c.phase in ('roll','step') else None
             self.jumpFrame = c.frame if c.skill=='manual' else None
         x = self._pace(x,y,r)
@@ -626,6 +645,11 @@ class Session:
             legs,delta = jump_legs(frame),np.zeros(6)
         if self.crossing:
             wheel,steer,legs,delta = self.crossing.override(wheel,steer,legs,delta)
+            if self.crossing.skill=='jump' and self.crossing.frame is not None:
+                from .jump_balance import balance_action
+                roll = math.atan2(rot[2,1],rot[2,2])
+                pitch = math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
+                wheel,legs = balance_action(self.crossing.frame,pitch,roll,p.d.qvel[3:6],wheel,legs)
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
@@ -714,6 +738,8 @@ class Session:
             extra['surfaces'] = self.world.surfaces
             if self.crossing:
                 extra.update(self.crossing.snapshot(p.d),wheelContact=self.sensors.wheel_contact)
+                if self.sensors.work_j is not None:
+                    extra['workJ'] = self.sensors.work_j
             if self.challenge=='jump':
                 extra['jumpPhase'] = self.jump_phase
                 extra['airborne'] = bool(self.p.d.ncon==0)

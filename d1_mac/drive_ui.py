@@ -24,7 +24,7 @@ def page(wasm=False) -> bytes:
                                 'results/nav_motion/policy.js','results/nav_people/policy.js','nav_motion.js',
                                 'results/nav_density/policy.js','nav_rear.js','nav_density.js',
                                 'results/nav_jump_rl/choice.js','nav_cross.js',
-                                'nav_control.js','nav_map.js','nav_scene.js')
+                                'nav_links.js','nav_control.js','nav_map.js','nav_scene.js')
                     for line in (Path(__file__).parent / src).read_text(encoding='utf-8').splitlines()
                     if not line.startswith('import '))
     meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm),allow_nan=False,separators=(',',':'))

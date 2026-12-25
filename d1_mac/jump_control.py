@@ -1,4 +1,5 @@
 """Camera-anchored execution of a single skill. No access to course geometry."""
+from math import hypot
 from statistics import median
 
 from .jump_motor import jump_action, motor_weights, trigger_distance
@@ -6,7 +7,13 @@ from .jump_vision import jump_vision
 
 
 class Crossing:
-    def __init__(self):
+    def __init__(self, global_route=False):
+        self.global_route = global_route
+        self._reset()
+
+    def _reset(self):
+        self.centre = self.direction = self.start_y = None
+        self.confirmed = self.released = False
         self.frames = []
         self.view = self.skill = self.frame = self.takeoff = None
         self.phase = ''
@@ -14,27 +21,63 @@ class Crossing:
         self.stamp = -1
         self.dx = 0.
 
+    def _odometry(self, plant):
+        # Each corridor is transverse to X. Project the camera's forward
+        # distance onto its signed normal, including heading error but not
+        # pitch. Subtract odometry on that same axis even when going west.
+        x = float(plant.d.qpos[0])
+        if not self.global_route:
+            return x,1.
+        r = plant.d.xmat[plant.b]
+        return self.direction*x,self.direction*r[0]/max(1e-9,hypot(r[0],r[3]))
+
+    def _observe(self, plant):
+        return jump_vision(plant,transverse=True) if self.global_route else jump_vision(plant)
+
     def capture(self, plant):
+        if self.global_route and self.direction is None:
+            return
         if self.stamp == plant.tick:
             return
         self.stamp = plant.tick
-        view = jump_vision(plant)
+        view = self._observe(plant)
         if not view:
             self.view = None
             return
-        x = float(plant.d.qpos[0])
-        self.frames.append((view,x))
+        x,alignment = self._odometry(plant)
+        self.frames.append((view['distance']*alignment+x,view['depth'],view))
         self.frames = self.frames[-5:]
         # Reproject past centres with odometry. Use the latest landing scan.
-        self.centre = median(v['distance']+p for v,p in self.frames)
-        self.view = {**view,'distance':self.centre-x,
-                     'depth':median(v['depth'] for v,p in self.frames)}
+        self.centre = median(p for p,_,_ in self.frames)
+        self.view = {**view,'distance':(self.centre-x)/alignment,
+                     'depth':median(d for _,d,_ in self.frames)}
+        # A very low face may disappear partway across one scanline as
+        # the body rolls. Retain the widest consistent return of this scan.
+        if self.global_route:
+            spans = [v['width'] for p,_,v in self.frames
+                     if abs(p-self.centre)<.05 and abs(v['height']-view['height'])<.008]
+            self.view['width'] = max(spans,default=view['width'])
 
     def abort(self):
         self.phase,self.frame = 'aborted',None
         return 0.,0.,0.
 
     def update(self, plant, request, x, y, yaw, speed, rot):
+        if self.global_route:
+            if not request:
+                self.released = True
+            # A held scan must not restart itself after a timeout or veto.
+            if request=='scan' and (self.phase in ('','done') or
+                                    self.phase=='aborted' and self.released):
+                self._reset()
+                self.direction = 1. if rot[0,0]>=0 else -1.
+                self.start_y = float(plant.d.qpos[1])
+            if (request and request!='detour' and self.frame is None and
+                    self.phase not in ('done','aborted')):
+                if (self.direction is None or self.direction*rot[0,0]<.98 or
+                        (self.phase not in ('step','roll') and abs(rot[1,0])>.045) or
+                        abs(plant.d.qpos[1]-self.start_y)>.13):
+                    return self.abort()
         if self.phase=='scan' and request=='detour':
             self.phase,self.skill = 'done','detour'
             return x,y,yaw
@@ -56,8 +99,9 @@ class Crossing:
             self.skill = request
         if request!=self.skill:
             return self.abort()
-        self.dx = self.centre-float(plant.d.qpos[0])
-        if self.frame is None and (abs(plant.d.qpos[1])>.09 or rot[0,0]<.98):
+        station,alignment = self._odometry(plant)
+        self.dx = (self.centre-station)/alignment
+        if not self.global_route and self.frame is None and (abs(plant.d.qpos[1])>.09 or rot[0,0]<.98):
             return self.abort()
         if request in ('roll','step'):
             self.phase = 'done' if self.dx<-.82 else request
@@ -68,8 +112,8 @@ class Crossing:
         if self.frame is None:
             # Independent veto just before precompression. At this range the
             # edges may leave the image, so use only longitudinal geometry.
-            if self.dx<1.1 and not manual and not getattr(self,'confirmed',False):
-                latest = jump_vision(plant)
+            if self.dx<1.1 and not manual and not self.confirmed:
+                latest = self._observe(plant)
                 if (not latest or latest['landing']!='clear' or
                         abs(latest['distance']-self.dx)>.04 or
                         abs(latest['height']-self.view['height'])>.015 or

@@ -309,6 +309,31 @@ body.nav #densityHUD:not([hidden]){
 #crossHUD b{color:var(--cyan);font-size:14px}
 #crossHUD select{padding:3px 5px;font-size:12px}
 #crossHUD output{display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+#navPanel .legend .linkSegment{background:#ffb54f}
+#navPanel .legend .linkOther{background:none;height:0;border-top:2px dashed #d3b8ff}
+#navPanel.linked .legend{gap:5px 10px}
+@media(max-width:385px){
+ #navPanel.linked .legend{gap:5px}
+ #navPanel.linked .legend span{gap:3px}
+}
+#navPanel.linked #floorLegend,#navPanel.linked #zoneLegend,#navPanel.linked #compare,
+#navPanel.linked #localMode,#navPanel:not(.linked) #preference{display:none}
+#navPanel #preference{flex:0 1 106px;color:var(--cyan)}
+#linkHUD{padding:7px 9px;background:#0c202f;border:1px solid #254353;border-radius:10px;font-size:12px;color:#b9cddd}
+#linkHUD table{width:100%;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#linkHUD th,#linkHUD td{padding:3px 2px;font-weight:500}
+#linkHUD th:first-child{text-align:left}
+#linkHUD thead{color:#a8bacc;font-size:11px}
+#linkHUD .chosen{color:var(--cyan);background:#15363c}
+#linkHUD .chosen th{font-weight:700}
+#linkHUD .chosen th::before{content:"✓ ";font-size:10px}
+#linkEvent{display:block;border-top:1px solid var(--line);margin-top:5px;padding:6px 2px 0}
+#linkEvent.veto{color:#ffbc75}
+@media(max-width:1130px){
+ #linkHUD{padding:5px 6px;font-size:11px}
+ #linkHUD thead{font-size:10px}
+ #linkHUD th,#linkHUD td{padding:4px 1px}
+}
 #pilotChoice{border-top:1px solid var(--line);padding-top:8px}
 #pilotChoice select{max-width:100%}
 #navPanel #runLocal{padding:5px 12px;color:var(--cyan);background:#1a393e;border-color:#326461}
@@ -401,13 +426,24 @@ body.nav #densityHUD:not([hidden]){
 <div class="row"><h2 id="mapTitle">站厅地图</h2><span id="navState" role="status">等待选点</span>
 <div class="mapTools"><button id="mapOut" aria-label="缩小地图">−</button><button id="mapIn" aria-label="放大地图">＋</button><button id="mapHere" title="放大查看 D1 周围" aria-label="定位 D1">定位</button><button id="mapReset">全图</button></div></div>
 <canvas id="navMap" width="660" height="420" aria-label="在站厅地图的空地上点击目的地，也可使用下方快捷目标"></canvas>
-<div class="legend"><span><i></i>规划路线</span><span><i class="trace"></i>实际轨迹</span><span><i class="goal"></i>目标</span><span id="floorLegend"><i class="floor"></i>起伏路面</span><span><i class="hatch"></i>避让区</span></div>
-<div class="plannerRow"><label for="algorithm" class="muted">路径规划</label><select id="algorithm" aria-label="选择路径算法"></select><button id="compare">对比路线</button></div>
+<div class="legend"><span><i></i>规划路线</span><span><i class="trace"></i>实际轨迹</span><span><i class="goal"></i>目标</span><span id="floorLegend"><i class="floor"></i>起伏路面</span><span id="zoneLegend"><i class="hatch"></i>避让区</span><span id="linkLegend" hidden><i class="linkSegment"></i>越障段</span><span id="altLegend" hidden><i class="linkOther"></i><b id="altLabel">备选路线</b></span></div>
+<div class="plannerRow"><label id="methodLabel" for="algorithm" class="muted">路径规划</label><select id="algorithm" aria-label="选择路径算法"></select><button id="compare">对比路线</button>
+ <select id="preference" aria-label="全局选路偏好">
+  <option value="balanced">均衡</option><option value="fast">省时</option><option value="eco">节能</option><option value="ground">禁跳 · 地面</option>
+ </select>
+</div>
 <div class="plannerRow" id="pilotChoice">
- <label for="localMode" class="muted">局部导航</label>
+ <label for="localMode" id="pilotLabel" class="muted">局部导航</label>
  <select id="localMode" aria-label="局部导航策略"><option value="density">PPO 自适应车速</option><option value="people">PPO 人流避让</option><option value="motion">PPO 动态避障</option><option value="ppo" selected>PPO 静态避障</option><option value="classic">原跟踪器</option></select>
  <select id="challenge" aria-label="选择障碍场景并复位">
   <option value="off">无临时障碍</option>
+  <optgroup label="全局越障选路">
+   <option value="linkHub">越障路网 · 双横条</option>
+   <option value="linkChain">越障路网 · 抬腿与跳越</option>
+   <option value="linkRoll">越障路网 · 滚过与跳越</option>
+   <option value="linkRisk">越障路网 · 狭窄落区</option>
+   <option value="linkBlock">越障路网 · 临时阻挡</option>
+  </optgroup>
   <optgroup label="相机自主越障">
    <option value="leap">11 cm 横条</option><option value="leapLow">1.5 cm 压条</option>
    <option value="leapStep">5 cm 横条</option><option value="leapLong">11 cm 厚障碍</option>
@@ -421,6 +457,16 @@ body.nav #densityHUD:not([hidden]){
  </select>
  <button id="runLocal">试跑</button>
 </div>
+<div id="linkHUD" hidden>
+ <table aria-label="本次规划预估值，打勾表示选中">
+  <thead><tr><th scope="col">方案</th><th scope="col">里程 m</th><th scope="col">预计 s</th><th scope="col">正机械功 J</th><th scope="col">落地风险分</th></tr></thead>
+  <tbody>
+   <tr id="linkGround"><th scope="row">纯地面</th><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+   <tr id="linkCross"><th scope="row">越障</th><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+  </tbody>
+ </table>
+ <output id="linkEvent">选择目标后比较方案</output>
+</div>
 <div id="crossHUD" hidden>
  <div class="row"><b id="crossState">相机测量</b><label>接近速度
  <select id="crossSpeed" aria-label="接近速度并复位"><option value=".32">0.32 m/s</option><option value=".55" selected>0.55 m/s</option><option value=".8">0.80 m/s</option></select></label></div>
@@ -433,7 +479,7 @@ body.nav #densityHUD:not([hidden]){
  <input id="motionSeed" type="number" min="0" max="999999" step="1" inputmode="numeric" value="42" required title="输入 0 至 999999 的整数，使用相同种子可复现初始场景">
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
-<div class="row"><span id="pilotState">等待深度帧</span><small>橙点前视 · 紫点后视</small></div>
+<div class="row"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
 <p id="navHelp">点击地图空地出发，或选择下方目的地。</p>
 <div class="preset">
 <button data-waypoint="A">A 东厅</button><button data-waypoint="B">B 北厅</button><button data-waypoint="C">C 南厅</button><button data-waypoint="D">D 换乘</button><button data-waypoint="E">E 西厅</button>
@@ -569,7 +615,7 @@ const navLabels={idle:'等待选点',moving:'沿路线行驶',turning:'调整朝
  arrived:'已到达',invalid:'目标被占用',unreachable:'没有可行路线',blocked:'偏离可行驶区',stalled:'未能继续前进',
  manual:'手动接管',cancelled:'导航已取消'};
 const isNav=id=>id==='nav'||id==='nav_hub';
-const destinations=()=>course==='nav_hub'?hubDestinations:navDestinations;
+const destinations=()=>isLink()?linkDestinations:course==='nav_hub'?hubDestinations:navDestinations;
 const ended=r=>['finish','fallen','collision'].includes(r?.status);
 const oneDecimal=n=>(Math.abs(n)<.05?0:n).toFixed(1);
 const meter=p=>'('+oneDecimal(p.x)+', '+oneDecimal(p.y)+') m';
@@ -590,9 +636,11 @@ function policyCount(result){
 }
 function showMap(){
  if(!nav||!isNav(packet?.course))return;
- const {path,trace,goal,invalid,planner}=nav;
+ const {path,trace,goal,invalid,planner,trip}=nav;
+ const other=trip?.selected&&(trip.selected.edges.length?trip.ground:trip.alternative);
  drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
-   goal,path,trace,invalid,radius:planner.radius});
+   alternatives:other?[{path:other.path,color:'#d3b8ff'}]:[],linkEdges:trip?.selected?.edges,
+   goal,path,trace,invalid,radius:planner.radius,stops:destinations()});
 }
 // The 3D scene draws simulated carts and people. Only sensor returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
@@ -600,14 +648,19 @@ function navSensors({x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,
  return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail};
 }
 function navigateTo(goal,experiment=false){
- if(!nav||!online||paused||brake||reset||ended(packet))return;
+ if(!nav||!online||paused||brake||reset||ended(packet)||linkBusy())return;
  mapControl.reveal(goal);
  release();
  nav.method=$('algorithm').value;
  nav.localMode=$('localMode').value;
+ if(isLink())nav.preference=$('preference').value;
  const test=experiment===true&&isCross()?{speed:+$('crossSpeed').value,
    decide:$('challenge').value==='leapManual'?()=>'manual':undefined}:null;
  if(!nav.select(navSensors(packet),goal,$('challenge').value==='jump'&&!packet.jumpPhase,test))brake=true;
+ if(experiment&&nav.trip?.selected){
+   // Include the full detour as well as the shortcut in the trial comparison.
+   mapControl.fit([...(nav.trip.ground?.path||[]),...(nav.trip.alternative?.path||[])],23);
+ }
  invalidate++;dirty=true;navReadout(packet);reschedule();
 }
 function mapControls(canvas,prefix,redraw,onSelect){
@@ -627,7 +680,10 @@ $('mapHere').onclick=()=>{
 };
 const sectors=Array.from({length:13},()=>$('ppoScan').appendChild(document.createElement('i')));
 let trial=false;
-const challengeGoal=()=>($('challenge').value==='transfer'?{x:-1,y:11}:
+const isLink=()=>course==='nav_hub'&&$('challenge').value.startsWith('link');
+// A new target cannot safely interrupt a crossing between takeoff and recovery.
+const linkBusy=()=>nav?.active&&['scan','jump','step','roll','recover'].includes(nav.trip?.phase);
+const challengeGoal=()=>(isLink()?linkDestinations.E:$('challenge').value==='transfer'?{x:-1,y:11}:
   $('challenge').value==='pair'?{x:-2.15,y:7.9}:{x:4.8,y:0});
 const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',traffic:'双车交错'};
 const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak','rear'].includes($('challenge').value);
@@ -636,8 +692,12 @@ const hasTraffic=()=>hasPeople()||course==='nav_hub'&&($('challenge').value==='r
 const isCross=()=>course==='nav_hub'&&$('challenge').value.startsWith('leap');
 const skillNames={jump:'跳越',manual:'旧动作',step:'抬腿',roll:'滚过',detour:'绕行'};
 $('crossSpeed').onchange=()=>{$('crossSpeed').blur();restart()};
-const defaultPilot=()=>hasPeople()?'density':hasTraffic()?'motion':'ppo';
+const defaultPilot=()=>isLink()?'classic':hasPeople()?'density':hasTraffic()?'motion':'ppo';
 function pilotGuide(){
+ if(isLink()){
+   document.querySelector('footer span').textContent='封闭仿真 · 已知路网规划，D435 进近复核 · 切换侧视查看起落';
+   return;
+ }
  if(isCross()){
    document.querySelector('footer span').textContent='封闭试验道 · 接近时测量横条，落地区未确认时禁跳 · 侧视可看起落';
    return;
@@ -651,6 +711,15 @@ function pilotGuide(){
    '已知地图 · 仿真定位 · 导航前进上限 '+cap+' m/s · WASD 手动接管':defaultGuide;
 }
 function showMotion(){
+ const linked=isLink();
+ $('navPanel').classList.toggle('linked',linked);
+ $('methodLabel').textContent=linked?'地面规划':'路径规划';
+ $('pilotLabel').htmlFor=linked?'challenge':'localMode';
+ $('pilotLabel').textContent=linked?'全局选路':'局部导航';
+ $('linkHUD').hidden=$('linkLegend').hidden=!linked;
+ $('altLegend').hidden=true;
+ if(linked)$('localMode').value='classic';
+ else $('pilotExtra').textContent='橙点前视 · 紫点后视';
  $('motionRow').hidden=!hasTraffic();
  $('crossHUD').hidden=!isCross();
  $('peopleToggle').hidden=!interactive();
@@ -683,6 +752,13 @@ $('localMode').onchange=()=>{
  if(nav?.active)navigateTo(nav.goal);
  else if(nav){nav.localMode=$('localMode').value;nav.cancel();navReadout(packet)}
 };
+$('preference').onchange=()=>{
+ $('preference').blur();
+ if(!nav||!isLink())return;
+ nav.preference=$('preference').value;
+ if(nav.active)navigateTo(nav.goal);
+ else navReadout(packet);
+};
 $('runLocal').onclick=()=>{
  if(course!=='nav_hub')return;
  restart();
@@ -693,6 +769,45 @@ function gauge(id,value,max){
  el.textContent=!valid?'—':id==='occupancy'?Math.round(100*value)+'%':value.toFixed(2);
  meter.classList.toggle('reverse',valid&&value<0);
  meter.style.setProperty('--level',valid?clamp(Math.abs(value)/max,0,1):0);
+}
+const linkPhases={drive:'接近越障点',align:'对准通道',scan:'相机复核落区',jump:'跳越',step:'抬腿',roll:'滚过',
+ recover:'恢复姿态',detour:'地面行驶',arrived:'已停车'};
+const linkReasons={landing:'落区受阻',view:'视野不足',pose:'姿态不符',policy:'策略未通过',cost:'代价过高',geometry:'几何不符'};
+function linkReadout(r){
+ const trip=nav.trip,selected=trip?.selected;
+ const actions=row=>row?.edges.map(e=>skillNames[e.action]).join(' → ');
+ function row(id,plan,title){
+   const el=$(id),chosen=!!plan&&plan===selected;
+   el.classList.toggle('chosen',chosen);
+   el.cells[0].textContent=title;
+   el.cells[0].setAttribute('aria-label',title+(chosen?'，已选中':''));
+   [plan?.length,plan?.seconds,plan?.joules,plan?.risk].forEach((v,i)=>{
+     const text=Number.isFinite(v)?v.toFixed([1,1,0,2][i]):'—';
+     if(el.cells[i+1].textContent!==text)el.cells[i+1].textContent=text;
+   });
+ }
+ row('linkGround',trip?.ground,'纯地面');
+ row('linkCross',trip?.alternative,actions(trip?.alternative)||'越障');
+ $('linkLegend').hidden=!selected?.edges.length;
+ $('altLegend').hidden=!selected||!trip.ground||!trip.alternative;
+ $('altLabel').textContent=selected?.edges.length?'地面备选':'越障备选';
+ const veto=trip?.history.filter(e=>e.type==='veto').at(-1);
+ const event=$('linkEvent');
+ event.classList.toggle('veto',!!veto);
+ const chosen=actions(selected)||'纯地面',other=selected?.edges.length?trip?.ground:trip?.alternative;
+ const difference=(a,b,digits,unit)=>{
+   const d=Number(a.toFixed(digits))-Number(b.toFixed(digits));
+   return d===0?'相同':(d<0?'少':'多')+Math.abs(d).toFixed(digits)+' '+unit;
+ };
+ event.textContent=!trip?'点「试跑」比较路线，或在地图上选点。':
+   !selected?'没有可行路线，请重新选点。':
+   veto?veto.t.toFixed(1)+' s · '+(linkReasons[veto.reason]||'复核未通过')+'，改选'+chosen:
+   !other?'已选'+chosen+' · '+(trip.ground?'无可用越障段':'地面不连通'):
+   '已选'+chosen+' · 耗时'+difference(selected.seconds,other.seconds,1,'s')+' · 正功'+difference(selected.joules,other.joules,0,'J');
+ const stage=({runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲'})[r.jumpPhase];
+ $('pilotState').textContent=(linkPhases[trip?.phase]||navLabels[nav.state]||'全局选路')+
+   (linkBusy()&&stage?' · '+stage:'');
+ $('pilotExtra').textContent=Number.isFinite(r.workJ)?'仿真累计正机械功 '+r.workJ.toFixed(0)+' J':'';
 }
 function pilotReadout(r){
  const scan=r.navDepth;
@@ -751,7 +866,9 @@ function pilotReadout(r){
      ({clear:'可用',blocked:'受阻',unknown:'未确认'}[b.landing]):'未检出完整横条';
    $('pilotState').textContent=s?.action==='manual'?'手工时序对照':s?.obs?'PPO 决策车速 '+s.obs[4].toFixed(2)+' m/s':'D435 · 深度测量';
  }
- $('localMode').disabled=paused||reset;
+ if(isLink())linkReadout(r);
+ $('localMode').disabled=paused||reset||isLink();
+ $('preference').disabled=paused||reset||ended(r)||linkBusy();
  $('runLocal').disabled=paused||reset;
  $('runLocal').textContent=r.t>0?'重新试跑':'试跑';
 }
@@ -767,9 +884,14 @@ function navReadout(r){
    const boxes=isCross()?crossingPlan(r.boxes,navSensors(r)):r.boxes.filter(b=>b.kind!=='temporary');
    nav=new PointNavigator(makePlanner(boxes,floorBounds(r),r.surfaces),$('algorithm').value,$('localMode').value);
    nav.staticBoxes=boxes;
+   if(isLink()){
+     nav.links=nav.staticBoxes.filter(b=>b.kind==='hurdle');
+     nav.preference=$('preference').value;
+   }
    showMap();
    // Keep the same field of view in metres when the station expands.
-   if($('challenge').value==='transfer')mapControl.frame(22,-1,5.5);
+   if(isLink())mapControl.frame(23,7.75,-6.1);
+   else if($('challenge').value==='transfer')mapControl.frame(22,-1,5.5);
    else if(hasTraffic())mapControl.frame(10.2,2.4,0);
    else if(r.challenge==='pair')mapControl.frame(17,-1.1,4);
    else if(r.challenge&&r.challenge!=='off')mapControl.frame(9.5,2.4,0);
@@ -782,6 +904,10 @@ function navReadout(r){
  $('navState').textContent=label;
  $('navState').classList.toggle('warn',bad||ended(r));
  $('navHelp').textContent=ended(r)?'请重开场景，再选择目的地。':paused?'按继续或 P 恢复行驶。':
+   isLink()?(bad?'已停车，请在可通行的空地重新选点。':linkBusy()?'越障中，恢复后可换点或调整偏好。空格制动。':
+     active?'点地图换目标，或切换偏好实时重规划。':
+     arrived?'已到达。调整偏好后可重新试跑，或在地图上另选目标。':
+     '相机在进近时复核横条和落区，未通过时重新规划。'):
    isCross()&&r.jumpPhase==='aborted'?'动作已取消，请复位后再试。':
    isCross()&&nav.crossing?.action==='manual'?'沿用上轮关节时序，碰到横条即终止。':
    isCross()&&!active&&!arrived?($('challenge').value==='leapManual'?'强制测试旧动作，预计会碰撞。':'点「试跑」，让 PPO 选择滚过、抬腿、跳越或绕行。'):
@@ -804,19 +930,19 @@ function navReadout(r){
  $('navHere').textContent='当前位置 '+meter(r);
  const span=r.profile.at(-1)[0]-r.profile[0][0];
  $('navThere').textContent=goal?'目标 '+meter(goal):(course==='nav_hub'?'枢纽 ':'站厅 ')+span+' × '+r.width+' m';
- $('algorithm').disabled=paused||ended(r);
+ $('algorithm').disabled=paused||ended(r)||linkBusy();
  $('compare').disabled=ended(r);
  const floor=nav.floorAt(navSensors(r));
  $('surfaceBadge').hidden=!floor;
  if(floor)$('surfaceBadge').textContent=navTerrainNames[floor.kind]+(active?' · 减速通行':'');
- $('plannerNote').textContent=result&&goal?
+ $('plannerNote').textContent=isLink()?'表中为本次规划的预估值，落地风险分越低越好。':result&&goal?
     [result.cross?skillNames[result.cross]:result.jump?'已标定直线跳越':navMethods[result.method].name,result.length.toFixed(1)+' m',timing(result.ms)+' ms',
      result.kinds.map(k=>navTerrainNames[k]).join(' / ')||'平地',policyCount(result)].filter(Boolean).join(' · '):
     isPolicy($('algorithm').value)?'强化学习 · 点选目的地后，使用已训练的路网策略选路。':
     course==='nav_hub'?(span*r.width).toLocaleString('zh-CN')+' m²  ·  '+r.surfaces.length+' 处起伏路面  ·  点击「定位」查看车身周围':'已知静态地图  ·  可滚轮或双指缩放';
  for(const b of presets){
    const target=destinations()[b.dataset.waypoint];
-   b.disabled=paused||ended(r);
+   b.disabled=paused||ended(r)||linkBusy();
    b.setAttribute('aria-pressed',String(!!target&&!!goal&&navDistance(goal,target)<.05));
  }
  showMap();
@@ -847,7 +973,7 @@ function drawPreview(){
  const {start,goal,selected}=preview,results=visiblePlans();
  const pick=results.find(s=>s.method===selected);
  drawNavMap($('planMap'),{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:start,
-   goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,
+   goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,stops:destinations(),
    alternatives:results.filter(s=>s!==pick&&s.path).map(s=>({path:s.path,color:navMethods[s.method].color}))});
 }
 function showResults(){
@@ -1191,7 +1317,7 @@ function readout(r){
  else if(nav){
    $('status').textContent=nav.active||nav.state==='arrived'?navLabels[nav.state]:names[r.status];
    message(nav.state==='arrived'?'已到达 · 停车误差 '+Math.round(100*navDistance(r,nav.goal))+' cm':
-           nav.state==='idle'?(isCross()?'点「试跑」开始越障实验':r.challenge==='jump'?($('challenge').value==='jump'?'点「试跑」跳越横条 · 侧视可看起落':'点「试跑」绕过同一横条'):
+           nav.state==='idle'?(isLink()?'点「试跑」对比越障与地面路线':isCross()?'点「试跑」开始越障实验':r.challenge==='jump'?($('challenge').value==='jump'?'点「试跑」跳越横条 · 侧视可看起落':'点「试跑」绕过同一横条'):
              hasPeople()?'点「试跑」穿过站厅人流':hasTraffic()?'点「试跑」开始动态避障':r.challenge&&r.challenge!=='off'?'点「试跑」绕过临时箱':'点击站厅地图选择目的地'):'');
  }
  else if(r.status==='stopped')message('已制动 · 按住方向键继续');
@@ -1571,7 +1697,7 @@ async function run(){
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
- for(const id of ['challenge','localMode']){
+ for(const id of ['challenge','localMode','preference']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
    const value=query.get(id);
    if([...$(id).options].some(option=>option.value===value))$(id).value=value;
@@ -1587,7 +1713,7 @@ async function run(){
  api=endpoint;
  requestAnimationFrame(render);
  await send();
- if(nav&&['1','rl'].includes(query.get('compare'))){
+ if(nav&&!isLink()&&['1','rl'].includes(query.get('compare'))){
    $('compare').click();
    if(query.get('compare')==='rl')filterPlans(true);
  }

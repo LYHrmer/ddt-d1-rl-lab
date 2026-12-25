@@ -7,23 +7,42 @@ function median(values){
   return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
 }
 export class Crossing {
-  constructor(weights){
+  constructor(weights,globalRoute=false){
     this.w=weights;
+    this.globalRoute=globalRoute;
+    this.reset();
+  }
+  reset(){
+    this.centre=this.direction=this.startY=null;
+    this.confirmed=this.released=false;
+    this.stamp=-1;
+    this.dx=0;
     this.frames=[];
     this.phase='';
     this.view=this.skill=this.frame=this.trigger=null;
     this.ticks=0;
   }
+  odometry(sim){
+    const x=sim.d.qpos[0];
+    if(!this.globalRoute)return [x,1];
+    const r=sim.rot;
+    // Project onto the signed corridor normal, ignoring pitch.
+    return [this.direction*x,this.direction*r[0]/Math.max(1e-9,Math.hypot(r[0],r[3]))];
+  }
   capture(sim){
+    if(this.globalRoute&&this.direction==null)return;
     if(this.stamp===sim.tick)return;
     this.stamp=sim.tick;
-    const view=jumpVision(sim);
+    const view=jumpVision(sim,this.globalRoute);
     if(!view){this.view=null;return}
-    const x=sim.d.qpos[0];
-    this.frames.push({...view,x});
+    const [x,alignment]=this.odometry(sim);
+    this.frames.push({station:view.distance*alignment+x,depth:view.depth,view});
     this.frames=this.frames.slice(-5);
-    this.centre=median(this.frames.map(v=>v.distance+v.x));
-    this.view={...view,distance:this.centre-x,depth:median(this.frames.map(v=>v.depth))};
+    this.centre=median(this.frames.map(v=>v.station));
+    this.view={...view,distance:(this.centre-x)/alignment,depth:median(this.frames.map(v=>v.depth))};
+    if(this.globalRoute)for(const f of this.frames)
+      if(Math.abs(f.station-this.centre)<.05&&Math.abs(f.view.height-view.height)<.008)
+        this.view.width=Math.max(this.view.width,f.view.width);
   }
   abort(){
     this.phase='aborted';
@@ -31,6 +50,20 @@ export class Crossing {
     return [0,0,0];
   }
   update(sim,request,x,y,yaw){
+    if(this.globalRoute){
+      if(!request)this.released=true;
+      // Restart at a fresh scan, never on a continuously held, vetoed skill.
+      if(request==='scan'&&(!this.phase||this.phase==='done'||(this.phase==='aborted'&&this.released))){
+        this.reset();
+        this.direction=sim.rot[0]>=0?1:-1;
+        this.startY=sim.d.qpos[1];
+      }
+      if(request&&request!=='detour'&&this.frame==null&&this.phase!=='done'&&this.phase!=='aborted'){
+        if(this.direction==null||this.direction*sim.rot[0]<.98||
+           (!['step','roll'].includes(this.phase)&&Math.abs(sim.rot[3])>.045)||
+           Math.abs(sim.d.qpos[1]-this.startY)>.13)return this.abort();
+      }
+    }
     if(this.phase==='scan'&&request==='detour'){
       this.phase='done';this.skill='detour';return [x,y,yaw];
     }
@@ -47,8 +80,9 @@ export class Crossing {
       this.skill=request;
     }
     if(this.skill!==request)return this.abort();
-    this.dx=this.centre-sim.d.qpos[0];
-    if(this.frame==null&&(Math.abs(sim.d.qpos[1])>.09||sim.rot[0]<.98))return this.abort();
+    const [station,alignment]=this.odometry(sim);
+    this.dx=(this.centre-station)/alignment;
+    if(!this.globalRoute&&this.frame==null&&(Math.abs(sim.d.qpos[1])>.09||sim.rot[0]<.98))return this.abort();
     if(request==='roll'||request==='step'){
       this.phase=this.dx<-.82?'done':request;
       return [.8,0,0];
@@ -56,7 +90,7 @@ export class Crossing {
     const manual=request==='manual',w=this.w,pace=manual?1.2:w.runupMps;
     if(this.frame==null){
       if(this.dx<1.1&&!manual&&!this.confirmed){
-        const latest=jumpVision(sim);
+        const latest=jumpVision(sim,this.globalRoute);
         if(!latest||latest.landing!=='clear'||Math.abs(latest.distance-this.dx)>.04||
            Math.abs(latest.height-this.view.height)>.015||
            Math.abs(latest.depth-this.view.depth)>.035)return this.abort();

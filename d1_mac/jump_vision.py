@@ -55,7 +55,7 @@ def _landing(points, floor, back):
     return 'clear'
 
 
-def jump_vision(p):
+def jump_vision(p, *, transverse=False):
     """Measure a low obstruction in a Plant's live D435 view, or return None."""
     camera = p.d.body('d435')
     rotation = camera.xmat.reshape(3,3)
@@ -107,7 +107,24 @@ def jump_vision(p):
         return None
     row = int(face[len(face)//2])
     line = sample(_rays(np.arange(W),row))
-    same = (np.abs(line[:,0]-front)<.004)&(line[:,2]>floor+.002)
+    # On a transverse lane, deskew the face and landing samples in the
+    # longitudinal direction using the measured heading, not a rail pose.
+    slope = s/c if transverse and abs(c)>.98 else 0.
+    same = (np.abs(line[:,0]-slope*line[:,1]-front)<.004)&(line[:,2]>floor+.002)
+    if transverse and peak-floor<.03:
+        # The 15 mm strip is only a few pixels tall. Roll and perspective
+        # shift the face vertically along its span. Reacquire adjacent rows.
+        u = np.arange(W)
+        for offset in (-1,1,-2,2,-3,3):
+            if not 0<=row+offset<H:
+                continue
+            more = sample(_rays(u,row+offset))
+            found = (~same & (np.abs(more[:,0]-slope*more[:,1]-front)<.004)
+                     & (more[:,2]>floor+.002))
+            line[found] = more[found]
+            same |= found
+    if slope:
+        points[...,0] -= slope*points[...,1]
     left = right = 320
     while left and same[left-1]:
         left -= 1

@@ -1,4 +1,6 @@
 import {crossingObs,chooseCrossing} from './nav_cross.js';
+import {LinkTrip} from './nav_links.js';
+import {makePlanner} from './nav_planner.js';
 import {DensityPilot} from './nav_density.js';
 import {MotionPilot,PeoplePilot} from './nav_motion.js';
 import {DepthPilot} from './nav_ppo.js';
@@ -17,6 +19,7 @@ export class PointNavigator {
   }
   get crowd(){return this.localMode==='people'||this.localMode==='density'}
   cancel(state='idle'){
+    this.trip=null;
     this.crossing=null;
     this.jumping=false;
     this.state=state;
@@ -27,6 +30,12 @@ export class PointNavigator {
     this.path=[];
     this.result=null;
     this.index=0;
+  }
+  reserveLanding(rail,sign){
+    const p=this.planner;
+    const reserve={kind:'temporary',x:rail.x+sign*.78,y:rail.y,hx:.78,hy:Math.max(.85,rail.hy)};
+    this.planner=makePlanner([...p.boxes,reserve],p.bounds,p.surfaces);
+    if(this.staticBoxes)this.staticBoxes=this.planner.boxes;
   }
   route(r){
     this.result=this.planner.search(navXY(r),this.goal,this.method);
@@ -53,6 +62,11 @@ export class PointNavigator {
       return false;
     }
     if(!this.planner.free(r)){this.state='blocked';return false}
+    if(this.links?.length&&!this.crowd&&!trial){
+      this.trace=[navXY(r)];
+      this.trip=new LinkTrip(this,r,goal);
+      return this.active;
+    }
     this.goal=navXY(goal);
     // A tangent approach to a goal next to a pillar needs room for the
     // wheel controller's residual drift. Bias steering only, never move
@@ -92,6 +106,7 @@ export class PointNavigator {
     return true;
   }
   remaining(r){
+    if(this.trip)return this.trip.remaining(r);
     if(!this.path.length)return 0;
     let d=navDistance(r,this.path[this.index]);
     for(let i=this.index+1;i<this.path.length;i++)d+=navDistance(this.path[i-1],this.path[i]);
@@ -118,6 +133,7 @@ export class PointNavigator {
       return navStop();
     }
     if(navDistance(r,this.trace.at(-1))>.045)this.trace.push(navXY(r));
+    if(this.trip)return this.trip.step(r);
     const cross=this.crossing;
     if(cross&&!cross.finished){
       if(r.jumpPhase==='aborted'){this.cancel('blocked');return navStop()}

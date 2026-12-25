@@ -1,5 +1,7 @@
 # D1 用相机选择滚过、抬腿、跳越或绕行
 
+> **[全局越障选路](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=balanced&v=a73b8a44b0d4)**　点「试跑」比较地面绕行与跳越，或在地图上选点。可体验[连续抬腿与跳越](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkChain&v=a73b8a44b0d4)和[落区受阻改道](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkBlock&v=a73b8a44b0d4)。[落地恢复训练、选路成本与逐次结果](NAV_LINKS.md)
+
 [11 cm 横条](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=b70c3d0423c4) · [强制旧动作对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapManual&v=b70c3d0423c4) · [落区受阻](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapBlock&v=b70c3d0423c4)
 
 点「侧视」和「试跑」。右侧显示相机估计的高度、进深、横宽、落区状态、决策时实测车速和动作阶段。换接近速度会复位。Mac 可通过 [run_nav.command](../run_nav.command) 打开原厂外观版本，再选择换乘枢纽里的横条试验。公开版采用轻量模型。
