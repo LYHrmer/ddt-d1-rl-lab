@@ -6,6 +6,10 @@ python -m d1_mac.power_replay --jump jump_old.json jump_new.json \
 Input pairs are JSONL, one {domain,success,frames} per scenario. Each frame is
 Session.snapshot() with energy from LiveMeter.snapshot() and optionally force
 from traction_policy.observe(p)[0]. Record t=0 and every 20 ms up to termination.
+Add --baseline f791951 for the recovery comparison. Jump rows may include
+500 Hz audit metrics (bodyGapM, wheelGapM, flightS, peakPitchDeg), with
+per-pose gap and bottom in metres. Stair cases may contain index and command
+plus the candidate's online risk and confidence signals in [0, 1].
 """
 import argparse
 import json
@@ -37,6 +41,8 @@ def track(row, parts):
     result = []
     prev = None
     peak_time = 0.
+    touch = None
+    active = 0
     for i, f in enumerate(frames):
         e = f['energy']
         if len(f['poses']) != parts or any(len(p) != 7 for p in f['poses']):
@@ -54,18 +60,52 @@ def track(row, parts):
         sample = {k:f[k] for k in ('t','x','y','z','yaw','pitch','roll','speed','poses')}
         sample.update(p=watts,j=e['batteryJ'],phase=f.get('jumpPhase',''),airborne=f.get('airborne',False),
                       movers=[],force=f.get('force'))
+        for key in ('gap','bottom','risk','confidence'):
+            if key in f:
+                sample[key] = f[key]
+        if 'active' in f:
+            if f['active'] - active not in (0,1):
+                raise ValueError('Invalid accumulated intervention count')
+            sample['correcting'] = f['active'] > active
+            active = f['active']
+        if touch is None and f.get('landing',{}).get('count'):
+            touch = f['t']
         result.append(sample)
         prev = e
     if len(result) < 2:
         raise ValueError('Empty trace')
-    return dict(base=base,frames=result,seconds=result[-1]['t'],status=frames[-1]['status'],
+    if 'seconds' in row and not math.isclose(row['seconds'],result[-1]['t'],abs_tol=1e-5):
+        raise ValueError('Missing final sample')
+    if 'energy' in row:
+        for key in ('batteryJ','peakW','peak100W'):
+            if not math.isclose(row['energy'][key],prev[key],abs_tol=1e-4):
+                raise ValueError('Trace does not match '+key+' summary')
+    for key in ('gap','bottom','risk','confidence','correcting'):
+        if any(key in f for f in result):
+            if any(not isinstance(f.get(key), (int,float)) or not math.isfinite(f[key]) for f in result):
+                raise ValueError('Incomplete '+key+' signal')
+            if key in ('risk','confidence') and not all(0 <= f[key] <= 1 for f in result):
+                raise ValueError('Expected a normalized '+key+' signal')
+    data = dict(base=base,frames=result,seconds=result[-1]['t'],status=frames[-1]['status'],
                 success=row['success'],peakW=prev['peakW'],peak100W=prev['peak100W'],
-                batteryJ=prev['batteryJ'],peakTime=peak_time,maxPitch=max(abs(f['pitch']) for f in frames))
+                batteryJ=prev['batteryJ'],peakTime=peak_time,touch=touch,
+                maxPitch=max(abs(f['pitch']) for f in frames))
+    if touch is not None:
+        data['landing'] = frames[-1]['landing']
+    if 'correcting' in result[0]:
+        data['active'] = active
+    for key in ('bodyGapM','wheelGapM','flightS','peakPitchDeg'):
+        if key in row:
+            data[key] = row[key]
+    return data
 
 
-def comparison(old, new, parts, expected):
+def comparison(old, new, parts, expected, baseline=None):
     if old['domain'] != new['domain']:
         raise ValueError('Unmatched dynamics or motor parameters')
+    for key in ('command','index','approachCommand','challenge','periodMs'):
+        if old.get(key) != new.get(key):
+            raise ValueError('Unmatched '+key)
     a, b = pair = [track(r, parts) for r in (old,new)]
     if a['base'] != b['base'] or a['frames'][0]['poses'] != b['frames'][0]['poses']:
         raise ValueError('Unmatched map or starting pose')
@@ -73,6 +113,8 @@ def comparison(old, new, parts, expected):
     if kind != expected:
         raise ValueError('Wrong scenario')
     domain = old['domain']
+    case_id = old.get('index') or old.get('challenge','')
+    enhanced = 'bodyGapM' in a or 'bodyGapM' in b or 'risk' in b['frames'][0]
     if kind == 'jump':
         flight = [f for f in b['frames'] if f['airborne'] and f['phase'] in ('tuck','land','push')]
         if not flight:
@@ -80,13 +122,23 @@ def comparison(old, new, parts, expected):
         bar = next(g for g in a['base']['boxes'] if g['kind']=='hurdle')
         focus = min(flight, key=lambda f: abs(f['x']-bar['x']))['t']
         landings = [r['frames'][-1].get('landing') for r in (old,new)]
-        if all(v and v['count']==1 for v in landings):
+        if enhanced:
+            keys = ('bodyGapM','wheelGapM','flightS','peakPitchDeg')
+            if not all(all(k in r for k in keys) and r['touch'] is not None for r in pair):
+                raise ValueError('Recovery comparison requires native 500 Hz clearance and landing metrics')
+            scenario = ('标称工况' if not domain else '扰动工况') + ('  '+case_id if case_id else '')
+            subtitle = scenario + '    /    ' + subtitle
+        elif all(v and v['count']==1 for v in landings):
             times = ' → '.join(f"{1000*v['settleS']:.0f}" for v in landings)
             subtitle += '    /    落地恢复 ' + times + ' ms'
     else:
         focus = max(a['frames'], key=lambda f: abs(f['pitch']))['t']
+        if enhanced:
+            if not all(k in b['frames'][0] for k in ('confidence','risk')):
+                raise ValueError('Expected risk and confidence in the online grip trace')
+            subtitle = f"{case_id.removeprefix('heldout_')}    /    指令 {old['command']:.3f} m/s"
     if 'mu' in domain:
-        subtitle += ('    /    ' if subtitle else '') + f"摩擦系数 μ = {domain['mu']:.2f}"
+        subtitle += ('    /    ' if subtitle else '') + f"μ = {domain['mu']:.3f}"
     if 'mass' in domain:
         subtitle += f"    /    质量 {domain['mass']:.2f}×"
     if 'delay' in domain:
@@ -94,11 +146,13 @@ def comparison(old, new, parts, expected):
     print(title, subtitle, 'focus', focus)
     for r in pair:
         print(r['status'],r['success'],r['seconds'],'s',
-              round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',round(r['maxPitch'],2),'deg')
-    return dict(kind=kind, title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20)
+              round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
+              round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
+    return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
+                caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced)
 
 
-def build(jump, stairs, destination):
+def build(jump, stairs, destination, baseline=None):
     source, license_text, parts = assets()
     # Anchor the side view to the floor during the jump so the climb and
     # descent remain visible instead of moving the horizon with the chassis.
@@ -111,7 +165,7 @@ def build(jump, stairs, destination):
         if paths:
             with paths[0].open() as left, paths[1].open() as right:
                 for a,b in zip(map(json.loads,left),map(json.loads,right),strict=True):
-                    cases.append(comparison(a,b,parts,kind))
+                    cases.append(comparison(a,b,parts,kind,baseline))
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
@@ -129,6 +183,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jump',type=Path,nargs=2,metavar=('OLD','NEW'))
     parser.add_argument('--stairs',type=Path,nargs=2,metavar=('OLD','NEW'))
+    parser.add_argument('--baseline',help='Previous commit label for the clearance and recovery comparison')
     parser.add_argument('--out',required=True,type=Path)
     args = parser.parse_args()
-    build(args.jump,args.stairs,args.out)
+    build(args.jump,args.stairs,args.out,args.baseline)

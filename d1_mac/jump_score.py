@@ -12,12 +12,23 @@ import numpy as np
 from .drive_server import Session, DT
 
 
-def audit(row):
+def audit(row,frames=None):
     s = Session('nav_hub',challenge=row['challenge'])
     if row.get('previous'):
         from .jump_motor import motor_weights
         s.crossing.weights = motor_weights()
         s.grip = None
+    if row.get('powerBaseline'):
+        from .jump_motor import power_weights
+        from .grip_policy import Grip
+        s.crossing.weights = power_weights()
+        s.grip = Grip()
+    domain = row.get('domain') or {}
+    if domain:
+        from .p0_meter import apply_domain
+        apply_domain(s.p,domain)
+    delay = int(domain.get('delay',0))
+    pending = []
     p,rail = s.p,s.rail_geom
     m,d = p.m,p.d
     radius,half = m.geom_size[p.w[0],:2]
@@ -55,13 +66,32 @@ def audit(row):
                 wheel = min(wheel,gap)
 
     s.sensors.record = measure
+
+    def capture():
+        from .traction_policy import observe
+        f = s.snapshot()
+        f['force'] = observe(p)[0]
+        axis = np.abs(d.geom_xmat[p.w,8])
+        f['bottom'] = float(min(d.geom_xpos[p.w,2]-radius*np.sqrt(np.maximum(0.,1.-axis*axis))-half*axis))
+        f['gap'] = min(mj.mj_geomDistance(m,d,k,rail,.6,None) for k in parts)
+        frames.append(f)
+
+    if frames is not None:
+        capture()
     for i,f in enumerate(row['trace']):
         if abs(f['x']-d.qpos[0])>1.e-7 or abs(f['y']-d.qpos[1])>1.e-7:
             raise ValueError('Replay diverged')
         if i+1<len(row['trace']):
-            s.command(f['cmd'],p.tick*DT)
-            for _ in range(row['dt']//20):
+            for j in range(row['dt']//20):
+                pending.append(f['cmd'] if not j else None)
+                cmd = pending.pop(0) if len(pending)>delay else None
+                if cmd is not None:
+                    s.command(cmd,p.tick*DT)
                 s.step(p.tick*DT)
+                if frames is not None:
+                    capture()
+    if frames is not None:
+        assert math.isclose(frames[-1]['energy']['batteryJ'],row['energy']['batteryJ'])
     if row['success']:
         assert not s.terminal and longest*m.opt.timestep>.2 and nearest>0.
     else:

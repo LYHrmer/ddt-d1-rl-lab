@@ -1,6 +1,8 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=116590763ccb)**　选择侧视并点「试跑」，切换「11 cm · 上轮策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
+> **[11 cm 跳跃 · 落地恢复](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=f61af14cfc01)**　选侧视并点「试跑」，切换「上轮分腿控功」比较最小净空和恢复时间。[四级 8 cm 台阶 · 逐渐变滑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=smooth&v=f61af14cfc01)按住 W，以 0.77 m/s 对比沿途估计与起步估计。原生仿真在两种变附着路面的 48 组新测试中全部通过。固定低附着新样本仍有 1/80 翻倒。[训练、回放与边界](JUMP_RECOVERY.md) · [连续滑差估计](GRIP_ONLINE.md)
+
+> **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
 
 > **[D1 鲁棒节能试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=robust&navPeriodMs=60&v=f316ecac76d8)**　点「试跑」，切换「低峰值」「平均电耗」「上轮电耗」从同一起点复跑。所有读数均为未标定的仿真估计。[训练、消融与跨域测试](NAV_P0.md) · [电机模型](P0_MOTOR.md) · [上一轮电耗](NAV_ENERGY.md) · [越障动作](NAV_LINKS.md)
 

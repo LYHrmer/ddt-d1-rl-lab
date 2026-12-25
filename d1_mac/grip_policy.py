@@ -37,6 +37,9 @@ class Grip:
             self.peak = max(self.peak,self.slip)
         if self.peak<.025:
             return delta
+        return self.residual(body,speed,edges,delta)
+
+    def residual(self,body,speed,edges,delta):
         a = max((min(1.,(.53-x)/.17,(x+.36)/.12) for x,h in edges if .073<h<=.125),default=0.)
         if a<=0:
             return delta

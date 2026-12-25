@@ -1,11 +1,13 @@
-"""Nominal regression against 6ba68d1. Run from the repository root.
+"""Nominal regression against 6ba68d1 or f791951. Run from the repository root.
 
 python -m d1_mac.test_power_regression .mac-cache/powercheck
+python -m d1_mac.test_power_regression .mac-cache/recoverycheck --reference f791951 --workers 3
 All raw trials stay in the work directory. Hash and score differences are
 reported separately from the physical pass conditions of test_p0_regression.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 from pathlib import Path
 import statistics
@@ -13,6 +15,9 @@ import subprocess
 
 from . import test_jump_terrain as terrain
 from . import test_p0_regression as base
+
+REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power'}
+POWER_SHA256 = '0227e0ba100fdfa71867edf697d9ee21a06d7c77b49972613081d368af7a8232'
 
 
 def collect_navigator(root):
@@ -148,16 +153,24 @@ def sweep_stats(rows):
     return dict(all=metrics(rows), stairs_80=metrics([r for r in rows if r['route'] == 'stairs_80']))
 
 
-def summarize(root, specs):
-    prior = json.loads((base.HERE / 'results/nav_p0/regression.json').read_text())
+def summarize(root, specs, reference='6ba68d1'):
+    path = Path('results') / REFERENCES[reference] / 'regression.json'
+    raw = (base.HERE / path).read_bytes()
+    prior = json.loads(raw)
+    # The f791951 report verified exact agreement with both archived tables
+    # and all Navigator scores. Only then can we reuse their individual rows.
+    if reference == 'f791951' and (
+            sha256(raw).hexdigest() != POWER_SHA256 or prior['navigator']['changes']
+            or any(prior['terrain'][e]['changes'] for e in base.ENGINES)):
+        raise ValueError('Expected the unchanged f791951 fixed-suite report')
     trials, terrain_hash = base.table('terrain.csv')
     people, crowd_hash = base.table('crowd.csv')
     if (len(trials), len(people)) != (154, 200) or prior['reference_sha256'] != {
             'terrain.csv': terrain_hash, 'crowd.csv': crowd_hash}:
-        raise ValueError('Expected the complete fixed suite matched by 6ba68d1')
+        raise ValueError(f'Expected the complete fixed suite matched by {reference}')
     result = {
         'scope': prior['scope'],
-        'reference': '6ba68d1:d1_mac/results/nav_p0/regression.json',
+        'reference': f'{reference}:d1_mac/{path.as_posix()}',
         'reference_sha256': prior['reference_sha256'],
         'comparison': 'Changed fields as [previous, current] at archived precision. '
                       'Route digests cover qpos, qvel and ctrl at 50 Hz. Unchanged physical pass criteria.',
@@ -196,6 +209,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workdir', type=Path)
     parser.add_argument('--workers', type=int, default=2)
+    parser.add_argument('--reference', choices=REFERENCES, default='6ba68d1')
     args = parser.parse_args()
     root = args.workdir.resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -208,7 +222,7 @@ def main():
                     for suite in base.SUITES for e in base.ENGINES)
         for job in jobs:
             job.result()
-    summarize(root, specs)
+    summarize(root, specs, args.reference)
 
 
 if __name__ == '__main__':

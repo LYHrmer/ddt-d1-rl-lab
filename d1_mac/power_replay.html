@@ -12,6 +12,7 @@ main{max-width:min(1480px,max(980px,calc((100svh - 130px)*1.54)));margin:auto;pa
 #load{padding:16px}
 nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap;background:#102635;border:1px solid #254250;border-radius:14px;padding:10px}
 button,select{font:inherit;color:inherit;background:#1c3546;border:1px solid #3a5365;cursor:pointer;border-radius:7px;padding:8px 11px}
+#case{max-width:100%}#case,#plot{font-variant-numeric:tabular-nums}
 button:hover,select:hover{border-color:#70e4ca}
 #play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
 #at{flex:1;min-width:120px;accent-color:#71e6d0;cursor:ew-resize}
@@ -19,6 +20,8 @@ button:hover,select:hover{border-color:#70e4ca}
 p,details{color:#a3bac8;line-height:1.65;font-size:13px;margin:7px 5px}
 summary{cursor:pointer}
 pre{white-space:pre-wrap;word-break:break-word}
+table{border-collapse:collapse;width:min(100%,720px);margin:8px 0;color:#deedf4;font-variant-numeric:tabular-nums}
+td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first-child{text-align:left}
 @media(max-width:860px){main{padding:0 3px}nav{gap:6px;padding:8px}button,select{font-size:13px;padding:6px}#at{flex-basis:calc(100% - 200px)}#play{min-width:52px}#view,#rate{flex:1}p{font-size:12px}}
 </style>
 </head>
@@ -31,12 +34,18 @@ pre{white-space:pre-wrap;word-break:break-word}
    <input id="at" type="range" min="0" value="0" aria-label="仿真时间">
    <output id="stamp" for="at"></output>
    <select id="case" aria-label="对照工况"></select>
-   <button id="focus">关键动作</button><button id="a">左侧峰值</button><button id="b">右侧峰值</button>
+   <button id="focus">关键动作</button><button id="a">左侧功率峰值</button><button id="b">右侧功率峰值</button>
+   <button id="event" hidden>触地时刻</button>
+   <button id="closest" hidden>本轮最小间距帧</button>
+   <select id="plot" aria-label="曲线指标"></select>
    <select id="view" aria-label="两侧视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
  </nav>
- <p>两侧按同一仿真时钟播放，先结束的一侧保持末帧。点击功率曲线可定位，方向键可逐帧查看。曲线取相邻姿态采样间的平均功率，负值表示模拟制动回收。峰值取 2 ms 物理步的最大读数，峰值按钮停在包含该读数的采样区间末端。彩色竖线标记峰值，白线标记当前时间。右上角承重为四个轮子的垂直接触力。最大俯仰为姿态采样中的最大绝对值，未完成的记录只统计到终止时刻。</p>
- <details><summary>查看这组试验的仿真参数</summary>
+ <p>两侧使用同一仿真时钟，先结束的一侧保持末帧。点击曲线可定位，方向键可逐帧查看。右上角为四个轮子的垂直接触力。白线标记当前时间。</p>
+ <p id="note"></p>
+ <details><summary>查看完整对照数据与仿真参数</summary>
+ <table><thead><tr><th>本组指标</th><th>上轮策略</th><th>本轮策略</th></tr></thead><tbody id="metrics"></tbody></table>
+ <p>功率曲线取相邻姿态采样间的平均功率，负值表示模拟制动回收。峰值功率取 2 ms 物理步的最大读数，峰值按钮停在包含该读数的采样区间末端。未完成的记录只统计到终止时刻。</p>
  <p>两侧使用相同试验条件。下列参数为仿真覆盖值，未列出的参数沿用仿真默认值。电机和电池模型未经实车标定。</p>
  <pre id="domain"></pre></details>
 </main>
@@ -104,47 +113,105 @@ function contact(x,y,f){
    text(u+105,v,load.toFixed(0)+' N',18,ink,650,'right');
  }
 }
+const line={
+ p:{title:'20 ms 平均功率',unit:'W',digits:0},
+ pitch:{title:'机身俯仰',unit:'°',digits:1},
+ gap:{title:'全身与障碍间距',unit:'mm',digits:1,scale:1000},
+ risk:{title:'低附着风险',unit:'',digits:2},
+ confidence:{title:'观测可信度',unit:'',digits:2}
+};
+function settled(row){
+ return row.landing.settleS>=.4?'超出窗口':Math.round(row.landing.settleS*1000)+' ms';
+}
+function showGap(f){
+ return f.gap>=.6?'≥ 600 mm':(1000*f.gap).toFixed(1)+' mm';
+}
 function chart(x,row,f,t,accent,data){
- const {duration,pmin,pmax}=data;
- const u=sec=>x+20+650*sec/duration,v=p=>718-58*(p-pmin)/(pmax-pmin);
- text(x+20,648,'20 ms 均值',18,dim);
- text(x+141,648,t>row.seconds+1e-6?'已结束':f.t?f.p.toFixed(0)+' W':'—',20,ink,650);
- text(x+670,648,'累计电耗   '+f.j.toFixed(0)+' J',20,ink,600,'right');
+ const key=$('plot').value,{title,unit,digits,scale=1}=line[key];
+ const [lo,hi]=data.bounds[key];
+ const u=sec=>x+20+650*sec/data.duration,v=val=>718-58*(clamp(val,lo,hi)-lo)/(hi-lo);
+ const missing=f[key]===undefined;
+ const val=key==='gap'&&!missing?showGap(f):missing?'—':(f[key]*scale).toFixed(digits)+' '+unit;
+ text(x+20,648,title,18,dim);
+ text(x+175,648,missing?'无沿途观测':t>row.seconds+1e-6?'已结束':key==='p'&&!f.t?'—':val,20,ink,650);
+ let legend='累计电耗   '+f.j.toFixed(0)+' J';
+ if(data.enhanced&&key!=='p'){
+   if(data.kind==='jump')legend='阴影为触地后的 400 ms';
+   else if(f.risk!==undefined){
+     const activity=f.correcting?'修正中   ':'';
+     legend=activity+'风险 '+f.risk.toFixed(2)+'    /    可信度 '+f.confidence.toFixed(2);
+   }
+   else legend='仅在起步阶段估计附着';
+ }
+ text(x+670,648,legend,18,ink,600,'right');
+ if(row.touch!=null&&key!=='p'){
+   const left=u(row.touch),right=u(Math.min(row.seconds,row.touch+.4));
+   rect(left,656,right-left,68,'#81adce36',3);
+   rect(left,656,1.5,68,'#95c9ef');
+ }
+ if(row.active!=null){
+   for(const point of row.frames){
+     if(point.correcting)rect(u(point.t-.02),722,650*.02/data.duration+.15,4,accent);
+   }
+ }
  rect(x+20,v(0),650,1.5,'#497084');
- c.save();c.lineJoin='round';
- c.beginPath();
- for(const sample of row.frames)c.lineTo(u(sample.t),v(sample.p));
- c.lineWidth=2.5;c.strokeStyle=accent;c.stroke();c.restore();
- rect(u(row.peakTime)-1,659,2,64,accent);
+ if(!missing){
+   c.save();c.lineJoin='round';c.beginPath();
+   for(const sample of row.frames)c.lineTo(u(sample.t),v(sample[key]));
+   c.lineWidth=2.5;c.strokeStyle=accent;c.stroke();c.restore();
+   if(key==='p')rect(u(row.peakTime)-1,659,2,64,accent);
+   if(t<=row.seconds+1e-6)circle(u(t),v(f[key]),4.5,ink);
+ }
  rect(u(t)-1,656,2,68,ink);
- if(t<=row.seconds+1e-6)circle(u(t),v(f.p),4.5,ink);
+}
+function headline(row,data){
+ if(!data.enhanced)return [
+   [row.success?'全程电耗':'终止时电耗',row.batteryJ.toFixed(1)+' J'],
+   ['2 ms 峰值',row.peakW.toFixed(1)+' W'],
+   ['100 ms 峰值',row.peak100W.toFixed(1)+' W'],
+   ['最大俯仰',row.maxPitch.toFixed(1)+'°']
+ ];
+ if(data.kind==='jump')return [
+   ['全身最小净空',(1000*row.bodyGapM).toFixed(1)+' mm'],
+   ['落地恢复',settled(row)],
+   ['最大俯仰',row.peakPitchDeg.toFixed(2)+'°'],
+   ['峰值功率',row.peakW.toFixed(0)+' W']
+ ];
+ return [
+   ['最终结果',outcome(row)],
+   ['最大俯仰',row.maxPitch.toFixed(1)+'°'],
+   ['结束时间',row.seconds.toFixed(2)+' s'],
+   ['结束位置',row.frames.at(-1).x.toFixed(2)+' m']
+ ];
 }
 function renderCard(i,row,f,t,canvas,data){
  const x=20+710*i,accent=i?mint:amber,done=t+1e-7>=row.seconds;
+ const jump=data.kind==='jump',recovery=data.enhanced;
  rect(x,79,690,760,sky,16);
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
- text(x+666,119,(data.kind==='jump'?(i?'跳跃功率分配':'原有跳跃动作'):(i?'低附着上楼':'原有上楼动作')),21,ink,600,'right');
+ if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
+ const label=recovery?(jump?(i?'净空与落地恢复':'跳跃功率分配'):(i?'沿途修正附着估计':'起步估计附着')):
+   (jump?(i?'跳跃功率分配':'原有跳跃动作'):(i?'低附着上楼':'原有上楼动作'));
+ text(x+666,119,label,21,ink,600,'right');
  c.drawImage(canvas,x,138);
  rect(x+14,152,266,40,'#091b2fed',8);
  text(x+29,179,statusAt(row,f,done,data.kind),19,accent,650);
  text(x+265,179,f.speed.toFixed(2)+' m/s',19,ink,600,'right');
  contact(x+428,152,f);
  rect(x+14,555,662,42,'#091b2fed',8);
- text(x+30,583,'位置  '+f.x.toFixed(2)+' m',19,ink,550);
+ const left=f.gap!=null?'间距  '+showGap(f):'位置  '+f.x.toFixed(2)+' m';
+ const right=f.bottom!=null?'最低轮底高度  '+(f.bottom*100).toFixed(1)+' cm':'机身高度  '+(f.z*100).toFixed(1)+' cm';
+ text(x+30,583,left,19,ink,550);
  text(x+345,583,'俯仰  '+f.pitch.toFixed(1)+'°',19,ink,550,'center');
- text(x+660,583,'机身高度  '+(f.z*100).toFixed(1)+' cm',19,ink,550,'right');
+ text(x+660,583,right,19,ink,550,'right');
  chart(x,row,f,t,accent,data);
  rect(x+20,731,650,1,'#325264');
- const metrics=[
-   [row.success?'全程电耗':'终止时电耗',row.batteryJ.toFixed(1)+' J'],
-   ['2 ms 峰值',row.peakW.toFixed(1)+' W'],
-   ['100 ms 峰值',row.peak100W.toFixed(1)+' W'],
-   ['最大俯仰',row.maxPitch.toFixed(1)+'°']
- ];
- for(const [j,[label,value]] of metrics.entries()){
-   const left=x+[20,181,373,535][j];
-   text(left,767,label,19,dim);text(left,809,value,27,(data.kind==='jump'?j<=1:j===3)?accent:ink,650);
+ for(const [j,[label,value]] of headline(row,data).entries()){
+   const left=x+[20,193,358,516][j];
+   text(left,767,label,19,dim);
+   const highlight=recovery?j<=1:(jump?j<=1:j===3);
+   text(left,809,value,26,highlight?accent:ink,650);
  }
 }
 function delta(a,b,unit,digits){
@@ -152,8 +219,46 @@ function delta(a,b,unit,digits){
  return d===0?'持平':(d<0?'降低 ':'增加 ')+Math.abs(d).toFixed(digits)+' '+unit;
 }
 function dimensions(rows){
- const p=rows.flatMap(r=>r.frames.map(f=>f.p));
- return {duration:Math.max(...rows.map(r=>r.seconds)),pmin:Math.min(0,...p),pmax:Math.max(1,...p)};
+ const bounds={};
+ for(const key of Object.keys(line)){
+   const values=rows.flatMap(r=>r.frames.map(f=>f[key])).filter(Number.isFinite);
+   if(!values.length)continue;
+   const hi=Math.max(.1,...values),lo=Math.min(0,...values);
+   bounds[key]=key==='risk'||key==='confidence'?[0,1]:[lo,hi];
+ }
+ return {duration:Math.max(...rows.map(r=>r.seconds)),bounds};
+}
+function details(data){
+ const [a,b]=data.pair,jump=data.kind==='jump';
+ const target=$('metrics');target.replaceChildren();
+ function metric(name,value){
+   const tr=document.createElement('tr');
+   for(const [i,s] of [name,value(a),value(b)].entries()){
+     const cell=document.createElement(i?'td':'th');cell.textContent=s;tr.appendChild(cell);
+   }
+   target.appendChild(tr);
+ }
+ metric('通过情况',outcome);
+ metric('结束时间',r=>r.seconds.toFixed(2)+' s');
+ metric('结束位置',r=>r.frames.at(-1).x.toFixed(2)+' m');
+ metric('最大俯仰',r=>(r.peakPitchDeg??r.maxPitch).toFixed(2)+'°');
+ if(b.active!=null)metric('承重修正时长',r=>r.active==null?'—':(20*r.active)+' ms');
+ if(data.enhanced&&jump){
+   metric('全身最小净空',r=>(r.bodyGapM*1000).toFixed(2)+' mm');
+   metric('车轮最小净空',r=>(r.wheelGapM*1000).toFixed(2)+' mm');
+   metric('最长连续腾空',r=>(r.flightS*1000).toFixed(0)+' ms');
+   metric('落地恢复',settled);
+   metric('落地最大倾角',r=>r.landing.tiltDeg.toFixed(2)+'°');
+ }
+ metric('峰值功率',r=>r.peakW.toFixed(1)+' W');
+ metric('100 ms 峰值',r=>r.peak100W.toFixed(1)+' W');
+ metric(a.success&&b.success?'全程电耗':'终止时电耗',r=>r.batteryJ.toFixed(2)+' J');
+ const note=$('note');
+ note.textContent=!data.enhanced?'':jump?
+   '全身净空取所有碰撞几何与障碍物的最小间距，包括车轮。净空和俯仰峰值按 2 ms 物理步统计。画面、间距曲线和触地定位每 20 ms 采样，可能略过瞬时极值。落地恢复按触地后 400 ms 内的姿态和速度判定。若末尾 100 ms 未能持续稳定，标记为“超出窗口”。':
+   '地面摩擦系数在单次试验中保持不变。右侧根据承重轮的滑差沿途修正低附着风险。风险和观测可信度均为 0 至 1 的归一化指标，不能当作摩擦系数或实测概率。最大俯仰取 20 ms 采样的绝对值峰值。';
+ if(b.active!=null)note.textContent+='曲线下沿的色带标出轮腿补偿介入的时段。';
+ note.hidden=!note.textContent;
 }
 
 (async()=>{
@@ -162,7 +267,10 @@ function dimensions(rows){
  const canvases=[0,1].map(()=>document.createElement('canvas')),views=await Promise.all(canvases.map(run));
  const select=$('case'),at=$('at'),toggle=$('play'),record=new URLSearchParams(location.search).has('record');
  let data,duration,t=0,auto=false,now=performance.now(),shown=[],step;
- cases.forEach((r,i)=>select.add(new Option((i+1)+' · '+r.title+(r.domain.mu?' · μ '+r.domain.mu:''),i)));
+ cases.forEach((r,i)=>{
+   const id=r.caseId?r.caseId.replace(/^heldout_/,''):r.domain.mu?'μ '+r.domain.mu.toFixed(3):r.enhanced?'标称':'';
+   select.add(new Option((i+1)+' · '+r.title+(id?' · '+id:''),i));
+ });
  select.hidden=cases.length===1;
  function draw(time,rate=auto?+$('rate').value:null){
    t=clamp(time,0,duration);at.value=t;
@@ -171,7 +279,10 @@ function dimensions(rows){
    rect(0,0,1440,942,'#09151f');
    rect(20,16,70,44,mint,10);text(55,48,'D1',28,'#092335',900,'center');
    text(109,48,data.title,29,ink,700);
-   text(370,47,data.subtitle,21,dim);
+   const label=data.subtitle.split('    /    ').join('  ·  ');
+   c.font='500 21px -apple-system, "PingFang SC", sans-serif';
+   const size=Math.min(21,Math.floor(21*735/Math.max(1,c.measureText(label).width)));
+   text(356,47,label,size,dim);
    text(1416,47,'同步回放    '+(rate?rate+'×     ':'')+t.toFixed(2)+' s',23,ink,600,'right');
    shown=data.pair.map((row,i)=>{
      const f=views[i](row,t,step);
@@ -180,9 +291,15 @@ function dimensions(rows){
    });
    rect(20,853,1400,4,'#264455',2);
    if(t>0)rect(20,853,1400*t/duration,4,mint,2);
-   const summary=a.success&&b.success?
+   const summary=data.enhanced&&data.kind==='jump'?
+     '车轮最小净空   '+(a.wheelGapM*1000).toFixed(1)+' → '+(b.wheelGapM*1000).toFixed(1)+' mm'+
+     '     ·     落地最大倾角   '+a.landing.tiltDeg.toFixed(2)+'° → '+b.landing.tiltDeg.toFixed(2)+'°'+
+     '     ·     '+(a.success&&b.success?'全程电耗':'终止时电耗')+'   '+a.batteryJ.toFixed(1)+' → '+b.batteryJ.toFixed(1)+' J':
+     a.success&&b.success?
      '本轮相较上轮     ·     瞬时峰值'+delta(a.peakW,b.peakW,'W',1)+
      '     ·     100 ms 峰值'+delta(a.peak100W,b.peak100W,'W',1)+'     ·     全程电耗'+delta(a.batteryJ,b.batteryJ,'J',1):
+     data.enhanced?
+     '上轮 '+outcome(a)+'     ·     本轮 '+outcome(b)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1)+'     ·     低附着风险和观测可信度为归一化指标':
      '上轮 '+a.seconds.toFixed(2)+' s '+outcome(a)+'     ·     本轮 '+b.seconds.toFixed(2)+' s '+outcome(b)+'     ·     各侧仅统计到终止时刻，电耗不可直接比较';
    text(20,892,summary,22,ink,620);
    text(20,925,'本末科技 D1    /    原厂外观与 D435 支架    ·    MuJoCo 仿真    ·    姿态采样间隔 '+data.dt+' ms',17,dim);
@@ -197,6 +314,22 @@ function dimensions(rows){
    data=cases[i];select.value=i;step=data.dt/1000;at.step=step;
    Object.assign(data,dimensions(data.pair));duration=data.duration;at.max=duration;
    $('domain').textContent=Object.keys(data.domain).length?JSON.stringify(data.domain,null,2):'本组使用默认模型参数。';
+   const plot=$('plot'),event=$('event');
+   plot.replaceChildren();
+   for(const key in data.bounds)plot.add(new Option(line[key].title,key));
+   plot.value=data.enhanced?'pitch':'p';
+   const candidate=data.pair[1],jump=data.kind==='jump';
+   const point=jump?candidate.touch:candidate.frames.find(f=>f.correcting)?.t??
+      candidate.frames.find(f=>f.confidence>0&&f.x>=1.5)?.t;
+   event.hidden=point==null||!data.enhanced;
+   event.textContent=jump?'本轮触地':candidate.active?'首次修正':'承重观测';
+   event.onclick=()=>seek(point);
+   $('closest').hidden=!jump||!data.bounds.gap;
+   $('closest').onclick=()=>{
+     plot.value='gap';
+     seek(candidate.frames.reduce((a,b)=>a.gap<=b.gap?a:b).t);
+   };
+   details(data);
    draw(0);play(!record);
  }
  function seek(value){draw(value,null);play(false)}
@@ -227,8 +360,10 @@ function dimensions(rows){
    }
  });
  $('focus').onclick=()=>seek(data.focus);
- $('a').onclick=()=>seek(data.pair[0].peakTime);
- $('b').onclick=()=>seek(data.pair[1].peakTime);
+ for(const [j,id] of ['a','b'].entries()){
+   $(id).onclick=()=>{$('plot').value='p';seek(data.pair[j].peakTime)};
+ }
+ $('plot').onchange=()=>draw(t);
  $('view').onchange=()=>draw(t);
  now=performance.now();requestAnimationFrame(update);
 })().catch(e=>{$('load').textContent='载入失败，请使用支持 WebGL 的现代浏览器。'+e.message;console.error(e)});

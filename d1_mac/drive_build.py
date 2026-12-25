@@ -34,9 +34,12 @@ def build(out,archive=None):
     modules = ('drive_adapter.js','nav_carts.js','nav_people.js','drive_policy.js','drive_wasm.js','vector_policy.js','vector_obstacle.js','fusion_policy.js','recovery_policy.js','summit_policy.js','quad_policy.js','traction_policy.js','relay_policy.js','stride_policy.js','tempo_policy.js','support_policy.js','range_policy.js','flow_approach.js','flow_policy.js')
     modules += ('jump_control.js','jump_vision.js','jump_step.js','jump_balance.js')
     from .jump_motor import motor_weights, power_weights
-    data = {'jumpMotor':power_weights(),'jumpPrevious':motor_weights()}
+    from .jump_recovery import recovery_weights
+    data = {'jumpMotor':recovery_weights(),'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
+    modules += ('grip_online.js',)
+    data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})

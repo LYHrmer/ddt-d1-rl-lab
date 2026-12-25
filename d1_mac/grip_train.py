@@ -27,12 +27,12 @@ def samples(rng,n):
                    damping=rng.uniform(.80,1.20),delay=int(rng.integers(0,6)))
 
 
-def run(job,trace=None):
+def run(job,trace=None,*,controller=Grip,road=None,index=None):
     domain,cmd,w,train = job
     s = Session('stairs_80')
     p = s.p
     apply_domain(p,domain)
-    s.grip = Grip(w) if w is not None else None
+    s.grip = controller(w) if w is not None else None
     if not train:
         s.sensors.energy = LiveMeter(p)
     frames = []
@@ -42,6 +42,10 @@ def run(job,trace=None):
             f = s.snapshot()
             f['energy'] = s.sensors.energy.snapshot()
             f['force'] = observe(p)[0]
+            if hasattr(s.grip,'risk'):
+                f.update(risk=s.grip.risk,confidence=s.grip.confidence)
+            if index is not None:
+                f.update(active=s.grip.active)
             frames.append(f)
     capture()
     profile = s.world.profile
@@ -50,11 +54,16 @@ def run(job,trace=None):
     previous = p.d.geom_xpos[p.w,0].copy()
     seen = np.zeros((4,4),bool)
     history = []
+    risks = []
     state = 'timeout'
     for i in range(SPEC['ticks']):
         if i>=domain.get('delay',0):
             s.command(dict(speed=cmd),i*DT)
+        if road is not None:
+            road(p)
         s.step(i*DT)
+        if not train and hasattr(s.grip,'risk'):
+            risks.append(s.grip.risk)
         capture()
         x,y = p.d.qpos[:2]
         history.append([x,p.d.qvel[0],math.degrees(p.pitch())])
@@ -91,12 +100,14 @@ def run(job,trace=None):
         return (float(passed)*15 + float(x[-1])*2 - peak*.12 - rmse*4
                 - abs(float(v[region].mean())-cmd)*9 + min(.22,float(v[region].min()))*2)
     if trace is not None:
-        trace.write(json.dumps(dict(domain=domain,success=passed,frames=frames),separators=(',',':'))+'\n')
+        meta = dict(index=index,command=cmd) if index is not None else {}
+        trace.write(json.dumps(dict(**meta,domain=domain,success=passed,frames=frames),separators=(',',':'))+'\n')
     energy = s.sensors.energy.snapshot()
     return dict(passed=passed,state=state,end_x_m=float(x[-1]),seconds=len(x)*DT,wheel_edge_crossings=int(seen.sum()),
                 peak_pitch_deg=peak,rear_margin_m=float(margin),wheel_center_above_top_m=float(elev),
-                speed_rmse_mps=rmse,slip=float(s.grip.peak) if s.grip else None,
+                speed_rmse_mps=rmse,slip=float(s.grip.peak) if s.grip and not risks else None,
                 active_ticks=s.grip.active if s.grip else 0,
+                **(dict(peak_risk=float(max(risks)),launch_risk=float(max(risks[:24]))) if risks else {}),
                 **{k:energy[k] for k in ('batteryJ','peakW','peak100W')})
 
 

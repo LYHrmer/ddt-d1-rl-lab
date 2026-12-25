@@ -9,13 +9,15 @@ import assert from 'node:assert/strict';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   native:{type:'boolean'},trace:{type:'boolean'},set:{type:'string',default:'demo'},
   shard:{type:'string',default:'0/1'},dt:{type:'string',default:'60'},pace:{type:'string'},
-  previous:{type:'boolean'},strict:{type:'boolean'}}});
+  previous:{type:'boolean'},powerBaseline:{type:'boolean'},strict:{type:'boolean'}}});
 const stress=opt.set==='stress'?JSON.parse(readFileSync(new URL('./results/nav_p0/regression_stress.json',import.meta.url))).points:null;
 const varied=opt.set==='varied'?JSON.parse(readFileSync(0,'utf8')):null;
 if(varied)assert.ok(opt.native);
 if(stress)assert.ok(opt.native,'Stress requires a native model copy');
 const engine=opt.native?'native':'wasm',dt=Number(opt.dt),[id,count]=opt.shard.split('/').map(Number);
-const sim=await (opt.native?native(dt,false,opt.previous):wasm(dt,positionals[0],opt.previous));
+assert.ok(!(opt.previous&&opt.powerBaseline));
+const baseline=opt.powerBaseline?'power':opt.previous;
+const sim=await (opt.native?native(dt,false,baseline):wasm(dt,positionals[0],baseline));
 const options=['roll','step','jump','detour'],goal={x:4.8,y:0};
 const demo=['leapLow','leapStep','leap','leapLong','leapBlock','leapTall'];
 const list=(n,prefix)=>Array.from({length:n},(_,i)=>prefix+i);
@@ -61,7 +63,7 @@ async function run(challenge,i,force){
   const row={engine,challenge,dt,pace,forced:force,obs:cross?.obs,raw:cross?.raw,action:cross?.action,
     success,state,seconds:round(p.t),error:round(error),pitch:round(pitch),peak:round(peak),
     minSpeed:low<2?round(low):null,variation:round(energy),shock:round(shock),
-    previous:!!opt.previous,domain,phase:p.jumpPhase,energy:p.energy,landing:p.landing,
+    previous:!!opt.previous,powerBaseline:!!opt.powerBaseline,domain,phase:p.jumpPhase,energy:p.energy,landing:p.landing,
     air:!!air,wheelContact:p.wheelContact,trigger:p.trigger,...(opt.trace?{trace,path:nav.path}:{})};
   console.log(JSON.stringify(row));
   if(opt.strict){

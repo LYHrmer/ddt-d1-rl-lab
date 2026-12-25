@@ -1,0 +1,283 @@
+{
+  "scope": "Nominal physics, fixed courses and seeds, no link routing or domain shifts.",
+  "reference": "f791951:d1_mac/results/jump_power/regression.json",
+  "reference_sha256": {
+    "terrain.csv": "d4244e4948b8d4ee798d947fb12db5faa70f90f7818ed7b845974a5d3ac29545",
+    "crowd.csv": "826ae22d64f8cebdd1ac533119c4f7b470f06c42281ef92c449288dfa7bfd8f2"
+  },
+  "comparison": "Changed fields as [previous, current] at archived precision. Route digests cover qpos, qvel and ctrl at 50 Hz. Unchanged physical pass criteria.",
+  "gap": "Robot centre to pedestrian surface at 60 ms intervals, planning radius 0.62 m.",
+  "terrain": {
+    "native": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.47282116
+          }
+        }
+      },
+      "changes": [
+        {
+          "test": "route",
+          "route": "fusion_80",
+          "command_mps": 2.2,
+          "fields": {
+            "time_s": [
+              "21.76",
+              "21.62"
+            ],
+            "peak_pitch_deg": [
+              "19.17811316",
+              "19.10258941"
+            ],
+            "trajectory_sha256": [
+              "523671f1dd96f88a00e5a2bda1837f8c1cdfbfced9ade751b008393dd23812f7",
+              "58cf0b572518632ecc79e761428202b53d311c17fe3a3730d37f28683c5e8768"
+            ]
+          }
+        },
+        {
+          "test": "route",
+          "route": "fusion_trail",
+          "command_mps": 2.2,
+          "fields": {
+            "time_s": [
+              "43.68",
+              "43.34"
+            ],
+            "peak_pitch_deg": [
+              "16.63292199",
+              "17.51167895"
+            ],
+            "trajectory_sha256": [
+              "2973f4f75e94c96eb33fc5a95a0be13c8c719ed902f6e693eabe4ec91902bd77",
+              "30924e306700f6164b0f154443148e570bec12300dd4884d539473a1bd04a483"
+            ]
+          }
+        },
+        {
+          "test": "route",
+          "route": "stairs_80",
+          "command_mps": 0.6,
+          "fields": {
+            "time_s": [
+              "6.62",
+              "6.56"
+            ],
+            "trajectory_sha256": [
+              "c22a420e8cee68004eddf4f1bb7c722e63e4e87fc533dd33310d3cf0c603331b",
+              "511ee77d08ddb5b6b3febb4c4e3a91ec23ccf7ef53596be324d8e5ca41f97027"
+            ]
+          }
+        }
+      ]
+    },
+    "wasm": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.48142553
+          }
+        },
+        "terrain": {
+          "trials": 48,
+          "passed": 48,
+          "outside_10pct": [
+            {
+              "route": "stairs_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5276
+            },
+            {
+              "route": "stairs_70",
+              "command_mps": 0.55,
+              "actual_mps": 0.4235
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5275
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.5,
+              "actual_mps": 0.5624
+            }
+          ],
+          "four_active_edges": 31,
+          "active_edges": 163
+        },
+        "slopes": {
+          "trials": 16,
+          "passed": 16,
+          "outside_10pct": []
+        }
+      },
+      "changes": []
+    }
+  },
+  "crowd": {
+    "native": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6304,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6414
+    },
+    "wasm": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6305,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6498
+    }
+  },
+  "navigator": {
+    "scope": "Extra WASM sweep through Navigator.step versus the archived Pilot scores. Six routes at 0.45 to 0.80 m/s. Four edges require 16 forward wheel crossings. An active edge requires all four wheels to flex and rise >10 mm for 20 ms before touching the new tread. Both requires four active edges and speed within 10%.",
+    "previous": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 31,
+        "active_edges": 163,
+        "within_10pct": 44,
+        "both": 28,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028481
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 5,
+        "active_edges": 26,
+        "within_10pct": 8,
+        "both": 5,
+        "max_pitch_deg": 20.0934,
+        "finish_mae_mps": 0.018425
+      }
+    },
+    "current": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 31,
+        "active_edges": 162,
+        "within_10pct": 44,
+        "both": 28,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.027983
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 5,
+        "active_edges": 25,
+        "within_10pct": 8,
+        "both": 5,
+        "max_pitch_deg": 20.9661,
+        "finish_mae_mps": 0.015437
+      }
+    },
+    "changes": [
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.5,
+        "fields": {
+          "actual_mps": [
+            "0.5227",
+            "0.5006"
+          ],
+          "peak_pitch_deg": [
+            "17.2813",
+            "20.9661"
+          ],
+          "active_edges": [
+            "2",
+            "1"
+          ]
+        }
+      },
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.65,
+        "fields": {
+          "actual_mps": [
+            "0.6455",
+            "0.6468"
+          ]
+        }
+      },
+      {
+        "test": "terrain",
+        "route": "stairs_80",
+        "command_mps": 0.8,
+        "fields": {
+          "actual_mps": [
+            "0.7745",
+            "0.775"
+          ],
+          "peak_pitch_deg": [
+            "16.3986",
+            "16.6123"
+          ]
+        }
+      }
+    ],
+    "outside_10pct": [
+      {
+        "route": "stairs_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5276
+      },
+      {
+        "route": "stairs_70",
+        "command_mps": 0.55,
+        "actual_mps": 0.4235
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5275
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.5,
+        "actual_mps": 0.5624
+      }
+    ]
+  }
+}

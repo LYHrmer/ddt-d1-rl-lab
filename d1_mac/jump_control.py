@@ -4,16 +4,18 @@ from statistics import median
 
 from .jump_motor import jump_action, motor_weights, power_weights, trigger_distance, knee_load
 from .jump_vision import jump_vision
+from .jump_recovery import recovery_weights, conditioned
 
 
 class Crossing:
-    def __init__(self, global_route=False, power=True):
+    def __init__(self, global_route=False, power=True, recovery=True):
         self.global_route = global_route
-        self.weights = power_weights() if power else motor_weights()
+        self.weights = (recovery_weights() if recovery else power_weights()) if power else motor_weights()
         self._reset()
 
     def _reset(self):
         self.load = 0.
+        self.program = self.weights
         self.centre = self.direction = self.start_y = None
         self.confirmed = self.released = False
         self.frames = []
@@ -131,6 +133,9 @@ class Crossing:
             self.frame = 0
             if not manual and 'loaded' in w:
                 self.load = knee_load(plant.d.qpos)
+                self.program = conditioned(w,plant.d.qpos)
+            elif not manual:
+                self.program = w
             self.takeoff = [self.dx,speed]
         else:
             self.frame += 1
@@ -147,7 +152,7 @@ class Crossing:
             from .jump_step import step_delta
             return wheel,steer,None,step_delta(self.dx,.80)
         if self.frame is not None and self.skill=='jump':
-            wheel,legs = jump_action(self.frame,self.weights,self.load)
+            wheel,legs = jump_action(self.frame,self.program,self.load)
             return wheel,0.,legs,delta
         return wheel,steer,legs,delta
 

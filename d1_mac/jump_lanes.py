@@ -7,6 +7,7 @@ def lanes():
     presets = {
         'leap': (2.5,.11,.04,1.64,False),
         'leapPrevious': (2.5,.11,.04,1.64,False),
+        'leapPower': (2.5,.11,.04,1.64,False),
         'leapLow': (2.5,.015,.04,1.64,False),
         'leapStep': (2.5,.05,.04,1.64,False),
         'leapLong': (2.5,.11,.32,1.64,False),

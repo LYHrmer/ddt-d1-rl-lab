@@ -18,7 +18,7 @@ const steps=route.profile.filter(([x,z],i,a)=>i&&x===a[i-1][0]&&z>a[i-1][1]);
 assert.equal(steps.length,4);
 
 function run(speed,mu,on){
-  const nav=new Navigator(params),sim=new Physics(M,makeXML(xml,route),20,false);
+  const nav=new Navigator({...params,gripOnline:undefined}),sim=new Physics(M,makeXML(xml,route),20,false);
   assert.ok(nav.grip);
   if(!on)nav.grip=null;
   try {

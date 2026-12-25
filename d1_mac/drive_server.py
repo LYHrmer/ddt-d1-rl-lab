@@ -242,8 +242,14 @@ def rear_ranges(p,yaw):
 class LandingStats:
     """Read-only 2 ms monitor for learned jumps on a global route."""
     def __init__(self):
+        self.rail = None
         self.totals = dict(count=0,pitchDeg=0.,rollDeg=0.,tiltDeg=0.,settleS=0.)
         self.armed = self.flight = self.samples = self.last_bad = 0
+
+    def watch_rail(self,m,rail):
+        self.rail = rail
+        self.parts = [i for i in range(m.ngeom) if m.geom_bodyid[i] and (
+            m.geom_contype[i]&m.geom_conaffinity[rail] or m.geom_contype[rail]&m.geom_conaffinity[i])]
 
     def arm(self):
         # Reject short rebounds during compression and ignore unrelated
@@ -252,6 +258,9 @@ class LandingStats:
 
     def record(self,p):
         d = p.d
+        if self.rail is not None and (self.armed or self.samples):
+            gap = min(mj.mj_geomDistance(p.m,d,i,self.rail,.6,None) for i in self.parts)
+            self.totals['bodyGapM'] = min(self.totals.get('bodyGapM',.6),gap)
         if self.armed:
             self.armed -= 1
             if not d.ncon:
@@ -465,8 +474,8 @@ class Session:
         self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
-        from .grip_policy import Grip
-        self.grip = None if legacy else Grip()
+        from .grip_online import Online
+        self.grip = None if legacy else Online()
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:
@@ -502,12 +511,14 @@ class Session:
             if challenge.startswith(('leap','link')):
                 from .jump_control import Crossing
                 self.crossing = Crossing(global_route=challenge.startswith('link'),
-                                         power=challenge!='leapPrevious')
+                                         power=challenge!='leapPrevious',recovery=challenge!='leapPower')
                 if challenge.startswith('leap'):
                     self.crossing.capture(self.p)
                 self.rails = [(b, self.p.m.geom(f'barrier_{i}').id)
                               for i,b in enumerate(self.world.boxes) if b['kind']=='hurdle']
                 self.rail_geom = self.rails[0][1]
+                if challenge.startswith('leap'):
+                    self.sensors.landing.watch_rail(self.p.m,self.rail_geom)
 
     def _capture_rear_depth(self):
         p = self.p
@@ -704,7 +715,8 @@ class Session:
                 from .jump_balance import balance_action
                 roll = math.atan2(rot[2,1],rot[2,2])
                 pitch = math.atan2(-rot[2,0],math.hypot(rot[0,0],rot[1,0]))
-                wheel,legs = balance_action(self.crossing.frame,pitch,roll,p.d.qvel[3:6],wheel,legs)
+                wheel,legs = balance_action(self.crossing.frame,pitch,roll,p.d.qvel[3:6],
+                                            wheel,legs,self.crossing.program.get('gains'))
         if p.advance(wheel,delta,self.sensors,steer=steer,leg_offsets=legs):
             self.terminal = 'fallen'
         if self.name in OFFROAD and p.tick>=START:
@@ -763,7 +775,13 @@ class Session:
             if self.recovery:
                 delta = self.recovery.drive(self.driver.map,body,speed,delta)
         if self.grip is not None and not self.manual:
-            delta = self.grip.step(body,speed,edges,delta)
+            if hasattr(self.grip,'sense') and cmd>0.:
+                from .traction_policy import observe
+                delta = self.grip.step(body,speed,edges,delta,p.axle_v,observe(p)[0])
+            elif hasattr(self.grip,'sense'):
+                self.grip.reset()
+            else:
+                delta = self.grip.step(body,speed,edges,delta)
         if self.target<0.:
             # No rear depth camera. Reverse is bounded manual rolling only.
             wheel = self.target*.689-.019

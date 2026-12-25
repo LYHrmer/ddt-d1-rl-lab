@@ -326,6 +326,15 @@ export class EnergyMeter {
 // 100 ms without contact, then observe the first touchdown for 400 ms.
 export class LandingStats {
   totals={count:0,pitchDeg:0,rollDeg:0,tiltDeg:0,settleS:0};
+  watchRail(sim,rail){
+    // Test-lane measurement only. Never included in the camera observation.
+    this.rail=rail;
+    const m=sim.m;
+    this.parts=[];
+    for(let i=0;i<m.ngeom;i++)if(m.geom_bodyid[i]&&(
+      (m.geom_contype[i]&m.geom_conaffinity[rail])||(m.geom_contype[rail]&m.geom_conaffinity[i])
+    ))this.parts.push(i);
+  }
   armed=0;
   samples=0;
   arm(){
@@ -334,6 +343,11 @@ export class LandingStats {
   }
   record(sim){
     const d=sim.d;
+    if(this.rail!=null&&(this.armed||this.samples)){
+      let gap=this.totals.bodyGapM??.6;
+      for(const i of this.parts)gap=Math.min(gap,sim.M.mj_geomDistance(sim.m,d,i,this.rail,.6,null));
+      this.totals.bodyGapM=gap;
+    }
     if(this.armed){
       this.armed--;
       if(!d.ncon){this.flight++;return}
@@ -521,7 +535,9 @@ export class Physics {
       let speed=0;
       for(let j=3;j<22;j++) speed-=(c*J[j]+s*J[j+m.nv])*v[j];
       return speed;
-    }).sort((a,b)=>a-b);
+    });
+    this.axleV=[(speeds[0]+speeds[1])*.5,(speeds[2]+speeds[3])*.5];
+    speeds.sort((a,b)=>a-b);
     this.v+=clamp(.5*(speeds[1]+speeds[2])-this.v,.11);
   }
 

@@ -24,7 +24,12 @@ for line in sys.stdin:
             s.p.m.geom_friction[:,0] = override
             override = None
         s = Session('nav_hub', challenge=req['challenge'])
-        if ${previousJump?'True':'False'}:
+        if ${previousJump==='power'?'True':'False'}:
+            from d1_mac.jump_motor import power_weights
+            from d1_mac.grip_policy import Grip
+            s.crossing.weights = power_weights()
+            s.grip = Grip()
+        elif ${previousJump?'True':'False'}:
             from d1_mac.jump_motor import motor_weights
             s.crossing.weights = motor_weights()
             s.grip = None
@@ -102,7 +107,9 @@ export async function wasm(dt,site,previousJump=false){
     globalThis.fetch=async url=>{
       if(String(url).startsWith('./controller.json')){
         const config=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-        if(previousJump){config.jumpMotor=config.jumpPrevious;delete config.grip}
+        if(previousJump)delete config.gripOnline;
+        if(previousJump==='power')config.jumpMotor=config.jumpPower;
+        else if(previousJump){config.jumpMotor=config.jumpPrevious;delete config.grip}
         return Response.json(config);
       }
       if(String(url).endsWith('/robot.xml'))return new Response(readFileSync('.d1-mjcf/robot.xml'));

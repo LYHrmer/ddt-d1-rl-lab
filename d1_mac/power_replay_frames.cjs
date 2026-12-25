@@ -1,5 +1,6 @@
 // Optional local Chrome + Playwright verification and silent film frames.
-// node d1_mac/power_replay_frames.cjs PAIR.html DIRECTORY [--frames]
+// node d1_mac/power_replay_frames.cjs PAIR.html DIRECTORY [--frames [--cases=0,1,4]]
+// All cases are verified. The optional zero-based list limits the film only.
 // Encode DIRECTORY/%04d.png at 20 fps. The export uses the same shared
 // simulation clock for both cameras, slowing down near the selected action.
 'use strict';
@@ -8,7 +9,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const [local,dir,flag]=process.argv.slice(2);
+const [local,dir,flag,pick]=process.argv.slice(2);
 const fps=20;
 
 async function verify(page){
@@ -31,6 +32,8 @@ async function verify(page){
   };
   const total=await page.locator('#case option').count();
   assert.ok(total>0);
+  const selected=pick?pick.slice(8).split(',').map(Number):null;
+  if(selected)assert.ok(selected.every(i=>Number.isInteger(i)&&i>=0&&i<total));
   let n=0;
   for(let i=0;i<total;i++){
     if(total>1)await page.selectOption('#case',String(i));
@@ -40,7 +43,24 @@ async function verify(page){
     assert.equal(shot.t,focus);
     for(const [j,f] of shot.samples.entries())assert.ok(Math.abs(f.t-Math.min(focus,lengths[j]))<1e-5);
     await save('compare-'+i);
+    const initial=await page.locator('#plot').inputValue();
+    if(await page.locator('#event').isVisible()){
+      await page.click('#event');
+      const event=await state();
+      assert.ok(event.t>0&&event.t<=duration);
+      await save('event-'+i);
+    }
+    if(await page.locator('#closest').isVisible()){
+      await page.click('#closest');
+      assert.equal(await page.locator('#plot').inputValue(),'gap');
+      await save('closest-'+i);
+    }
+    for(const value of await page.locator('#plot option').evaluateAll(opts=>opts.map(o=>o.value))){
+      await page.selectOption('#plot',value);
+    }
     await page.click('#a');await page.click('#b');
+    assert.equal(await page.locator('#plot').inputValue(),'p');
+    await page.selectOption('#plot',initial);
     await page.evaluate(()=>{
       const s=document.getElementById('at');s.value=s.max;s.dispatchEvent(new Event('input'));
     });
@@ -48,7 +68,7 @@ async function verify(page){
     for(const [j,f] of end.samples.entries())assert.equal(f.t,lengths[j]);
     assert.equal(await page.locator('#play').innerText(),'重播');
     console.log('End samples',i,end.samples);
-    if(flag!=='--frames')continue;
+    if(flag!=='--frames'||(selected&&!selected.includes(i)))continue;
     const filename=()=>String(n++).padStart(4,'0');
     for(let t=0;t<duration;){
       const rate=kind==='jump'?(Math.abs(t-focus)<=.65?.2:1.5):(Math.abs(t-focus)<=.85?.5:1.25);
@@ -75,7 +95,9 @@ async function verify(page){
 }
 
 (async()=>{
-  if(!local||!dir||(flag&&flag!=='--frames'))throw Error('Expected PAIR.html DIRECTORY [--frames]');
+  if(!local||!dir||(flag&&flag!=='--frames')||(pick&&!/^--cases=\d+(,\d+)*$/.test(pick))){
+    throw Error('Expected PAIR.html DIRECTORY [--frames [--cases=0,1,4]]');
+  }
   fs.mkdirSync(dir,{recursive:true});
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
   try{
