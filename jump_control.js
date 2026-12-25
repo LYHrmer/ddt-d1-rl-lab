@@ -1,7 +1,7 @@
 // Fixed-time counterpart to jump_control.py. The rail estimate comes from
 // optical ranges only. Geometry/contact IDs stay inside the simulator.
-import {jumpVision} from './jump_vision.js?v=aa968dba9dc2';
-import {stepDelta} from './jump_step.js?v=aa968dba9dc2';
+import {jumpVision} from './jump_vision.js?v=a962b712b521';
+import {stepDelta} from './jump_step.js?v=a962b712b521';
 function median(values){
   values.sort((a,b)=>a-b);
   return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
@@ -14,6 +14,8 @@ export class Crossing {
   }
   reset(){
     this.load=0;
+    this.light=0;
+    this.gains=this.w.gains;
     this.centre=this.direction=this.startY=null;
     this.confirmed=this.released=false;
     this.stamp=-1;
@@ -104,6 +106,8 @@ export class Crossing {
       if(!manual&&w.loaded){
         const q=sim.d.qpos,angle=.25*(q[9]+q[13]+q[17]+q[21]);
         this.load=Math.max(0,Math.min(1,(-1.5385-angle)/.004));
+        this.light=w.light?Math.max(0,Math.min(1,(angle+1.5365)/.0035)):0;
+        if(this.light)this.gains=w.gains.map((v,i)=>v+this.light*(w.lightGains[i]-v));
       }
     }else this.frame++;
     if(this.frame>=50){this.phase='done';this.frame=null;return [x,y,yaw]}
@@ -117,8 +121,8 @@ export class Crossing {
     if(this.skill==='manual')return {jumpFrame:this.frame};
     if(this.w.version==='D1-power-1'){
       const row=this.w.frames[this.frame];
-      const [base,a,b,c,d,e,f,g,h]=this.load?
-        row.map((v,j)=>v+this.load*(this.w.loaded[this.frame][j]-v)):row;
+      const mix=this.load||this.light,other=this.light?this.w.light:this.w.loaded;
+      const [base,a,b,c,d,e,f,g,h]=mix?row.map((v,j)=>v+mix*(other[this.frame][j]-v)):row;
       return {base,legs:[0,a,b,0,c,d,0,e,f,0,g,h]};
     }
     const [a,b,c,d,base]=this.w.frames[this.frame];

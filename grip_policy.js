@@ -18,6 +18,9 @@ export class Grip {
       this.peak=Math.max(this.slip,this.peak);
     }
     if(this.peak<.025)return d;
+    return this.residual({body,speed},surface,d);
+  }
+  residual({body,speed},surface,d){
     let a=0;
     for(const e of surface.faces){
       if(e.n<2||e.h<=.073||e.h>.125)continue;
