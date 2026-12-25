@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=78db099f652e';
+import {moversAt} from './nav_carts.js?v=2587ffc6b0dd';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -273,6 +273,8 @@ export class Physics {
     d.qpos[2]+=.002-gap;
     M.mj_forward(m,d);
     this.obstacleHit=false;
+    this.wheelSurface=null;
+    this.wheelContact=false;
     this.wheelScale=this.initialWheelScale;
     this.applied=this.last=new Float64Array(16);
     this.tick=this.speed=this.v=this.ax=this.ay=0;
@@ -354,7 +356,10 @@ export class Physics {
       const contacts=d.contact;
       for(let j=0;j<d.ncon;j++){
         const c=contacts.get(j);
-        this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
+        const allowed=(c.geom1===this.wheelSurface&&this.wheels.includes(c.geom2))||
+                      (c.geom2===this.wheelSurface&&this.wheels.includes(c.geom1));
+        if(allowed)this.wheelContact=true;
+        else this.obstacleHit ||= this.barriers.has(c.geom1)||this.barriers.has(c.geom2);
         c.delete();
       }
       contacts.delete();
