@@ -452,7 +452,7 @@ body.nav #densityHUD:not([hidden]){
   <option value="balanced">均衡</option><option value="fast">省时</option><option value="eco">节能</option><option value="ground">禁跳 · 地面</option>
  </select>
  <select id="costMode" aria-label="代价模型，切换后从起点复跑当前目标" title="切换后从起点复跑当前目标">
-  <option value="energy" selected>本轮电耗</option><option value="learned">上轮正功</option><option value="legacy">固定权重</option>
+  <option value="robust" selected>鲁棒节能</option><option value="peak">低峰值</option><option value="mean">平均电耗</option><option value="energy">上轮电耗</option><option value="learned">上轮正功</option><option value="legacy">固定权重</option>
  </select>
 </div>
 <div class="plannerRow" id="pilotChoice">
@@ -511,7 +511,7 @@ body.nav #densityHUD:not([hidden]){
 <div class="row" id="pilotRow"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
 <div id="linkEnergy" hidden>
  <output aria-label="仿真累计量"><span id="electricEstimate"></span><span id="slipDistance" title="四轮平均累计滑移距离"></span><span id="slipWork"></span></output>
- <small>电机参数未标定，电机侧电耗估算仅供对比。</small>
+ <small>电池与电机均为仿真估计，未用实车标定。峰值按 100 ms 滑动平均。</small>
 </div>
 <p id="navHelp">点击地图空地出发，或选择下方目的地。</p>
 <div class="preset">
@@ -846,7 +846,9 @@ const linkPhases={drive:'接近越障点',align:'对准通道',scan:'相机复�
 const linkReasons={landing:'落区受阻',view:'视野不足',pose:'姿态不符',policy:'策略未通过',cost:'代价过高',geometry:'几何不符'};
 function linkReadout(r){
  const trip=nav.trip,selected=trip?.selected;
- const legacy=nav.costMode==='legacy',energy=nav.costMode==='energy',eco=energy&&nav.preference==='eco';
+ const legacy=nav.costMode==='legacy',robust=['robust','peak','mean'].includes(nav.costMode);
+ const energy=robust||nav.costMode==='energy',eco=energy&&nav.preference==='eco';
+ const pack=selected?.pred?.p0;
  const feasible=(trip?.routes??[trip?.ground,trip?.alternative]).filter(p=>p&&Number.isFinite(p.score));
  const supported=p=>p?.pred?.energySupported===true&&Number.isFinite(p.pred.electricJ);
  const fallback=eco&&feasible.length>1&&feasible.some(p=>!supported(p));
@@ -857,6 +859,10 @@ function linkReadout(r){
    fallback?'有可行路线超出电耗训练范围，全部沿用上轮正功评分与安全约束。':
    selected&&!selected.pred?.supported?'超出训练范围，优先地面路线。估算仅供参考。':
    eco&&feasible.length===1?'仅一条可行路线，沿用原规划。':
+   pack?'已考虑电机与路面变化 · '+(pack.i?'连续过弯':'标准过弯')+
+     (nav.costMode==='mean'?' · 优先全程平均电耗低的路线':
+      pack.tie?(pack.paired?' · 配对样本更常胜出':' · 代价接近，优先低峰值'):' · 兼顾高耗电工况'):
+   robust&&eco&&selected?'超出鲁棒模型范围，沿用上轮电耗选路。':
    electric&&selected?.pred?.tieJ?'预计电耗差在 '+selected.pred.tieJ.toFixed(0)+' J 误差范围内，按正功择优。':
    eco?'在符合安全约束的路线中，优先选预计电机侧电耗较低的路线。':
    energy?'切换到「节能」可按电耗选路。当前偏好沿用上轮策略。':
@@ -879,7 +885,8 @@ function linkReadout(r){
    detail.classList.toggle('chosen',chosen);
    detail.classList.toggle('unavailable',!supported(plan));
    const slip=Number.isFinite(pred?.slipM)?pred.slipM.toFixed(2)+' m':'—';
-   const estimate=supported(plan)?'电机侧电耗估算 '+pred.electricJ.toFixed(0)+' J · 预计滑移 '+slip:
+   const estimate=pred?.p0?'电池预计均值 '+pred.p0.mean.toFixed(0)+' J · 高耗组 '+pred.p0.tail.toFixed(0)+' J · 峰值 P90 '+pred.p0.peak.toFixed(0)+' W':
+     supported(plan)?'电机侧电耗估算 '+pred.electricJ.toFixed(0)+' J · 预计滑移 '+slip:
      pred?.energySupported===false?'超出电耗训练范围':'暂无电耗估算';
    if(detail.cells[0].textContent!==estimate)detail.cells[0].textContent=estimate;
  }
@@ -902,7 +909,8 @@ function linkReadout(r){
    veto?veto.t.toFixed(1)+' s · '+(linkReasons[veto.reason]||'复核未通过')+'，改选'+chosen:
    !other?'已选'+chosen+' · '+(trip.ground?'无可用越障段':'地面不连通'):
    '已选'+chosen+' · 耗时'+difference(selected.seconds,other.seconds,1,'s')+
-   (electric&&supported(selected)&&supported(other)?' · 预计电耗'+difference(selected.pred.electricJ,other.pred.electricJ,0,'J'):
+   (pack&&other.pred?.p0?' · 预计均值'+difference(pack.mean,other.pred.p0.mean,0,'J'):
+    electric&&supported(selected)&&supported(other)?' · 预计电耗'+difference(selected.pred.electricJ,other.pred.electricJ,0,'J'):
      ' · 正功'+difference(selected.joules,other.joules,0,'J'));
  const stage=({runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'缓冲'})[r.jumpPhase];
  $('pilotState').textContent=(linkPhases[trip?.phase]||navLabels[nav.state]||'全局选路')+
@@ -916,7 +924,10 @@ function linkReadout(r){
  const schedule=service?.planned?'计划停车 '+service.count+' / '+service.planned:'';
  $('pilotExtra').textContent=[period,schedule,elapsed,landing,work].filter(Boolean).join(' · ');
  const revision=trip?.feedback?' · 前 2 m 修正后预计全程 '+trip.feedback.electricJ.toFixed(0)+' J':'';
- $('electricEstimate').textContent=Number.isFinite(meter?.electricJ)?'累计电耗估算 '+meter.electricJ.toFixed(0)+' J'+revision:'';
+ const cost=trip?.travel>.1&&Number.isFinite(meter?.batteryJ)?' · '+(meter.batteryJ/trip.travel).toFixed(1)+' J/m':'';
+ $('electricEstimate').textContent=Number.isFinite(meter?.batteryJ)?
+   '电池累计 '+meter.batteryJ.toFixed(0)+' J'+cost+' · 峰值 '+meter.peak100W.toFixed(0)+' W'+
+   (pack?'':' · 电机 '+meter.electricJ.toFixed(0)+' J'+revision):'';
  $('slipDistance').textContent=Number.isFinite(meter?.slipM)?'累计滑移 '+meter.slipM.toFixed(2)+' m':'';
  $('slipWork').textContent=Number.isFinite(meter?.slipJ)?'滑移耗散 '+meter.slipJ.toFixed(0)+' J':'';
 }

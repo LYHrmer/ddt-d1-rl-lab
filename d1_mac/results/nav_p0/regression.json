@@ -1,0 +1,96 @@
+{
+  "scope": "Nominal physics, fixed courses and seeds, no link routing or domain shifts.",
+  "reference": "7ae731c:d1_mac/results/nav_jump_rl/",
+  "reference_sha256": {
+    "terrain.csv": "d4244e4948b8d4ee798d947fb12db5faa70f90f7818ed7b845974a5d3ac29545",
+    "crowd.csv": "826ae22d64f8cebdd1ac533119c4f7b470f06c42281ef92c449288dfa7bfd8f2"
+  },
+  "comparison": "Exact at archived precision for all current metrics and 50 Hz route digests.",
+  "gap": "Robot centre to pedestrian surface at 60 ms intervals, planning radius 0.62 m.",
+  "terrain": {
+    "native": {
+      "route": {
+        "passed": 40
+      },
+      "sprint": {
+        "passed": 5,
+        "actual_mps_at_5": 5.0012787,
+        "rmse_mps_at_5": 0.00243608,
+        "brake_m_at_5": 5.47282116,
+        "peak_pitch_deg_at_5": 1.8078199
+      }
+    },
+    "wasm": {
+      "route": {
+        "passed": 40
+      },
+      "sprint": {
+        "passed": 5,
+        "actual_mps_at_5": 5.0012787,
+        "rmse_mps_at_5": 0.00243608,
+        "brake_m_at_5": 5.48142553,
+        "peak_pitch_deg_at_5": 1.8078199
+      },
+      "terrain": {
+        "passed": 48,
+        "outside_10pct": [
+          {
+            "route": "stairs_60",
+            "command_mps": 0.45,
+            "actual_mps": 0.5276
+          },
+          {
+            "route": "stairs_70",
+            "command_mps": 0.55,
+            "actual_mps": 0.4235
+          },
+          {
+            "route": "mixed_60",
+            "command_mps": 0.45,
+            "actual_mps": 0.5275
+          },
+          {
+            "route": "mixed_60",
+            "command_mps": 0.5,
+            "actual_mps": 0.5624
+          }
+        ],
+        "four_active_edges": 31
+      },
+      "slopes": {
+        "passed": 16,
+        "outside_10pct": []
+      }
+    }
+  },
+  "crowd": {
+    "native": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6304,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6414
+    },
+    "wasm": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6305,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6498
+    }
+  }
+}

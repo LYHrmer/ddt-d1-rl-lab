@@ -6,16 +6,17 @@ import assert from 'node:assert/strict';
 import {native,wasm} from './nav_test_bridge.mjs';
 import {makePlanner,floorBounds} from './nav_planner.js';
 import {PointNavigator} from './nav_control.js';
+import {energyFeatures} from './nav_energy_features.js';
 
 const {values:o,positionals}=parseArgs({allowPositionals:true,options:{
   native:{type:'boolean'},trace:{type:'boolean'},strict:{type:'boolean'},
   set:{type:'string',default:'bench'},shard:{type:'string',default:'0/1'},stops:{type:'string'},
-  dt:{type:'string'},only:{type:'string'},mode:{type:'string',default:'energy'},coefficients:{type:'string'}}});
+  dt:{type:'string'},only:{type:'string'},jobs:{type:'string'},mode:{type:'string',default:'energy'},coefficients:{type:'string'}}});
 // A different calibration changes the prediction target. Only collect
 // forced routes until the cost head has been fitted to the new target.
 const motorParameters=o.coefficients?JSON.parse(readFileSync(o.coefficients,'utf8')):undefined;
 if(o.coefficients)assert.ok(o.native&&o.set.startsWith('energy')&&motorParameters);
-assert.ok(['legacy','learned','energy'].includes(o.mode));
+assert.ok(['legacy','learned','energy','robust','peak','mean'].includes(o.mode));
 if(o.stops)assert.ok(o.set==='bench'&&/^[0-4]$/.test(o.stops));
 const [id,count]=o.shard.split('/').map(Number);
 const engine=o.native?'native':'wasm',tasks=[];
@@ -30,7 +31,11 @@ function sample(map,x,y,dt,arms=cases){
   for(const action of arms)add(map,x,y,dt,map===roll?action.replace('step','roll'):action);
 }
 const periods=[60,40,80,20];
-if(o.set.startsWith('energy')){
+if(o.jobs){
+  assert.ok(!o.coefficients);
+  for(const line of readFileSync(o.jobs,'utf8').trim().split('\n'))tasks.push(JSON.parse(line));
+  assert.ok(o.native||tasks.every(t=>!t.domain&&!t.choice&&!t.mu));
+}else if(o.set.startsWith('energy')){
   // Train, paired perturbations and sealed targets have disjoint endpoints.
   const collect=(map,x,y,dt,arms=cases,stops=0,mu=null)=>{
     for(const a of arms)add(map,x,y,dt,map===roll?a.replace('step','roll'):a,'eco',map,{stops,mu});
@@ -173,12 +178,13 @@ function describe(p){
 }
 async function run(sim,task){
   const {dt,map:challenge,x,y,choice,preference}=task;
-  let p=await sim.send({reset:true,challenge,surfaceMu:task.mu,motorParameters}),r=observe(p);
+  let p=await sim.send({reset:true,challenge,surfaceMu:task.mu,motorParameters,domain:task.domain}),r=observe(p);
   const boxes=p.boxes.filter(b=>b.kind!=='temporary');
   const planner=makePlanner(boxes,floorBounds(p),p.surfaces);
   const n=new PointNavigator(planner,method);
   n.links=boxes.filter(b=>b.kind==='hurdle');n.preference=preference;
-  n.periodMs=dt;n.costMode=choice?'collect':o.mode;n.serviceStops=task.stops??Number(o.stops??0);
+  n.periodMs=dt;n.costMode=choice?'collect':(task.mode??o.mode);n.serviceStops=task.stops??Number(o.stops??0);
+  if(choice&&task.profile)n.forcedProfile=task.profile;
   if(choice)n.routeChoice=routes=>routes.find(q=>key(q)===choice);
   assert.ok(n.select(r,{x,y}),JSON.stringify(task));
   const trip=n.trip,plan=trip.selected,decision=key(plan);
@@ -238,6 +244,20 @@ async function run(sim,task){
     assert.ok(p.energy&&'idleJ' in p.energy);
     Object.assign(row,{legs:[...plan.edges.map(e=>e.approach),plan.tail],yaw0:initialYaw,
       directions:plan.edges.map(e=>e.yaw)});
+  }
+  if(task.domain){
+    const meters=await sim.send({meterEnd:true});
+    if(!o.trace){
+      const {name,map,x,y,dt,choice,profile,stops}=task;
+      console.log(JSON.stringify({name,map,x,y,dt,choice,profile,stops,
+        success,completed:row.completed,veto,actual,state:n.state,seconds:row.seconds,
+        distance:row.distance,work:row.joules,pitch:row.pitch,holds:row.holds,features:energyFeatures(plan,dt,stops),
+        meters:meters.map(m=>[m.batteryJ,m.peakW,m.peak100W,m.busJ,m.overloadJ].map(round))}));
+      return;
+    }
+    row.meters=meters;
+    row.profile=plan.profile??0;
+    Object.assign(row,{batteryJ:p.energy.batteryJ,peakW:p.energy.peakW});
   }
   console.log(JSON.stringify(replay?{...row,...replay}:row));
   if(o.strict){

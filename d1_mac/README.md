@@ -1,6 +1,6 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
-> **[D1 节能试跑 · 三次启停](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=3&v=0fe5155a3014)**　点「试跑」看预计滑移和累计电耗估算，切换「上轮正功」复跑。电机系数尚未用 D1 实测标定。[电耗模型与留出测试](NAV_ENERGY.md) · [原路线代价与耗时](NAV_COST.md) · [越障与落地恢复](NAV_LINKS.md)
+> **[D1 鲁棒节能试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=robust&navPeriodMs=60&v=f316ecac76d8)**　点「试跑」，切换「低峰值」「平均电耗」「上轮电耗」从同一起点复跑。所有读数均为未标定的仿真估计。[训练、消融与跨域测试](NAV_P0.md) · [电机模型](P0_MOTOR.md) · [上一轮电耗](NAV_ENERGY.md) · [越障动作](NAV_LINKS.md)
 
 > **[相机自主越障 · 11 cm 横条](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leap&v=b70c3d0423c4)**　点「侧视」和「试跑」，观察 D1 测量横条、选择动作并落地。可切换到[旧手工动作](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapManual&v=b70c3d0423c4)或[落区受阻](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapBlock&v=b70c3d0423c4)。封闭仿真试验道中，24 组未参与训练的 11 × 4 cm 横条均跳越到达。[训练方法、逐次数据与适用范围](NAV_LEAP.md)
 

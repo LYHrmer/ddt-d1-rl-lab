@@ -1,8 +1,10 @@
 # D1 的路线电耗怎么估算
 
-[三次启停试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=3&v=0fe5155a3014) · [同一目标，不额外停车](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=0&v=0fe5155a3014) · [逐次试跑](results/nav_energy/routes.csv) · [选路明细](results/nav_energy/ranking.csv) · [完整误差](results/nav_energy/validation.json)
+> 当前节能策略、峰值与电池侧估计见[动力学随机化与鲁棒节能规划](NAV_P0.md)。以下保留历史基线。
 
-选「节能」和「本轮电耗」，点「试跑」。面板同时显示出发前估算、前 2 m 反馈修正和沿途累计的电耗估算。切换「上轮正功」可从同一起点复跑。网页例子采用 60 ms 导航周期，三次计划停车各 0.9 s。Chrome 试跑 34.26 s 到达，预计 2794 J，按仿真逐轴积分得到 2692 J，正机械功 1856 J。三者的含义不同。
+[三次启停试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=3&v=f316ecac76d8) · [同一目标，不额外停车](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=linkHub&preference=eco&costMode=energy&navPeriodMs=60&serviceStops=0&v=f316ecac76d8) · [逐次试跑](results/nav_energy/routes.csv) · [选路明细](results/nav_energy/ranking.csv) · [完整误差](results/nav_energy/validation.json)
+
+选「节能」和「上轮电耗」，点「试跑」。面板同时显示出发前估算、前 2 m 反馈修正和沿途累计的电耗估算。切换「上轮正功」可从同一起点复跑。网页例子采用 60 ms 导航周期，三次计划停车各 0.9 s。Chrome 试跑 34.26 s 到达，预计 2794 J，按仿真逐轴积分得到 2692 J，正机械功 1856 J。三者的含义不同。
 
 **D1 电机参数尚未实测标定。** 所有电耗误差都相对于下述仿真电机模型。未计入电池内阻、电脑、相机等辅助用电，无法用来推算实机续航。本轮只更新换乘枢纽横条路线的代价预测与显示，保留原有车体控制、相机否决、落地与成功率约束。
 

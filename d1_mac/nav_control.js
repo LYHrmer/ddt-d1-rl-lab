@@ -265,8 +265,11 @@ export class PointNavigator {
     const cruise=floor?cap+(.8-cap)*Math.max(0,(floor.gap-.55)/.50):.8;
     const approach=final&&this.localMode==='density' ? 2.15 : 1.65;
     const limit=Math.min(cruise,Math.sqrt(1.75*Math.max(0,d-.06)),d*approach+(final?0:.09));
-    const speed=limit*Math.max(0,1-(theta/.55)**2);
-    const yaw_rate=Math.max(-.68,Math.min(.68,2.15*error-.18*r.gyro_z));
+    // Link eco actions only: drive through a shallow turn, taper the final
+    // heading correction. Visibility, stopping and the crossing skill stay fixed.
+    const [angle,capYaw,gain,drag]=this.ecoProfile??[.55,.68,2.15,.18];
+    const speed=limit*Math.max(0,1-(theta/angle)**2);
+    const yaw_rate=Math.max(-capYaw,Math.min(capYaw,gain*error-drag*r.gyro_z));
     this.state=theta>.55?'turning':final&&distance<.65?'approach':'moving';
     const nominal={speed,vy:0,yaw_rate:Math.abs(yaw_rate)<.012?0:yaw_rate};
     if(this.crowd){

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 节能策略同步回放</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09151f;color:#e8f3fa;font:15px -apple-system,"PingFang SC",sans-serif}
+main{max-width:min(1480px,max(980px,calc((100svh - 130px)*1.54)));margin:auto;padding:6px 14px 12px}
+#screen{width:100%;display:block;cursor:crosshair}
+#load{padding:16px}
+nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap;background:#102635;border:1px solid #254250;border-radius:14px;padding:10px}
+button,select{font:inherit;color:inherit;background:#1c3546;border:1px solid #3a5365;cursor:pointer;border-radius:7px;padding:8px 11px}
+button:hover,select:hover{border-color:#70e4ca}
+#play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
+#at{flex:1;min-width:120px;accent-color:#71e6d0;cursor:ew-resize}
+#stamp{font-size:13px;font-variant-numeric:tabular-nums;min-width:94px}
+p,details{color:#a3bac8;line-height:1.65;font-size:13px;margin:7px 5px}
+summary{cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-word}
+@media(max-width:860px){main{padding:0 3px}nav{gap:6px;padding:8px}button,select{font-size:13px;padding:6px}#at{flex-basis:calc(100% - 200px)}#play{min-width:52px}#view,#rate{flex:1}p{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+ <div id="load" role="status">正在载入原厂外观与原生仿真记录…</div>
+ <canvas id="screen" width="1440" height="942" aria-label="双视窗 D1 三维轨迹、功率曲线与耗电对照"></canvas>
+ <nav aria-label="同步回放控制">
+   <button id="play">暂停</button>
+   <input id="at" type="range" min="0" value="0" aria-label="仿真时间">
+   <output id="stamp" for="at"></output>
+   <select id="case" aria-label="对照工况"></select>
+   <button id="focus">关键动作</button><button id="a">左侧峰值</button><button id="b">右侧峰值</button>
+   <select id="view" aria-label="两侧视角"><option value="auto">自动视角</option><option value="follow">跟随</option><option value="side">侧视</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
+   <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+ </nav>
+ <p>两侧按同一仿真时钟播放，先到达的一侧保持末帧。点击功率曲线可定位，方向键可逐帧查看。曲线取相邻姿态采样间的平均功率，负值表示模拟制动回收。峰值取 2 ms 物理步的最大读数，峰值按钮停在包含该读数的采样区间末端。</p>
+ <details><summary>查看这组试验的动力学和电机参数</summary>
+ <p>两侧使用相同参数。下列电机参数仅用于仿真计量，数值未经实机标定。</p>
+ <pre id="domain"></pre></details>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id),clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const floorBounds=({profile,width})=>({xmin:profile[0][0],xmax:profile.at(-1)[0],ymin:-width/2,ymax:width/2});
+const presets=[],mixed=()=>false,quad=()=>false,isNav=()=>true;
+__RENDER__
+ renderer.setSize(690,474,false);cam.aspect=690/474;
+ return (row,t,step,side)=>{
+   const frames=row.frames,clock=Math.min(t,row.seconds);
+   const i=Math.min(frames.length-1,Math.floor((clock+1e-7)/step));
+   const f=frames[i],next=frames[Math.min(i+1,frames.length-1)];
+   const u=clamp((clock-f.t)/Math.max(.001,next.t-f.t),0,1);
+   prev=f;packet={...row.base,...next};lastPacket=0;dirty=true;
+   nav={path:row.change&&clock>=row.change.t?row.change.path:row.base.route};
+   mode=$('view').value;
+   if(mode==='auto')mode=side?'side':'follow';
+   angle=mode==='side'?-.21:.35;tilt=mode==='follow'?.045:0;
+   zoom=mode==='top'?1.1:mode==='side'?.70:.70;
+   render(u*clamp(1000*(next.t-f.t),16,80));
+   return f;
+ };
+}
+const c=$('screen').getContext('2d',{alpha:false});
+const ink='#f1f8fc',dim='#acc3d3',mint='#70e8cf',amber='#ffbf72',sky='#0e2634';
+function text(x,y,value,size,color=ink,weight=500,align='left'){
+ c.fillStyle=color;c.font=weight+' '+size+'px -apple-system, "PingFang SC", sans-serif';
+ c.textAlign=align;c.fillText(value,x,y);
+}
+function rect(x,y,w,h,color,r=0){
+ c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+}
+function circle(x,y,r,color){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+}
+function statusAt(row,f,done){
+ if(done)return row.success?'已到达':'未到达';
+ if(f.airborne&&f.bottom>.01&&f.jumpPhase==='tuck')return '四轮腾空';
+ if(['detour','drive'].includes(f.phase)&&Math.abs(f.yawRate)>.18)return '转向';
+ if(f.phase==='detour')return row.change&&f.t>=row.change.t?'改道行驶':'地面行驶';
+ const state={scan:'相机复核',align:'对准通道',drive:'沿路线行驶',step:'抬腿越障',roll:'滚过压条',recover:'姿态恢复'};
+ const jump={runup:'直线助跑',crouch:'预蹲蓄力',push:'蹬伸起跳',tuck:'空中收腿',land:'落地缓冲',done:'恢复行驶'};
+ return state[f.phase]||jump[f.jumpPhase]||'进近';
+}
+function route(row,f,x,y,accent,bounds){
+ const {xmin,ymax,scale,dx,dy}=bounds;
+ const u=p=>x+dx+scale*(p.x-xmin),v=p=>y+dy+scale*(ymax-p.y);
+ rect(x,y,152,106,'#091b2fed',11);
+ c.save();c.lineJoin='round';c.lineCap='round';
+ for(const [color,on] of [['#8ca8bd',false],[accent,true]]){
+   c.beginPath();
+   for(const p of row.frames){if(on&&p.t>f.t)break;c.lineTo(u(p),v(p))}
+   c.strokeStyle=color;c.lineWidth=on?3.6:2;c.stroke();
+ }
+ c.restore();
+ const target=row.frames.at(-1);
+ circle(u(target),v(target),5,ink);circle(u(target),v(target),2.5,sky);
+ circle(u(f),v(f),7,accent);circle(u(f),v(f),3,sky);
+}
+function chart(x,row,f,t,accent,data){
+ const {duration,pmin,pmax}=data;
+ const u=sec=>x+20+650*sec/duration,v=p=>718-58*(p-pmin)/(pmax-pmin);
+ text(x+20,648,'区间平均功率',18,dim);
+ text(x+163,648,t>row.seconds+1e-6?'已结束':f.p.toFixed(0)+' W',20,ink,650);
+ text(x+670,648,'累计电耗   '+f.j.toFixed(0)+' J',20,ink,600,'right');
+ rect(x+20,v(0),650,1.5,'#497084');
+ c.save();c.lineJoin='round';
+ c.beginPath();
+ for(const sample of row.frames)c.lineTo(u(sample.t),v(sample.p));
+ c.lineWidth=2.5;c.strokeStyle=accent;c.stroke();c.restore();
+ rect(u(t)-1,656,2,68,ink);
+ if(t<=row.seconds+1e-6)circle(u(t),v(f.p),4.5,ink);
+}
+function renderCard(i,row,f,t,canvas,data){
+ const x=20+710*i,accent=i?mint:amber,done=t+1e-7>=row.seconds;
+ rect(x,79,690,760,sky,16);
+ rect(x+21,98,6,25,accent,3);
+ text(x+40,120,row.title,26,accent,700);
+ text(x+666,119,(row.profile?'过弯调速':'原有转向')+'   /   '+row.routeName,21,ink,600,'right');
+ c.drawImage(canvas,x,138);
+ rect(x+14,152,266,40,'#091b2fed',8);
+ text(x+29,179,statusAt(row,f,done),19,accent,650);
+ text(x+265,179,f.speed.toFixed(2)+' m/s',19,ink,600,'right');
+ route(row,f,x+524,152,accent,data.bounds);
+ rect(x+14,555,662,42,'#091b2fed',8);
+ text(x+30,583,'已行驶  '+f.distance.toFixed(2)+' m',19,ink,550);
+ text(x+345,583,'俯仰  '+f.pitch.toFixed(1)+'°',19,ink,550,'center');
+ text(x+660,583,'距目标  '+Math.hypot(f.x-data.x,f.y-data.y).toFixed(2)+' m',19,ink,550,'right');
+ chart(x,row,f,t,accent,data);
+ rect(x+20,731,650,1,'#325264');
+ const metrics=[
+   ['全程电耗',row.batteryJ.toFixed(0)+' J'],
+   ['单位里程',row.perM.toFixed(1)+' J/m'],
+   ['峰值功率',row.peakW.toFixed(0)+' W'],
+   ['到达用时',row.success?row.seconds.toFixed(2)+' s':'未到达']
+ ];
+ for(const [j,[label,value]] of metrics.entries()){
+   const left=x+[20,181,373,535][j];
+   text(left,767,label,19,dim);text(left,809,value,27,j===1||j===2?accent:ink,650);
+ }
+}
+function delta(a,b,unit,digits){
+ const d=+(b-a).toFixed(digits);
+ return d===0?'持平':(d<0?'降低 ':'增加 ')+Math.abs(d).toFixed(digits)+' '+unit;
+}
+function dimensions(rows){
+ const all=rows.flatMap(r=>r.frames),xx=all.map(f=>f.x),yy=all.map(f=>f.y),p=all.map(f=>f.p);
+ const xmin=Math.min(...xx),ymax=Math.max(...yy),w=Math.max(...xx)-xmin,h=ymax-Math.min(...yy);
+ const scale=Math.min(122/Math.max(.1,w),78/Math.max(.1,h));
+ return {duration:Math.max(...rows.map(r=>r.seconds)),pmin:Math.min(0,...p),pmax:Math.max(1,...p),
+         bounds:{xmin,ymax,scale,dx:(152-w*scale)/2,dy:(106-h*scale)/2}};
+}
+(async()=>{
+ const compressed=Uint8Array.from(atob('__TRACES__'),v=>v.charCodeAt(0));
+ const cases=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ const canvases=[0,1].map(()=>document.createElement('canvas')),views=await Promise.all(canvases.map(run));
+ const select=$('case'),at=$('at'),toggle=$('play'),record=new URLSearchParams(location.search).has('record');
+ let data,duration,t=0,auto=false,now=performance.now(),shown=[],step;
+ cases.forEach((r,i)=>select.add(new Option((i+1)+' · '+r.title,i)));
+ select.hidden=cases.length===1;
+ function draw(time,rate=auto?+$('rate').value:null){
+   t=clamp(time,0,duration);at.value=t;
+   $('stamp').textContent=t.toFixed(2)+' / '+duration.toFixed(2)+' s';
+   const [a,b]=data.pair;
+   rect(0,0,1440,942,'#09151f');
+   rect(20,16,70,44,mint,10);text(55,48,'D1',28,'#092335',900,'center');
+   text(109,48,'节能策略对照',29,ink,700);
+   text(340,47,data.title+'    /    目标  ('+data.x+', '+data.y+') m'+(data.stops?'    /    计划停车 '+data.stops+' 次':''),21,dim);
+   text(1416,47,'同步回放    '+(rate?rate+'×     ':'')+t.toFixed(2)+' s',23,ink,600,'right');
+   shown=data.pair.map((row,i)=>{
+     const side=row.frames[clamp(Math.floor((t+1e-7)/step),0,row.frames.length-1)].phase;
+     const f=views[i](row,t,step,['roll','step','jump','recover'].includes(side));
+     renderCard(i,row,f,t,canvases[i],data);
+     return {t:f.t,j:f.j,phase:f.phase,success:row.success};
+   });
+   rect(20,853,1400,4,'#264455',2);
+   if(t>0)rect(20,853,1400*t/duration,4,mint,2);
+   const summary=a.success&&b.success?
+     '右侧相较左侧     ·     单位里程电耗'+delta(a.perM,b.perM,'J/m',1)+
+     '     ·     峰值功率'+delta(a.peakW,b.peakW,'W',0)+'     ·     全程电耗'+delta(a.batteryJ,b.batteryJ,'J',0):
+     '存在未到达目标的记录，仅对照已记录轨迹';
+   text(20,892,summary,22,ink,620);
+   text(20,925,'本末科技 D1    /    原厂外观与 D435 支架    ·    MuJoCo 原生仿真    ·    姿态间隔 '+data.dt+' ms',17,dim);
+   text(1418,925,'电池侧估算    /    同一组未标定参数',18,dim,500,'right');
+   return shown;
+ }
+ function play(on){
+   auto=on;now=performance.now();
+   toggle.textContent=auto?'暂停':t>=duration?'重播':'播放';
+ }
+ function set(i){
+   data=cases[i];select.value=i;step=data.dt/1000;at.step=step;
+   Object.assign(data,dimensions(data.pair));duration=data.duration;at.max=duration;
+   const {motors,...domain}=data.domain;
+   $('domain').textContent=JSON.stringify({...domain,motor:motors?.[0]??{}},null,2);
+   draw(0);play(!record);
+ }
+ function seek(value){draw(value,null);play(false)}
+ window.replay={set,draw,get duration(){return duration},get time(){return t},get focus(){return data.focus},
+   get step(){return step},get sample(){return shown},get lengths(){return data.pair.map(r=>r.seconds)}};
+ set(0);$('load').hidden=true;
+ function update(){
+   const tick=performance.now();
+   if(auto){
+     draw(t+(tick-now)*Number($('rate').value)/1000);
+     if(t>=duration)play(false);
+   }
+   now=tick;requestAnimationFrame(update);
+ }
+ toggle.onclick=()=>{if(t>=duration)draw(0);play(!auto)};
+ select.onchange=()=>set(+select.value);
+ at.oninput=()=>seek(+at.value);
+ $('screen').onclick=event=>{
+   const box=event.target.getBoundingClientRect(),x=(event.clientX-box.left)*1440/box.width;
+   seek(Math.round(clamp((x-(x<720?40:750))/650,0,1)*duration/step)*step);
+ };
+ document.addEventListener('keydown',e=>{
+   if(e.target===at||e.target.tagName==='SELECT')return;
+   if(['ArrowLeft','ArrowRight'].includes(e.key)){
+     e.preventDefault();seek((Math.round(t/step)+(e.key==='ArrowLeft'?-1:1))*step);
+   }
+ });
+ $('focus').onclick=()=>seek(data.focus);
+ $('a').onclick=()=>seek(data.pair[0].peakTime);
+ $('b').onclick=()=>seek(data.pair[1].peakTime);
+ $('view').onchange=()=>draw(t);
+ now=performance.now();requestAnimationFrame(update);
+})().catch(e=>{$('load').textContent='载入失败，请使用支持 WebGL 的现代浏览器。'+e.message;console.error(e)});
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // durations in s, positive joint work in J. Only legacy uses a risk surcharge.
 import {scoreRouteCosts} from './nav_cost.js';
 import {scoreDriveEnergy,refineDriveEnergy} from './nav_energy.js';
+import {scoreP0} from './nav_p0.js';
 import {makeNavSpace} from './nav_space.js';
 import {chooseCrossing,crossingObs} from './nav_cross.js';
 
@@ -108,8 +109,12 @@ export function planLinks(planner,rails,start,goal,preference='balanced',method=
     ground=routes.find(q=>!q.edges.length)??null;
     const candidates=routes.filter(q=>q.edges.length);
     if(context.mode!=='collect')scoreRouteCosts(routes,preference,context.period);
-    if((context.mode??'energy')==='energy')scoreDriveEnergy(routes,preference,context.period,context.stops);
-    const rank=(a,b)=>a.score-b.score||(a.pred?.tieJ&&b.pred?.tieJ?a.joules-b.joules:0)||
+    const p0=['robust','peak','mean'].includes(context.mode);
+    if(p0||(context.mode??'energy')==='energy')scoreDriveEnergy(routes,preference,context.period,context.stops);
+    if(p0&&preference==='eco'&&method==='astar')
+      scoreP0(routes,context.period,context.stops,context.model,context.mode);
+    const rank=(a,b)=>Number(!!b.preferred)-Number(!!a.preferred)||a.score-b.score||
+      (a.pred?.tieJ&&b.pred?.tieJ?a.joules-b.joules:0)||
       b.pred?.success-a.pred?.success||
       a.pred?.tilt-b.pred?.tilt||a.pred?.settle-b.pred?.settle||a.length-b.length;
     alternative=candidates.sort(rank)[0]??null;
@@ -143,6 +148,7 @@ export class LinkTrip {
     this.nav=nav;
     this.goal=linkPose(goal);
     this.history=[];
+    this.previousPoint=linkPose(r);this.travel=0;
     this.service={count:0,planned:[1,2,3,4].includes(nav.serviceStops)?nav.serviceStops:0,
       until:-1,distance:0,point:linkPose(r)};
     this.excluded=new Set();
@@ -159,7 +165,7 @@ export class LinkTrip {
     }));
     if(!this.selected){this.fail('unreachable');return}
     this.feedback=null;this.probe=null;
-    if(this.selected.pred?.energySupported&&r.energy&&this.selected.path.length>1){
+    if(!this.selected.pred?.p0&&this.selected.pred?.energySupported&&r.energy&&this.selected.path.length>1){
       const p=this.selected.path[1];
       this.probe={point:linkPose(r),distance:0,slip:r.energy.slipM,
         period:n.periodMs??60,heading:Math.atan2(p.y-r.y,p.x-r.x)-r.yaw*Math.PI/180};
@@ -179,6 +185,7 @@ export class LinkTrip {
     this.phase=this.edge?'drive':'detour';
     // A nested navigator keeps waypoint smoothing inside this ground leg.
     this.pilot=new n.constructor(n.planner,n.method,'classic');
+    this.pilot.ecoProfile=n.forcedProfile??this.selected.profile;
     if(!this.pilot.select(r,target)){this.fail('blocked');return}
     const path=this.edge?.approach??this.selected.tail;
     if(linkDistance(path[0],r)<.03)this.pilot.path=path;
@@ -203,6 +210,7 @@ export class LinkTrip {
   }
   step(r){
     const n=this.nav,e=this.edge;
+    this.travel+=linkDistance(this.previousPoint,r);this.previousPoint=linkPose(r);
     if(this.probe&&r.energy){
       const s=this.probe;
       s.distance+=linkDistance(s.point,r);

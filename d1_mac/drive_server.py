@@ -489,9 +489,9 @@ class Session:
         for _ in range(START):
             self.step(0.)
         if self.navigation and challenge.startswith('link'):
-            from .energy_meter import EnergyMeter
+            from .p0_meter import LiveMeter
             self.sensors.landing = LandingStats()
-            self.sensors.energy = EnergyMeter(self.p)
+            self.sensors.energy = LiveMeter(self.p)
         if self.navigation and not self.blind:
             # Offer the first frame before the first motion command.
             self._capture_nav_depth(self.sensors.depth(self.p)[0])

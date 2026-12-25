@@ -1,0 +1,442 @@
+{
+  "scope": "Native fixed control, no link planner. Nominal anchor plus four separate stress points.",
+  "delay": "Command delay in 20 ms ticks. Evaluator clock starts before the delay.",
+  "flat": "5 m/s for 10 s, 3 s brake. Same speed, braking and posture limits as sprint regression.",
+  "terrain": "0.60 m/s command. Require 16 forward wheel-edge crossings and all wheels past the last step at the goal.",
+  "points": [
+    {
+      "domain": {},
+      "rows": [
+        {
+          "route": "flat",
+          "state": "stopped",
+          "passed": true,
+          "seconds": 13.0,
+          "end_x_m": 49.95809712,
+          "max_y_m": 0.0007961,
+          "peak_pitch_deg": 1.8078199,
+          "actual_mps": 5.0012787,
+          "rmse_mps": 0.00243608,
+          "brake_m": 5.47282116
+        },
+        {
+          "route": "stairs_50",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.16,
+          "end_x_m": 3.60441338,
+          "max_y_m": 3.264e-05,
+          "peak_pitch_deg": 12.26614557,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41617604,
+          "wheel_center_above_top_m": 0.08715604
+        },
+        {
+          "route": "stairs_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.12,
+          "end_x_m": 3.60002413,
+          "max_y_m": 2.715e-05,
+          "peak_pitch_deg": 12.95811796,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41211759,
+          "wheel_center_above_top_m": 0.08715875
+        },
+        {
+          "route": "stairs_70",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.12,
+          "end_x_m": 3.61166475,
+          "max_y_m": 0.0001328,
+          "peak_pitch_deg": 15.6232573,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42606086,
+          "wheel_center_above_top_m": 0.08721027
+        },
+        {
+          "route": "stairs_80",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.62,
+          "end_x_m": 3.60494238,
+          "max_y_m": 0.00580488,
+          "peak_pitch_deg": 14.30045899,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41727034,
+          "wheel_center_above_top_m": 0.08717756
+        },
+        {
+          "route": "mixed_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 13.3,
+          "end_x_m": 7.90341848,
+          "max_y_m": 0.00018758,
+          "peak_pitch_deg": 14.20598099,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 7.9,
+          "rear_margin_m": 0.4153986,
+          "wheel_center_above_top_m": 0.08716728
+        }
+      ]
+    },
+    {
+      "domain": {
+        "mass": 0.95,
+        "inertia": 0.98,
+        "damping": 1.09,
+        "mu": 1.08,
+        "delay": 1
+      },
+      "rows": [
+        {
+          "route": "flat",
+          "state": "stopped",
+          "passed": false,
+          "seconds": 13.0,
+          "end_x_m": 49.20734146,
+          "max_y_m": 0.00070058,
+          "peak_pitch_deg": 1.66118294,
+          "actual_mps": 4.92737445,
+          "rmse_mps": 0.07265354,
+          "brake_m": 5.44724549
+        },
+        {
+          "route": "stairs_50",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.24,
+          "end_x_m": 3.6095795,
+          "max_y_m": 1.295e-05,
+          "peak_pitch_deg": 12.40948889,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42086605,
+          "wheel_center_above_top_m": 0.08716212
+        },
+        {
+          "route": "stairs_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.24,
+          "end_x_m": 3.61146686,
+          "max_y_m": 0.00017617,
+          "peak_pitch_deg": 12.1909653,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42316632,
+          "wheel_center_above_top_m": 0.08718431
+        },
+        {
+          "route": "stairs_70",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.12,
+          "end_x_m": 3.60495366,
+          "max_y_m": 0.00795711,
+          "peak_pitch_deg": 15.41722643,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41677302,
+          "wheel_center_above_top_m": 0.087182
+        },
+        {
+          "route": "stairs_80",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.74,
+          "end_x_m": 3.60639635,
+          "max_y_m": 1.851e-05,
+          "peak_pitch_deg": 14.30972688,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42012868,
+          "wheel_center_above_top_m": 0.08720632
+        },
+        {
+          "route": "mixed_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 13.42,
+          "end_x_m": 7.90731086,
+          "max_y_m": 0.00053371,
+          "peak_pitch_deg": 13.32697167,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 7.9,
+          "rear_margin_m": 0.41899947,
+          "wheel_center_above_top_m": 0.08716627
+        }
+      ]
+    },
+    {
+      "domain": {
+        "mass": 1.06,
+        "inertia": 1.09,
+        "damping": 0.9,
+        "mu": 0.83,
+        "delay": 1
+      },
+      "rows": [
+        {
+          "route": "flat",
+          "state": "stopped",
+          "passed": true,
+          "seconds": 13.0,
+          "end_x_m": 50.47061517,
+          "max_y_m": 0.0009169,
+          "peak_pitch_deg": 2.03107141,
+          "actual_mps": 5.01866525,
+          "rmse_mps": 0.01885697,
+          "brake_m": 5.81433743
+        },
+        {
+          "route": "stairs_50",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.14,
+          "end_x_m": 3.60194473,
+          "max_y_m": 0.00080481,
+          "peak_pitch_deg": 12.82754493,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41358775,
+          "wheel_center_above_top_m": 0.08716067
+        },
+        {
+          "route": "stairs_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.14,
+          "end_x_m": 3.60410707,
+          "max_y_m": 3.97e-05,
+          "peak_pitch_deg": 12.92263373,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41686336,
+          "wheel_center_above_top_m": 0.08715911
+        },
+        {
+          "route": "stairs_70",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.1,
+          "end_x_m": 3.60129965,
+          "max_y_m": 6.303e-05,
+          "peak_pitch_deg": 14.11071322,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41616958,
+          "wheel_center_above_top_m": 0.08719612
+        },
+        {
+          "route": "stairs_80",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.46,
+          "end_x_m": 3.60655299,
+          "max_y_m": 0.00025815,
+          "peak_pitch_deg": 16.1318933,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42143042,
+          "wheel_center_above_top_m": 0.08722434
+        },
+        {
+          "route": "mixed_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 13.22,
+          "end_x_m": 7.90145296,
+          "max_y_m": 9.245e-05,
+          "peak_pitch_deg": 13.28065702,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 7.9,
+          "rear_margin_m": 0.4137324,
+          "wheel_center_above_top_m": 0.08715604
+        }
+      ]
+    },
+    {
+      "domain": {
+        "mass": 0.86,
+        "inertia": 0.84,
+        "damping": 0.82,
+        "mu": 0.51,
+        "delay": 2
+      },
+      "rows": [
+        {
+          "route": "flat",
+          "state": "stopped",
+          "passed": false,
+          "seconds": 13.0,
+          "end_x_m": 50.90654452,
+          "max_y_m": 0.00127127,
+          "peak_pitch_deg": 1.83889882,
+          "actual_mps": 5.05615345,
+          "rmse_mps": 0.05617819,
+          "brake_m": 5.98824577
+        },
+        {
+          "route": "stairs_50",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.16,
+          "end_x_m": 3.6078414,
+          "max_y_m": 0.0017488,
+          "peak_pitch_deg": 12.01139723,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41748789,
+          "wheel_center_above_top_m": 0.08710822
+        },
+        {
+          "route": "stairs_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.08,
+          "end_x_m": 3.61132603,
+          "max_y_m": 8.324e-05,
+          "peak_pitch_deg": 13.22230396,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42287076,
+          "wheel_center_above_top_m": 0.08713354
+        },
+        {
+          "route": "stairs_70",
+          "state": "finish",
+          "passed": true,
+          "seconds": 5.94,
+          "end_x_m": 3.60029503,
+          "max_y_m": 1.909e-05,
+          "peak_pitch_deg": 12.78703902,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41280249,
+          "wheel_center_above_top_m": 0.08718559
+        },
+        {
+          "route": "stairs_80",
+          "state": "fallen",
+          "passed": false,
+          "seconds": 5.12,
+          "end_x_m": 1.9865779,
+          "max_y_m": 0.00052585,
+          "peak_pitch_deg": 47.68713919,
+          "wheel_edge_crossings": 8,
+          "target_x_m": 3.6,
+          "rear_margin_m": -0.89436108,
+          "wheel_center_above_top_m": -0.15432771
+        },
+        {
+          "route": "mixed_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 13.1,
+          "end_x_m": 7.90289548,
+          "max_y_m": 0.00011476,
+          "peak_pitch_deg": 12.92516668,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 7.9,
+          "rear_margin_m": 0.41524,
+          "wheel_center_above_top_m": 0.08717377
+        }
+      ]
+    },
+    {
+      "domain": {
+        "mass": 1.16,
+        "inertia": 1.19,
+        "damping": 1.18,
+        "mu": 0.38,
+        "delay": 4
+      },
+      "rows": [
+        {
+          "route": "flat",
+          "state": "stopped",
+          "passed": false,
+          "seconds": 13.0,
+          "end_x_m": 48.35563624,
+          "max_y_m": 0.00281027,
+          "peak_pitch_deg": 3.04198531,
+          "actual_mps": 4.85480775,
+          "rmse_mps": 0.14520974,
+          "brake_m": 6.21563005
+        },
+        {
+          "route": "stairs_50",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.6,
+          "end_x_m": 3.61064206,
+          "max_y_m": 0.00011911,
+          "peak_pitch_deg": 12.96249256,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.42378507,
+          "wheel_center_above_top_m": 0.08710863
+        },
+        {
+          "route": "stairs_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.44,
+          "end_x_m": 3.6112252,
+          "max_y_m": 5.634e-05,
+          "peak_pitch_deg": 13.65876649,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.4261583,
+          "wheel_center_above_top_m": 0.08716486
+        },
+        {
+          "route": "stairs_70",
+          "state": "finish",
+          "passed": true,
+          "seconds": 6.54,
+          "end_x_m": 3.60325146,
+          "max_y_m": 3.161e-05,
+          "peak_pitch_deg": 13.02125923,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 3.6,
+          "rear_margin_m": 0.41873843,
+          "wheel_center_above_top_m": 0.08721274
+        },
+        {
+          "route": "stairs_80",
+          "state": "fallen",
+          "passed": false,
+          "seconds": 6.12,
+          "end_x_m": 2.29597475,
+          "max_y_m": 0.0016794,
+          "peak_pitch_deg": 54.99892256,
+          "wheel_edge_crossings": 12,
+          "target_x_m": 3.6,
+          "rear_margin_m": -0.50230925,
+          "wheel_center_above_top_m": -0.072396
+        },
+        {
+          "route": "mixed_60",
+          "state": "finish",
+          "passed": true,
+          "seconds": 13.78,
+          "end_x_m": 7.90735955,
+          "max_y_m": 8.068e-05,
+          "peak_pitch_deg": 13.13731724,
+          "wheel_edge_crossings": 16,
+          "target_x_m": 7.9,
+          "rear_margin_m": 0.42282819,
+          "wheel_center_above_top_m": 0.08719738
+        }
+      ]
+    }
+  ]
+}

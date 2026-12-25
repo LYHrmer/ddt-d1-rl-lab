@@ -15,12 +15,23 @@ from d1_mac.drive_server import Session, DT
 override = None
 for line in sys.stdin:
     req = json.loads(line)
+    if req.get('meterEnd'):
+        print(json.dumps(s.sensors.energy.evaluate(),allow_nan=False))
+        continue
     if req.get('reset'):
         # A test-only friction override. Restore the cached world before reset.
         if override is not None:
             s.p.m.geom_friction[:,0] = override
             override = None
         s = Session('nav_hub', challenge=req['challenge'])
+        delay, pending = 0, []
+        if req.get('domain') is not None:
+            from d1_mac.p0_meter import apply_domain, P0Meter
+            domain = req['domain']
+            apply_domain(s.p,domain)
+            s.sensors.energy = P0Meter(s.p,domain)
+            delay = int(domain.get('delay',0))
+            assert 0 <= delay <= 4
         if req.get('motorParameters') is not None:
             from d1_mac.energy_meter import EnergyMeter, DEFAULTS
             k = req['motorParameters']
@@ -34,8 +45,15 @@ for line in sys.stdin:
             override = s.p.m.geom_friction[:,0].copy()
             s.p.m.geom_friction[:,0] = mu
     else:
-        s.command(req, s.p.tick*DT)
-        for _ in range(req['ticks']):
+        if delay==0:
+            s.command(req, s.p.tick*DT)
+        for i in range(req['ticks']):
+            if delay:
+                pending.append(req if i==0 else None)
+                if len(pending)>delay:
+                    cmd=pending.pop(0)
+                    if cmd is not None:
+                        s.command(cmd,s.p.tick*DT)
             s.step(s.p.tick*DT)
     r = s.snapshot()
     fields = 'x y t yaw pitch speed lateral_speed gyro_z status navDepth navDepthTime navDepthPose challenge'
