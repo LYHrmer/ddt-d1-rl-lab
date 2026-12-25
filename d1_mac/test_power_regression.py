@@ -16,7 +16,9 @@ import subprocess
 from . import test_jump_terrain as terrain
 from . import test_p0_regression as base
 
-REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery'}
+REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery',
+              'e3f47f0': 'jump_impact'}
+IMPACT_SHA256 = '1650860112c7a4443c43ad3d3db860f1937b2266004c6c8d3c75c8d4811603bf'
 RECOVERY_SHA256 = '28f3b233f2fe8a04128a5c85d7e868356a755f743ecc665e6279cf5207243104'
 POWER_SHA256 = '0227e0ba100fdfa71867edf697d9ee21a06d7c77b49972613081d368af7a8232'
 
@@ -181,12 +183,20 @@ def summarize(root, specs, reference='6ba68d1'):
         raise ValueError('Expected the unchanged f791951 fixed-suite report')
     trials, terrain_hash = base.table('terrain.csv')
     navigator_trials = trials
-    if reference=='3b2dbe0':
-        if sha256(raw).hexdigest()!=RECOVERY_SHA256:
-            raise ValueError('Changed 3b2dbe0 regression data')
-        navigator_trials = restore(trials,'wasm',prior['navigator']['changes'])
+    # Each archive stores deltas from its own predecessor. The optional
+    # Navigator experiment has a different baseline from ordinary driving.
+    for ref, digest in [('3b2dbe0', RECOVERY_SHA256), ('e3f47f0', IMPACT_SHA256)]:
+        if reference in ('6ba68d1', 'f791951'):
+            break
+        snapshot = (base.HERE / 'results' / REFERENCES[ref] / 'regression.json').read_bytes()
+        if sha256(snapshot).hexdigest() != digest:
+            raise ValueError(f'Changed {ref} regression data')
+        report = json.loads(snapshot)
+        navigator_trials = restore(navigator_trials, 'wasm', report['navigator']['changes'])
         for engine in base.ENGINES:
-            trials = restore(trials,engine,prior['terrain'][engine]['changes'])
+            trials = restore(trials, engine, report['terrain'][engine]['changes'])
+        if ref == reference:
+            break
     people, crowd_hash = base.table('crowd.csv')
     if (len(trials), len(people)) != (154, 200) or prior['reference_sha256'] != {
             'terrain.csv': terrain_hash, 'crowd.csv': crowd_hash}:
@@ -219,6 +229,8 @@ def summarize(root, specs, reference='6ba68d1'):
               'before touching the new tread. Both requires four active edges and speed within 10%.',
         previous=sweep_stats(before), current=sweep_stats(deployed),
         changes=sweep['changes'], outside_10pct=sweep['scores']['terrain']['outside_10pct'])
+    if reference == 'e3f47f0' and result['navigator']['previous'] != prior['navigator']['current']:
+        raise ValueError('Reconstructed Navigator baseline differs from e3f47f0')
     passed = sum(g['passed'] for report in result['terrain'].values() for g in report['scores'].values())
     extra = sweep['scores']['terrain']['passed']
     path = root / 'regression.json'

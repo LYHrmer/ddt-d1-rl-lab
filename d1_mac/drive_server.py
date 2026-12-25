@@ -476,8 +476,12 @@ class Session:
         self.goal = getattr(self.world,'goal',16.35 if name in FUSED else None)
         self.xmax = self.goal+1. if self.goal is not None else 69.2 if name=='flat' else 19.2
         self.driver = deepcopy(template(weights))
-        from .grip_load import Predictive
-        self.grip = None if legacy else Predictive()
+        # Navigation uses the vector controller and its own jump program.
+        # Do not initialize the stair estimator with an unrelated history.
+        self.grip = None
+        if not legacy and name not in nav_world.COURSES:
+            from .grip_adaptive import Adaptive
+            self.grip = Adaptive()
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:

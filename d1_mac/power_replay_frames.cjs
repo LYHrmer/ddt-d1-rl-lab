@@ -65,6 +65,18 @@ async function verify(page){
       assert.equal(await page.locator('#plot').inputValue(),'gap');
       await save('closest-'+i);
     }
+    if(await page.locator('#edgeA').isVisible()){
+      for(const [j,id] of ['edgeA','edgeB'].entries()){
+        await page.click('#'+id);
+        const peak=await state();
+        assert.equal(await page.locator('#plot').inputValue(),'edgeN');
+        assert.ok(peak.t>=0&&peak.t<=lengths[j]);
+      }
+      await save('edge-'+i);
+      await page.click('#uncertain');
+      assert.ok(['errorN','shareRisk'].includes(await page.locator('#plot').inputValue()));
+      await save('risk-'+i);
+    }
     for(const value of await page.locator('#plot option').evaluateAll(opts=>opts.map(o=>o.value))){
       await page.selectOption('#plot',value);
     }

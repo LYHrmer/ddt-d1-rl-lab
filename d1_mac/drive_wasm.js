@@ -473,6 +473,7 @@ export class Physics {
       }
       for(let i=0;i<2;i++){
         M.mj_step(m,d);
+        this.stairs?.sample();
         if(this.landing)this.landing.record(this);
         if(this.workJ!=null){
           const f=d.actuator_force,v=d.actuator_velocity;
@@ -504,6 +505,7 @@ export class Physics {
     if(!Number.isFinite(d.time) || Math.abs(d.time-this.tick*.02)>1e-7 || !d.qvel.every(Number.isFinite))
       throw Error('MuJoCo integration error');
     this.estimate();
+    this.stairs?.tick();
     return this.state();
   }
 

@@ -27,7 +27,7 @@ def samples(rng,n):
                    damping=rng.uniform(.80,1.20),delay=int(rng.integers(0,6)))
 
 
-def run(job,trace=None,*,controller=Grip,road=None,index=None):
+def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False):
     domain,cmd,w,train = job
     s = Session('stairs_80')
     p = s.p
@@ -46,12 +46,25 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None):
                 f.update(risk=s.grip.risk,confidence=s.grip.confidence)
             if hasattr(s.grip,'support'):
                 f.update(support=list(s.grip.support),boost=float(s.grip.boost))
+            if audit:
+                f.update(upwardNs=sum(map(sum,monitor.upward.values())))
+            if hasattr(s.grip,'uncertainty'):
+                f.update(uncertainty=float(s.grip.uncertainty),adaptiveGain=float(s.grip.adaptive_gain))
             if index is not None:
                 f.update(active=s.grip.active)
             frames.append(f)
-    capture()
     profile = s.world.profile
     edges = [(x,z) for (x0,z0),(x,z) in zip(profile,profile[1:]) if x0==x and z>z0]
+    if audit:
+        from .split_audit import SupportAudit
+        monitor = SupportAudit(p, edges, 1<<30)
+        record = s.sensors.record
+        def tracked(plant, action):
+            record(plant, action)
+            if plant.d.qpos[0] > edges[0][0]-.70:
+                monitor.record(plant, action)
+        s.sensors.record = tracked
+    capture()
     edge_x = np.array([x for x,z in edges])[:,None]
     previous = p.d.geom_xpos[p.w,0].copy()
     seen = np.zeros((4,4),bool)
@@ -95,17 +108,26 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None):
     region = (x>=edges[0][0]-.5) & (x<=edges[-1][0]+.5)
     rmse = float(np.sqrt(np.mean((v[region]-cmd)**2))) if region.any() else 1.
     peak = float(abs(pitch).max())
+    extra = {}
+    if audit:
+        extra['upward_Ns'] = float(sum(map(sum,monitor.upward.values())))
+        extra['front_Ns'] = float(sum(sum(u[:2]) for u in monitor.upward.values()))
+        stages = [bool(min(t.peak_command_air)>=20 and None not in t.cross_ms) for t in monitor.stairs]
+        extra['active_steps'] = sum(stages)
     if train:
         # Terminal success, worst-case posture and maintaining momentum under slip.
         if not region.any():
             return -30.
         return (float(passed)*15 + float(x[-1])*2 - peak*.12 - rmse*4
-                - abs(float(v[region].mean())-cmd)*9 + min(.22,float(v[region].min()))*2)
+                - abs(float(v[region].mean())-cmd)*9 + min(.22,float(v[region].min()))*2
+                + (.23*extra['active_steps']-.02*extra['upward_Ns'] if audit else 0.))
     if trace is not None:
         meta = dict(index=index,command=cmd) if index is not None else {}
+        if audit:
+            meta['stages'] = stages
         trace.write(json.dumps(dict(**meta,domain=domain,success=passed,frames=frames),separators=(',',':'))+'\n')
     energy = s.sensors.energy.snapshot()
-    return dict(passed=passed,state=state,end_x_m=float(x[-1]),seconds=len(x)*DT,wheel_edge_crossings=int(seen.sum()),
+    return dict(**extra,passed=passed,state=state,end_x_m=float(x[-1]),seconds=len(x)*DT,wheel_edge_crossings=int(seen.sum()),
                 peak_pitch_deg=peak,rear_margin_m=float(margin),wheel_center_above_top_m=float(elev),
                 speed_rmse_mps=rmse,slip=float(s.grip.peak) if s.grip and not risks else None,
                 active_ticks=s.grip.active if s.grip else 0,

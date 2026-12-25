@@ -68,6 +68,7 @@ export class Load extends Online {
     this.loadControl=params.loadControl;
     this.loadEstimator=params.loadEstimator;
     this.stallControl=params.stallControl;
+    this.stallSpeed=params.stallSpeed??.105;
     this.minRise=params.minRise??.072;
     this.ramp=params.ramp??.006;
     if(![10,14].includes(this.loadControl?.length)||!this.loadControl.every(Number.isFinite)||
@@ -85,7 +86,7 @@ export class Load extends Online {
     if(!this.stallControl||obs.body[0]<=0||obs.body[0]>=.60)return a;
     // Near a stall the position-indexed gait can stop in mid-flexion.
     // Complete the transfer in time and let the regular pose regain control.
-    if(!this.pulse&&obs.speed<.105&&a[1]<-.20&&a[3]>.02&&surface.faces.some(
+    if(!this.pulse&&obs.speed<this.stallSpeed&&a[1]<-.20&&a[3]>.02&&surface.faces.some(
       e=>e.n>=2&&e.h>this.minRise&&Math.abs(e.x-surface.x)<.40))this.pulse=1;
     if(!this.pulse)return a;
     const [fh,fk,rh,rk,decay]=this.stallControl;
@@ -133,3 +134,49 @@ export class Load extends Online {
     return this.queue=a.map((v,i)=>Math.max(-cap[i],Math.min(cap[i],v+slow*delta[i])));
   }
 }
+
+// A continuous estimate of the front axle load-share innovation.
+export class Adaptive extends Load {
+  constructor(params){
+    super(params);
+    this.adapt=params.adapt;
+    if(this.adapt?.length!==14||!this.adapt.every(Number.isFinite))throw Error('Invalid load adaptation');
+  }
+  reset(){
+    super.reset();
+    this.uncertainty=0;
+  }
+  liveWeight(){
+    return clip(this.uncertainty*2.5);
+  }
+  step(obs,surface,d,axle,force){
+    const prev=this.frontShare;
+    const a=super.step(obs,surface,d,axle,force);
+    if(obs.body[0]<=0)return a;
+    const use=sumForce(force)>30;
+    this.uncertainty=.74*this.uncertainty+.26*(use?Math.abs(this.share-prev):1);
+    const slow=clip((.60-obs.body[0])/.05);
+    if(!slow)return a;
+    const p=this.adapt;
+    let f=0,r=0,y=0;
+    // Estimate contact phase from the tracked depth discontinuities.
+    for(const e of surface.faces){
+      if(e.n<2)continue;
+      const h=clip((e.h-.072)/.006),dx=e.x-surface.x;
+      if(!h)continue;
+      f=Math.max(f,h*(1-Math.abs(dx-.27)/.107));
+      r=Math.max(r,h*(1-Math.abs(dx+.038)/.115));
+      y=Math.max(y,h*(1-Math.abs(dx+.16)/.085));
+    }
+    if(!(f||r||y))return a;
+    const u=this.liveWeight(),load=(1-u)*(this.frontShare-.5)+u*(this.share-.5);
+    const v=Math.min(1,Math.max(-1,(obs.body[0]-.52)*14));
+    const err=clip((obs.body[0]-obs.speed)*3);
+    const dlt=[f*(p[0]+u*p[6]),f*(p[1]+load*p[7]),
+      r*(p[2]+p[8]*err),r*(p[3]+v*p[9]),r*(p[4]+p[10]*u)+p[11]*y,
+      f*(p[5]+err*p[12])+p[13]*y];
+    const cap=[.25,.4,5,.25,.4,5];
+    return this.queue=a.map((v,j)=>Math.min(cap[j],Math.max(-cap[j],v+slow*dlt[j])));
+  }
+}
+function sumForce(f){return f[0]+f[1]+f[2]+f[3]}

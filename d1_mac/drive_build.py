@@ -40,9 +40,10 @@ def build(out,archive=None):
             'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
-    modules += ('grip_online.js',)
+    modules += ('grip_online.js','stair_observer.js')
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
+    data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})

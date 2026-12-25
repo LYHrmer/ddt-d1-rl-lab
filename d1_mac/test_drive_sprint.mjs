@@ -13,6 +13,8 @@ const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const config=readFileSync(resolve(dir,'controller.json'));
 const {courses,...weights}=JSON.parse(config);
+delete weights.gripAdaptive;
+delete weights.gripLoad;
 const route=courses.find(r=>r.id==='flat');
 assert.deepEqual(route.profile,[[-3,0],[20,0],[70,0]]);
 const sim=new Physics(M,makeXML(xml,route),34,false);
