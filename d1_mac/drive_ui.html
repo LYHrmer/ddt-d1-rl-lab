@@ -127,7 +127,7 @@ select{padding-right:8px;max-width:245px;font-weight:620}
  #axleGauge{grid-column:1/-1}
  #stairHUD b{font-size:15px}#stairHUD small{font-size:11px}}
 #slipTelemetry{font-size:11px;font-variant-numeric:tabular-nums;color:var(--cyan);margin:1px 0 5px}
-#jointReadout:not([hidden]){display:flex;gap:6px;align-items:center;justify-content:space-between;
+#jointReadout:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;
  border-top:1px solid var(--line);margin:6px 0;padding:7px 0 0;font-size:11px;color:#b8ccdc}
 #jointReadout b{display:block;font-variant-numeric:tabular-nums;color:#e6f1ff;font-size:14px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,54px);gap:6px;margin:11px 0 12px}
@@ -594,8 +594,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="joint">本轮 · 联合换载与抬轮</option>
- <option value="wide">上轮 · 减速换载</option>
+ <option value="reserve">本轮 · 推进与连续换载</option>
+ <option value="joint">上轮 · 联合换载与抬轮</option>
+ <option value="wide">早期试验 · 减速换载</option>
  <option value="adaptive">早期试验 · 承重不确定性</option>
  <option value="load">早期试验 · 承重预测</option>
  <option value="online" selected>常规驾驶 · 连续滑移估计</option>
@@ -603,9 +604,11 @@ body.nav #densityHUD:not([hidden]){
  <option value="classic">早期步态</option>
 </select>
 <div id="slipTelemetry" hidden title="由承重轮速与惯性速度差估计。可信度反映轮载，不代表地面摩擦系数。"></div>
-<div id="jointReadout" hidden title="联合动作相对上轮的最大修正。正值代表更早触发。轮速为两轴补偿绝对量的最大值。">
+<div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
  <span>前轮触发点偏移<b id="phasePeak">—</b></span>
- <span>轮速补偿峰值<b id="wheelPeak">—</b></span>
+ <span>单层补偿峰值<b id="wheelPeak">—</b></span>
+ <span>跟速均方根误差<b id="stairRMSE">—</b></span>
+ <span title="每 20 ms 累加前轴承重占比变化的绝对值。两次完整通过时才适合比较。">换载累计变化<b id="stairTV">—</b></span>
 </div>
 <div class="row"><h2>指令幅值</h2><small id="limit">巡航上限 2.20 m/s</small></div>
 <label>前进<input type="range" id="speed" min="0.45" max="2.20" value="2.20" step="0.01" aria-label="前进速度 m/s"><output id="set" for="speed">2.20 <span class="unit">m/s</span></output></label>
@@ -1370,7 +1373,7 @@ function limits(){
    $('limit').textContent=trial?trial+' s 线性减速':'3.0–4.3 s 线性变速';
  }
 }
-const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'joint';
+const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'reserve';
 $('stairGrip').onchange=$('stairRamp').onchange=event=>{
  event.target.blur();
  $('stairPolicy').value=stairDefault();
@@ -1537,6 +1540,8 @@ function readout(r){
      if(!$('jointReadout').hidden){
        $('phasePeak').textContent=(scan.phase>0?'+':'')+(scan.phase*1000).toFixed(1)+' mm';
        $('wheelPeak').textContent=scan.wheel.toFixed(2)+' rad/s';
+       $('stairRMSE').textContent=scan.rmse==null?'—':scan.rmse.toFixed(3)+' m/s';
+       $('stairTV').textContent=scan.rmse==null?'—':scan.loadTV.toFixed(2);
      }
      if($('speed').disabled&&r.target>0){
        $('speed').value=r.target;
@@ -1989,16 +1994,18 @@ async function run(){
  }
  if(config.stairTrials){
    const group=document.createElement('optgroup');
-   group.label='上轮减速难例 · 固定路面与指令';
+   group.label='早期减速难例 · 固定路面与指令';
+   const recent=document.createElement('optgroup');
+   recent.label='上轮减速难例 · 固定路面与指令';
    for(const [id,c] of Object.entries(config.stairTrials)){
      const road=c.mu===null?'正常':typeof c.mu==='number'?'μ '+c.mu.toFixed(3):
        c.mu==='smooth'?'逐渐变滑':'局部湿滑';
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     group.append(option);
+     (/^[JF]/.test(id)?recent:group).append(option);
    }
-   $('stairRamp').append(group);
+   $('stairRamp').append(recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

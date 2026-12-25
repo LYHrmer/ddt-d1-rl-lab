@@ -57,7 +57,7 @@ function run({speed,end=speed,mu=null,low=.38,high=.72,offset=0,start=3,duration
   const wrapped=Object.create(M),force=new M.DoubleBuffer(6);
   const sim=new Physics(wrapped,makeXML(xml,course));
   const deployed=['pair','smoke','confirm','ablate'].includes(mode);
-  const nav=new Navigator({...params,gripJoint:deployed?weights:undefined});
+  const nav=new Navigator({...params,gripReserve:undefined,gripJoint:deployed?weights:undefined});
   if(weights&&!deployed)
     nav.grip=new Joint({...params.gripOnline,...params.gripLoad,...params.gripAdaptive,...params.gripWide,...weights});
   try {

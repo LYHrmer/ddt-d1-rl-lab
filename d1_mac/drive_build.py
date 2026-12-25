@@ -33,9 +33,11 @@ def stair_trials():
     root = HERE / 'results/grip_wide_web'
     groups = {'B': json.loads((root/'paired.json').read_text())['braking'],
               'C': json.loads((root/'confirmation.json').read_text())}
+    extra = json.loads((HERE/'results/grip_joint_web/paired.json').read_text())
+    groups.update(J=extra['confirm'], F=extra['fresh'])
     fields = ('speed','end','start','duration','mu','low','high','offset')
     return {f'{tag}{i}': {k:trial[k] for k in fields} for tag,group in groups.items()
-            for i,trial in enumerate(group['rows']) if not trial['wide']['passed']}
+            for i,trial in enumerate(group['rows']) if not trial['joint' if tag in ('J','F') else 'wide']['passed']}
 
 
 def build(out,archive=None):
@@ -55,6 +57,7 @@ def build(out,archive=None):
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
+    data['gripReserve'] = json.loads((HERE/'results/grip_reserve_web/policy.json').read_text())
     data['gripJoint'] = json.loads((HERE/'results/grip_joint_web/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:

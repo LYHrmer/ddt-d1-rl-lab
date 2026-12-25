@@ -28,6 +28,7 @@ node d1_mac/power_replay_frames.cjs "$out/D1-Adaptive.html" "$out/frames" --fram
 
 For the 09c27a4 comparison and live axle/step telemetry see wide_replay.py.
 For the d90ff48 comparison with shared active risers see joint_replay.py.
+For the 4d2b129 #46 comparison see reserve_replay.py.
 """
 import argparse
 import json
@@ -225,7 +226,8 @@ def comparison(old, new, parts, expected, baseline=None):
     forecast = 'boost' in b['frames'][0]
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
-    joint = baseline=='d90ff48'
+    reserve = baseline=='4d2b129' and case_id=='brake46'
+    joint = baseline=='d90ff48' or reserve
     shared = []
     if joint:
         if not wide or not all('frontKnee' in r['frames'][0] for r in pair):
@@ -294,13 +296,32 @@ def comparison(old, new, parts, expected, baseline=None):
         subtitle += f"    /    质量 {domain['mass']:.2f}×"
     if 'delay' in domain:
         subtitle += f"    /    指令延迟 {domain['delay']*20} ms"
+    if reserve:
+        # Positive command room is the distance from the current additive
+        # wheel request to +5 rad/s. Negative requests leave more than five.
+        for r, trace in zip(pair,(old,new)):
+            r['speedRMSE'] = trace['speedRMSE']
+            r['reserveStats'] = trace['reserveStats']
+            for f, raw in zip(r['frames'],trace['frames'],strict=True):
+                f['frontRoom'] = 5.-f['frontWheel']
+                f['rearRoom'] = 5.-f['rearWheel']
+                f['thirdNs'] = f['stepNs'][2]
+                f['reserveWindow'] = raw['reserveWindow']
+            for i,f in enumerate(r['frames']):
+                recent = r['frames'][max(0,i-4):i+1]
+                for k in ('front','rear'):
+                    f[k+'Mean'] = sum(s[k+'Load'] for s in recent)/len(recent)
+        contact = next(f['t'] for f in a['frames'] if f['thirdNs']>0.)
+        # End the close-up after the previous policy's rear command saturates.
+        focus = min(a['seconds'],round(contact+1.,2))
+        subtitle = subtitle.replace('brake46', '#46  ·  第三级换载')
     print(title, subtitle, 'focus', focus)
     for r in pair:
         print(r['status'],r['success'],r['seconds'],'s',
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
-                joint=joint,shared=shared,
+                joint=joint,shared=shared,reserve=reserve,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
@@ -322,7 +343,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['joint'] for c in cases):
+    if any(c['reserve'] for c in cases):
+        text = text.replace('跳越与低附着上楼','#46 第三级换载与推进')
+    elif any(c['joint'] for c in cases):
         text = text.replace('跳越与低附着上楼','减速、抬轮与前后轴承重')
     elif any(c['wide'] for c in cases):
         text = text.replace('跳越与低附着上楼','四级 8 cm 台阶与前后轴换载')

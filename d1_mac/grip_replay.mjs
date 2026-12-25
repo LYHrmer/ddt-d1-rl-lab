@@ -21,6 +21,7 @@ const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+delete params.gripReserve;
 if(!joint)delete params.gripJoint;
 if(!wide)delete params.gripWide;
 const M=await loadMuJoCo('./mujoco'),xml=readFileSync('.d1-mjcf/robot.xml','utf8');

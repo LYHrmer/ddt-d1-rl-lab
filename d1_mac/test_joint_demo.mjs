@@ -22,6 +22,7 @@ let ms=0,count=0;
 Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
 const round=v=>Math.round(v*1e4)/1e4;
 for(const stairRamp of Object.keys(trials)){
+  if(!/^[BC]/.test(stairRamp))continue;
   const row=reference[stairRamp[0]==='B'?'braking':'confirm'].rows[Number(stairRamp.slice(1))];
   assert.equal(row.wide.passed,false);
   for(const stairPolicy of ['wide','joint']){

@@ -17,7 +17,9 @@ from . import test_jump_terrain as terrain
 from . import test_p0_regression as base
 
 REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery',
-              'e3f47f0': 'jump_impact', '09c27a4': 'stair_adaptive', 'd90ff48': 'stair_wide'}
+              'e3f47f0': 'jump_impact', '09c27a4': 'stair_adaptive', 'd90ff48': 'stair_wide',
+              '4d2b129': 'stair_joint'}
+JOINT_SHA256 = '4615a33265803b42ad573b6897583f73ad6c8f0ef187f35aa0a2c38f2819e4e8'
 WIDE_SHA256 = '11bb79684f39cf2b359e212edbc3a76e433f58bd2e0f4e663414c0c9b2653284'
 ADAPTIVE_SHA256 = '88140676bb67b5664546a117ea13bb24940f8916670a60fde7953091bf1d8168'
 IMPACT_SHA256 = '1650860112c7a4443c43ad3d3db860f1937b2266004c6c8d3c75c8d4811603bf'
@@ -188,7 +190,8 @@ def summarize(root, specs, reference='6ba68d1'):
     # Each archive stores deltas from its own predecessor. The optional
     # Navigator experiment has a different baseline from ordinary driving.
     for ref, digest in [('3b2dbe0', RECOVERY_SHA256), ('e3f47f0', IMPACT_SHA256),
-                        ('09c27a4', ADAPTIVE_SHA256), ('d90ff48', WIDE_SHA256)]:
+                        ('09c27a4', ADAPTIVE_SHA256), ('d90ff48', WIDE_SHA256),
+                        ('4d2b129', JOINT_SHA256)]:
         if reference in ('6ba68d1', 'f791951'):
             break
         snapshot = (base.HERE / 'results' / REFERENCES[ref] / 'regression.json').read_bytes()
@@ -232,7 +235,7 @@ def summarize(root, specs, reference='6ba68d1'):
               'before touching the new tread. Both requires four active edges and speed within 10%.',
         previous=sweep_stats(before), current=sweep_stats(deployed),
         changes=sweep['changes'], outside_10pct=sweep['scores']['terrain']['outside_10pct'])
-    if reference in ('e3f47f0','09c27a4','d90ff48') and result['navigator']['previous'] != prior['navigator']['current']:
+    if reference in ('e3f47f0','09c27a4','d90ff48','4d2b129') and result['navigator']['previous'] != prior['navigator']['current']:
         raise ValueError(f'Reconstructed Navigator baseline differs from {reference}')
     passed = sum(g['passed'] for report in result['terrain'].values() for g in report['scores'].values())
     extra = sweep['scores']['terrain']['passed']

@@ -45,6 +45,20 @@ async function verify(page){
     await save('compare-'+i);
     const initial=await page.locator('#plot').inputValue();
     const joint=await page.locator('#jointControls').isVisible();
+    const reserve=await page.locator('#slowThird').isVisible();
+    if(reserve){
+      await page.click('#slowThird');
+      assert.equal(await page.locator('#rate').inputValue(),'.25');
+      await page.waitForFunction(t=>replay.time>t,focus-1.35);
+      await page.click('#play');
+      await page.selectOption('#rate','1');
+      await page.click('#focus');
+      for(const [id,key] of [['third','thirdNs'],['room','frontRoom']]){
+        await page.click('#'+id);
+        assert.equal(await page.locator('#plot').inputValue(),key);
+        assert.equal((await state()).t,focus);
+      }
+    }
     if(joint){
       for(const [id,value] of [['knees','frontKnee'],['wheels','frontWheel'],['loads','frontLoad'],['matched','matchedNs']]){
         if(id==='matched'&&initial!=='matchedNs')continue;
@@ -125,6 +139,27 @@ async function verify(page){
     assert.equal(await page.locator('#play').innerText(),'重播');
     console.log('End samples',i,end.samples);
     if(flag!=='--frames'||(selected&&!selected.includes(i)))continue;
+    const filename=()=>String(n++).padStart(4,'0');
+    if(reserve){
+      // First pass shows the full climb and both axle loads. Then revisit
+      // the same contact window at one-quarter speed with wheel headroom.
+      for(const [chart,from,until,rate] of [
+        ['frontMean',0,duration,1],
+        ['frontRoom',Math.max(0,focus-1.4),Math.min(duration,focus+.55),.25]
+      ]){
+        console.log('Clip',i,n,'chart',chart);
+        await page.selectOption('#plot',chart);
+        await page.selectOption('#rate',rate===1?'1':'.25');
+        for(let k=0;from+k*rate/fps<until-1e-6;k++)await save(filename(),from+k*rate/fps,rate);
+        const still=filename();
+        await save(still,until,rate);
+        for(let k=1;k<fps;k++)fs.copyFileSync(path.join(dir,still+'.png'),
+          path.join(dir,filename()+'.png'),fs.constants.COPYFILE_EXCL);
+        console.log(n,'frames at',fps,'fps');
+      }
+      await page.selectOption('#rate','1');
+      continue;
+    }
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
@@ -133,7 +168,6 @@ async function verify(page){
       await page.selectOption('#plot',view);
       console.log('Clip',i,n,'chart',view);
     }
-    const filename=()=>String(n++).padStart(4,'0');
     for(let t=0;t<duration;){
       const rate=kind==='jump'?(Math.abs(t-focus)<=.65?.2:1.5):(t>=focus-1.35&&t<=focus+.85?.5:1.25);
       await save(filename(),t,rate);
