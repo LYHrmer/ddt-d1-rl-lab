@@ -1,22 +1,23 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=2587ffc6b0dd';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=2587ffc6b0dd';
-import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=2587ffc6b0dd';
-import {Pilot} from './drive_policy.js?v=2587ffc6b0dd';
-import {VectorPolicy} from './vector_policy.js?v=2587ffc6b0dd';
-import {Obstacle} from './vector_obstacle.js?v=2587ffc6b0dd';
-import {Fusion} from './fusion_policy.js?v=2587ffc6b0dd';
-import {Recovery} from './recovery_policy.js?v=2587ffc6b0dd';
-import {Summit} from './summit_policy.js?v=2587ffc6b0dd';
-import {Quad} from './quad_policy.js?v=2587ffc6b0dd';
-import {Traction} from './traction_policy.js?v=2587ffc6b0dd';
-import {Relay} from './relay_policy.js?v=2587ffc6b0dd';
-import {Stride} from './stride_policy.js?v=2587ffc6b0dd';
-import {Tempo} from './tempo_policy.js?v=2587ffc6b0dd';
-import {Support} from './support_policy.js?v=2587ffc6b0dd';
-import {Flow} from './flow_policy.js?v=2587ffc6b0dd';
-import {Range} from './range_policy.js?v=2587ffc6b0dd';
-import {Crossing} from './jump_control.js?v=2587ffc6b0dd';
+import {generatePeople,peopleModes} from './nav_people.js?v=3f3978c512b9';
+import {balanceAction} from './jump_balance.js?v=3f3978c512b9';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=3f3978c512b9';
+import {loadMuJoCo,loadRobot,makeXML,Physics} from './drive_wasm.js?v=3f3978c512b9';
+import {Pilot} from './drive_policy.js?v=3f3978c512b9';
+import {VectorPolicy} from './vector_policy.js?v=3f3978c512b9';
+import {Obstacle} from './vector_obstacle.js?v=3f3978c512b9';
+import {Fusion} from './fusion_policy.js?v=3f3978c512b9';
+import {Recovery} from './recovery_policy.js?v=3f3978c512b9';
+import {Summit} from './summit_policy.js?v=3f3978c512b9';
+import {Quad} from './quad_policy.js?v=3f3978c512b9';
+import {Traction} from './traction_policy.js?v=3f3978c512b9';
+import {Relay} from './relay_policy.js?v=3f3978c512b9';
+import {Stride} from './stride_policy.js?v=3f3978c512b9';
+import {Tempo} from './tempo_policy.js?v=3f3978c512b9';
+import {Support} from './support_policy.js?v=3f3978c512b9';
+import {Flow} from './flow_policy.js?v=3f3978c512b9';
+import {Range} from './range_policy.js?v=3f3978c512b9';
+import {Crossing} from './jump_control.js?v=3f3978c512b9';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -158,7 +159,15 @@ export class Navigator {
     if(this.rail)[speed,vy,yaw_rate]=this.jumpStep(sim,jump,speed,vy,yaw_rate);
     if(this.crossing){
       const c=this.crossing;
-      [speed,vy,yaw_rate]=c.update(sim,skill,speed,vy,yaw_rate);
+      if(skill==='scan'&&c.phase!=='scan'&&this.rails?.length>1){
+        const x=sim.d.qpos[0]+2.5*sim.rot[0],y=sim.d.qpos[1]+2.5*sim.rot[3];
+        const dist=r=>Math.hypot(r.box.x-x,r.box.y-y);
+        this.railGeom=this.rails.reduce((a,b)=>dist(b)<dist(a)?b:a).id;
+      }
+      const align=c.globalRoute&&skill==='align';
+      [speed,vy,yaw_rate]=c.update(sim,align?null:skill,speed,vy,yaw_rate);
+      if(align||(c.globalRoute&&['scan','runup','roll','step'].includes(c.phase)))
+        this.vector.heading=sim.yaw-6*(sim.yaw-Math.PI*Math.round(sim.yaw/Math.PI))-.16*sim.d.qvel[5];
       sim.wheelSurface=['step','roll'].includes(c.phase)?this.railGeom:null;
     }
     let terrain=false;
@@ -194,7 +203,11 @@ export class Navigator {
       this.front=this.rear=!!this.vector.swing;
       this.resetMap=true;
       if(this.jumpFrame==null&&!this.crossing)return sim.step(action);
-      const state=sim.step(this.crossing?this.crossing.override(action):{...action,jumpFrame:this.jumpFrame});
+      const c=this.crossing;
+      let applied=c?c.override(action):{...action,jumpFrame:this.jumpFrame};
+      if(c?.skill==='jump'&&c.frame!=null)
+        applied=balanceAction(c.frame,sim.pitch,sim.roll,sim.d.qvel.subarray(3,6),applied);
+      const state=sim.step(applied);
       this.front=sim.applied[2]<-.125;
       this.rear=sim.applied[10]<-.125;
       return state;
@@ -236,7 +249,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=2587ffc6b0dd',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=3f3978c512b9',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -278,7 +291,7 @@ function movingObjects(motion,t){
 }
 
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null}){
-  if(![null,'scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
+  if(![null,'align','scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,params]=assets;
   const now=performance.now();
@@ -308,11 +321,13 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     actor=new Navigator(params,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     for(let i=0;i<10;i++)state=actor.step(sim);
     if(challenge==='jump')actor.rail=spec.boxes.at(-1);
-    if(challenge.startsWith('leap')){
-      actor.crossing=new Crossing(params.jumpMotor);
-      actor.crossing.capture(sim);
-      const name='barrier_'+spec.boxes.findIndex(b=>b.kind==='hurdle');
-      actor.railGeom=sim.geometry.findIndex(g=>g.name===name);
+    if(challenge.startsWith('leap')||challenge.startsWith('link')){
+      actor.crossing=new Crossing(params.jumpMotor,challenge.startsWith('link'));
+      if(challenge.startsWith('leap'))actor.crossing.capture(sim);
+      else sim.workJ=0;
+      actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
+        ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
+      actor.railGeom=actor.rails[0].id;
     }
     if(motion)sim.motion=motion;
     if(navigation){
@@ -364,6 +379,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(actor.rail)Object.assign(extra,{jumpPhase:actor.jumpPhase||'',airborne:sim.d.ncon===0});
   if(actor.crossing){
     const c=actor.crossing;
+    if(sim.workJ!=null)extra.workJ=sim.workJ;
     Object.assign(extra,{rail:c.view,skill:c.skill,jumpPhase:c.phase,airborne:sim.d.ncon===0,
                          trigger:c.trigger,wheelContact:sim.wheelContact});
   }
