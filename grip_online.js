@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=574a75c93ccd';
+import {Grip} from './grip_policy.js?v=a5c001676eaa';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -294,6 +294,55 @@ export class Joint extends Wide {
     const cap=[.25,.4,5,.25,.4,5];
     this.queue=a.map((v,i)=>Math.min(cap[i],Math.max(-cap[i],v+g*b[i])));
     this.wheel=Math.max(Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}
+
+// Continuous traction reserve during a commanded slowdown. The policy has no
+// access to the test schedule or surface parameters. Carry load across brief
+// unloading events and blend propulsion across a change in supporting axle.
+export class Reserve extends Joint {
+  constructor(params){
+    super(params);
+    this.reserve=params.reserve;
+    if(this.reserve?.length!==16||!this.reserve.every(Number.isFinite))
+      throw Error('Invalid support continuity policy');
+  }
+  reset(){
+    super.reset();
+    this.handoff=0;
+    this.deficit=0;
+    this.correction=[0,0,0,0,0,0];
+    this.reserveWheel=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    this.reserveWheel=0;
+    if(obs.body[0]<=0)return a;
+    const z=this.liveWeight(),share=(1-z)*this.frontShare+z*this.share;
+    const b=this.handoff=.68*this.handoff+.32*(2*share-1);
+    const e=this.deficit=.64*this.deficit+.36*(2*clip(.5+2*(obs.body[0]-obs.speed))-1);
+    if(!this.braking)return a;
+    let front=0,rear=0;
+    for(const p of surface.faces){
+      if(p.n<2)continue;
+      const h=clip((p.h-.072)/.006),dx=p.x-surface.x;
+      front=Math.max(front,h*(1-Math.abs(dx-.25)/.16));
+      rear=Math.max(rear,h*(1-Math.abs(dx+.075)/.16));
+    }
+    const w=this.reserve, g=this.braking, both=Math.max(front,rear);
+    const f=front*g,r=rear*g,drive=both*g;
+    const v=[f*(w[0]+b*w[6]),f*(w[1]+b*w[7]),
+      r*w[2]+drive*(w[8]*e+w[9]*b+w[10]*e*b),
+      r*(w[3]-b*w[11]),r*(w[4]-b*w[12]),
+      f*w[5]+drive*(w[13]*e-w[14]*b-w[15]*e*b)];
+    const cap=[.25,.40,5,.25,.40,5];
+    this.queue=a.map((x,i)=>{
+      const y=this.correction[i]=.48*this.correction[i]+.52*v[i];
+      return Math.min(cap[i],Math.max(-cap[i],x+y));
+    });
+    this.reserveWheel=Math.max(Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    this.wheel=Math.max(this.wheel,this.reserveWheel);
     return this.queue;
   }
 }

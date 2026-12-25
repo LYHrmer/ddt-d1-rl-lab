@@ -1,26 +1,26 @@
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=574a75c93ccd';
-import {balanceAction} from './jump_balance.js?v=574a75c93ccd';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=574a75c93ccd';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=574a75c93ccd';
-import {Pilot} from './drive_policy.js?v=574a75c93ccd';
-import {Grip} from './grip_policy.js?v=574a75c93ccd';
-import {Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=574a75c93ccd';
-import {stairObserver} from './stair_observer.js?v=574a75c93ccd';
-import {VectorPolicy} from './vector_policy.js?v=574a75c93ccd';
-import {Obstacle} from './vector_obstacle.js?v=574a75c93ccd';
-import {Fusion} from './fusion_policy.js?v=574a75c93ccd';
-import {Recovery} from './recovery_policy.js?v=574a75c93ccd';
-import {Summit} from './summit_policy.js?v=574a75c93ccd';
-import {Quad} from './quad_policy.js?v=574a75c93ccd';
-import {Traction} from './traction_policy.js?v=574a75c93ccd';
-import {Relay} from './relay_policy.js?v=574a75c93ccd';
-import {Stride} from './stride_policy.js?v=574a75c93ccd';
-import {Tempo} from './tempo_policy.js?v=574a75c93ccd';
-import {Support} from './support_policy.js?v=574a75c93ccd';
-import {Flow} from './flow_policy.js?v=574a75c93ccd';
-import {Range} from './range_policy.js?v=574a75c93ccd';
-import {Crossing} from './jump_control.js?v=574a75c93ccd';
+import {generatePeople,peopleModes} from './nav_people.js?v=a5c001676eaa';
+import {balanceAction} from './jump_balance.js?v=a5c001676eaa';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=a5c001676eaa';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=a5c001676eaa';
+import {Pilot} from './drive_policy.js?v=a5c001676eaa';
+import {Grip} from './grip_policy.js?v=a5c001676eaa';
+import {Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=a5c001676eaa';
+import {stairObserver} from './stair_observer.js?v=a5c001676eaa';
+import {VectorPolicy} from './vector_policy.js?v=a5c001676eaa';
+import {Obstacle} from './vector_obstacle.js?v=a5c001676eaa';
+import {Fusion} from './fusion_policy.js?v=a5c001676eaa';
+import {Recovery} from './recovery_policy.js?v=a5c001676eaa';
+import {Summit} from './summit_policy.js?v=a5c001676eaa';
+import {Quad} from './quad_policy.js?v=a5c001676eaa';
+import {Traction} from './traction_policy.js?v=a5c001676eaa';
+import {Relay} from './relay_policy.js?v=a5c001676eaa';
+import {Stride} from './stride_policy.js?v=a5c001676eaa';
+import {Tempo} from './tempo_policy.js?v=a5c001676eaa';
+import {Support} from './support_policy.js?v=a5c001676eaa';
+import {Flow} from './flow_policy.js?v=a5c001676eaa';
+import {Range} from './range_policy.js?v=a5c001676eaa';
+import {Crossing} from './jump_control.js?v=a5c001676eaa';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -85,6 +85,7 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
+      weights.gripReserve&&weights.gripJoint?new Reserve({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve}):
       weights.gripJoint?new Joint({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint}):
       weights.gripWide?new Wide({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide}):
       weights.gripAdaptive?new Adaptive({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive}):
@@ -264,7 +265,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=574a75c93ccd',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=a5c001676eaa',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -345,7 +346,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -369,8 +370,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     // speed is a UI preset, never an observation used to identify a case.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
-      stairRamp!=='steady'||stairGrip==='slow'?'joint':'online';
-    const weights=mode==='joint'?params:mode==='wide'?{...params,gripJoint:undefined}:
+      stairRamp!=='steady'||stairGrip==='slow'?'reserve':'online';
+    const weights=mode==='reserve'?params:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
@@ -378,7 +379,11 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(mode==='classic')actor.grip=null;
     if(mode==='initial')actor.grip=new Grip(params.grip);
     for(let i=0;i<10;i++)state=actor.step(sim);
-    if(course==='stairs_80')sim.stairs=stairObserver(sim,spec.profile);
+    if(course==='stairs_80'){
+      sim.stairs=stairObserver(sim,spec.profile);
+      const rises=spec.profile.filter(([x,z],i,a)=>i&&a[i-1][0]===x&&a[i-1][1]<z);
+      route.measure={enter:rises[0][0]-.5,exit:rises.at(-1)[0]+.6,n:0,error:0,change:0};
+    }
     if(trial){
       // The course sets the road and the driver ramps the requested speed.
       // The controller only receives the current command and its own sensors.
@@ -444,6 +449,16 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       const {phase,wheel}=actor.grip;
       if(Math.abs(phase)>Math.abs(route.phasePeak??0))route.phasePeak=phase;
       route.wheelPeak=Math.max(route.wheelPeak??0,wheel);
+      const m=route.measure;
+      if(m.inside&&!m.done){
+        m.error+=(sim.d.qvel[0]-target)**2;
+        m.n++;
+        const fraction=actor.grip.share;
+        if(m.prev!=null)m.change+=Math.abs(fraction-m.prev);
+        m.prev=fraction;
+      }
+      m.inside ||= state.x>=m.enter;
+      m.done ||= state.x>=m.exit;
     }
     // Sample every control tick, including intermediate ticks on slower displays.
     peakPitch=Math.max(peakPitch,Math.abs(state.pitch)*deg);
@@ -473,7 +488,12 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const [fl,fr,rl,rr]=sim.wheelFeedback().force;
     extra.stairs.load=[fl+fr,rl+rr];
     extra.stairs.transfer=g?.gain??null;
-    if(g instanceof Joint)Object.assign(extra.stairs,{phase:route.phasePeak??0,wheel:route.wheelPeak??0});
+    if(g instanceof Reserve)Object.assign(extra.stairs,{reserveWheel:g.reserveWheel,handoff:g.handoff});
+    if(g instanceof Joint){
+      const m=route.measure;
+      Object.assign(extra.stairs,{phase:route.phasePeak??0,wheel:route.wheelPeak??0,
+        rmse:m.n?Math.sqrt(m.error/m.n):null,loadTV:m.change});
+    }
     extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active,predictedFront:g.frontShare,
       uncertainty:g.uncertainty}:null;
   }
