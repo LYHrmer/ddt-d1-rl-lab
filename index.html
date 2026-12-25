@@ -1951,6 +1951,8 @@ const hubDestinations={
   A:{x:55,y:0},B:{x:51,y:16},C:{x:43,y:-16},D:{x:24,y:8},E:{x:12,y:-9},
   F:{x:14,y:29},G:{x:34,y:-28},H:{x:72,y:2},I:{x:94,y:26},J:{x:91,y:-25},home:{x:0,y:0}
 };
+// The southern partition in the crossing hall occupies the usual E stop.
+const linkDestinations={...hubDestinations,E:{x:15.5,y:-8}};
 const navTerrainNames={threshold:'门槛',ramp:'缓坡',hump:'减速带',tactile:'盲道',pavers:'拼缝地砖',curb:'路缘过渡',cable:'线缆盖'};
 const navLayouts={
   nav:{left:-3,top:7,width:22,height:14,points:navDestinations},
@@ -2170,7 +2172,7 @@ function navFloor(canvas,v,boxes,surfaces,radius,px){
   return floor;
 }
 
-function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trace=[],returns=[],rear=[],hover,invalid,radius=.62,surfaces=[],alternatives=[],linkEdges=[]}){
+function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trace=[],returns=[],rear=[],hover,invalid,radius=.62,surfaces=[],alternatives=[],linkEdges=[],stops}){
   const v=navViewport(canvas,course,bounds);
   v.surfaces=surfaces;
   const {width,height}=canvas.getBoundingClientRect();
@@ -2234,7 +2236,7 @@ function drawNavMap(canvas,{course='nav',bounds,boxes=[],robot,goal,path=[],trac
   const start=v.points.home;
   if(!nearby(start))circle(start,dot*.49,'#102432','#76adff',2*px);
   c.font='700 '+(1.22*dot)+'px system-ui';c.textAlign='center';c.textBaseline='middle';
-  for(const [label,p] of Object.entries(v.points)){
+  for(const [label,p] of Object.entries(stops??v.points)){
     if(label==='home'||nearby(p))continue;
     circle(p,dot,'#194347','#62ead0');
     c.fillStyle='#b5fff3';c.fillText(label,p.x,-p.y);
@@ -2828,7 +2830,7 @@ const navLabels={idle:'等待选点',moving:'沿路线行驶',turning:'调整朝
  arrived:'已到达',invalid:'目标被占用',unreachable:'没有可行路线',blocked:'偏离可行驶区',stalled:'未能继续前进',
  manual:'手动接管',cancelled:'导航已取消'};
 const isNav=id=>id==='nav'||id==='nav_hub';
-const destinations=()=>course==='nav_hub'?hubDestinations:navDestinations;
+const destinations=()=>isLink()?linkDestinations:course==='nav_hub'?hubDestinations:navDestinations;
 const ended=r=>['finish','fallen','collision'].includes(r?.status);
 const oneDecimal=n=>(Math.abs(n)<.05?0:n).toFixed(1);
 const meter=p=>'('+oneDecimal(p.x)+', '+oneDecimal(p.y)+') m';
@@ -2853,7 +2855,7 @@ function showMap(){
  const other=trip?.selected&&(trip.selected.edges.length?trip.ground:trip.alternative);
  drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
    alternatives:other?[{path:other.path,color:'#d3b8ff'}]:[],linkEdges:trip?.selected?.edges,
-   goal,path,trace,invalid,radius:planner.radius});
+   goal,path,trace,invalid,radius:planner.radius,stops:destinations()});
 }
 // The 3D scene draws simulated carts and people. Only sensor returns, pose and motion
 // measurements go to the local controller, including during a live reroute.
@@ -2896,7 +2898,7 @@ let trial=false;
 const isLink=()=>course==='nav_hub'&&$('challenge').value.startsWith('link');
 // A new target cannot safely interrupt a crossing between takeoff and recovery.
 const linkBusy=()=>nav?.active&&['scan','jump','step','roll','recover'].includes(nav.trip?.phase);
-const challengeGoal=()=>(isLink()?{x:15.5,y:-8}:$('challenge').value==='transfer'?{x:-1,y:11}:
+const challengeGoal=()=>(isLink()?linkDestinations.E:$('challenge').value==='transfer'?{x:-1,y:11}:
   $('challenge').value==='pair'?{x:-2.15,y:7.9}:{x:4.8,y:0});
 const motionLabels={cross:'横穿',oncoming:'迎面驶来',pause:'走走停停',traffic:'双车交错'};
 const hasPeople=()=>course==='nav_hub'&&['walk','group','blind','social','rush','dense','peak','rear'].includes($('challenge').value);
@@ -3186,7 +3188,7 @@ function drawPreview(){
  const {start,goal,selected}=preview,results=visiblePlans();
  const pick=results.find(s=>s.method===selected);
  drawNavMap($('planMap'),{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:start,
-   goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,
+   goal:results.length?goal:null,invalid:results.length?null:goal,path:pick?.path||[],radius:nav.planner.radius,stops:destinations(),
    alternatives:results.filter(s=>s!==pick&&s.path).map(s=>({path:s.path,color:navMethods[s.method].color}))});
 }
 function showResults(){
