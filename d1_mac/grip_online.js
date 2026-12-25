@@ -243,3 +243,57 @@ export class Wide extends Adaptive {
     return this.queue=a.map((x,i)=>Math.max(-cap[i],Math.min(cap[i],x+brake*v[i])));
   }
 }
+
+// Apply a common latent command to swing timing, support and wheel drive.
+// The deceleration state comes from successive requests, not a trial timer.
+export class Joint extends Wide {
+  constructor(params){
+    super(params);
+    this.joint=params.joint;
+    if(this.joint?.length!==16||!this.joint.every(Number.isFinite))
+      throw Error('Invalid joint transfer policy');
+  }
+  reset(){
+    super.reset();
+    this.phase=this.wheel=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    this.phase=this.wheel=0;
+    if(!this.braking||obs.body[0]<=0)return a;
+    const p=this.joint,g=this.braking;
+    const z=this.liveWeight();
+    const load=2*((1-z)*this.frontShare+z*this.share)-1;
+    const err=2*clip(.5+2*(obs.body[0]-obs.speed))-1;
+    let front=0,rear=0;
+    for(const e of surface.faces){
+      if(e.n<2)continue;
+      const h=clip((e.h-.072)/.006),dx=e.x-surface.x;
+      if(!h)continue;
+      // Take a single decision per axle, before its own lift window closes.
+      if(e.trigger){
+        if(e.swingRef!==e.trigger){
+          e.swingRef=e.trigger;
+          e.retimed=[false,false];
+        }
+        for(let i=0;i<2;i++){
+          if(e.retimed[i]||dx<(.25-.39*i))continue;
+          e.retimed[i]=true;
+          const proposal=p[i]+load*p[2+i];
+          const old=e.trigger[i];
+          e.trigger[i]=Math.max(.06,Math.min(.30,old+h*g*proposal));
+          if(!i)this.phase=e.trigger[i]-old;
+        }
+      }
+      front=Math.max(front,h*(1-Math.abs(dx-.285)/.15));
+      rear=Math.max(rear,h*(1-Math.abs(dx+.045)/.145));
+    }
+    if(!(front||rear))return a;
+    const b=[front*(p[4]+load*p[10]),front*(p[5]+load*p[11]),rear*(p[6]+err*p[12]),
+      rear*(p[7]-load*p[13]),rear*(p[8]-load*p[14]),front*(p[9]+err*p[15])];
+    const cap=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((v,i)=>Math.min(cap[i],Math.max(-cap[i],v+g*b[i])));
+    this.wheel=Math.max(Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}

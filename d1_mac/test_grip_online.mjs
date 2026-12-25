@@ -11,7 +11,7 @@ const {Navigator}=await local('drive_adapter.js');
 const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
 const M=await loadMuJoCo('./mujoco');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-delete params.gripWide;
+delete params.gripJoint;delete params.gripWide;
 delete params.gripAdaptive;
 delete params.gripLoad; // Freeze this historical comparison at 3b2dbe0.
 assert.equal(new Navigator({...params,grip:undefined}).grip,null);

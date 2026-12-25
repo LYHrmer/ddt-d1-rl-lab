@@ -1,0 +1,413 @@
+{
+  "scope": "Nominal physics, fixed courses and seeds, no link routing or domain shifts.",
+  "reference": "d90ff48:d1_mac/results/stair_wide/regression.json",
+  "reference_sha256": {
+    "terrain.csv": "d4244e4948b8d4ee798d947fb12db5faa70f90f7818ed7b845974a5d3ac29545",
+    "crowd.csv": "826ae22d64f8cebdd1ac533119c4f7b470f06c42281ef92c449288dfa7bfd8f2"
+  },
+  "comparison": "Changed fields as [previous, current] at archived precision. Route digests cover qpos, qvel and ctrl at 50 Hz. Unchanged physical pass criteria.",
+  "gap": "Robot centre to pedestrian surface at 60 ms intervals, planning radius 0.62 m.",
+  "terrain": {
+    "native": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.47282116
+          }
+        }
+      },
+      "changes": []
+    },
+    "wasm": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.48142553
+          }
+        },
+        "terrain": {
+          "trials": 48,
+          "passed": 48,
+          "outside_10pct": [
+            {
+              "route": "stairs_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5276
+            },
+            {
+              "route": "stairs_70",
+              "command_mps": 0.55,
+              "actual_mps": 0.4235
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5275
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.5,
+              "actual_mps": 0.5624
+            }
+          ],
+          "four_active_edges": 31,
+          "active_edges": 163
+        },
+        "slopes": {
+          "trials": 16,
+          "passed": 16,
+          "outside_10pct": []
+        }
+      },
+      "changes": []
+    }
+  },
+  "crowd": {
+    "native": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6304,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6414
+    },
+    "wasm": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6305,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6498
+    }
+  },
+  "navigator": {
+    "scope": "Extra WASM sweep through Navigator.step with the optional load-transfer gait when available versus the selected release. Six routes at 0.45 to 0.80 m/s. Four edges require 16 forward wheel crossings. An active edge requires all four wheels to flex and rise >10 mm for 20 ms before touching the new tread. Both requires four active edges and speed within 10%.",
+    "previous": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "current": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "changes": [],
+    "outside_10pct": [
+      {
+        "route": "stairs_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5276
+      },
+      {
+        "route": "stairs_70",
+        "command_mps": 0.55,
+        "actual_mps": 0.4235
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5275
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.5,
+        "actual_mps": 0.5624
+      }
+    ]
+  },
+  "jump": {
+    "reference": "e3f47f0:d1_mac/results/jump_impact/paired.json",
+    "sha256": "c6e96a1e8a58a50d5f1fabd36aea680e1007f364e59133e1e91efeddfd26e655",
+    "exact_trials": 207,
+    "groups": {
+      "native_eval": {
+        "passed": 24,
+        "total": 24,
+        "settled": 24,
+        "tiltDeg": {
+          "mean": 1.0999846237992406,
+          "worst": 1.1011092316937587
+        },
+        "settleS": {
+          "mean": 0.17400000000000002,
+          "worst": 0.17400000000000002
+        },
+        "batteryJ": {
+          "mean": 689.4571152823365,
+          "worst": 693.0760459233095
+        },
+        "peakW": {
+          "mean": 3459.8474917918693,
+          "worst": 3460.7593514726086
+        },
+        "peak100W": {
+          "mean": 1877.0257196916648,
+          "worst": 1877.292179839233
+        },
+        "seconds": {
+          "mean": 5.54,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.029148575752603993,
+          "worst": 0.024312250518321938
+        },
+        "impactG": {
+          "mean": 4.050224300405696,
+          "worst": 4.052301817471877
+        }
+      },
+      "wasm_eval": {
+        "passed": 24,
+        "total": 24,
+        "settled": 24,
+        "tiltDeg": {
+          "mean": 1.0999846237998647,
+          "worst": 1.1011092316973528
+        },
+        "settleS": {
+          "mean": 0.17400000000000002,
+          "worst": 0.17400000000000002
+        },
+        "batteryJ": {
+          "mean": 689.457115282303,
+          "worst": 693.0760459232938
+        },
+        "peakW": {
+          "mean": 3459.847491791876,
+          "worst": 3460.759351472788
+        },
+        "peak100W": {
+          "mean": 1877.0257196916468,
+          "worst": 1877.2921798392165
+        },
+        "seconds": {
+          "mean": 5.54,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.029148575753063018,
+          "worst": 0.02431225051836741
+        },
+        "impactG": {
+          "mean": 4.050224300406092,
+          "worst": 4.052301817473827
+        }
+      },
+      "native_stress": {
+        "passed": 15,
+        "total": 15,
+        "settled": 15,
+        "tiltDeg": {
+          "mean": 1.7837416478010186,
+          "worst": 3.105802794000681
+        },
+        "settleS": {
+          "mean": 0.182,
+          "worst": 0.216
+        },
+        "batteryJ": {
+          "mean": 700.2431035836162,
+          "worst": 819.0154796835611
+        },
+        "peakW": {
+          "mean": 3520.8335020174754,
+          "worst": 3683.0498834153377
+        },
+        "peak100W": {
+          "mean": 1881.0487258148237,
+          "worst": 1974.2355090749033
+        },
+        "seconds": {
+          "mean": 5.4879999999999995,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.02971835480747699,
+          "worst": 0.02234338145909576
+        },
+        "impactG": {
+          "mean": 4.231449327875831,
+          "worst": 4.999710452984044
+        }
+      },
+      "native_varied": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.111350093375507,
+          "worst": 6.045368472572794
+        },
+        "settleS": {
+          "mean": 0.19358333333333333,
+          "worst": 0.23600000000000002
+        },
+        "batteryJ": {
+          "mean": 698.1661178941927,
+          "worst": 799.7843379296162
+        },
+        "peakW": {
+          "mean": 3565.041347864288,
+          "worst": 3865.7703719184415
+        },
+        "peak100W": {
+          "mean": 1870.1234673967042,
+          "worst": 1980.0291263070094
+        },
+        "seconds": {
+          "mean": 5.48625,
+          "worst": 5.94
+        },
+        "bodyGapM": {
+          "mean": 0.031456100600720266,
+          "worst": 0.015149620675197142
+        },
+        "impactG": {
+          "mean": 3.93681692264311,
+          "worst": 5.37478435491119
+        }
+      },
+      "native_fresh": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.423300546398438,
+          "worst": 6.368596390992245
+        },
+        "settleS": {
+          "mean": 0.20116666666666666,
+          "worst": 0.244
+        },
+        "batteryJ": {
+          "mean": 712.0520953085065,
+          "worst": 801.5297828370057
+        },
+        "peakW": {
+          "mean": 3524.754240492277,
+          "worst": 3870.455435188939
+        },
+        "peak100W": {
+          "mean": 1891.3174758525638,
+          "worst": 1981.638032280453
+        },
+        "seconds": {
+          "mean": 5.45625,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.027912650946050405,
+          "worst": 0.015593556729905386
+        },
+        "impactG": {
+          "mean": 3.772193615404322,
+          "worst": 4.826125628063156
+        }
+      },
+      "native_holdout": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.186577604610227,
+          "worst": 5.669858801078259
+        },
+        "settleS": {
+          "mean": 0.19491666666666668,
+          "worst": 0.232
+        },
+        "batteryJ": {
+          "mean": 703.729516459508,
+          "worst": 812.9335952277229
+        },
+        "peakW": {
+          "mean": 3539.9878763263273,
+          "worst": 3874.539700124665
+        },
+        "peak100W": {
+          "mean": 1884.5094316915352,
+          "worst": 1979.9293720380579
+        },
+        "seconds": {
+          "mean": 5.45125,
+          "worst": 5.82
+        },
+        "bodyGapM": {
+          "mean": 0.029073516179501505,
+          "worst": 0.016305220439619152
+        },
+        "impactG": {
+          "mean": 3.8720366504707866,
+          "worst": 5.409702376473919
+        }
+      }
+    },
+    "matched_release": "d90ff48"
+  }
+}

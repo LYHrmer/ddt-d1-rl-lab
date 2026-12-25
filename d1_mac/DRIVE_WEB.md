@@ -1,6 +1,6 @@
 # 本末科技 D1 实时驾驶
 
-> **[D1 低附着减速试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairGrip=low&stairRamp=brake&stairPolicy=wide&v=a045ab1a53bb)**　选侧视，按住 W。第 3 秒开始减速，切换「上轮试验」可用相同路面和指令复跑。原生 15 个历史难例及网页减速翻倒均已通过，独立测试仍有失败。[训练、消融与原厂 3D 回放](STAIR_WIDE.md) · [上轮结果](STAIR_ADAPTIVE.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=a045ab1a53bb)
+> **[D1 四级 8 cm 台阶 · 减速与抬轮联动](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=B19&stairPolicy=joint&v=b390928357c5)**　按住 W 复现 B19，切换「上轮 · 减速换载」可对照同一路面和指令。45 个旧失败工况全部通过，仍有新增卡阶和翻倒。原生减速独立确认从 91/128 提高到 107/128，网页连续变附着少通过一次。[配对评估、消融与 3D 回放](STAIR_JOINT.md) · [上一轮](STAIR_WIDE.md) · [11 cm 跳跃试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=b390928357c5)
 
 > **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
 

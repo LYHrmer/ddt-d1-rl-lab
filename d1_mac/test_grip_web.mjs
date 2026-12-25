@@ -13,7 +13,7 @@ const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
 const {applyRoad}=await local('grip_online.js');
 const M=await loadMuJoCo('./mujoco');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-delete params.gripWide;
+delete params.gripJoint;delete params.gripWide;
 delete params.gripAdaptive;
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const round=v=>Math.round(v*10000)/10000;

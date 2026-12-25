@@ -27,6 +27,7 @@ python -m d1_mac.power_replay --baseline e3f47f0 \
 node d1_mac/power_replay_frames.cjs "$out/D1-Adaptive.html" "$out/frames" --frames --cases=0,1,3,11
 
 For the 09c27a4 comparison and live axle/step telemetry see wide_replay.py.
+For the d90ff48 comparison with shared active risers see joint_replay.py.
 """
 import argparse
 import json
@@ -107,6 +108,15 @@ def track(row, parts):
             sample['setpoint'] = f.get('setpoint',row['command'] if i>delay else 0.)
             if 'switchGain' in f:
                 sample['switchGain'] = f['switchGain']
+            if 'request' in f:
+                req = f['request']
+                if len(req)!=6 or not all(math.isfinite(x) for x in req):
+                    raise ValueError('Expected two sets of hip, knee and wheel requests')
+                sample.update(frontKnee=-req[1],rearKnee=-req[4],
+                              frontWheel=req[2],rearWheel=req[5])
+                for k in ('frontMM','rearMM','leadMM'):
+                    if k in f:
+                        sample[k]=f[k]
             if 'switchCount' in f:
                 if f['switchCount']-switched not in (0,1):
                     raise ValueError('Expected at most one transfer intervention per control tick')
@@ -151,7 +161,8 @@ def track(row, parts):
                 raise ValueError('Trace does not match '+key+' summary')
     for key in ('gap','bottom','risk','confidence','correcting','impact','transfer','lifts','frontShare','boost',
                 'upwardNs','edgeN','shareRisk','errorN','adaptiveGain','crossings',
-                'frontNs','rearNs','frontLoad','rearLoad','setpoint','switchGain'):
+                'frontNs','rearNs','frontLoad','rearLoad','setpoint','switchGain',
+                'frontKnee','rearKnee','frontWheel','rearWheel','frontMM','rearMM','leadMM'):
         if any(key in f for f in result):
             if any(not isinstance(f.get(key), (int,float)) or not math.isfinite(f[key]) for f in result):
                 raise ValueError('Incomplete '+key+' signal')
@@ -214,6 +225,20 @@ def comparison(old, new, parts, expected, baseline=None):
     forecast = 'boost' in b['frames'][0]
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
+    joint = baseline=='d90ff48'
+    shared = []
+    if joint:
+        if not wide or not all('frontKnee' in r['frames'][0] for r in pair):
+            raise ValueError('Record joint-policy commands with joint_replay.py or grip_replay.mjs --joint')
+        # Only compare fully completed, identical episodes. Use final labels
+        # for a retrospective plot and never feed them into either controller.
+        if a['success'] and b['success']:
+            shared = [j for j in range(4) if a['stages'][j] and b['stages'][j]]
+            if shared:
+                for r in pair:
+                    for f in r['frames']:
+                        f['matchedNs'] = sum(f['stepNs'][j] for j in shared)/len(shared)
+                    r['matchedNs'] = r['frames'][-1]['matchedNs']
     if wide and any(f['setpoint'] != g['setpoint'] for f,g in zip(a['frames'],b['frames'])):
         raise ValueError('Unequal commands in the shared part of the trial')
     if adaptive:
@@ -258,7 +283,7 @@ def comparison(old, new, parts, expected, baseline=None):
                 subtitle += '    /    四轮主动抬升'
     if 'mu' in domain:
         if domain.get('mode') in ('smooth','patch'):
-            if not web:
+            if not web or joint:
                 subtitle += '    /    局部湿滑' if domain['mode']=='patch' else '    /    逐渐变滑'
             subtitle += f"    /    μ {domain['mu']:.3f} → {domain['low']:.3f}"
             if domain['mode']=='patch':
@@ -275,6 +300,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
+                joint=joint,shared=shared,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
@@ -296,7 +322,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['wide'] for c in cases):
+    if any(c['joint'] for c in cases):
+        text = text.replace('跳越与低附着上楼','减速、抬轮与前后轴承重')
+    elif any(c['wide'] for c in cases):
         text = text.replace('跳越与低附着上楼','四级 8 cm 台阶与前后轴换载')
     elif any(c['adaptive'] for c in cases):
         text = text.replace('跳越与低附着上楼','低附着上楼与台沿支撑')

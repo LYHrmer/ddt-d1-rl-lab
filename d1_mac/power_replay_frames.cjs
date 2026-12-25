@@ -34,7 +34,7 @@ async function verify(page){
   assert.ok(total>0);
   const selected=pick?pick.slice(8).split(',').map(Number):null;
   if(selected)assert.ok(selected.every(i=>Number.isInteger(i)&&i>=0&&i<total));
-  let n=0;
+  let n=0,clip=0;
   for(let i=0;i<total;i++){
     if(total>1)await page.selectOption('#case',String(i));
     const {duration,focus,lengths,kind}=await state();
@@ -44,6 +44,15 @@ async function verify(page){
     for(const [j,f] of shot.samples.entries())assert.ok(Math.abs(f.t-Math.min(focus,lengths[j]))<1e-5);
     await save('compare-'+i);
     const initial=await page.locator('#plot').inputValue();
+    const joint=await page.locator('#jointControls').isVisible();
+    if(joint){
+      for(const [id,value] of [['knees','frontKnee'],['wheels','frontWheel'],['loads','frontLoad'],['matched','matchedNs']]){
+        if(id==='matched'&&initial!=='matchedNs')continue;
+        await page.click('#'+id);
+        assert.equal(await page.locator('#plot').inputValue(),value);
+        assert.equal((await state()).t,focus);
+      }
+    }
     if(await page.locator('#stages').isVisible()){
       for(const j of [0,1]){
         await page.selectOption('#track',String(j));
@@ -116,6 +125,14 @@ async function verify(page){
     assert.equal(await page.locator('#play').innerText(),'重播');
     console.log('End samples',i,end.samples);
     if(flag!=='--frames'||(selected&&!selected.includes(i)))continue;
+    if(joint){
+      // Keep each chart fixed for a complete climb so the horizontal timing
+      // of braking, actuation and measured loads can be read at a glance.
+      const axes=['frontLoad','frontKnee','frontWheel','speed'];
+      const view=initial==='matchedNs'?initial:axes[clip++%axes.length];
+      await page.selectOption('#plot',view);
+      console.log('Clip',i,n,'chart',view);
+    }
     const filename=()=>String(n++).padStart(4,'0');
     for(let t=0;t<duration;){
       const rate=kind==='jump'?(Math.abs(t-focus)<=.65?.2:1.5):(t>=focus-1.35&&t<=focus+.85?.5:1.25);

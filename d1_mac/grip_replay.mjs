@@ -1,5 +1,5 @@
 // Record the same 0.50 m/s nominal stairs as test_power_regression.collect_navigator.
-// Run from the repo root: node d1_mac/grip_replay.mjs SITE OUTPUT_DIRECTORY [--adaptive | --wide [GROUP:INDEX ...]]
+// node d1_mac/grip_replay.mjs SITE OUTPUT_DIRECTORY [--adaptive | --wide [GROUP:INDEX ...] | --joint | --joint-extra GROUP:INDEX ...]
 // With --adaptive, pair every missed continuous-speed trial from e3f47f0
 // with its newly simulated counterpart, then compare a full 0.50 m/s climb.
 // Store the 23 actual WASM joint coordinates. The offline viewer instantiates
@@ -10,13 +10,18 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {audit} from './test_drive_contacts.mjs';
 
-const [dir,out,mode,...extra]=process.argv.slice(2),wide=mode==='--wide',adaptive=wide||mode==='--adaptive';
+// --joint includes all 14 braking failures. --joint-extra GROUP:ID ... selects
+// separate paired tests. --joint-previous audits d90ff48 before training.
+const [dir,out,mode,...extra]=process.argv.slice(2);
+const joint=['--joint','--joint-extra','--joint-previous'].includes(mode);
+const wide=joint||mode==='--wide',adaptive=wide||mode==='--adaptive';
 assert.ok(wide||(!extra.length&&(!mode||adaptive)),'Expected [--adaptive | --wide [GROUP:INDEX ...]]');
 const local=file=>import(pathToFileURL(resolve(dir,file)).href);
 const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+if(!joint)delete params.gripJoint;
 if(!wide)delete params.gripWide;
 const M=await loadMuJoCo('./mujoco'),xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const route=params.courses.find(c=>c.id==='stairs_80');
@@ -32,6 +37,15 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
   const wrapped=Object.create(M),force=new M.DoubleBuffer(6);
   const nav=new Navigator(weights),sim=new Physics(wrapped,makeXML(xml,route));
   try {
+    let request=Array(6).fill(0);
+    if(joint){
+      const step=nav.grip.step.bind(nav.grip);
+      nav.grip.step=(...args)=>{
+        const result=step(...args);
+        request=Array.from(result);
+        return result;
+      };
+    }
     const {events,track,setDelta}=audit(M,sim,edges,force);
     wrapped.mj_step=(m,d)=>{
       M.mj_step(m,d);
@@ -67,6 +81,10 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
           f.stepNs=events.map(row=>row.reduce((n,e)=>n+e.upward,0));
           f.stepStates=events.map(row=>!row.every(e=>e.crossed)?0:row.every(e=>e.active)?2:1);
           if(nav.grip.gain!=null)f.switchGain=nav.grip.gain;
+          if(joint){
+            f.request=request;
+            if(nav.grip.phase!=null)f.leadMM=1000*nav.grip.phase;
+          }
         }
       }
     }
@@ -101,7 +119,58 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
 
 mkdirSync(out,{recursive:true});
 assert.ok(params.gripLoad?.loadControl.some(Boolean),'Build the site with trained web parameters first');
-if(wide){
+if(joint){
+  const read=name=>JSON.parse(readFileSync(new URL('./results/'+name+'.json',import.meta.url)));
+  const archive={braking:read('grip_wide_web/paired').braking.rows,
+    confirm:read('grip_wide_web/confirmation').rows};
+  const file=new URL('./results/grip_joint_web/paired.json',import.meta.url);
+  const tests=mode==='--joint-previous'&&!existsSync(file)?null:read('grip_joint_web/paired');
+  const failed=Object.entries(archive).flatMap(([group,rows])=>
+    rows.flatMap((r,i)=>r.wide.passed?[]:[group+':'+i]));
+  assert.equal(failed.length,14);
+  const cases=mode==='--joint-extra'?extra:failed;
+  assert.ok(cases.length&&new Set(cases).size===cases.length);
+  if(mode!=='--joint-extra')assert.equal(extra.length,0);
+  const versions=[['old',{...params,gripJoint:undefined}]];
+  if(mode!=='--joint-previous'){
+    assert.ok(params.gripJoint,'Please build the joint policy first');
+    versions.push(['new',params]);
+  }
+  for(const [name,weights] of versions){
+    const traces=cases.map(code=>{
+      assert.match(code,/^\w+:\d+$/);
+      const [group,i]=code.split(':');
+      const published=tests?.[group]?.rows[i];
+      const c=archive[group]?.[i]??published;
+      assert.ok(c&&(!c.route||c.route===route.id));
+      if(tests){
+        assert.ok(published,'No match for '+code);
+        for(const k of ['speed','end','mu','low','high','offset','start','duration'])
+          assert.equal(c[k],published[k],code+' '+k);
+      }
+      const data=record(weights,c);
+      data.index=code.replace(':','');
+      const r=name==='old'?published?.wide??c.wide:published?.joint;
+      if(tests)assert.ok(r,'Missing paired evaluation for '+code);
+      const last=data.frames.at(-1);
+      const peak=Math.max(...data.frames.map(f=>Math.abs(f.pitch)));
+      if(r){
+        assert.deepEqual([data.success,last.status,data.frames.length,last.lifts],
+          [r.passed,r.state,r.ticks+1,r.active],code);
+        assert.ok(Math.abs(peak-r.peak)<.0001&&Math.abs(last.upwardNs-r.upwardNs)<.0001,code);
+        const active=last.stepNs.reduce((s,v,j)=>s+(data.stages[j]?v:0),0);
+        assert.ok(Math.abs(active-r.activeNs)<.0001,code);
+        if(r.stages){
+          assert.deepEqual(data.stages,r.stages.map(s=>s.active),code);
+          assert.ok(r.stages.every((s,j)=>Math.abs(s.upwardNs-last.stepNs[j])<.0001),code);
+        }
+      }
+      console.log(name,code,c.mu,c.speed,last.status,last.lifts,peak,last.upwardNs);
+      return JSON.stringify(data);
+    });
+    writeFileSync(resolve(out,name+'.json'),traces.join('\n')+'\n');
+  }
+}else if(wide){
   const base=JSON.parse(readFileSync(new URL('./results/grip_adaptive_web/paired.json',import.meta.url)));
   const file=new URL('./results/grip_wide_web/paired.json',import.meta.url);
   const tested=existsSync(file)?JSON.parse(readFileSync(file)):null;

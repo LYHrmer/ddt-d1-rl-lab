@@ -64,9 +64,11 @@ def summary(rows):
     fixed=[r['index'] for r in rows if not r['previous']['passed'] and r['current']['passed']]
     lost=[r['index'] for r in rows if r['previous']['passed'] and not r['current']['passed']]
     still=[r['index'] for r in rows if not r['current']['passed']]
-    n,o,u,e,f=np.sum([r['forecast'] for r in rows],0)
-    data=dict(n=len(rows),matched=len(matched),fixed=fixed,lost=lost,remaining=still,
-              predictions=int(n),old_MAE=o/n,new_MAE=u/n,old_estimate=e/n,new_estimate=f/n)
+    data=dict(n=len(rows),matched=len(matched),fixed=fixed,lost=lost,remaining=still)
+    # Command ramp trials audit contact and motion without logging model targets.
+    if rows and 'forecast' in rows[0]:
+        n,o,u,e,f=np.sum([r['forecast'] for r in rows],0)
+        data.update(predictions=int(n),old_MAE=o/n,new_MAE=u/n,old_estimate=e/n,new_estimate=f/n)
     # A higher lift rate changes the mix of risers in the per-active average.
     # Also compare the exact same riser, in the same run, active on both sides.
     common = [(r,j) for r in matched for j in range(4)

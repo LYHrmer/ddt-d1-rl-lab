@@ -112,7 +112,7 @@ export async function wasm(dt,site,previousJump=false){
     globalThis.fetch=async url=>{
       if(String(url).startsWith('./controller.json')){
         const config=JSON.parse(readFileSync(resolve(dir,'controller.json')));
-        if(previousJump){delete config.gripLoad;delete config.gripAdaptive;delete config.gripWide}
+        if(previousJump){delete config.gripLoad;delete config.gripAdaptive;delete config.gripWide;delete config.gripJoint}
         if(previousJump&&previousJump!=='recovery')delete config.gripOnline;
         if(previousJump==='recovery')config.jumpMotor=config.jumpRecovery;
         else if(previousJump==='power')config.jumpMotor=config.jumpPower;

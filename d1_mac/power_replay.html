@@ -19,6 +19,8 @@ button:hover,select:hover{border-color:#70e4ca}
 #stages label{color:#acc3d3;font-size:13px}
 #stages button{font-variant-numeric:tabular-nums;padding:8px 10px}
 #stages button:disabled{opacity:.46;cursor:default}
+#jointControls{display:flex;flex-wrap:wrap;gap:7px}
+#matched{color:#a7ffdd;border-color:#3e8375}
 #play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
 #at{flex:1;min-width:120px;accent-color:#71e6d0;cursor:ew-resize}
 #stamp{font-size:13px;font-variant-numeric:tabular-nums;min-width:94px}
@@ -46,6 +48,10 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <button id="uncertain" hidden>预测不确定性峰值</button>
    <button id="ramp" hidden>开始减速</button>
    <button id="switch" hidden>本轮换载补偿峰值</button>
+   <div id="jointControls" hidden>
+     <button id="knees">屈腿指令</button><button id="wheels">轮速补偿</button>
+     <button id="loads">前后轴承重</button><button id="matched" hidden>共同主动级</button>
+   </div>
    <div id="stages" hidden>
      <label for="track">定位四轮过沿</label>
      <select id="track"><option value="1">本轮</option><option value="0">上轮</option></select>
@@ -172,6 +178,11 @@ const line={
  impact:{title:'冲击累计峰值',unit:'g',digits:2},
  transfer:{title:'前后轴载荷差',unit:'N',digits:0},
  frontLoad:{title:'前后轴承重',unit:'N',digits:0},
+ frontKnee:{title:'屈腿指令',unit:'rad',digits:2},
+ frontWheel:{title:'轮速补偿',unit:'rad/s',digits:2},
+ matchedNs:{title:'共同主动级均值',unit:'N·s',digits:1},
+ leadMM:{title:'前轴触发点修正',unit:'mm',digits:1},
+ frontMM:{title:'触发点修正',unit:'mm',digits:1},
  upwardNs:{title:'台沿支撑冲量',unit:'N·s',digits:1},
  frontNs:{title:'前轮台沿冲量',unit:'N·s',digits:1},
  rearNs:{title:'后轮台沿冲量',unit:'N·s',digits:1},
@@ -196,12 +207,13 @@ function chart(x,row,f,t,accent,data){
  const u=sec=>x+20+650*sec/data.duration,v=val=>718-58*(clamp(val,lo,hi)-lo)/(hi-lo);
  const missing=f[key]===undefined;
  const val=key==='gap'&&!missing?showGap(f):missing?'—':(f[key]*scale).toFixed(digits)+' '+unit;
- const axle=key==='frontLoad',command=data.wide&&key==='speed';
+ const twin=!missing&&{frontLoad:'rearLoad',frontKnee:'rearKnee',frontWheel:'rearWheel',frontMM:'rearMM'}[key];
+ const axle=!!twin,command=data.wide&&key==='speed';
  const frontColor='#75cffb',rearColor='#f7ba99';
  text(x+20,648,title,18,dim);
  if(axle){
-   text(x+145,648,'前轴 '+f.frontLoad.toFixed(0)+' N',19,frontColor,650);
-   text(x+290,648,'后轴 '+f.rearLoad.toFixed(0)+' N',19,rearColor,650);
+   text(x+139,648,'前 '+f[key].toFixed(digits)+' '+unit,18,frontColor,650);
+   text(x+307,648,'后 '+f[twin].toFixed(digits)+' '+unit,18,rearColor,650);
  }else text(x+175,648,missing?'未估计':t>row.seconds+1e-6?'已结束':key==='p'&&!f.t?'—':val,20,ink,650);
  let legend='累计电耗   '+f.j.toFixed(0)+' J';
  if(data.enhanced&&key!=='p'){
@@ -223,6 +235,8 @@ function chart(x,row,f,t,accent,data){
    else legend='仅在起步阶段估计附着';
  }
  if(axle||key==='switchGain')legend='轮心过沿   '+f.crossings+' / 16';
+ if(key==='matchedNs')legend='仅第 '+data.shared.map(i=>i+1).join('、')+' 级';
+ if(key==='leadMM'||key==='frontMM')legend=missing?'上轮未配置联合修正':'正值提前';
  if(command)legend='虚线指令   '+f.setpoint.toFixed(3)+' m/s';
  text(x+670,648,legend,18,ink,600,'right');
  if(data.wide&&data.domain.rampEnd){
@@ -253,10 +267,10 @@ function chart(x,row,f,t,accent,data){
    if(axle||command){
      c.save();c.lineJoin='round';c.beginPath();
      if(command)c.setLineDash([4,3]);
-     for(const point of row.frames)c.lineTo(u(point.t),v(axle?point.rearLoad:point.setpoint));
+     for(const point of row.frames)c.lineTo(u(point.t),v(axle?point[twin]:point.setpoint));
      c.strokeStyle=axle?rearColor:ink;c.lineWidth=axle?2.5:1.75;
      c.stroke();c.restore();
-     if(axle&&t<=row.seconds+1e-6)circle(u(t),v(f.rearLoad),4.5,rearColor);
+     if(axle&&t<=row.seconds+1e-6)circle(u(t),v(f[twin]),4.5,rearColor);
    }
    if(key==='transfer'&&data.forecast&&f.boost!=null){
      c.save();c.beginPath();c.setLineDash([4,3]);
@@ -318,7 +332,8 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
  if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
- const label=data.wide?(data.web?(i?'变速时前后轴换载':'低速自适应步态'):(i?'宽速度承重预测与换载':'按预测误差修正承重')):
+ const label=data.joint?(i?'抬轮、换载与轮速联合控制':'宽速承重与减速补偿'):
+   data.wide?(data.web?(i?'变速时前后轴换载':'低速自适应步态'):(i?'宽速度承重预测与换载':'按预测误差修正承重')):
    data.adaptive?(data.web?(i?'连续速度下的承重调整':'低速试验步态'):(i?'按预测误差修正承重':'前后轴承重预测')):
    data.impact?(i?'落地冲击吸收':'净空与落地恢复'):
    data.web?(i?'低速主动抬轮':'网页低速基线'):
@@ -334,6 +349,7 @@ function renderCard(i,row,f,t,canvas,data){
    const left=x+288+j*34;
    rect(left,152,30,40,state===2?mint:state===1?'#ecbd84':'#162d40ed',7);
    text(left+15,179,j+1,18,state?'#0a2534':dim,700,'center');
+   if(data.joint&&data.shared.includes(j))rect(left+3,196,24,4,'#fff',2);
  }
  contact(x+428,152,f);
  rect(x+14,555,662,42,'#091b2fed',8);
@@ -364,6 +380,9 @@ function dimensions(rows){
    const values=rows.flatMap(r=>r.frames.map(f=>f[key])).filter(Number.isFinite);
    if(key==='transfer')values.push(...rows.flatMap(r=>r.frames.map(f=>f.forecast)).filter(Number.isFinite));
    if(key==='frontLoad')values.push(...rows.flatMap(r=>r.frames.map(f=>f.rearLoad)).filter(Number.isFinite));
+   if(key==='frontKnee')values.push(...rows.flatMap(r=>r.frames.map(f=>f.rearKnee)).filter(Number.isFinite));
+   if(key==='frontWheel')values.push(...rows.flatMap(r=>r.frames.map(f=>f.rearWheel)).filter(Number.isFinite));
+   if(key==='frontMM')values.push(...rows.flatMap(r=>r.frames.map(f=>f.rearMM)).filter(Number.isFinite));
    if(key==='speed')values.push(...rows.flatMap(r=>r.frames.map(f=>f.setpoint)).filter(Number.isFinite));
    if(!values.length)continue;
    const hi=Math.max(.1,...values),lo=Math.min(0,...values);
@@ -395,7 +414,11 @@ function details(data){
    if(!data.web)metric('自适应增益达到 0.03 的时长',r=>r.frames[0].adaptiveGain==null?'—':20*r.frames.filter(s=>s.adaptiveGain>=.03).length+' ms');
    if(data.web||data.wide)metric('累计轮心过沿次数',r=>r.frames.at(-1).crossings+' / 16');
    if(data.wide){
-     metric('新增换载调整时长',r=>r===a?'—':20*r.frames.filter(s=>s.switchGain>0||s.switchOn).length+' ms');
+     metric(data.joint?'宽速换载分支激活时长':'换载调整时长',r=>!data.joint&&r===a?'—':20*r.frames.filter(s=>s.switchGain>0||s.switchOn).length+' ms');
+     if(data.joint){
+       metric('共同主动级',()=>data.shared.length?data.shared.map(j=>j+1).join('、'):'—');
+       metric('共同主动级平均支撑冲量',r=>r.matchedNs==null?'—':r.matchedNs.toFixed(2)+' N·s');
+     }
      metric('前轮台沿向上冲量',r=>r.frames.at(-1).frontNs.toFixed(2)+' N·s');
      metric('后轮台沿向上冲量',r=>r.frames.at(-1).rearNs.toFixed(2)+' N·s');
      for(let j=0;j<4;j++){
@@ -441,8 +464,9 @@ function details(data){
  if(data.forecast)note.textContent+=(data.adaptive?'白线短段为相应版本预测增益达到 0.03 的区间。':'白色短线为预测补偿。')+'载荷差曲线中，实线为每帧前轴减后轴的支撑力，虚线为该步开始时对未来 20–40 ms 的平均载荷差预测。';
  if(data.web)note.textContent+='载荷差曲线取前轴减后轴的支撑力，前轴承重比例为该步开始时对 20 ms 后的预测。';
  if(data.wide)note.textContent='画面上方四格按台阶编号排列。绿色为四轮主动抬起，橙色为已越过但未满足主动标准，深色为四轮尚未全部越过。曲线上的浅色竖线标记各级四轮全部越沿的时刻。'+
-   '紫色短线标出新增换载调整时段。'+
+   '紫色短线标出换载调整时段。'+
    (data.domain.rampEnd?'阴影区间为变速阶段，速度曲线的虚线为指令。':'')+note.textContent;
+ if(data.joint)note.textContent='两侧均通过时，编号下的白线标出两版都主动抬轮的级次。共同主动级曲线为这些级次的累计支撑冲量之和除以其数量。屈腿指令取膝关节补偿量的相反数，正值表示收腿。轮速补偿和屈腿指令均为执行延迟前的请求。'+note.textContent;
  note.hidden=!note.textContent;
 }
 
@@ -486,7 +510,10 @@ function stageList(r){
    });
    rect(20,853,1400,4,'#264455',2);
    if(t>0)rect(20,853,1400*t/duration,4,mint,2);
-   const summary=data.adaptive?
+   const summary=data.joint&&data.shared.length?
+     '共同主动的第 '+data.shared.map(j=>j+1).join('、')+' 级    ·    每级平均支撑冲量   '+a.matchedNs.toFixed(1)+' → '+b.matchedNs.toFixed(1)+' N·s'+
+     '    ·    整程冲量'+delta(a.upwardNs,b.upwardNs,'N·s',1)+'    ·    俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1):
+     data.adaptive?
      (a.success&&b.success?'台沿支撑冲量'+delta(a.upwardNs,b.upwardNs,'N·s',1)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1)+
        (data.web?'     ·     区间均速   '+a.actual.toFixed(3)+' → '+b.actual.toFixed(3)+' m/s':''):
        '上轮 '+outcome(a)+'     ·     本轮 '+outcome(b)+'     ·     俯仰峰值'+delta(a.maxPitch,b.maxPitch,'°',1)+'     ·     行程未全部完成，冲量仅统计到终止时刻'):
@@ -525,7 +552,11 @@ function stageList(r){
    const plot=$('plot'),event=$('event');
    plot.replaceChildren();
    for(const key in data.bounds)plot.add(new Option(line[key].title,key));
-   plot.value=data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.wide?'frontLoad':data.enhanced?'pitch':'p';
+   plot.value=data.joint&&data.shared.length?'matchedNs':data.adaptive&&data.pair.every(r=>r.success)?'upwardNs':data.wide?'frontLoad':data.enhanced?'pitch':'p';
+   $('jointControls').hidden=!data.joint;
+   $('matched').hidden=!data.joint||!data.shared.length;
+   for(const [id,key] of [['knees','frontKnee'],['wheels','frontWheel'],['loads','frontLoad'],['matched','matchedNs']])
+     $(id).onclick=()=>{plot.value=key;draw(t)};
    const candidate=data.pair[1],jump=data.kind==='jump';
    const point=jump?candidate.touch:candidate.frames.find(f=>f.correcting)?.t??
       candidate.frames.find(f=>f.confidence>0&&f.x>=1.5)?.t;

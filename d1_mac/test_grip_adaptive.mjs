@@ -28,7 +28,7 @@ function run({speed,end=speed,mu=null,low=.38,high=.72,offset=0,route='stairs_80
   const enter=edges[0].x-.5,exit=edges.at(-1).x+.60;
   const wrapped=Object.create(M),force=new M.DoubleBuffer(6);
   const sim=new Physics(wrapped,makeXML(xml,course));
-  const projected={...params,gripWide:undefined,gripAdaptive:weights,gripLoad:weights===null?undefined:params.gripLoad};
+  const projected={...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:weights,gripLoad:weights===null?undefined:params.gripLoad};
   const nav=new Navigator(projected);
   if(['train','select','recover','verify','filter','ablate'].includes(mode)){
     nav.grip=new Adaptive({...params.gripOnline,...params.gripLoad,...weights});

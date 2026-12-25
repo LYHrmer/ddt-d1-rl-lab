@@ -28,6 +28,16 @@ URL = f'https://registry.npmjs.org/@mujoco/mujoco/-/mujoco-{VERSION}.tgz'
 CHECK = 'MPBSdhD7XsVkKD2owRlzf2mZzd8Qiz7v3zK9MaPc6X7ZS7LdBpQ5bgmdSrvXy6AsKHGlSocWRP9UmdV/I5+cZA=='
 
 
+def stair_trials():
+    """Public driver inputs only. Do not bundle reference scores or actions."""
+    root = HERE / 'results/grip_wide_web'
+    groups = {'B': json.loads((root/'paired.json').read_text())['braking'],
+              'C': json.loads((root/'confirmation.json').read_text())}
+    fields = ('speed','end','start','duration','mu','low','high','offset')
+    return {f'{tag}{i}': {k:trial[k] for k in fields} for tag,group in groups.items()
+            for i,trial in enumerate(group['rows']) if not trial['wide']['passed']}
+
+
 def build(out,archive=None):
     out.mkdir(exist_ok=True,parents=True)
     # Keep model, obstacle layout and imports on the same cache revision.
@@ -45,6 +55,7 @@ def build(out,archive=None):
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
+    data['gripJoint'] = json.loads((HERE/'results/grip_joint_web/policy.json').read_text())
     for archive_file in (WEB_WEIGHTS,HERE/'results/p1-42.npz'):
         with np.load(archive_file,allow_pickle=False) as src:
             data.update({k:v.tolist() for k,v in src.items() if v.dtype.kind=='f'})
@@ -62,6 +73,7 @@ def build(out,archive=None):
     data['range'] = json.loads((HERE/'results/range/web-policy.json').read_text())
     data['flow'] = json.loads(Path(os.environ.get('D1_FLOW_POLICY',HERE/'results/flow/web-policy.json')).read_text())
     data['navChallenges'] = CHALLENGES
+    data['stairTrials'] = stair_trials()
     data['courses'] = []
     for k,v in COURSES.items():
         world = world_for(k)

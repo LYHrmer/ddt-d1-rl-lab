@@ -5,7 +5,7 @@ import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
-import {Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
+import {Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
 import {stairObserver} from './stair_observer.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
@@ -85,6 +85,7 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
+      weights.gripJoint?new Joint({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint}):
       weights.gripWide?new Wide({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide}):
       weights.gripAdaptive?new Adaptive({...weights.gripOnline,...weights.gripLoad,...weights.gripAdaptive}):
       weights.gripLoad?new Load({...weights.gripOnline,...weights.gripLoad}):new Online(weights.gripOnline);
@@ -273,7 +274,8 @@ async function loadController(){
 }
 export async function config(progress){
   assets=await Promise.all([loadMuJoCo('./mujoco',progress),loadRobot(),loadController()]);
-  return {dt:.02,stairRamps,courses:assets[2].courses.map(({id,name})=>({id,name}))};
+  const {courses,stairTrials={}}=assets[2];
+  return {dt:.02,stairRamps,stairTrials,courses:courses.map(({id,name})=>({id,name}))};
 }
 
 // Reproduce the driver's speed requests at control ticks, independently of
@@ -285,8 +287,9 @@ const stairRamps={
   nearby:[.576530661014258,.4667548405198613],
   rise:[.4602350455132546,.5947472889506026]
 };
-export function stairCommand(ramp,tick,speed){
+export function stairCommand(ramp,tick,speed,trial=null){
   if(ramp==='steady'||speed<=0)return speed;
+  if(trial)return trial.speed+(trial.end-trial.speed)*Math.min(1,Math.max(0,(tick*.02-trial.start)/trial.duration));
   const [start,end]=stairRamps[ramp];
   return start+(end-start)*Math.min(1,Math.max(0,(tick*.02-3.)/1.3));
 }
@@ -328,7 +331,7 @@ export function holdLinkClock(){
 export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.45*turn,stop,reset,paused,challenge='off',motionSeed=42,peopleReact=true,jump=false,skill=null,navPeriodMs,stairGrip='normal',stairPolicy='auto',stairRamp='steady'}){
   if(![null,'align','scan','roll','step','jump','detour','manual'].includes(skill))throw Error('无效的试验道动作');
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
-  const [M,robot,params]=assets;
+  const [M,robot,{stairTrials={},...params}]=assets;
   const now=performance.now();
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
@@ -342,9 +345,10 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
-  if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||!Object.hasOwn(stairRamps,stairRamp)))
+  const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
+  if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
     throw Error('无效的台阶变速指令');
   const fresh=!sim || course!==route.id || reset || stairGrip!==route.stairGrip ||
     stairPolicy!==route.stairPolicy || stairRamp!==route.stairRamp;
@@ -365,16 +369,27 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     // speed is a UI preset, never an observation used to identify a case.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
-      stairRamp!=='steady'||stairGrip==='slow'?'wide':'online';
-    const weights=mode==='wide'?params:mode==='adaptive'?{...params,gripWide:undefined}:
-      {...params,gripWide:undefined,gripAdaptive:undefined,
+      stairRamp!=='steady'||stairGrip==='slow'?'joint':'online';
+    const weights=mode==='joint'?params:mode==='wide'?{...params,gripJoint:undefined}:
+      mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
+      {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
     actor=new Navigator(weights,navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     if(mode==='classic')actor.grip=null;
     if(mode==='initial')actor.grip=new Grip(params.grip);
     for(let i=0;i<10;i++)state=actor.step(sim);
     if(course==='stairs_80')sim.stairs=stairObserver(sim,spec.profile);
-    if(stairGrip.startsWith('smooth')||stairGrip.startsWith('patch')){
+    if(trial){
+      // The course sets the road and the driver ramps the requested speed.
+      // The controller only receives the current command and its own sensors.
+      if(typeof trial.mu==='string'){
+        route.road=trial.mu;
+        applyRoad(sim,route.road,trial.low,trial.high,trial.offset);
+      }else if(typeof trial.mu==='number'){
+        for(let i=0;i<sim.m.ngeom;i++)
+          if(sim.m.geom_bodyid[i]===0||sim.wheels.includes(i))sim.m.geom_friction[3*i]=trial.mu;
+      }
+    }else if(stairGrip.startsWith('smooth')||stairGrip.startsWith('patch')){
       route.road=stairGrip.startsWith('smooth')?'smooth':'patch';
       applyRoad(sim,route.road);
     }else if(stairGrip!=='normal'&&!stairGrip.startsWith('slow')){
@@ -422,9 +437,14 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   lastTime=now;
   while(carry>=20 && !terminal){
     const target=stairRamp==='steady'?scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate):
-      stairCommand(stairRamp,sim.tick-10,speed);
-    if(route.road)applyRoad(sim,route.road);
+      stairCommand(stairRamp,sim.tick-10,speed,trial);
+    if(route.road)applyRoad(sim,route.road,trial?.low,trial?.high,trial?.offset);
     state=actor.step(sim,{speed:target,vy,yaw_rate,jump,skill});
+    if(sim.stairs&&actor.grip instanceof Joint){
+      const {phase,wheel}=actor.grip;
+      if(Math.abs(phase)>Math.abs(route.phasePeak??0))route.phasePeak=phase;
+      route.wheelPeak=Math.max(route.wheelPeak??0,wheel);
+    }
     // Sample every control tick, including intermediate ticks on slower displays.
     peakPitch=Math.max(peakPitch,Math.abs(state.pitch)*deg);
     carry-=20;
@@ -453,6 +473,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const [fl,fr,rl,rr]=sim.wheelFeedback().force;
     extra.stairs.load=[fl+fr,rl+rr];
     extra.stairs.transfer=g?.gain??null;
+    if(g instanceof Joint)Object.assign(extra.stairs,{phase:route.phasePeak??0,wheel:route.wheelPeak??0});
     extra.slip=g?.sense?{risk:g.risk,confidence:g.confidence,ticks:g.active,predictedFront:g.frontShare,
       uncertainty:g.uncertainty}:null;
   }
