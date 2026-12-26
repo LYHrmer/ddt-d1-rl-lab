@@ -1,7 +1,7 @@
 // Camera preview, speed-change history and low-pass wheel loads. The policy
 // receives neither the identity of a route nor its upcoming command schedule.
-import {Relay} from './relay_policy.js?v=4a670fae426b';
-import {clip} from './quad_policy.js?v=4a670fae426b';
+import {Relay} from './relay_policy.js?v=eaf1999c45b9';
+import {clip} from './quad_policy.js?v=eaf1999c45b9';
 
 export class Stride extends Relay {
   constructor(base,traction,relay,stride,feedback=true){
