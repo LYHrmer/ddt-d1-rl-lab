@@ -37,11 +37,18 @@ def stair_trials():
     groups.update(J=extra['confirm'], F=extra['fresh'])
     release = json.loads((HERE/'results/grip_reserve_web/paired.json').read_text())
     groups.update(RB=release['braking'], RC=release['confirm'], RJ=release['jointFresh'], RF=release['fresh'])
+    # Keep the prior public IDs for the new failures. Load only their driver inputs.
+    axle = json.loads((HERE/'results/grip_axle_web/paired.json').read_text())
     def previous(tag):
         return 'reserve' if tag.startswith('R') else ('joint' if tag in ('J','F') else 'wide')
     fields = ('speed','end','start','duration','mu','low','high','offset')
-    return {f'{tag}{i}': {k:trial[k] for k in fields} for tag,group in groups.items()
+    trials = {f'{tag}{i}': {k:trial[k] for k in fields} for tag,group in groups.items()
             for i,trial in enumerate(group['rows']) if not trial[previous(tag)]['passed']}
+    for tag, source in [('RC','confirm'),('RF','reserveFresh')]:
+        for i, row in enumerate(axle[source]['rows']):
+            if not row['axle']['passed']:
+                trials[f'{tag}{i}'] = {k:row[k] for k in fields}
+    return trials
 
 
 def build(out,archive=None):
@@ -61,6 +68,7 @@ def build(out,archive=None):
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
+    data['gripMargin'] = json.loads((HERE/'results/grip_margin_web/policy.json').read_text())
     data['gripAxle'] = json.loads((HERE/'results/grip_axle_web/policy.json').read_text())
     data['gripReserve'] = json.loads((HERE/'results/grip_reserve_web/policy.json').read_text())
     data['gripJoint'] = json.loads((HERE/'results/grip_joint_web/policy.json').read_text())

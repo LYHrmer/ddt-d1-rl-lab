@@ -390,3 +390,63 @@ export class Axle extends Reserve {
     return this.queue;
   }
 }
+
+// Share signed propulsion headroom while the legs recover their pitch.
+// Both axle requests are updated from the same pre-transfer command.
+export class Margin extends Axle {
+  constructor(params){
+    super(params);
+    this.marginPolicy=params.margin;
+    this.marginAlt=params.marginAlt;
+    this.marginTree=params.marginTree;
+    for(const w of this.marginTree?[this.marginPolicy,this.marginAlt]:[this.marginPolicy])
+      if(w?.length!==18||!w.every(Number.isFinite))throw Error('Invalid signed wheel reserve policy');
+  }
+  reset(){
+    super.reset();
+    this.marginEntry=null;
+    this.marginChoice=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    if(!this.braking||obs.body[0]<=0)return a;
+    let f=0,r=0;
+    for(const p of surface.faces){
+      if(p.n<2)continue;
+      const h=clip((p.h-.072)/.006)*this.braking,dx=p.x-surface.x;
+      f=Math.max(f,h*(1-Math.abs(dx-.32)/.17));
+      r=Math.max(r,h*(1-Math.abs(dx+.018)/.156));
+    }
+    const g=Math.max(f,r);
+    if(!g)return a;
+    const err=2*clip(.5+2*(obs.body[0]-obs.speed))-1;
+    const e=.54*err+.46*this.deficit;
+    const tilt=2*clip(.5-(obs.body[3]+2.9*obs.body[4]+1.68)*.305)-1;
+    const b=this.handoff;
+    // A single response is chosen at the first visible braking event,
+    // before any new action. Coefficients are then applied at 50 Hz.
+    if(!this.marginEntry){
+      const x=this.marginEntry=[e,obs.speed,obs.body[3],obs.body[4],tilt,b,this.risk,
+        axle[0]-obs.speed,axle[1]-obs.speed,this.braking,a[2],a[5],f,r,this.share,err];
+      let t=this.marginTree;
+      while(t&&t.mode==null)t=x[t.feature]<=t.cut?t.left:t.right;
+      this.marginChoice=t?.mode??1;
+    }
+    if(!this.marginChoice)return a;
+    const w=this.marginChoice===2?this.marginAlt:this.marginPolicy;
+    const v=[f*(w[0]+w[6]*e),f*(w[1]+w[7]*tilt+w[8]*e*tilt),
+             g*(w[12]*e+w[14]*tilt)+r*w[2],
+             r*(w[3]+w[9]*e),r*(w[4]-w[10]*tilt+w[11]*e*tilt),
+             g*(w[13]*e+w[15]*tilt)+f*w[5]];
+    // Transfer excess to the other axle only if it has room in that
+    // direction. A braking request can also consume the full correction.
+    const excess=(x,y)=>Math.sign(x)*Math.max(0,Math.abs(x)-3.3)*clip((5-Math.sign(x)*y)/1.7);
+    const u=a[2]+v[2],z=a[5]+v[5];
+    const shift=g*(w[16]*(1-b)*excess(u,z)-w[17]*(1+b)*excess(z,u));
+    v[2]-=shift;v[5]+=shift;
+    const cap=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((x,i)=>Math.min(cap[i],Math.max(-cap[i],x+v[i])));
+    this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}

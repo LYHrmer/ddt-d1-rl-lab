@@ -30,6 +30,7 @@ For the 09c27a4 comparison and live axle/step telemetry see wide_replay.py.
 For the d90ff48 comparison with shared active risers see joint_replay.py.
 For the 4d2b129 #46 comparison see reserve_replay.py.
 For the 80d58be traction comparison see axle_replay.py.
+For the 7ccd2de bidirectional wheel margins see margin_replay.py.
 """
 import argparse
 import json
@@ -228,7 +229,8 @@ def comparison(old, new, parts, expected, baseline=None):
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
     reserve = baseline=='4d2b129' and case_id=='brake46'
-    traction = baseline=='80d58be'
+    margin = baseline=='7ccd2de'
+    traction = baseline=='80d58be' or margin
     joint = baseline=='d90ff48' or reserve or traction
     shared = []
     if joint:
@@ -309,6 +311,16 @@ def comparison(old, new, parts, expected, baseline=None):
                 f['rearRoom'] = 5.-f['rearWheel']
                 f['thirdNs'] = f['stepNs'][2]
                 f['reserveWindow'] = raw['reserveWindow']
+                if margin:
+                    # The policy still sees only its own velocity estimate.
+                    # Use the physics velocity for the offline error plot.
+                    f['estimatedSpeed'] = f['speed']
+                    f['speed'] = raw['forwardSpeed']
+                    f['speedWindow'] = raw['reserveWindow'] if web else raw['speedWindow']
+                    f['frontNegRoom'] = 5.+f['frontWheel']
+                    f['rearNegRoom'] = 5.+f['rearWheel']
+                    f['frontGap'] = 5.-abs(f['frontWheel'])
+                    f['rearGap'] = 5.-abs(f['rearWheel'])
             for i,f in enumerate(r['frames']):
                 recent = r['frames'][max(0,i-4):i+1]
                 for k in ('front','rear'):
@@ -320,7 +332,22 @@ def comparison(old, new, parts, expected, baseline=None):
                     f['pitchRate']=(after['pitch']-prev['pitch'])/(after['t']-prev['t'])
                     f['speedError']=f['speed']-f['setpoint']
                 r['maxRate']=max(abs(f['pitchRate']) for f in r['frames'])
+                if margin:
+                    zone = [f for f in r['frames'] if f['speedWindow']]
+                    rmse = math.sqrt(sum(f['speedError']**2 for f in zone)/len(zone))
+                    if not math.isclose(rmse,r['speedRMSE'],abs_tol=1e-8):
+                        raise ValueError('Inconsistent velocity trace for '+case_id)
+                    errors = sorted(abs(f['speedError']) for f in zone)
+                    q = (len(errors)-1)*.95
+                    r['speedP95'] = errors[math.floor(q)]*(1.-q%1) + errors[math.ceil(q)]*(q%1)
+                    r['speedPeak'] = errors[-1]
                 for axle in ('front','rear'):
+                    if margin:
+                        room = [f[axle+'Gap'] for f in r['frames'] if f['reserveWindow']]
+                        r[axle+'Gap'] = sum(room)/len(room) if room else None
+                        neg=sum(f['reserveWindow'] and f[axle+'Wheel']<=-4.99 for f in r['frames'])
+                        if neg*20 != r['reserveStats'][axle+'_neg_ms']:
+                            raise ValueError('Inconsistent negative duration for '+case_id)
                     count=sum(f['reserveWindow'] and f[axle+'Wheel']>=4.99 for f in r['frames'])
                     if count*20 != r['reserveStats'][axle+'_cap_ms']:
                         raise ValueError('Inconsistent saturation time for '+case_id)
@@ -347,7 +374,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
-                joint=joint,shared=shared,reserve=reserve,traction=traction,
+                joint=joint,shared=shared,reserve=reserve,traction=traction,margin=margin,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
@@ -369,7 +396,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['traction'] for c in cases):
+    if any(c['margin'] for c in cases):
+        text = text.replace('跳越与低附着上楼','双向轮速余量、姿态恢复与跟速')
+    elif any(c['traction'] for c in cases):
         text = text.replace('跳越与低附着上楼','前后轴牵引、跟速与姿态恢复')
     elif any(c['reserve'] for c in cases):
         text = text.replace('跳越与低附着上楼','#46 第三级换载与推进')

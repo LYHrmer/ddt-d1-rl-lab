@@ -402,7 +402,7 @@ class Session:
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
                  support=True,support_weights=None,use_range=True,range_weights=None,challenge='off',motion_seed=42,
-                 people_react=True):
+                 people_react=True,stair_policy='margin'):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.challenge = challenge
@@ -480,8 +480,14 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            from .grip_axle import Axle
-            self.grip = Axle()
+            if stair_policy in ('margin','margin-wheel'):
+                from .grip_margin import Margin
+                self.grip = Margin(omit='legs' if stair_policy=='margin-wheel' else None)
+            elif stair_policy=='axle':
+                from .grip_axle import Axle
+                self.grip = Axle()
+            else:
+                raise ValueError('Unknown native stair policy')
         self.sensors = SteeringSensors()
         self.navigation = name in nav_world.COURSES
         if self.obstacle or self.navigation:
@@ -875,8 +881,9 @@ class Full(Exception):
 
 
 class Hub:
-    def __init__(self,weights,max_sessions=6):
+    def __init__(self,weights,max_sessions=6,*,stair_policy='axle'):
         self.weights,self.max_sessions = weights,max_sessions
+        self.stair_policy = stair_policy
         self.sessions = {}
         self.lock = Lock()
         self.finished = Event()
@@ -893,6 +900,7 @@ class Hub:
                 del self.sessions[min(idle,key=lambda k:self.sessions[k].last_input)]
             if current is None or current.name!=name or packet.get('reset'):
                 current = self.sessions[token] = Session(name,self.weights,challenge=packet.get('challenge','off'),
+                                                       stair_policy=self.stair_policy,
                                                        motion_seed=packet.get('motionSeed',42),
                                                        people_react=packet.get('peopleReact',True))
             current.command(packet,monotonic())
@@ -981,13 +989,13 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200,reply)
 
 
-def serve(host,port,weights,max_sessions=6,*,open_browser=False,route=None):
+def serve(host,port,weights,max_sessions=6,*,open_browser=False,route=None,stair_policy='axle'):
     from .drive_ui import page
     visual()
     template(weights)
     with ThreadingHTTPServer((host,port),Handler) as server:
         server.page = page()
-        server.hub = Hub(weights,max_sessions)
+        server.hub = Hub(weights,max_sessions,stair_policy=stair_policy)
         clock = Thread(target=server.hub.run,daemon=True)
         clock.start()
         url = f'http://{host}:{server.server_port}/'
@@ -1013,10 +1021,13 @@ if __name__=='__main__':
     parser.add_argument('--weights',type=Path,default=WEIGHTS)
     parser.add_argument('--max-sessions',type=int,default=6)
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
+    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel'),default='axle',
+                        help='Previous controller, signed margins or signed margins with new hip/knee corrections disabled')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()
     if not 0<=args.port<=65535 or not 1<=args.max_sessions<=32:
         parser.error('Invalid port or session limit')
     if args.open and args.host not in ('127.0.0.1','localhost'):
         parser.error('--open requires a local address')
-    serve(args.host,args.port,args.weights,args.max_sessions,open_browser=args.open,route=args.route)
+    serve(args.host,args.port,args.weights,args.max_sessions,open_browser=args.open,route=args.route,
+          stair_policy=args.stair_policy)

@@ -48,6 +48,7 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
             f = s.snapshot()
             if schedule is not None:
                 f['setpoint'] = setpoint
+                f['forwardSpeed'] = float(p.d.qvel[0])
             f['energy'] = s.sensors.energy.snapshot()
             f['force'] = observe(p)[0]
             if hasattr(s.grip,'risk'):

@@ -16,7 +16,13 @@ const [dir,out,mode,...extra]=process.argv.slice(2);
 // --axle compares the seven new regressions in the previous web release.
 // --axle-extra reserveFresh:2 ... selects other paired episodes.
 // --axle-all adds the other six archived misses and all three regressions.
-const traction=['--axle','--axle-all','--axle-extra','--axle-previous'].includes(mode);
+// --margin pairs all three Axle regressions. --margin-extra accepts named
+// pairs and --margin-previous records the previous release before refitting.
+// --margin-all also includes newly lost ramps and changed held-out outcomes.
+// --margin-preview can collect the three development trajectories while
+// testing is in progress. Rerun --margin-all against the finished report.
+const margin=['--margin','--margin-all','--margin-extra','--margin-previous','--margin-preview'].includes(mode);
+const traction=margin||['--axle','--axle-all','--axle-extra','--axle-previous'].includes(mode);
 const joint=traction||['--joint','--joint-extra','--joint-previous'].includes(mode);
 const wide=joint||mode==='--wide',adaptive=wide||mode==='--adaptive';
 assert.ok(wide||(!extra.length&&(!mode||adaptive)),'Expected [--adaptive | --wide [GROUP:INDEX ...]]');
@@ -25,6 +31,7 @@ const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+if(!margin)delete params.gripMargin;
 if(!traction){delete params.gripAxle;delete params.gripReserve}
 if(!joint)delete params.gripJoint;
 if(!wide)delete params.gripWide;
@@ -82,6 +89,7 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
         if(nav.grip.uncertainty!=null)f.uncertainty=nav.grip.uncertainty;
         if(wide){
           f.setpoint=setpoint;
+          if(margin)f.forwardSpeed=sim.d.qvel[0];
           f.frontNs=events.reduce((n,row)=>n+row[0].upward+row[1].upward,0);
           f.stepNs=events.map(row=>row.reduce((n,e)=>n+e.upward,0));
           f.stepStates=events.map(row=>!row.every(e=>e.crossed)?0:row.every(e=>e.active)?2:1);
@@ -96,6 +104,7 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
     pose();
     Object.assign(frames[0],{course:route.id,profile,width,goal,boxes:[]});
     const caps={front_cap_ms:0,rear_cap_ms:0,wheel_cap_ms:0,frames:0};
+    if(margin)Object.assign(caps,{front_neg_ms:0,rear_neg_ms:0});
     if(traction)frames[0].reserveWindow=false;
     let sumErr=0;
     let entry=null,finish=null,status='timeout';
@@ -113,6 +122,10 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
           caps.front_cap_ms+=20*front;
           caps.rear_cap_ms+=20*rear;
           caps.wheel_cap_ms+=20*(front||rear);
+          if(margin){
+            caps.front_neg_ms+=20*(request[2]<=-4.99);
+            caps.rear_neg_ms+=20*(request[5]<=-4.99);
+          }
           caps.frames++;
           sumErr+=(sim.d.qvel[0]-speed)**2;
         }
@@ -142,17 +155,25 @@ mkdirSync(out,{recursive:true});
 assert.ok(params.gripLoad?.loadControl.some(Boolean),'Build the site with trained web parameters first');
 if(joint){
   const read=name=>JSON.parse(readFileSync(new URL('./results/'+name+'.json',import.meta.url)));
-  const prior=traction?read('grip_reserve_web/paired'):null;
-  const archive=traction?Object.fromEntries(['braking','confirm','jointFresh'].map(k=>[k,prior[k].rows])):
+  const prior=margin?read('grip_axle_web/paired'):traction?read('grip_reserve_web/paired'):null;
+  const groups=['braking','confirm','jointFresh'];
+  if(margin)groups.push('reserveFresh');
+  const archive=traction?Object.fromEntries(groups.map(k=>[k,prior[k].rows])):
     {braking:read('grip_wide_web/paired').braking.rows,confirm:read('grip_wide_web/confirmation').rows};
-  const dataset=traction?'grip_axle_web/paired':'grip_joint_web/paired';
+  if(margin)archive.axleFresh=prior.fresh.rows;
+  const dataset=margin?'grip_margin_web/paired':traction?'grip_axle_web/paired':'grip_joint_web/paired';
   const previousOnly=mode.endsWith('-previous'),custom=mode.endsWith('-extra');
   const file=new URL('./results/'+dataset+'.json',import.meta.url);
-  const tests=previousOnly&&!existsSync(file)?null:read(dataset);
+  const tests=(previousOnly||mode==='--margin-preview')&&!existsSync(file)?null:read(dataset);
   const failed=Object.entries(archive).flatMap(([group,rows])=>
-    rows.flatMap((r,i)=>r[traction?'reserve':'wide'].passed?[]:[group+':'+i]));
-  assert.equal(failed.length,traction?7:14);
+    rows.flatMap((r,i)=>r[margin?'axle':traction?'reserve':'wide'].passed?[]:[group+':'+i]));
+  assert.equal(failed.length,margin?3:traction?7:14);
   const cases=custom?extra:failed;
+  if(mode==='--margin-all'){
+    for(const group of [...Object.keys(archive),'fresh'])
+      for(const [i,r] of tests[group].rows.entries())
+        if(r.axle.passed!==r.margin.passed&&(group==='fresh'||r.axle.passed))cases.push(group+':'+i);
+  }
   if(mode==='--axle-all'){
     for(const [i,r] of tests.reserveFresh.rows.entries())if(!r.reserve.passed)cases.push('reserveFresh:'+i);
     for(const group of [...Object.keys(archive),'reserveFresh'])
@@ -162,7 +183,8 @@ if(joint){
   }
   assert.ok(cases.length&&new Set(cases).size===cases.length);
   if(!custom)assert.equal(extra.length,0);
-  const policy=traction?'gripAxle':'gripJoint';
+  const policy=margin?'gripMargin':traction?'gripAxle':'gripJoint';
+  if(margin)assert.ok(params.gripAxle,'Previous Axle weights required');
   const versions=[['old',{...params,[policy]:undefined}]];
   if(!previousOnly){
     assert.ok(params[policy],'Please build '+policy+' first');
@@ -181,9 +203,10 @@ if(joint){
           assert.equal(c[k],published[k],code+' '+k);
       }
       const data=record(weights,c);
-      const prefix={braking:'RB',confirm:'RC',jointFresh:'RJ',reserveFresh:'RF',fresh:'N'};
+      const prefix={braking:'RB',confirm:'RC',jointFresh:'RJ',reserveFresh:'RF',axleFresh:'RA',fresh:margin?'RH':'N'};
       data.index=traction?(prefix[group]??group)+i:code.replace(':','');
-      const r=traction?(name==='old'?published?.reserve??c.reserve:published?.axle):
+      const r=margin?(name==='old'?published?.axle??c.axle:published?.margin):
+        traction?(name==='old'?published?.reserve??c.reserve:published?.axle):
         name==='old'?published?.wide??c.wide:published?.joint;
       if(tests)assert.ok(r,'Missing paired evaluation for '+code);
       const last=data.frames.at(-1);
@@ -198,6 +221,15 @@ if(joint){
           assert.ok(Math.abs(r.rmse-data.speedRMSE)<.0001,code);
           if(r.frontCapMs!=null)assert.deepEqual([data.reserveStats.front_cap_ms,data.reserveStats.rear_cap_ms],
             [r.frontCapMs,r.rearCapMs],code);
+          if(margin&&tests){
+            assert.deepEqual([data.reserveStats.front_neg_ms,data.reserveStats.rear_neg_ms],
+              [r.frontNegMs,r.rearNegMs],code);
+            const errors=data.frames.filter(f=>f.reserveWindow)
+              .map(f=>Math.abs(f.forwardSpeed-f.setpoint)).sort((a,b)=>a-b);
+            const q=.95*(errors.length-1);
+            const p95=errors[Math.floor(q)]*(1-q%1)+errors[Math.ceil(q)]*(q%1);
+            assert.ok(Math.abs(r.p95-p95)<.0001,code);
+          }
         }
         if(r.stages){
           assert.deepEqual(data.stages,r.stages.map(s=>s.active),code);

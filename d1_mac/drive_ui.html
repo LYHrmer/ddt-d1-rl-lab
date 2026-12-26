@@ -594,8 +594,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="axle">本轮 · 牵引分配与姿态恢复</option>
- <option value="reserve">上轮 · 推进与连续换载</option>
+ <option value="margin">本轮 · 跟速与姿态协同</option>
+ <option value="axle">上轮 · 牵引分配与姿态恢复</option>
+ <option value="reserve">早期试验 · 推进与连续换载</option>
  <option value="joint">早期试验 · 联合换载与抬轮</option>
  <option value="wide">早期试验 · 减速换载</option>
  <option value="adaptive">早期试验 · 承重不确定性</option>
@@ -606,10 +607,14 @@ body.nav #densityHUD:not([hidden]){
 </select>
 <div id="slipTelemetry" hidden title="由承重轮速与惯性速度差估计。可信度反映轮载，不代表地面摩擦系数。"></div>
 <div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
- <span title="前轴正向轮速补偿达到 4.99 rad/s 的累计时长。">前轴近饱和<b id="frontCapMs">—</b></span>
- <span title="后轴正向轮速补偿达到 4.99 rad/s 的累计时长。">后轴近饱和<b id="rearCapMs">—</b></span>
+ <span title="前轴正向轮速补偿达到 4.99 rad/s 的累计时长。">前轴正向 ≥ +4.99<b id="frontCapMs">—</b></span>
+ <span title="后轴正向轮速补偿达到 4.99 rad/s 的累计时长。">后轴正向 ≥ +4.99<b id="rearCapMs">—</b></span>
+ <span title="前轴反向轮速补偿达到 −4.99 rad/s 的累计时长。">前轴反向 ≤ −4.99<b id="frontNegMs">—</b></span>
+ <span title="后轴反向轮速补偿达到 −4.99 rad/s 的累计时长。">后轴反向 ≤ −4.99<b id="rearNegMs">—</b></span>
  <span>前轮触发点偏移<b id="phasePeak">—</b></span>
  <span>单层补偿峰值<b id="wheelPeak">—</b></span>
+ <span title="测量区间最近一帧的仿真纵向速度减指令速度，负值表示掉速。">瞬时跟速偏差<b id="stairError">—</b></span>
+ <span>最大绝对偏差<b id="stairPeakError">—</b></span>
  <span>跟速均方根误差<b id="stairRMSE">—</b></span>
  <span title="每 20 ms 累加前轴承重占比变化的绝对值。两次完整通过时才适合比较。">换载累计变化<b id="stairTV">—</b></span>
 </div>
@@ -1376,7 +1381,7 @@ function limits(){
    $('limit').textContent=trial?trial+' s 线性减速':'3.0–4.3 s 线性变速';
  }
 }
-const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'axle';
+const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'margin';
 $('stairGrip').onchange=$('stairRamp').onchange=event=>{
  event.target.blur();
  $('stairPolicy').value=stairDefault();
@@ -1545,7 +1550,11 @@ function readout(r){
        $('wheelPeak').textContent=scan.wheel.toFixed(2)+' rad/s';
        $('frontCapMs').textContent=scan.frontCapMs+' ms';
        $('rearCapMs').textContent=scan.rearCapMs+' ms';
+       $('frontNegMs').textContent=scan.frontNegMs+' ms';
+       $('rearNegMs').textContent=scan.rearNegMs+' ms';
        $('stairRMSE').textContent=scan.rmse==null?'—':scan.rmse.toFixed(3)+' m/s';
+       $('stairError').textContent=scan.trackingError==null?'—':scan.trackingError.toFixed(3)+' m/s';
+       $('stairPeakError').textContent=scan.peakError==null?'—':scan.peakError.toFixed(3)+' m/s';
        $('stairTV').textContent=scan.rmse==null?'—':scan.loadTV.toFixed(2);
      }
      if($('speed').disabled&&r.target>0){
@@ -2003,18 +2012,20 @@ async function run(){
    const recent=document.createElement('optgroup');
    recent.label='联合换载难例 · 固定路面与指令';
    const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
-   restored.label='上轮新增翻倒 · 7 组';
-   other.label='上轮新样本翻倒 · 6 组';
+   const last=document.createElement('optgroup');
+   last.label='上轮新增翻倒 · 3 组';
+   restored.label='连续换载翻倒 · 7 组';
+   other.label='连续换载新样本翻倒 · 6 组';
    for(const [id,c] of Object.entries(config.stairTrials)){
      const road=c.mu===null?'正常':typeof c.mu==='number'?'μ '+c.mu.toFixed(3):
        c.mu==='smooth'?'逐渐变滑':'局部湿滑';
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     const bucket=id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     const bucket=['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
      bucket.append(option);
    }
-   $('stairRamp').append(restored,other,recent,group);
+   $('stairRamp').append(last,restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

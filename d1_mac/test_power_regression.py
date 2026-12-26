@@ -18,7 +18,8 @@ from . import test_p0_regression as base
 
 REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery',
               'e3f47f0': 'jump_impact', '09c27a4': 'stair_adaptive', 'd90ff48': 'stair_wide',
-              '4d2b129': 'stair_joint', '80d58be': 'stair_reserve'}
+              '4d2b129': 'stair_joint', '80d58be': 'stair_reserve', '7ccd2de': 'stair_traction'}
+TRACTION_SHA256 = '694694c58ef477e47b88ca790964272765ca55fe8a682b4e97ea5d3a3204e656'
 RESERVE_SHA256 = 'd4bad116116ebdd09aa3542e1a664f0a8037ae8eda9d7616dc3331745042f074'
 JOINT_SHA256 = '4615a33265803b42ad573b6897583f73ad6c8f0ef187f35aa0a2c38f2819e4e8'
 WIDE_SHA256 = '11bb79684f39cf2b359e212edbc3a76e433f58bd2e0f4e663414c0c9b2653284'
@@ -27,7 +28,11 @@ IMPACT_SHA256 = '1650860112c7a4443c43ad3d3db860f1937b2266004c6c8d3c75c8d4811603b
 RECOVERY_SHA256 = '28f3b233f2fe8a04128a5c85d7e868356a755f743ecc665e6279cf5207243104'
 POWER_SHA256 = '0227e0ba100fdfa71867edf697d9ee21a06d7c77b49972613081d368af7a8232'
 # These releases archive both overall Navigator scores and the paired jumps.
-STAIR_REFERENCES = ('e3f47f0', '09c27a4', 'd90ff48', '4d2b129', '80d58be')
+STAIR_SNAPSHOTS = {
+    'e3f47f0': IMPACT_SHA256, '09c27a4': ADAPTIVE_SHA256, 'd90ff48': WIDE_SHA256,
+    '4d2b129': JOINT_SHA256, '80d58be': RESERVE_SHA256, '7ccd2de': TRACTION_SHA256,
+}
+STAIR_REFERENCES = tuple(STAIR_SNAPSHOTS)
 
 
 def collect_navigator(root):
@@ -192,9 +197,7 @@ def summarize(root, specs, reference='6ba68d1'):
     navigator_trials = trials
     # Each archive stores deltas from its own predecessor. The optional
     # Navigator experiment has a different baseline from ordinary driving.
-    for ref, digest in [('3b2dbe0', RECOVERY_SHA256), ('e3f47f0', IMPACT_SHA256),
-                        ('09c27a4', ADAPTIVE_SHA256), ('d90ff48', WIDE_SHA256),
-                        ('4d2b129', JOINT_SHA256), ('80d58be', RESERVE_SHA256)]:
+    for ref, digest in [('3b2dbe0', RECOVERY_SHA256), *STAIR_SNAPSHOTS.items()]:
         if reference in ('6ba68d1', 'f791951'):
             break
         snapshot = (base.HERE / 'results' / REFERENCES[ref] / 'regression.json').read_bytes()

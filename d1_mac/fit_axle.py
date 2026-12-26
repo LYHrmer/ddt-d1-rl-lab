@@ -21,11 +21,11 @@ def benefit(a,b):
     return reward(b)-reward(a)
 
 
-def fit(entries,returns,depth,min_leaf=15,penalty=21.):
+def fit(entries,returns,depth,min_leaf=15,penalty=21.,features=FEATURES):
     ids=np.flatnonzero([e is not None for e in entries])
-    x=np.asarray([e if e is not None else np.zeros(len(FEATURES)) for e in entries])
+    x=np.asarray([e if e is not None else np.zeros(len(features)) for e in entries])
     y=np.asarray(returns)
-    cuts=[(k,float(t)) for k in range(len(FEATURES))
+    cuts=[(k,float(t)) for k in range(len(features))
           for t in np.unique(np.quantile(x[ids,k],np.arange(1,11)/11.))]
     masks=np.asarray([x[:,k]<=t for k,t in cuts])
 

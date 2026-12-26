@@ -57,9 +57,12 @@ async function verify(page){
     const joint=await page.locator('#jointControls').isVisible();
     const reserve=await page.locator('#slowThird').isVisible();
     const traction=await page.locator('#timing').isVisible();
+    const margin=await page.locator('#tracking').isVisible();
     if(traction){
       assert.equal(initial,'frontWheel');
-      for(const [id,key] of [['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']]){
+      const controls=[['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']];
+      if(margin)controls.push(['negRoom','frontNegRoom'],['nearRoom','frontGap'],['tracking','speedError']);
+      for(const [id,key] of controls){
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),key);
         assert.equal((await state()).t,focus);
@@ -90,7 +93,9 @@ async function verify(page){
       for(const j of [0,1]){
         await page.selectOption('#track',String(j));
         if(traction){
-          for(const [id,key] of [['firstCap','frontWheel'],['peakRate','pitchRate']]){
+          const events=[['firstCap','frontWheel'],['peakRate','pitchRate']];
+          if(margin)events.push(['firstNeg','frontNegRoom'],['peakError','speedError']);
+          for(const [id,key] of events){
             const button=page.locator('#'+id);
             if(await button.isDisabled())continue;
             await button.click();
@@ -191,7 +196,8 @@ async function verify(page){
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
-      const axes=traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
+      const axes=margin?['speed','frontWheel','frontGap','speedError']:
+        traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
       const view=initial==='matchedNs'?initial:axes[clip++%axes.length];
       await page.selectOption('#plot',view);
       console.log('Clip',i,n,'chart',view);

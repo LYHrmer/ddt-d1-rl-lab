@@ -4,12 +4,34 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
+from statistics import mean
+import subprocess
 
 from . import impact_eval, test_power_regression as nominal
 from .drive_build import build
 from .test_power_regression import base, terrain
 
 PAIRS = 'c6e96a1e8a58a50d5f1fabd36aea680e1007f364e59133e1e91efeddfd26e655'
+POWER_PAIRS = '9a61cd2ed0894e42d10bec5234167382f6e0a4dd5d61d0bbefdcdcc6dd874024'
+
+
+def collect_full_grip(root):
+    """Repeat the flat 5 m/s trial with every stair head available."""
+    cmd = ['node', base.HERE / 'test_drive_sprint.mjs', root / 'site', '--full-grip']
+    (root / 'full-grip.json').write_bytes(subprocess.check_output(cmd))
+
+
+def full_grip_report(root, policy):
+    extra = json.loads((root / 'full-grip.json').read_text())
+    flat = json.loads((root / 'wasm.json').read_text())['sprint']
+    if extra['policy'] != policy:
+        raise ValueError(f'Expected {policy}, loaded {extra["policy"]}')
+    if any(extra[k] != flat[k] for k in ('controller_sha256', 'sample_hz', 'cruise_s')):
+        raise ValueError('Controller or timing differs between paired sprints')
+    cruise = next(r for r in flat['records'] if r['target_mps'] == 5)
+    if extra['record'] != cruise:
+        raise ValueError('Enabling the stair controller altered the 5 m/s flat trial')
+    return dict(extra, exact_match=True)
 
 
 def jump_report(root):
@@ -28,11 +50,43 @@ def jump_report(root):
                 exact_trials=sum(impact_eval.SUITES.values()), groups=groups)
 
 
+def jump_savings(root):
+    """Compare current nominal jumps with the archived pre-power gait."""
+    path = Path('results/jump_power/paired.json')
+    raw = (base.HERE / path).read_bytes()
+    if sha256(raw).hexdigest() != POWER_PAIRS:
+        raise ValueError('Unexpected f791951 power reference')
+    prior = json.loads(raw)
+    result = dict(reference=f'f791951:d1_mac/{path}', sha256=POWER_PAIRS,
+                  policy='6ba68d1', group='previous',
+                  scope='Same 24 nominal challenge and pace pairs in both engines. '
+                        'Full episodes, simulated battery estimates. Percent reduction of means '
+                        'relative to the archived 6ba68d1 gait before power allocation.')
+    for engine in base.ENGINES:
+        before = prior[engine]['previous']['rows']
+        now = root / 'pairs' / f'{engine}_eval_current.json'
+        after = json.loads(now.read_text())['rows']
+        if len(before) != 24:
+            raise ValueError('Expected 24 nominal jumps')
+        for old, new in zip(before, after, strict=True):
+            if (not old['success'] or not new['passed'] or new['domain']
+                    or any(old[k] != new[k] for k in ('challenge', 'pace'))):
+                raise ValueError(f'Unmatched jump case {engine} {old["challenge"]}')
+        metrics = {}
+        for field in ('batteryJ', 'peakW', 'peak100W'):
+            a, b = (mean(r[field] for r in rows) for rows in (before, after))
+            metrics[field] = dict(baseline=a, current=b, reduction_pct=100 * (1 - b / a))
+        result[engine] = dict(matched=len(before), means=metrics)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workdir', type=Path)
     parser.add_argument('--workers', type=int, default=3)
     parser.add_argument('--reference', choices=nominal.STAIR_REFERENCES, default='e3f47f0')
+    parser.add_argument('--full-grip', metavar='POLICY', help='Also test the named stair controller at 5 m/s')
+    parser.add_argument('--jump-savings', action='store_true', help='Compare nominal jumps with the pre-power gait')
     parser.add_argument('--summarize-only', action='store_true')
     args = parser.parse_args()
     root = args.workdir.resolve()
@@ -44,6 +98,8 @@ def main():
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             jobs = [pool.submit(base.collect, root, e, specs) for e in base.ENGINES]
             jobs.append(pool.submit(nominal.collect_navigator, root))
+            if args.full_grip:
+                jobs.append(pool.submit(collect_full_grip, root))
             jobs.extend(pool.submit(impact_eval.measure, (root / 'site', cache, name, 'current'))
                         for name in impact_eval.SUITES)
             jobs.extend(pool.submit(base.collect_people, root, e, *suite)
@@ -62,6 +118,10 @@ def main():
             raise ValueError(f'Jump data differs from {args.reference}')
         jump['matched_release'] = args.reference
     report['jump'] = jump
+    if args.full_grip:
+        report['wasm_full_grip'] = full_grip_report(root, args.full_grip)
+    if args.jump_savings:
+        report['jump_savings'] = jump_savings(root)
     path.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     print(jump['exact_trials'], 'exact jump matches')
 

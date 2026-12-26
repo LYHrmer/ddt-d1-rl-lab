@@ -22,7 +22,7 @@ let ms=0,count=0;
 Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
 const round=v=>Math.round(v*1e4)/1e4;
 for(const stairRamp of Object.keys(trials)){
-  if(!/^R/.test(stairRamp))continue;
+  if(!/^R/.test(stairRamp)||['RC81','RF39','RF77'].includes(stairRamp))continue;
   const row=reference[{RB:'braking',RC:'confirm',RJ:'jointFresh',RF:'reserveFresh'}[stairRamp.slice(0,2)]].rows[Number(stairRamp.slice(2))];
   assert.equal(row.reserve.passed,false);
   for(const stairPolicy of ['reserve','axle']){

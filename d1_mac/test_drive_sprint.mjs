@@ -1,4 +1,4 @@
-// node d1_mac/test_drive_sprint.mjs SITE > d1_mac/results/traction/web-speed.json
+// node d1_mac/test_drive_sprint.mjs SITE [--full-grip]
 // Use actual world vx, not the target or the policy's inertial estimate.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,9 +13,14 @@ const M=await loadMuJoCo('./mujoco');
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const config=readFileSync(resolve(dir,'controller.json'));
 const {courses,...weights}=JSON.parse(config);
-delete weights.gripJoint;delete weights.gripWide;
-delete weights.gripAdaptive;
-delete weights.gripLoad;
+// Default flat driving keeps the fixed benchmark. In the extra 5 m/s trial
+// retain the full stair policy to check that its residuals stay inactive.
+const fullGrip=process.argv.includes('--full-grip');
+if(!fullGrip){
+  delete weights.gripJoint;delete weights.gripWide;
+  delete weights.gripAdaptive;
+  delete weights.gripLoad;
+}
 const route=courses.find(r=>r.id==='flat');
 assert.deepEqual(route.profile,[[-3,0],[20,0],[70,0]]);
 const sim=new Physics(M,makeXML(xml,route),34,false);
@@ -32,8 +37,8 @@ function reset(){
   for(let i=0;i<10;i++)nav.step(sim);
   return nav;
 }
-function measure(sequence){
-  const nav=reset(),samples=[],segments=[];
+function measure(sequence,nav=reset()){
+  const samples=[],segments=[];
   for(const [speed,seconds] of [...sequence,[0,3]]){
     const start=samples.length;
     for(let i=0;i<50*seconds;i++){
@@ -90,7 +95,15 @@ function changeDirection(vy,yaw_rate){
   assert.ok(handoff>0&&row.peak_roll_deg<10&&row.stopped);
   return row;
 }
-try {
+function run(){
+  if(fullGrip){
+    const nav=reset();
+    assert.ok(nav.grip);
+    const record=measure([[5,10]],nav);
+    console.log(JSON.stringify({controller_sha256:digest(config),policy:nav.grip.constructor.name,
+      sample_hz:50,cruise_s:[5,10],record}));
+    return;
+  }
   const records=[2.2,2.3,3,4,5].map(v=>measure([[v,10]]));
   const transitions=measure([[2.2,4],[5,4],[3,3],[5,3],[2.2,3]]);
   const direction_changes=[];
@@ -111,4 +124,5 @@ try {
   console.log(JSON.stringify({controller_sha256:digest(config),vector_sha256:digest(vector),
     sample_hz:50,drive_s:10,cruise_s:[5,10],brake_s:3,wheel_scale_rad_s:80,wheel_limit_nm:8,
     records,transitions,direction_changes},null,2));
-} finally {sim.dispose()}
+}
+try {run()} finally {sim.dispose()}
