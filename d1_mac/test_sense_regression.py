@@ -46,13 +46,17 @@ def counts(row):
     return Counter(result)
 
 
-def active_trial(spec, sweep):
+def active_trial(spec, sweep, orbit=False):
     policy, expected, _ = native_policy(False)
+    if orbit:
+        policy = 'orbit'
     sessions = []
     test = swept_trial if sweep else fixed_trial
     record = test(spec, policy, expected, sessions.append)
     targets = [record] if spec else [*record['records'], record['transitions'], *record['direction_changes']]
     for i, (s, result) in enumerate(zip(sessions, targets, strict=True)):
+        if orbit and (not s.orbit or not hasattr(s.sense, 'events')):
+            raise ValueError('Inactive Orbit controller')
         if len(s.sense.loads) != 4 or not all(map(math.isfinite, s.sense.loads)):
             raise ValueError(f'Invalid wheel force estimates on {s.name}')
         result['senseCounts'] = dict(s.sense.counts)
@@ -131,20 +135,24 @@ def diagnose(root, workers):
                                    excluded_from_totals=True, rows=rows))
 
 
-def native_courses(root, workers):
+def native_courses(root, workers, orbit=False):
     policy, _, signature = native_policy(False)
+    if orbit:
+        policy = 'orbit'
     before = signature()
     specs = list(terrain.scenarios())
     with ProcessPoolExecutor(workers) as pool:
-        sprint = pool.submit(active_trial, None, False)
-        routes = [pool.submit(active_trial, s, False) for s in specs]
-        sweep = [pool.submit(active_trial, dict(s, speed=i/100), True)
+        sprint = pool.submit(active_trial, None, False, orbit)
+        routes = [pool.submit(active_trial, s, False, orbit) for s in specs]
+        sweep = [pool.submit(active_trial, dict(s, speed=i/100), True, orbit)
                  for s in specs if s['name'] in SWEEP for i in range(45, 81, 5)]
         result = dict(routes=[r.result() for r in routes], sprint=sprint.result())
         save(root / 'native.json', dict(result, policy=policy, weights=before))
         save(root / 'sweep-native.json', dict(policy=policy, weights=before, rows=[r.result() for r in sweep]))
     if signature() != before:
         raise ValueError('Native policy changed during evaluation')
+    if orbit:
+        return
     repeats = [stall_check(s, row) for s, row in zip(specs, result['routes'], strict=True)
                if row['terminal'] == 'stall']
     save(root / 'stalls.json', repeats)

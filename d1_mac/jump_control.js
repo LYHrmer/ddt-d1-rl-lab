@@ -37,14 +37,14 @@ export class Crossing {
     if(this.globalRoute&&this.direction==null)return;
     if(this.stamp===sim.tick)return;
     this.stamp=sim.tick;
-    const view=jumpVision(sim,this.globalRoute);
+    const view=jumpVision(sim,this.globalRoute||!!this.deskew);
     if(!view){this.view=null;return}
     const [x,alignment]=this.odometry(sim);
     this.frames.push({station:view.distance*alignment+x,depth:view.depth,view});
     this.frames=this.frames.slice(-5);
     this.centre=median(this.frames.map(v=>v.station));
     this.view={...view,distance:(this.centre-x)/alignment,depth:median(this.frames.map(v=>v.depth))};
-    if(this.globalRoute)for(const f of this.frames)
+    if(this.globalRoute||this.deskew)for(const f of this.frames)
       if(Math.abs(f.station-this.centre)<.05&&Math.abs(f.view.height-view.height)<.008)
         this.view.width=Math.max(this.view.width,f.view.width);
   }
@@ -94,7 +94,7 @@ export class Crossing {
     const manual=request==='manual',w=this.w,pace=manual?1.2:w.runupMps;
     if(this.frame==null){
       if(this.dx<1.1&&!manual&&!this.confirmed){
-        const latest=jumpVision(sim,this.globalRoute);
+        const latest=jumpVision(sim,this.globalRoute||!!this.deskew);
         if(!latest||latest.landing!=='clear'||Math.abs(latest.distance-this.dx)>.04||
            Math.abs(latest.height-this.view.height)>.015||
            Math.abs(latest.depth-this.view.depth)>.035)return this.abort();

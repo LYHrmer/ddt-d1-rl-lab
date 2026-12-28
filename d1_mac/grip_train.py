@@ -28,7 +28,7 @@ def samples(rng,n):
 
 
 def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeline=False,
-        schedule=None,stage_detail=False,tracking_detail=False,force_audit=None):
+        schedule=None,stage_detail=False,tracking_detail=False,force_audit=None,stair_policy=None):
     domain,cmd,w,train = job
     if stage_detail and not audit:
         raise ValueError('Stage contact detail requires audit=True')
@@ -37,7 +37,7 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
     # Drive the actuator command at 50 Hz, never expose the schedule to the policy.
     setpoint = 0.
     targets = []
-    s = Session('stairs_80')
+    s = Session('stairs_80',stair_policy=stair_policy) if stair_policy else Session('stairs_80')
     p = s.p
     apply_domain(p,domain)
     s.grip = controller(w) if w is not None else None

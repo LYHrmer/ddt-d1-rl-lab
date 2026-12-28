@@ -25,6 +25,22 @@ const [site,out]=process.argv.slice(2);
     const wait=f=>p.waitForFunction(f,null,{timeout:90000});
     const shot=name=>p.screenshot({path:path.join(out,name+'.png'),fullPage:true});
     const ready=()=>wait(()=>typeof packet!=='undefined'&&!reset&&packet?.status==='ready');
+    if(process.argv.includes('--orbit')){
+      await p.goto(url+'route=nav_hub&challenge=orbit&stairPolicy=orbit');
+      await ready();
+      assert.equal(await p.inputValue('#challenge'),'orbit');
+      await p.click('#runLocal');
+      await wait(()=>packet?.orbitActions?.length>=1);
+      await shot('orbit-start');
+      await p.waitForFunction(()=>['finish','collision','fallen'].includes(packet?.status)||packet?.t>65,null,{timeout:300000});
+      await shot('orbit-end');
+      const row=await p.evaluate(()=>({status:packet.status,t:packet.t,x:packet.x,y:packet.y,actions:packet.orbitActions}));
+      console.log(JSON.stringify(row));
+      assert.equal(row.status,'finish');
+      assert.deepEqual(row.actions,['roll','step','jump','detour']);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await p.goto(url+'route=stairs_80&stairRamp=AE81&stairPolicy=sense');
     await ready();
     assert.equal(await p.inputValue('#stairPolicy'),'sense');

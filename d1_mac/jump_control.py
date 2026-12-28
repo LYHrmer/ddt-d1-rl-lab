@@ -9,7 +9,8 @@ from .jump_impact import impact_weights,blend,soften
 
 
 class Crossing:
-    def __init__(self, global_route=False, power=True, recovery=True, impact=True):
+    def __init__(self, global_route=False, power=True, recovery=True, impact=True, deskew=False):
+        self.deskew = global_route or deskew
         self.global_route = global_route
         self.odom = None
         self.weights = (recovery_weights() if recovery else power_weights()) if power else motor_weights()
@@ -44,7 +45,7 @@ class Crossing:
         return self.direction*x,self.direction*r[0]/max(1e-9,hypot(r[0],r[3]))
 
     def _observe(self, plant):
-        return jump_vision(plant,transverse=True) if self.global_route else jump_vision(plant)
+        return jump_vision(plant,transverse=True) if self.deskew else jump_vision(plant)
 
     def capture(self, plant):
         if self.global_route and self.direction is None:
@@ -65,7 +66,7 @@ class Crossing:
                      'depth':median(d for _,d,_ in self.frames)}
         # A very low face may disappear partway across one scanline as
         # the body rolls. Retain the widest consistent return of this scan.
-        if self.global_route:
+        if self.deskew:
             spans = [v['width'] for p,_,v in self.frames
                      if abs(p-self.centre)<.05 and abs(v['height']-view['height'])<.008]
             self.view['width'] = max(spans,default=view['width'])

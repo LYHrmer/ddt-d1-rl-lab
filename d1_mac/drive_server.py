@@ -485,7 +485,9 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         self.sense = None
-        self.sensor_policy = stair_policy=='sense' and not legacy
+        self.orbit = stair_policy=='orbit' and not legacy
+        self.sensor_policy = (stair_policy=='sense' or self.orbit) and not legacy
+        self.orbit_scan = False
         if not legacy and name not in nav_world.COURSES:
             if self.sensor_policy:
                 from .grip_sense import Sense
@@ -687,25 +689,47 @@ class Session:
         if p.tick>=START and (self.sensor_policy or getattr(self.grip,'sensor_policy',False)):
             if self.sense is None:
                 from .sense_policy import LocalPolicy
-                self.sense = LocalPolicy()
+                if self.orbit:
+                    from .orbit_policy import Orbit
+                    self.sense = Orbit()
+                else:
+                    self.sense = LocalPolicy()
             p.v,p.axle_v = self.sense.sample(self.sensors.bus.read(p),p.d.xquat[p.b],p.v)
         if self.navigation and p.tick>=START and depth is not None:
             self._capture_nav_depth(depth)
         if self.navigation and not self.blind and p.tick>=START and (p.tick-START)%5==0:
             self._capture_rear_depth()
         x,y,r = self.request
+        if (self.orbit and self.orbit_scan and self.crossing and self.crossing.phase=='done'
+                and not self.sense.bypass):
+            self.crossing = None
         if self.sense and not self.crossing and depth is not None and 0.<x<=.8 and not y and not r:
             # A second, dense exposure resolves the top and the landing patch.
             # Open a scan only within the range of the trained approach.
             from .jump_vision import jump_vision
-            view = jump_vision(p)
-            if (view and not view['clipped'] and view['landing']=='clear'
+            # Use the IMU heading to deskew subsequent transverse faces
+            # after a manoeuvre leaves some residual yaw.
+            deskew = self.orbit and self.sense.previous>=0
+            view = jump_vision(p,transverse=True) if deskew else jump_vision(p)
+            # The optical fit covers transverse faces up to 20 cm high.
+            # Tall walls must not interrupt an ongoing avoidance manoeuvre.
+            visible = (view and not view['clipped'] and view['height']<=.20 and 2.12<=view['distance']<=2.80
+                       and abs(view['lateral'])<=.25 and view['width']>=.55 and view['depth']<=.40)
+            if (self.orbit and visible) or (not self.orbit and view and not view['clipped'] and view['landing']=='clear'
                     and 2.30<=view['distance']<=2.78 and abs(view['lateral'])<=.15
                     and view['width']>=.90 and .01<=view['height']<=.12 and view['depth']<=.085):
                 from .jump_control import Crossing
-                self.crossing = Crossing()
+                self.crossing = Crossing(deskew=deskew)
                 self.crossing.odom = self.sensors.travel
                 self.rail_geom = None
+                self.orbit_scan = self.orbit
+                if self.orbit:
+                    # Only the contact scorer needs a geometry handle. Never
+                    # pass it to the optical option policy or the actuator.
+                    if self.sensors.barriers:
+                        centre = self.sensors.travel[0]+view['distance']
+                        self.rail_geom = min(self.sensors.barriers,
+                            key=lambda g:abs(p.d.geom_xpos[g,0]-centre))
         if self.challenge=='jump' and p.tick>=START and not self.sense:
             x,y,r = self._jump(x,y,r,speed,rot)
         if self.crossing:
@@ -1140,7 +1164,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
                                                   'split-value','balanced-value','conditional','conditional-raw',
-                                                  'horizon','horizon-active','blend','chain','delta','sense'),default='axle',
+                                                  'horizon','horizon-active','blend','chain','delta','sense','orbit'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

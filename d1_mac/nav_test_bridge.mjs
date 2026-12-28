@@ -33,7 +33,7 @@ for line in sys.stdin:
         if override is not None:
             s.p.m.geom_friction[:,0] = override
             override = None
-        options = {'stair_policy':'sense'} if ${sense?'True':'False'} else {}
+        options = {'stair_policy':'${process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}'} if ${sense?'True':'False'} else {}
         s = Session('nav_hub', challenge=req['challenge'], **options)
         if ${previousJump==='recovery'?'True':'False'}:
             from d1_mac.jump_recovery import recovery_weights
@@ -142,7 +142,7 @@ export async function wasm(dt,site,previousJump=false,sense=false){
   const original=Object.getOwnPropertyDescriptor(performance,'now');
   Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
   return {
-    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:'sense'}:{})})},
+    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}:{})})},
     close(){if(original)Object.defineProperty(performance,'now',original);else delete performance.now}
   };
 }

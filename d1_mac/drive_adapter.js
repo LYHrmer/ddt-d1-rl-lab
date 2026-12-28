@@ -6,6 +6,7 @@ import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './d
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
 import {Sense,readSensors} from './grip_sense.js';
+import {Orbit} from './orbit_policy.js';
 import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
 import {stairObserver} from './stair_observer.js';
 import {VectorPolicy} from './vector_policy.js';
@@ -86,6 +87,7 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.sense=weights.senseEnabled?new Sense(weights.gripSense):null;
+    this.orbit=weights.orbitEnabled?new Orbit(weights.orbit):null;
     this.cameraMotor=this.sense&&weights.jumpMotor;
     if(this.sense)weights.deltaEnabled=true;
     const chain=weights.deltaEnabled||weights.chainEnabled;
@@ -174,6 +176,7 @@ export class Navigator {
   step(sim,{speed=0,vy=0,yaw_rate=0,jump=false,skill=null}={}){
     if(this.sense){
       sim.sense=this.sense;
+      if(this.orbit)this.orbit.prior=this.sense.force.reduce((s,v)=>s+v,0);
       this.sense.update(readSensors(sim));
     }
     if(this.flat){
@@ -189,16 +192,27 @@ export class Navigator {
     if(this.navigation&&sim.tick>=10&&sim.tick%5===0)this.captureRearDepth(sim);
     // Any straight departure can produce an isolated optical crossing
     // proposal. A staircase/floor without a visible landing stays on Pilot.
-    if(this.cameraMotor&&!this.crossing&&sim.tick===10&&speed>0&&!vy&&!yaw_rate){
+    if(this.orbit&&this.optical&&this.crossing?.phase==='done'&&!this.orbit.bypass)this.crossing=null;
+    const scanNow=this.orbit?sim.tick>=10&&sim.tick%5===0&&speed<=.8:sim.tick===10;
+    if(this.cameraMotor&&!this.crossing&&scanNow&&speed>0&&!vy&&!yaw_rate){
       const candidate=new Crossing(this.cameraMotor);
+      candidate.deskew=this.orbit?.previous>=0;
       candidate.capture(sim);
       const v=candidate.view;
-      if(v&&!v.clipped&&v.landing==='clear'&&Math.abs(v.lateral)<.08)this.crossing=candidate;
+      if(v&&!v.clipped&&(this.orbit?
+        v.height<=.20&&v.distance>=2.12&&v.distance<=2.8&&Math.abs(v.lateral)<=.25&&v.width>=.55&&v.depth<=.40:
+        v.landing==='clear'&&Math.abs(v.lateral)<.08)){
+        this.crossing=candidate;
+        this.optical=true;
+      }
     }
     if(this.rail)[speed,vy,yaw_rate]=this.jumpStep(sim,jump,speed,vy,yaw_rate);
     if(this.crossing){
       const c=this.crossing;
-      if(this.sense&&!c.globalRoute)skill=this.sense.request(c,speed,vy,yaw_rate,sim.speed);
+      if(this.orbit){
+        if(!c.globalRoute||!['','done','aborted'].includes(c.phase))
+          skill=this.orbit.request(c,speed,vy,yaw_rate,sim,this.sense);
+      }else if(this.sense&&!c.globalRoute)skill=this.sense.request(c,speed,vy,yaw_rate,sim.speed);
       if(skill==='scan'&&c.phase!=='scan'&&this.rails?.length>1){
         const pos=this.sense?.position??sim.d.qpos;
         const x=pos[0]+2.5*sim.rot[0],y=pos[1]+2.5*sim.rot[3];
@@ -207,6 +221,7 @@ export class Navigator {
       }
       const align=c.globalRoute&&skill==='align';
       [speed,vy,yaw_rate]=c.update(sim,align?null:skill,speed,vy,yaw_rate);
+      if(this.orbit?.bypass)[speed,vy,yaw_rate]=this.orbit.follow(speed,vy,yaw_rate,this.sense.position);
       if(align||(c.globalRoute&&['scan','runup','roll','step'].includes(c.phase)))
         this.vector.heading=sim.yaw-6*(sim.yaw-Math.PI*Math.round(sim.yaw/Math.PI))-.16*sim.d.qvel[5];
       sim.wheelSurface=['step','roll'].includes(c.phase)?this.railGeom:null;
@@ -393,7 +408,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&stairPolicy!=='sense'&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(!['auto','sense','orbit'].includes(stairPolicy)&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -408,6 +423,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       dynamic?generateMotion(challenge,motionSeed):null;
     const spec={...base,challenge,motionSeed,motion,stairGrip,stairPolicy,stairRamp,movers:movingObjects(motion,0),
       boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
+    if(challenge==='orbit')Object.assign(spec,{profile:[[-4,0],[30,0]],width:8,boxes:variants.orbit,
+      floorTiles:undefined,surfaces:[],pieces:undefined,segments:[],goal:25.3});
     if(sim)sim.dispose();
     sim=null;
     route=spec;
@@ -422,7 +439,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
-    actor=new Navigator(mode==='sense'?{...params,senseEnabled:true}:weights,
+    actor=new Navigator(['orbit','sense'].includes(mode)?{...params,senseEnabled:true,orbitEnabled:mode==='orbit'}:weights,
       navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     if(mode==='classic')actor.grip=null;
     if(mode==='initial')actor.grip=new Grip(params.grip);
@@ -449,6 +466,11 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       // Change both sides of the contact pair after identical settling.
       for(let i=0;i<sim.m.ngeom;i++)
         if(sim.m.geom_bodyid[i]===0||sim.wheels.includes(i))sim.m.geom_friction[3*i]=stairGrip==='slick'?.377:.38;
+    }
+    if(actor.orbit&&spec.boxes){
+      actor.rails=spec.boxes.flatMap((box,i)=>box.kind==='hurdle'
+        ?[{box,id:sim.geometry.findIndex(g=>g.name==='barrier_'+i)}]:[]);
+      actor.railGeom=actor.rails[0]?.id;
     }
     if(challenge==='jump'&&!actor.sense)actor.rail=spec.boxes.at(-1);
     if(challenge.startsWith('leap')||challenge.startsWith('link')||(actor.sense&&challenge==='jump')){
@@ -520,6 +542,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
+    else if(route.challenge==='orbit'&&state.x>=route.goal)terminal='finish';
     else if(navigation){
       if(state.x<=route.profile[0][0]||state.x>=route.profile.at(-1)[0]||Math.abs(state.y)>=route.width/2)terminal='collision';
     }
@@ -536,6 +559,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
           assist:actor.quad.assist.slice(),force:(actor.sense||sim.wheelFeedback()).force,correction:actor.quad.correction.slice(),
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
+  if(actor.orbit)extra.orbitActions=actor.orbit.events.map(e=>e.action);
   if(actor.sense)Object.assign(extra,{senseCounts:{...actor.sense.counts},senseAction:actor.sense.action,
     sensePose:actor.sense.position.slice(),estimatedLoads:actor.sense.force.slice()});
   const moving=speed||vy||yaw_rate||actor.vector.active;

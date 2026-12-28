@@ -1,0 +1,67 @@
+// Render time-synchronized excerpts of real trajectories at 15 fps. No network assets.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright');
+const [html,out]=process.argv.slice(2);
+const fps=15;
+
+(async()=>{
+  fs.mkdirSync(out,{recursive:true});
+  assert(!fs.readdirSync(out).some(f=>/^\d+\.png$/.test(f)));
+  const browser=await chromium.launch({channel:'chrome',headless:true,
+    args:['--disable-background-networking','--enable-unsafe-swiftshader']});
+  try{
+    const p=await browser.newPage({viewport:{width:1440,height:1000}});
+    const errors=[];
+    p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+    await p.route(/^https?:/,r=>{errors.push(r.request().url());return r.abort()});
+    await p.goto(pathToFileURL(html).href,{timeout:120000});
+    await p.waitForFunction(()=>window.replay,null,{timeout:120000});
+    const count=await p.evaluate(()=>replay.count);
+    let index=0;
+    for(let i=0;i<count;i++){
+      await p.selectOption('#case',String(i));
+      const run=await p.evaluate(()=>{
+        const row=replay.row,track=row.tracks[1];
+        return {key:row.name,policies:row.tracks.map(t=>t.policy),total:replay.total,
+          take:track.frames.find(f=>f.phase==='tuck')?.t,
+          last:track.choices.at(-1)?.t,actions:track.choices.map(e=>e.a)};
+      });
+      assert.deepEqual(run.policies,['sense','orbit']);
+      assert.ok(run.total>0);
+      await p.click('#peak');
+      await p.selectOption('#pair','axles');
+      const frame=async t=>{
+        const url=await p.evaluate(t=>{
+          replay.seek(t);
+          return document.querySelector('#screen').toDataURL('image/png');
+        },t);
+        return Buffer.from(url.split(',')[1],'base64');
+      };
+      const still=await frame(run.take!=null?run.take+.085:run.last+6);
+      assert.ok(still.length>100000);
+      fs.writeFileSync(path.join(out,run.key+'.png'),still);
+      const save=(png,n=1)=>{
+        for(let j=0;j<n;j++)fs.writeFileSync(path.join(out,String(index++).padStart(4,'0')+'.png'),png);
+      };
+      const clips=run.key==='test35'?[[run.take-1.35,run.take+1.1,.5],[run.last+.85,run.total,1]]:
+        run.key==='test36'?[[run.last-1,run.total,2]]:run.key==='test9'?[[run.total-2.6,run.total,1]]:[];
+      for(const [start,end,rate] of clips){
+        await p.selectOption('#rate',rate===.5?'.5':String(rate));
+        for(let t=start;t<end;t+=rate/fps)save(await frame(t));
+        save(await frame(end),end===run.total?16:4);
+      }
+      console.log(run.key,run.actions,index);
+    }
+    await p.selectOption('#view','top');
+    await p.selectOption('#view','follow');
+    await p.selectOption('#case','0');
+    await p.click('#play');
+    await p.waitForFunction(()=>replay.time>.10);
+    await p.click('#play');
+    await p.click('#start');
+    assert.equal(await p.evaluate(()=>replay.time),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',count,'pairs',index,'frames',fps,'fps');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

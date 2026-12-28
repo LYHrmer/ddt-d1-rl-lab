@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 export const policy=process.argv.find(x=>x.startsWith('--policy='))?.slice(9);
 
 export function configure(weights,which=policy){
-  assert.ok(['Delta','Sense'].includes(which));
+  assert.ok(['Delta','Sense','Orbit'].includes(which));
   assert.ok(weights.gripDelta);
-  if(which==='Sense')assert.ok(weights.gripSense);
-  return {...weights,deltaEnabled:true,senseEnabled:which==='Sense'};
+  if(which!=='Delta')assert.ok(weights.gripSense);
+  if(which==='Orbit')assert.ok(weights.orbit);
+  return {...weights,deltaEnabled:true,senseEnabled:which!=='Delta',orbitEnabled:which==='Orbit'};
 }
 
 export function auditDriver(nav,which=policy){
@@ -17,7 +18,8 @@ export function auditDriver(nav,which=policy){
     assert.ok(!nav.sense);
     return {};
   }
-  assert.equal(which,'Sense');
+  assert.ok(['Orbit','Sense'].includes(which));
+  assert.equal(!!nav.orbit,which==='Orbit');
   const {counts,force}=nav.sense;
   assert.equal(force.length,4);
   assert.ok(force.every(Number.isFinite));

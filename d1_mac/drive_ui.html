@@ -518,6 +518,7 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="orbit">Orbit · 四段自主越障</option>
    <option value="leap">11 cm · 落地缓冲</option><option value="leapRecovery">11 cm · 上轮落地恢复</option>
    <option value="leapPower">11 cm · 分腿控功</option>
    <option value="leapPrevious">11 cm · 早期策略</option>
@@ -605,6 +606,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="orbit">Orbit · 四动作价值学习</option>
  <option value="sense">Sense · 估计轮载与统一运控</option>
  <option value="delta">Delta · 上轮连续动作与牵引不确定性</option>
  <option value="chain">早期轻量实验 · 三段轮速与扭矩</option>
@@ -704,7 +706,9 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const senseMode=()=>meta.wasm&&$('stairPolicy').value==='sense';
+const senseMode=()=>meta.wasm&&['sense','orbit'].includes($('stairPolicy').value);
+const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&$('challenge').value==='orbit';
+let orbitDrive=false;
 const speedText=v=>v.toFixed(stairMode()?3:fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
 // Collect the comparable runs without changing the selected route or its control loop.
@@ -787,6 +791,7 @@ function navSensors({x,y,sensePose,yaw,t,status,pitch,speed,lateral_speed,gyro_z
  return {x,y,yaw,t,status,pitch,speed,lateral_speed,gyro_z,navDepth,navDepthTime,navDepthPose,rearDepth,rearDepthTime,rearDepthPose,jumpPhase,rail,energy};
 }
 function navigateTo(goal,experiment=false){
+ if(orbitCourse())return;
  if(!nav||!online||paused||brake||reset||ended(packet)||linkBusy())return;
  mapControl.reveal(goal);
  release();
@@ -882,7 +887,8 @@ function showMotion(){
  $('navPanel').classList.toggle('linked',linked);
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
- $('pilotLabel').textContent=linked?'全局选路':'局部导航';
+ $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
+ $('localMode').hidden=linked||orbitCourse();
  $('linkHUD').hidden=$('linkLegend').hidden=!linked;
  $('linkEnergy').hidden=!linked;
  $('plannerNote').classList.remove('fallback');
@@ -911,6 +917,7 @@ $('shuffleMotion').onclick=()=>chooseSeed((motionSeed+1+Math.floor(Math.random()
 $('peopleReact').onchange=()=>{$('peopleReact').blur();restart()};
 $('challenge').onchange=()=>{
  $('challenge').blur();
+ if(orbitCourse())$('stairPolicy').value='orbit';
  $('localMode').value=defaultPilot();
  showMotion();
  restart();
@@ -939,6 +946,7 @@ $('costMode').onchange=()=>{
 $('runLocal').onclick=()=>{
  if(course!=='nav_hub')return;
  restart();
+ if(orbitCourse()){orbitDrive=true;return}
  trialGoal=challengeGoal();
 };
 function gauge(id,value,max){
@@ -1131,6 +1139,7 @@ function navReadout(r){
    if(isLink())mapControl.frame(23,7.75,-6.1);
    else if($('challenge').value==='transfer')mapControl.frame(22,-1,5.5);
    else if(hasTraffic())mapControl.frame(10.2,2.4,0);
+   else if(orbitCourse())mapControl.frame(30,12.5,0);
    else if(r.challenge==='pair')mapControl.frame(17,-1.1,4);
    else if(r.challenge&&r.challenge!=='off')mapControl.frame(9.5,2.4,0);
  }
@@ -1148,6 +1157,7 @@ function navReadout(r){
      '相机在进近时复核横条和落区，未通过时重新规划。'):
    isCross()&&r.jumpPhase==='aborted'?'动作已取消，请复位后再试。':
    isCross()&&nav.crossing?.action==='manual'?'沿用上轮关节时序，碰到横条即终止。':
+   orbitCourse()?'点「试跑」连续越障，按空格停车。相机决策　'+(r.orbitActions?.map(k=>({roll:'滚行',step:'抬腿',jump:'跳跃',detour:'绕行'})[k]).join(' → ')||'等待扫描'):
    isCross()&&!active&&!arrived?($('challenge').value==='leapManual'?'强制测试旧动作，预计会碰撞。':'点「试跑」，让 PPO 选择滚过、抬腿、跳越或绕行。'):
    isCross()&&active?'相机进近测量 · 按空间键制动可终止动作。':
    r.jumpPhase==='aborted'?'起跳条件不符。请复位或选择绕行。':
@@ -1180,8 +1190,22 @@ function navReadout(r){
     course==='nav_hub'?(span*r.width).toLocaleString('zh-CN')+' m²  ·  '+r.surfaces.length+' 处起伏路面  ·  点击「定位」查看车身周围':'已知静态地图  ·  可滚轮或双指缩放';
  for(const b of presets){
    const target=destinations()[b.dataset.waypoint];
-   b.disabled=paused||ended(r)||linkBusy();
+   b.disabled=paused||ended(r)||linkBusy()||orbitCourse();
    b.setAttribute('aria-pressed',String(!!target&&!!goal&&navDistance(goal,target)<.05));
+ }
+ $('mapTitle').textContent=orbitCourse()?'四段越障试验道':course==='nav_hub'?'换乘枢纽':'站厅地图';
+ if(orbitCourse()){
+   const finished=r.status==='finish',seq=r.orbitActions||[];
+   $('navState').textContent=finished?'完成全程':names[r.status];
+   $('navState').classList.toggle('warn',ended(r)&&!finished);
+   $('pilotState').textContent='Orbit · 已决策 '+seq.length+' 次';
+   $('pilotExtra').textContent=seq.map(k=>({roll:'滚行',step:'抬腿',jump:'跳跃',detour:'绕行'})[k]).join(' → ')||'等待扫描';
+   $('navHelp').textContent=finished?'已通过终点，点「重新试跑」再看一次。':
+     ended(r)?'本次未通过，点「重新试跑」复位。':orbitDrive?'策略自主选动作。空格制动，方向键接管。':'点「试跑」，用同一条速度指令连续越障。';
+   $('navDist').textContent=Math.max(0,r.goal-r.x).toFixed(1)+' m';
+   $('algorithm').disabled=$('compare').disabled=true;
+   $('plannerNote').textContent='深度相机、IMU、估计轮载与速度输入　·　不指定越障动作';
+   $('navThere').textContent='终点 '+r.goal.toFixed(1)+' m';
  }
  showMap();
  if(preview&&!preview.start&&r.status==='paused'){
@@ -1329,12 +1353,14 @@ $('runCompare').onclick=()=>closePlans(true);
 function highlight(){for(const b of controls)b.classList.toggle('pressed',held(b.dataset.key))}
 function input(k,id,on){
  if(on&&(!online||paused||reset||brake||['finish','fallen','collision'].includes(packet?.status)))return;
+ if(on)orbitDrive=false;
  if(on&&nav)nav.cancel('manual');
  if(on)keys[k].add(id);else keys[k].delete(id);
  highlight();reschedule();
 }
 function release(){for(const key of Object.values(keys))key.clear();highlight()}
 function halt(){
+ orbitDrive=false;
  trialGoal=null;
  if(nav?.active)nav.cancel('cancelled');
  release();brake=true;invalidate++;reschedule()
@@ -1343,6 +1369,7 @@ function pause(value){
  release();paused=value;invalidate++;$('pause').firstChild.textContent=value?'继续 ':'暂停 ';reschedule()
 }
 function restart(){
+ orbitDrive=false;
  trialGoal=null;
  nav=null;mapControl.reset();$('surfaceBadge').hidden=true;
  reset=true;brake=false;pause(false);packet=null;prev=null;historyData=[];message('正在复位…');dirty=true;
@@ -1557,7 +1584,9 @@ function readout(r){
  button.hidden=!meta.wasm;
  button.setAttribute('aria-pressed',String(!!r.estimatedLoads));
  const action=({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
- button.firstElementChild.textContent=r.estimatedLoads?'Sense · '+action:'启用 Sense';
+ button.firstElementChild.textContent=r.estimatedLoads?(r.orbitActions?'Orbit · ':'Sense · ')+action:'启用 Sense';
+ button.disabled=!!orbitCourse();
+ button.title=orbitCourse()?'Orbit 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
  button.lastElementChild.textContent=r.estimatedLoads?'估计轮载 N　'+r.estimatedLoads.map(Math.round).join(' / '):'';
  legReadout(r.quad);
  const recovery=$('recoveryControl'),gait=r.recoveryControl;
@@ -1665,10 +1694,11 @@ function readout(r){
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(['fallen','finish','collision'].includes(r.status)){
    const done=(r.goal>0||r.course==='slalom')&&r.status==='finish'&&r.x>=(r.goal??6.2)&&Math.abs(r.y)<r.width/2-.32;
-   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
+   const outcome=r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(orbitCourse()?'已通过四段越障':r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
+ else if(orbitCourse())message(orbitDrive?'Orbit 自主越障 · 空格制动':'点「试跑」开始连续越障');
  else if(nav){
    $('status').textContent=nav.active||nav.state==='arrived'?navLabels[nav.state]:names[r.status];
    message(nav.state==='arrived'?'已到达 · 停车误差 '+Math.round(100*navDistance(r,nav.goal))+' cm':
@@ -1704,7 +1734,11 @@ async function send(){
  const command={session,course,speed:held('w')===held('s')?0:held('w')?v:-.38,
                 side:Number(held('q'))-Number(held('e')),turn:Number(held('a'))-Number(held('d')),reset,paused,stop:brake};
  if(course==='nav_hub')command.challenge=({transfer:'pair',detour:'jump',leapManual:'leap'})[$('challenge').value]||$('challenge').value;
- if(senseMode())command.stairPolicy='sense';
+ if(senseMode())command.stairPolicy=$('stairPolicy').value;
+ if(orbitCourse()){
+   command.stairPolicy='orbit';
+   if(orbitDrive)command.speed=.6;
+ }
  if(stairMode()){
    command.stairGrip=$('stairGrip').value;
    command.stairPolicy=$('stairPolicy').value;
@@ -1751,6 +1785,7 @@ async function send(){
    prev=packet&&r.t>=packet.t?packet:null;packet=r;lastPacket=now;
    signal(meta.wasm?'浏览器仿真':'仿真已连接','ok');
    $('latency').textContent=(meta.wasm?'计算 ':'往返 ')+Math.round(now-start)+' ms';
+   if(orbitDrive&&['finish','fallen','collision'].includes(r.status))orbitDrive=false;
    readout(r);dirty=true;
    if(trialGoal&&nav&&course==='nav_hub'&&r.status==='ready'){
      const goal=trialGoal;
@@ -2137,6 +2172,7 @@ async function run(){
  const legacy=saved[query.get('stairGrip')];
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
  const policy=query.get('stairPolicy');
+ if(!meta.wasm)$('challenge').querySelector('[value=orbit]').disabled=true;
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
    Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');

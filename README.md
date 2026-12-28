@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[本末科技 D1 · 四段自主越障试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=orbit&stairPolicy=orbit&v=e2e69bc36381&build=51716707)**　点「试跑」，只给前进速度，看相机如何引导滚行、抬腿、跳跃和绕行。72 条随机陌生路线中，Orbit 通过 68 条，Sense 通过 59 条。与调参规则通过率持平，共同完成的行程平均快 4.6%，仿真电耗低 6.45%。[实验与失败记录](d1_mac/ORBIT.md)
+
 > **[本末科技 D1 · Sense 估力与自主越障](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AE81&stairPolicy=sense&v=967788ac7826&build=a43471d6)**　[Mac 训练和 3D 回放](d1_mac/STAIR_SENSE.md) · [在线跳跃](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&stairPolicy=sense&v=967788ac7826&build=a43471d6)。只给速度的连续赛道完成 46/48 趟。低附着与变附着台阶通过 362/384，上一轮 360/384。四级全主动减少 6 趟，原生固定地形新增 1 次卡住，保留为可选策略。
 
 > **[本末科技 D1 · 同状态对照与连续轮端控制](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AD60&stairPolicy=delta&v=946b9f7c6bcd&build=93f75de3)**　按住 W 尝试网页 AD60，切换至 Chain 复测。原生 CHL20、CHV46 恢复四级全主动，BL56 再次翻倒。384 条新行程通过 344 → 354，全主动 305 → 300。台沿支撑下降，后轴占比上升。关闭新增动作也能在首批得到相同的通过名单。Delta 保留为实验选项。[训练、消融与 3D 回放](d1_mac/STAIR_DELTA.md) · [网页训练](d1_mac/GRIP_DELTA_WEB.md) · [跨任务回归](d1_mac/DELTA_REGRESSION.md)

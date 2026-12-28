@@ -47,6 +47,7 @@ __RENDER__
    prev=f;packet={...row.base,...g};lastPacket=0;dirty=true;nav=isNav(packet.course)?{}:null;
    mode=view==='auto'?(packet.course==='slalom'?'follow':'side'):view;
    if(view==='auto'&&row.name==='CIRCUIT')mode=f.x>3.3&&f.x<13.72?'follow':'side';
+   if(row.orbit&&view==='auto')mode=f.mode==='avoid'||Math.abs(f.y)>.09?'follow':'side';
    angle=mode==='side'?-.24:mode==='follow'?.19:0;
    tilt=mode==='side'?.047:mode==='follow'?.125:0;
    zoom=mode==='top'?.85:mode==='side'?(nav?.63:.77):mode==='follow'?(nav?.77:row.name==='CIRCUIT'?1.57:1.06):1;
@@ -72,11 +73,13 @@ function rect(x,y,w,h,col,r=0){
   c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
 }
 function title(r){
+  if(r.orbit)return r.orbit.sequence.map(b=>(100*b.h).toFixed(1)+(b.block?' 受阻':'')).join('  /  ')+' cm';
   if(r.name==='CIRCUIT')return '综合赛道 · 跳跃、绕障与越阶';
   if(r.inputs)return (r.inputs.group==='moving'?'变附着':'低附着')+' · 四级 8 cm 台阶';
   return r.name==='LEAP'?'11 cm 横杆 · 起跳与落地':'双障碍 · 横移与转向';
 }
 function input(r){
+  if(r.orbit)return '同一前进指令  '+r.orbit.speed.toFixed(3)+' m/s     ·     连续 3 段';
   if(r.name==='CIRCUIT')return '同一前进指令 0.80 m/s    ·    全程无技能指令';
   if(!r.inputs)return r.name==='LEAP'?'前进指令 0.41 → 0.80 m/s    ·    目标线 4.80 m':'前进指令 0.60 m/s    ·    目标线 6.20 m';
   const {domain:d,start,end}=r.inputs;
@@ -84,6 +87,8 @@ function input(r){
   return mu+'     /     速度指令 '+fixed(start)+' → '+fixed(end)+' m/s';
 }
 function describe(r){
+  if(r.orbit)return '两侧共用感知、执行器与绕行控制。仅替换动作选择器。各障碍高度 × 进深（厘米）依次为 '+
+    r.orbit.sequence.map(b=>fixed(b.h*100,1)+' × '+fixed(b.d*100,1)+(b.block?'（落区有障碍）':'')).join('、')+'。';
   if(r.name==='CIRCUIT')return '综合赛道 #28704，全程只给 0.80 m/s 前进指令，考察自主选择动作的能力。先跨越 11 cm 横杆，再绕过两个障碍物，经过起伏路与斜坡，最后攀上四级 8 cm 台阶。LEAP 分项另测上轮收到跳跃指令时的表现。';
   if(!r.inputs)return r.name==='LEAP'?
    '两侧按相同速度指令起步，0.40 s 后加速。Delta 额外收到扫描和跳跃请求，Sense 只收到前进速度。终点为 4.8 m，电耗按仿真电机模型估算。':
@@ -128,6 +133,7 @@ function plot(x,y,series,index,hold){
   });
 }
 function outcome(r){
+  if(row.orbit)return ['耗电 '+fixed(r.batteryJ,0)+' J','峰值倾角 '+fixed(r.tilt,1)+'°','末端横移 '+fixed(r.y)+' m'];
   if(row.name==='CIRCUIT')return ['腾空 '+r.flightMs+' ms','绕障 '+r.blocksCleared+'/2','越阶 '+r.stairsCleared+'/4    ·    主动 '+r.active+'/4'];
   if(row.inputs)return ['主动抬轮 '+r.active+'/4','台沿支撑 '+fixed(r.supportNs,1)+' N·s','速度 RMSE '+fixed(r.rmse,3)+' m/s'];
   if(row.name==='LEAP')return [r.flight?'检测到腾空':'未检测到腾空',r.landing.count?'落地倾角 '+fixed(r.landing.tiltDeg,1)+'°':'未检测到落地','电耗 '+fixed(r.batteryJ,1)+' J'];
@@ -139,12 +145,18 @@ function panel(side){
   const canvas=renderers[side](row,r,i,t,$('view').value);
   rect(x,111,684,769,card,16);
   rect(x+20,128,4,24,accent,2);
-  text(x+36,148,side?'Sense   /   本轮':'Delta   /   上轮',23,ink,650);
+  const key=row.orbit?(side?'Orbit   /   本轮':'Sense   /   上轮'):(side?'Sense   /   本轮':'Delta   /   上轮');
+  text(x+36,148,key,23,ink,650);
   const label=row.name==='CIRCUIT'?'仅给速度':row.name==='LEAP'?(side?'自主选择':'显式跳跃'):(side?(row.inputs?'估计反馈':'自主避障'):'基线策略');
-  text(x+219,146,label,17,soft);
+  text(x+219,146,row.orbit?'自主选择':label,17,soft);
   const status=done?(finalState[r.state]||r.state):((modes[f.mode]||'')+(f.phase?' '+(phases[f.phase]||f.phase):'')||'行驶');
   text(x+664,147,status.trim()+'    '+fixed(t)+' s',19,done?(r.state==='finish'?mint:rose):accent,650,'right');
   c.drawImage(canvas,x,166);
+  if(row.orbit){
+    const seq=r.choices.filter(e=>e.t<=t).map(e=>['滚行','抬腿','跳跃','绕行'][e.a]);
+    rect(x+14,178,255,36,'#081522df',8);
+    text(x+25,202,seq.join('   →   ')||'相机扫描',17,ink,580);
+  }
   if(row.name==='CIRCUIT'){
     const stage=f.x<3.3?'11 cm 横杆':f.x<10?'双障碍':f.x<13.72?'起伏路与斜坡':'四级 8 cm 台阶';
     rect(x+14,178,221,36,'#081522df',8);
@@ -159,7 +171,7 @@ function panel(side){
   text(x+20,593,'垂向力',19,ink,620);
   rect(x+102,584,23,3,amber,1);
   text(x+133,592,'仿真',16,amber);
-  if(side){
+  if(side||row.orbit){
     rect(x+201,584,23,3,mint,1);
     text(x+232,592,'估计',16,mint);
   }
@@ -181,7 +193,8 @@ function draw(){
   panel(0);panel(1);
   const bar=clock/total;
   rect(24,902,1392,4,'#324b60',2);rect(24,902,1392*bar,4,mint,2);
-  text(24,939,'Sense   /   模拟电流、编码器和 IMU 估计轮地垂向力，仿真接触力仅供本轮离线比对。',17,soft);
+  text(24,939,row.orbit?'橙线为仿真轮载，青线为传感器估计值。耗电量由电机模型估算，未到终点的路线不比较总电耗。':
+    'Sense   /   模拟电流、编码器和 IMU 估计轮地垂向力，仿真接触力仅供本轮离线比对。',17,soft);
   text(1416,939,fixed(clock)+'   /   '+fixed(total)+' s',18,ink,600,'right');
   $('seek').value=clock;$('clock').textContent=fixed(clock)+' / '+fixed(total)+' s';
 }
