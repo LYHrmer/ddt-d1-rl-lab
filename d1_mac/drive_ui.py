@@ -26,7 +26,8 @@ def oem_manifest():
         raise ValueError('Unexpected vendor mount layout')
     cdn=f'https://cdn.jsdelivr.net/gh/DDTRobot/ddt_ros2_control@{REV}/urdfs/d1h_description/meshes/'
     plate=(Path(__file__).parent/'hardware/adapter.stl').read_bytes()
-    return dict(roots=[BASE,cdn],files=MESHES,mounts=mounts,plate=base64.b64encode(plate).decode())
+    transport=json.loads(Path(__file__).with_name('reef_mesh_index.json').read_text())
+    return dict(roots=[BASE,cdn],files=MESHES,mounts=mounts,transport=transport,plate=base64.b64encode(plate).decode())
 
 
 @lru_cache(maxsize=2)

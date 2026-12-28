@@ -7,12 +7,12 @@ from .fetch_meshes import MESHES
 from d1_gpu_lab import assets
 
 
-def build(root):
+def build(root,policy='sail'):
     folder=root/'sail-parts'
     folder.mkdir(exist_ok=True)
     with TemporaryDirectory() as tmp:
         path=Path(tmp)/'site.html'
-        pack(root,path,public=True,policy='sail')
+        pack(root,path,public=True,policy=policy)
         stream=gzip.compress(path.read_bytes(),6,mtime=0)
     parts=[]
     block=192*1024
@@ -23,7 +23,9 @@ def build(root):
     hashes={k:digest for k,(_,digest) in MESHES.items()}
     hashes['robot.xml']=assets.ROBOT_SHA
     template=Path(__file__).with_suffix('.html').read_text()
-    (root/'start.html').write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
+    if policy=='reef':
+        template=template.replace('Sail','Reef').replace('SAIL','REEF').replace('双侧错位越障试验道','联合绕行越障试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','相机观测双侧净空，策略联合选择方向、幅度、回切点和纵速。')
+    (root/('reef-start.html' if policy=='reef' else 'start.html')).write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
 
 
 if __name__=='__main__':

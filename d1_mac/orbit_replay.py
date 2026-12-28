@@ -10,7 +10,7 @@ from .sense_replay import frame,record,track,environment
 from .p0_replay import assets,compact,archive
 
 
-def compare(group,parts,arc=False,sail=False):
+def compare(group,parts,arc=False,sail=False,reef=False):
     scene=group['scene']
     tracks=[]
     base={}
@@ -22,7 +22,10 @@ def compare(group,parts,arc=False,sail=False):
         from .sail_eval import actor as chooser
         from .sail_trial import trial as integrate
     reference='rule' if sail and scene['name'].startswith(('blind','shift')) else 'arc'
-    for arm in ((reference,'sail') if sail else ('orbit','arc') if arc else ('sense','learned')):
+    if reef:
+        from .reef_flex_eval import actor as chooser
+        reference='rule' if scene['name'].startswith('reef_') else 'sail'
+    for arm in ((reference,'reef') if reef else (reference,'sail') if sail else ('orbit','arc') if arc else ('sense','learned')):
         frames=[]
         def capture(s,initial):
             if initial:
@@ -60,7 +63,8 @@ def compare(group,parts,arc=False,sail=False):
     return dict(name=scene['name'],dataset=('开发验证' if scene['name'].startswith('dev') else '历史回归' if scene['name'].startswith(('test','novel')) else '独立三段组合') if arc else '陌生三段组合',orbit=scene,base=base,tracks=tracks)
 
 
-def render(out,keys,arc=False,sail=False):
+def render(out,keys,arc=False,sail=False,reef=False,workers=1):
+    sail=sail or reef
     arc=arc or sail
     out.mkdir(parents=True,exist_ok=True)
     records={}
@@ -72,8 +76,12 @@ def render(out,keys,arc=False,sail=False):
     if sail:
         from .sail_eval import digest,ROOT as directory
         frozen=digest()
-    for split in (('history','blind','shift','dev') if sail else ('history','hold','shift','dev') if arc else ('dev','test','novel')):
-        if not any(v.startswith(("test","novel") if split=="history" else split) for v in keys):
+    if reef:
+        from .reef_flex_eval import digest,ROOT as directory
+        frozen=digest()
+    for split in (('regress','history','blind','shift','dev') if reef else ('history','blind','shift','dev') if sail else ('history','hold','shift','dev') if arc else ('dev','test','novel')):
+        prefix=('test','novel') if split=='history' else ('blind','shift') if split=='regress' else 'reef_'+split if reef else split
+        if not any(v.startswith(prefix) for v in keys):
             continue
         data=json.loads((directory/(split+'.json')).read_text())
         if data['weights']!=frozen:
@@ -81,9 +89,16 @@ def render(out,keys,arc=False,sail=False):
         records.update((g['scene']['name'],g) for g in data['rows'])
     source,license_text,parts=assets()
     rows=[]
-    for k in keys:
-        rows.append(compare(records[k],parts,arc,sail))
-        print(k,[t['state'] for t in rows[-1]['tracks']],flush=True)
+    from concurrent.futures import ProcessPoolExecutor
+    from contextlib import nullcontext
+    from functools import partial
+    replay=partial(compare,parts=parts,arc=arc,sail=sail,reef=reef)
+    with ProcessPoolExecutor(workers) if workers>1 else nullcontext() as pool:
+        for k,row in zip(keys,(pool.map if pool else map)(replay,[records[k] for k in keys]),strict=True):
+            rows.append(row)
+            if reef:
+                rows[-1]['dataset']='开发集' if k.startswith('reef_dev') else '独立三段组合' if k.startswith('reef_') else '历史回归'
+            print(k,[t['state'] for t in rows[-1]['tracks']],flush=True)
     report=dict(weights=frozen,meshes=parts,dt=.02,rows=[dict(scene=r['orbit'],tracks=[
         {k:v for k,v in t.items() if k!='frames'} for t in r['tracks']]) for r in rows])
     template=Path(__file__).with_name('sense_replay.html').read_text()
@@ -102,13 +117,28 @@ def render(out,keys,arc=False,sail=False):
         template=template.replace('Orbit 与 Arc','Sail 与 Arc、调优规则').replace('Arc   /   本轮','Sail   /   本轮')
         template=template.replace("'Orbit   /   上轮'","r.policy==='rule'?'调优固定规则':'Arc   /   上轮'").replace("side?'左绕':'绕行'","'左绕'")
         template=template.replace('Arc 增加侧向深度、主动回正与回程速度选择。','Sail 通过深度轮廓估计左右回报，利用挡块尾缘调整回切。')
+    if reef:
+        template=template.replace('Sail 与 Arc、调优规则','Reef 与 Sail、调优规则').replace('Sail   /   本轮','Reef   /   本轮')
+        template=template.replace('Arc   /   上轮','Sail   /   上轮')
+        template=template.replace('Sail 通过深度轮廓估计左右回报，利用挡块尾缘调整回切。','Reef 联合选择左右方向、外移幅度、回切点和纵速。')
+        template=template.replace("row.orbit?'自主选择':label","row.orbit?(r.policy==='rule'?'几何判定':'自主选择'):label")
+        anchor='c.drawImage(canvas,x,166);'
+        assert template.count(anchor)==1
+        template=template.replace(anchor,anchor+'''
+  const joint=r.choices.filter(e=>e.t<=t&&e.profile!=null).at(-1);
+  if(joint){
+    const j=joint.profile;
+    rect(x+14,220,360,32,'#081522df',8);
+    text(x+25,242,'外移 '+(100*joint.amplitude).toFixed(1)+' cm   回切 +'+joint.gate.toFixed(2)+' m   '+(j%2?'0.195':'0.064')+' m/s',16,ink,560);
+  }
+  ''')
     for token,value in [('__THREE_LICENSE__',license_text),('__RENDER__',source),
                         ('__TRACES__',archive(compact(rows).encode()))]:
         if template.count(token)!=1:
             raise ValueError(token)
         template=template.replace(token,value)
-    (out/('D1-Sail.html' if sail else 'D1-Arc.html' if arc else 'D1-Orbit.html')).write_text(template)
-    (out/('sail_metrics.json' if sail else 'replay_metrics.json')).write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
+    (out/('D1-Reef.html' if reef else 'D1-Sail.html' if sail else 'D1-Arc.html' if arc else 'D1-Orbit.html')).write_text(template)
+    (out/('reef_metrics.json' if reef else 'sail_metrics.json' if sail else 'replay_metrics.json')).write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
 
 
 if __name__=='__main__':
@@ -117,5 +147,7 @@ if __name__=='__main__':
     p.add_argument('cases',nargs='+')
     p.add_argument('--arc',action='store_true')
     p.add_argument('--sail',action='store_true')
+    p.add_argument('--reef',action='store_true')
+    p.add_argument('--workers',type=int,default=1)
     a=p.parse_args()
-    render(a.out,a.cases,a.arc,a.sail)
+    render(a.out,a.cases,a.arc,a.sail,a.reef,a.workers)

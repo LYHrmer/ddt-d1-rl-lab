@@ -1,6 +1,6 @@
 // Cache validated bytes only. Keys include the exact upstream digest and
 // every cache hit is verified again before use. Private windows may deny CacheStorage.
-globalThis.d1Verified=async function(urls,digest,size){
+globalThis.d1Verified=async function(urls,digest,size,transport){
   const validate=async bytes=>{
     if(size&&bytes.byteLength!==size)throw Error('D1 文件长度错误');
     const hash=await crypto.subtle.digest('SHA-256',bytes);
@@ -15,6 +15,47 @@ globalThis.d1Verified=async function(urls,digest,size){
     const hit=await cache.match(key);
     if(hit)return await validate(await hit.arrayBuffer());
   }catch{}
+  // Use bounded ranges on the public site. Only verified bytes may persist.
+  // A server ignoring Range falls through to the streaming whole-file path.
+  const ids=transport?.parts?.[digest];
+  if(ids&&location.protocol!=='file:'){
+    const block=transport.block,out=new Uint8Array(size);
+    const matches=async (bytes,sha,n)=>bytes.byteLength===n&&
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+        b=>b.toString(16).padStart(2,'0')).join('')===sha;
+    const piece=async i=>{
+      const start=i*block,end=Math.min(size,start+block),n=end-start,sha=ids[i];
+      const part=new URL('./verified-d1/'+sha,location.href).href;
+      if(cache)try{
+        const hit=await cache.match(part);
+        if(hit){
+          const b=await hit.arrayBuffer();
+          if(await matches(b,sha,n)){out.set(new Uint8Array(b),start);return}
+        }
+      }catch{}
+      for(let j=0;j<3;j++){
+        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),35000+j*15000);
+        try{
+          const r=await fetch(urls[j%urls.length],{signal:ctrl.signal,cache:'no-store',
+            headers:{Range:'bytes='+start+'-'+(end-1)}});
+          if(r.status===200)break;
+          if(r.status!==206)continue;
+          const b=await r.arrayBuffer();
+          if(!await matches(b,sha,n))continue;
+          out.set(new Uint8Array(b),start);
+          if(cache)try{await cache.put(part,new Response(b))}catch{}
+          return;
+        }catch{}finally{clearTimeout(timer);ctrl.abort()}
+      }
+      throw Error('D1 分块失败');
+    };
+    try{
+      for(let i=0;i<ids.length;i++)await piece(i);
+      const complete=await validate(out.buffer);
+      if(cache)try{await cache.put(key,new Response(complete))}catch{}
+      return complete;
+    }catch{}
+  }
   // A slow, progressing mesh must not lose its connection to a wall clock
   // deadline. Avoid racing two copies of a multi-megabyte STL on a thin link.
   for(let attempt=0;attempt<urls.length*2;attempt++){
@@ -65,11 +106,11 @@ async function mountD1(T,rigs,paint,manifest,progress){
     return shape;
   }
   const shapes=new Map();
-  const pending=Object.entries(manifest.files);
+  const pending=Object.entries(manifest.files).sort((a,b)=>b[1][0]-a[1][0]);
   const worker=async()=>{
     while(pending.length){
       const [name,[size,digest]]=pending.shift();
-      const bytes=await globalThis.d1Verified(manifest.roots.map(root=>root+name),digest,size);
+      const bytes=await globalThis.d1Verified(manifest.roots.map(root=>root+name),digest,size,manifest.transport);
       shapes.set(name,stl(bytes));
       progress(shapes.size);
     }
