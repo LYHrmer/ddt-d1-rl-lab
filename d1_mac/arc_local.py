@@ -8,7 +8,7 @@ import sys
 from .fetch_meshes import MESHES,mesh_dir,verify_meshes
 
 
-def pack(site,out,public=False):
+def pack(site,out,public=False,policy="arc"):
     files=[site/'controller.json']
     if not public:
         verify_meshes()
@@ -41,7 +41,7 @@ def pack(site,out,public=False):
     source=source.replace("const js=new URL('mujoco.js',base);","const js=new URL(await window.localEngine());")
     source=source.replace('return load();',"""const wasmBinary=new Uint8Array(await (await fetch('mujoco.wasm')).arrayBuffer());await verifyEngine(wasmBinary,'"""+sha+"""');return load({wasmBinary,locateFile:k=>k});""")
     source=source.replace('new URLSearchParams(location.search)',"new URLSearchParams(location.search||'?route=nav_hub&challenge=arc&stairPolicy=arc')")
-    out.write_text(source)
+    out.write_text(source.replace('challenge=arc&stairPolicy=arc','challenge='+policy+'&stairPolicy='+policy))
 
 
 if __name__=='__main__':

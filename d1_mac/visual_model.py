@@ -1,4 +1,4 @@
-"""Native D1 presentation model. Training still uses the mesh-free flat scene."""
+"""D1 with vendor meshes, used by Sail training and native replay."""
 import os
 import xml.etree.ElementTree as ET
 
@@ -8,7 +8,7 @@ from d1_gpu_lab import assets
 from .fetch_meshes import mesh_dir, verify_meshes
 
 
-def make_visual_model(*, d435=False) -> mj.MjModel:
+def make_visual_model(*, d435=False, terrain=None) -> mj.MjModel:
     """Add the vendor's mesh mounts to the flat D1 model.
 
     For MuJoCo rendering, set opt.geomgroup[:] = (1, 0, 1, 0, 0, 0) on an
@@ -38,6 +38,8 @@ def make_visual_model(*, d435=False) -> mj.MjModel:
         from .d435_visual import visuals
         install(scene)
         visuals(scene)
+    if terrain is not None:
+        terrain(scene)
     model = mj.MjModel.from_xml_string(ET.tostring(scene, encoding="unicode"))
     assets.model_ids(model)
     return model

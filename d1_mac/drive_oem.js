@@ -1,3 +1,56 @@
+// Cache validated bytes only. Keys include the exact upstream digest and
+// every cache hit is verified again before use. Private windows may deny CacheStorage.
+globalThis.d1Verified=async function(urls,digest,size){
+  const validate=async bytes=>{
+    if(size&&bytes.byteLength!==size)throw Error('D1 文件长度错误');
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==digest)
+      throw Error('D1 文件校验失败');
+    return bytes;
+  };
+  let cache,key;
+  if(location.protocol!=='file:')try{
+    key=new URL('./verified-d1/'+digest,location.href).href;
+    cache=await caches.open('ddt-d1-verified-v1');
+    const hit=await cache.match(key);
+    if(hit)return await validate(await hit.arrayBuffer());
+  }catch{}
+  // A slow, progressing mesh must not lose its connection to a wall clock
+  // deadline. Avoid racing two copies of a multi-megabyte STL on a thin link.
+  for(let attempt=0;attempt<urls.length*2;attempt++){
+    const ctrl=new AbortController();
+    let timer;
+    const active=ms=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>ctrl.abort(),ms);
+    };
+    try{
+      active(attempt?30000:16000);
+      const url=urls[attempt%urls.length];
+      const r=await fetch(url,{signal:ctrl.signal,cache:attempt>=urls.length?'reload':'default'});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      active(45000);
+      let bytes;
+      if(size&&r.body){
+        const reader=r.body.getReader(),out=new Uint8Array(size);
+        let offset=0;
+        for(;;){
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(!value.length)continue;
+          if(offset+value.length>size)throw Error('D1 文件过长');
+          out.set(value,offset);offset+=value.length;
+          active(45000);
+        }
+        if(offset!==size)throw Error('D1 文件不完整');
+        bytes=await validate(out.buffer);
+      }else bytes=await validate(await r.arrayBuffer());
+      if(cache)try{await cache.put(key,new Response(bytes))}catch{}
+      return bytes;
+    }catch{}finally{clearTimeout(timer);ctrl.abort()}
+  }
+  throw Error('D1 上游下载或校验失败');
+};
 // Only the renderer consumes this manifest. The policy and physics get no mesh data.
 async function mountD1(T,rigs,paint,manifest,progress){
   function stl(bytes,scale=1){
@@ -16,25 +69,14 @@ async function mountD1(T,rigs,paint,manifest,progress){
   const worker=async()=>{
     while(pending.length){
       const [name,[size,digest]]=pending.shift();
-      let loaded=false;
-      for(const root of manifest.roots){
-        try{
-          const response=await fetch(root+name,{signal:AbortSignal.timeout(180000),cache:'force-cache'});
-          if(!response.ok)continue;
-          const bytes=await response.arrayBuffer();
-          if(bytes.byteLength!==size)continue;
-          const hash=await crypto.subtle.digest('SHA-256',bytes);
-          if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==digest)continue;
-          shapes.set(name,stl(bytes));
-          progress(shapes.size);
-          loaded=true;
-          break;
-        }catch{}
-      }
-      if(!loaded)throw Error('下载或校验失败 '+name);
+      const bytes=await globalThis.d1Verified(manifest.roots.map(root=>root+name),digest,size);
+      shapes.set(name,stl(bytes));
+      progress(shapes.size);
     }
   };
-  await Promise.all([worker(),worker()]);
+  const results=await Promise.allSettled([worker(),worker(),worker()]);
+  if(shapes.size!==Object.keys(manifest.files).length)
+    throw results.find(r=>r.status==='rejected').reason;
   const mounts=new Map(rigs.map(r=>[r.name,new T.Group()]));
   for(const [body,file,pos,[w,x,y,z]] of manifest.mounts){
     const tint=file.endsWith('foot.STL')?0x22303c:file.endsWith('calf.STL')?0x42586c:

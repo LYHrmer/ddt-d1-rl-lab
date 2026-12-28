@@ -77,6 +77,10 @@ export async function loadMuJoCo(baseURL=CDN,progress=()=>{}) {
 }
 
 export async function loadRobot(url=MODEL) {
+  if(url===MODEL&&globalThis.d1Verified){
+    const alt='https://cdn.jsdelivr.net/gh/DDTRobot/ddt_ros2_control@'+REV+'/urdfs/d1_description/mujoco/robot.xml';
+    return new TextDecoder().decode(await globalThis.d1Verified([url,alt],SHA));
+  }
   try { return await verifiedRobot(url); }
   catch(err) {
     if(url!==MODEL) throw err;

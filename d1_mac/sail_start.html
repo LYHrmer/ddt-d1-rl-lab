@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末科技 D1 · Sail 驾驶</title>
+<style>
+body{background:#08141e;color:#edf7ff;font:16px/1.65 system-ui;margin:0;min-height:94vh;display:grid;place-items:center}
+main{width:min(90%,590px);margin:auto}small{color:#59dece;letter-spacing:.1em}h1{font-size:32px;margin:14px 0}
+p{color:#b2c7d6;font-size:15px}progress{display:block;height:14px;width:100%;accent-color:#59dece;margin:16px 0}
+button,label{cursor:pointer;display:inline-block;background:#234052;padding:9px 16px;border:0;border-radius:9px;font:inherit;color:inherit}
+button{background:#63dfcf;color:#102131;margin-right:12px}button:disabled{opacity:.6}input{width:100%;display:block}
+details{margin-top:24px;color:#b2c7d6}summary{cursor:pointer}
+</style>
+<main><small>本末科技　/　D1　　SAIL</small>
+<h1>双侧错位越障试验道</h1>
+<p>右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。网页仅运行本地仿真。</p>
+<progress value="0" max="100"></progress><div id="status" role="status"></div>
+<p id="info">已校验的分块将保存在浏览器中。连接中断后可继续加载。</p>
+<button id="retry" disabled>继续加载</button>
+<details><summary>原厂模型下载慢？从本机补齐</summary>
+<p>选择本轮 D1-Sail-Drive.html 离线文件。仅提取并核验 XML 和 11 个网格，文件留在浏览器中。也可直接双击离线文件驾驶。</p>
+<input type="file" accept=".html" id="local"><output id="result"></output></details>
+</main>
+<script>
+(async()=>{
+const {parts,assets}=__INDEX__;
+const el=k=>document.getElementById(k),bar=document.querySelector('progress');
+const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+ b=>b.toString(16).padStart(2,'0')).join('');
+let cache;
+try{cache=await caches.open('ddt-d1-verified-v1')}catch{el('info').textContent='当前浏览器未开启持久缓存，重试可复用本页已下载的分块。'}
+const valid=async(data,sha)=>{
+ if(await hex(data)!==sha)throw Error('文件校验失败');
+ return data;
+};
+const key=sha=>new URL('./verified-d1/'+sha,location.href).href;
+const remember=async(data,sha)=>{
+ await valid(data,sha);
+ if(cache)try{await cache.put(key(sha),new Response(data))}catch{}
+ return data;
+};
+el('local').onchange=async e=>{
+ try{
+   const file=e.target.files[0];
+   if(!file||file.size>32000000)throw Error('文件大小不符');
+   const match=(await file.text()).match(/const archive=(\{[^\n]+\});\s*window\.fetch=/);
+   if(!match||!cache)throw Error('请直接打开离线版');
+   const archive=JSON.parse(match[1]);
+   for(const [name,sha] of Object.entries(assets)){
+     const body=Uint8Array.from(atob(archive[name]),v=>v.charCodeAt(0));
+     const bytes=await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+     await remember(bytes,sha);
+   }
+   el('result').textContent='12 个原厂文件已校验。';
+ }catch(error){el('result').textContent='未能导入整套模型。'+error.message}
+};
+const blocks=Array(parts.length).fill(null);
+async function get(sha){
+ if(cache)try{
+   const r=await cache.match(key(sha));
+   if(r)return await valid(await r.arrayBuffer(),sha);
+ }catch{}
+ for(let i=0;i<3;i++)try{
+   const root=i===1?'https://raw.githubusercontent.com/LYHrmer/ddt-d1-rl-lab/gh-pages/':'./';
+   const r=await fetch(root+'sail-parts/'+sha+'.bin',{signal:AbortSignal.timeout(30000+i*20000),cache:i?'reload':'default'});
+   if(r.ok)return await remember(await r.arrayBuffer(),sha);
+ }catch{}
+ throw Error('下载中断，请继续加载');
+}
+async function boot(){
+ el('retry').disabled=true;
+ let next=0;
+ function update(){
+   const ready=blocks.filter(Boolean).length;
+   bar.value=100*ready/parts.length;
+   el('status').textContent='物理引擎和控制器　'+ready+' / '+parts.length;
+ }
+ update();
+ async function worker(){
+   while(next<parts.length){
+     const i=next++;
+     if(!blocks[i]){blocks[i]=await get(parts[i]);update()}
+   }
+ }
+ try{
+   const tasks=await Promise.allSettled(Array.from({length:5},worker));
+   if(blocks.includes(null))throw tasks.find(t=>t.status==='rejected').reason;
+   const html=await new Response(new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+   document.open();document.write(html);document.close();
+ }catch(e){
+   el('info').textContent=e.message;
+   el('retry').disabled=false;
+ }
+}
+el('retry').onclick=boot;
+await boot();
+})();
+</script></html>

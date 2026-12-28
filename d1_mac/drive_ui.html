@@ -519,6 +519,7 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="sail">Sail · 双侧错位越障</option>
    <option value="arc">Arc · 错位侧墙越障</option>
    <option value="orbit">Orbit · 四段自主越障</option>
    <option value="leap">11 cm · 落地缓冲</option><option value="leapRecovery">11 cm · 上轮落地恢复</option>
@@ -608,6 +609,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="sail">Sail · 尾缘回切与双侧选路</option>
  <option value="arc">Arc · 前视选路与回正</option>
  <option value="orbit">Orbit · 四动作价值学习</option>
  <option value="sense">Sense · 估计轮载与统一运控</option>
@@ -709,9 +711,9 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const senseMode=()=>meta.wasm&&['sense','orbit','arc'].includes($('stairPolicy').value);
-const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc'].includes($('challenge').value);
-const optionTitle=()=>$('stairPolicy').value==='arc'?'Arc':'Orbit';
+const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail'].includes($('stairPolicy').value);
+const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail'].includes($('challenge').value);
+const optionTitle=()=>$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
 let orbitDrive=false;
 const speedText=v=>v.toFixed(stairMode()?3:fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
@@ -2100,21 +2102,26 @@ async function run(){
    const switchView=()=>{
      const active=!!exact&&wantOEM;
      objects.forEach((r,i)=>{
-       for(const child of proxy[i])child.visible=!active;
+       for(const child of proxy[i])child.visible=!wantOEM;
        if(exact)exact.get(r.name).visible=active;
      });
-     badge.dataset.model=active?'oem':'proxy';
-     badge.textContent=active?'D1 原厂外观 · 切换轻量版':exact?'轻量外观 · 切回原厂':'轻量外观 · 重试原厂下载';
-     footer.textContent=(active?'原厂 D1 网格 · D435 示意外壳':'当前使用轻量外观')+' · 本地仿真，不连接实机';
+     badge.dataset.model=active?'oem':wantOEM?'failed':'proxy';
+     badge.textContent=active?'D1 原厂外观 · 切换轻量版':exact?'轻量外观 · 切回原厂':'原厂网格未齐 · 点击重试';
+     footer.textContent=(active?'原厂 D1 网格 · D435 示意外壳':wantOEM?'原厂网格加载失败，已保留校验通过的文件':'已手动选择轻量外观')+' · 本地仿真，不连接实机';
      dirty=true;
    };
    const requestOEM=async()=>{
+     if(loadingModel)return;
      loadingModel=true;
+     badge.dataset.model='loading';
      badge.disabled=true;
-     footer.textContent='正在校验 D1 网格 · 加载期间显示轻量外观';
+     footer.textContent='正在校验 D1 原厂网格 · 校验后显示机器人';
      const progress=n=>{if(loadingModel)badge.textContent='加载原厂外观  '+n+' / 11'};
      progress(0);
-     try{exact=await mountD1(T,objects,paint,meta.oem,progress)}
+     try{
+       exact=await mountD1(T,objects,paint,meta.oem,progress);
+       badge.dataset.mounts=String(meta.oem.mounts.length);
+     }
      catch(error){console.warn('D1 OEM',error)}
      finally{loadingModel=false;badge.disabled=false;switchView()}
    };
@@ -2123,6 +2130,7 @@ async function run(){
      wantOEM=!wantOEM;switchView();badge.blur();
    };
    // Download the visual assets only after MuJoCo and controls are available.
+   proxy.flat().forEach(child=>child.visible=false);
    loadAppearance=requestOEM;
    badge.disabled=true;
    footer.textContent='正在启动仿真 · 随后加载原厂外观';
@@ -2210,7 +2218,7 @@ async function run(){
  const legacy=saved[query.get('stairGrip')];
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
  const policy=query.get('stairPolicy');
- if(!meta.wasm)for(const k of ['orbit','arc'])$('challenge').querySelector('[value='+k+']').disabled=true;
+ if(!meta.wasm)for(const k of ['orbit','arc','sail'])$('challenge').querySelector('[value='+k+']').disabled=true;
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
    Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');

@@ -100,6 +100,8 @@ def build(out,archive=None):
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
     modules += ('grip_online.js','grip_sense.js','stair_observer.js','orbit_policy.js','arc_policy.js')
+    modules+=('sail_policy.js',)
+    data['sail']=json.loads((HERE/'results/sail/policy.json').read_text())
     data['arc'] = json.loads((HERE/'results/arc/arc.json').read_text())
     data['orbit'] = json.loads((HERE/'results/orbit/policy.json').read_text())
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
@@ -147,6 +149,11 @@ def build(out,archive=None):
          (15.6,.01,.04,1.45,.11),(22.2,.03,.04,1.28,.18)]]
     data['navChallenges']['nav_hub']['arc'].extend([
         box('wall',4.47,1.57,.19,.86,.52),box('wall',24.1,-1.57,.19,.86,.52)])
+    data['navChallenges']['nav_hub']['sail'] = [
+        box('hurdle',2.55,-.03,.02,.615,.17),box('hurdle',9.15,-.02,.025,.7,.058),
+        box('hurdle',15.6,.01,.02,.725,.11),box('hurdle',22.2,.03,.02,.64,.18),
+        box('wall',4.02,1.75,.16,.65,.52),box('wall',5.04,-1.64,.15,.78,.52),
+        box('wall',24.1,-1.57,.19,.86,.52)]
     data['stairTrials'] = stair_trials()
     data['courses'] = []
     for k,v in COURSES.items():
@@ -198,6 +205,8 @@ def build(out,archive=None):
     manifest = json.dumps(dict(sha=hashlib.sha256(wasm).hexdigest(),parts=hashes),separators=(',',':'))
     sources = {name:(HERE/name).read_text() for name in modules}
     sources['drive_wasm.js'] = sources['drive_wasm.js'].replace('/* engine manifest */ null',manifest)
+    from .sail_build import extend
+    extend(sources)
     token = hashlib.sha256((payload+''.join(sources.values())).encode()).hexdigest()[:12]
     for name,source in sources.items():
         source = source.replace('./controller.json',f'./controller.json?v={token}')

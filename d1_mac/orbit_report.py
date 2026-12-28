@@ -31,7 +31,7 @@ def crowd(root,engine):
                 rows=[{k:r[k] for k in fields} for r in episodes])
 
 
-def report(root,arc=False):
+def report(root,arc=False,out=None):
     target=ROOT
     if arc:
         from .arc_eval import digest,ROOT as target
@@ -107,12 +107,13 @@ def report(root,arc=False):
     print('ramps',grouped['all'],'circuit',result['circuit']['current'])
     if arc:
         result.update(prior='8d25c46',baseline='Orbit',reference='Sense for previous columns')
-    save(target/'regression.json',result)
+    save(out if out is not None else target/'regression.json',result)
 
 
 if __name__=='__main__':
     p=ArgumentParser(description=__doc__)
     p.add_argument('root',type=Path)
     p.add_argument('--arc',action='store_true')
+    p.add_argument('--out',type=Path)
     args=p.parse_args()
-    report(args.root,args.arc)
+    report(args.root,args.arc,args.out)

@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Sail · 原厂模型在线驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/start.html?route=nav_hub&challenge=sail&stairPolicy=sail&build=b55823c)**　点「试跑」。历史连续越障 72/72，旧独立回归 64/64。新独立 226/296，调优固定规则 213/296，配对优势 4.39 个百分点。仍有 70 次碰撞，历史共同成功路线平均多耗 36.3 J。仅供仿真实验。[报告与回放](d1_mac/SAIL.md) · [权重](d1_mac/results/sail/policy.json) · [失败明细](d1_mac/results/sail/failures.json) · [下一轮](d1_mac/SAIL_NEXT.md)
+
 > **[D1 Arc · 前视选路与主动回正](https://lyhrmer.github.io/ddt-d1-rl-lab/arc.html?route=nav_hub&challenge=arc&stairPolicy=arc&build=a5bc6c8)**　点「试跑」。原厂网格校验后自动显示。独立 64 条与调优前视规则均全过，去掉后继价值只过 52 条。历史 72 条完成 69 条，原四次中止解决，新增三次碰撞。[实验报告与回放说明](d1_mac/ARC.md) · [权重](d1_mac/results/arc/arc.json) · [失败审计](d1_mac/results/arc/failures.json)
 
 > **[本末科技 D1 · 四段自主越障试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=orbit&stairPolicy=orbit&v=e2e69bc36381&build=51716707)**　点「试跑」，只给前进速度，看相机如何引导滚行、抬腿、跳跃和绕行。72 条随机陌生路线中，Orbit 通过 68 条，Sense 通过 59 条。与调参规则通过率持平，共同完成的行程平均快 4.6%，仿真电耗低 6.45%。[实验与失败记录](d1_mac/ORBIT.md)

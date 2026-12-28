@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const [html,out]=process.argv.slice(2);
-const fps=15,arc=process.argv.includes('--arc');
+const fps=15,sail=process.argv.includes('--sail'),arc=process.argv.includes('--arc');
 
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
@@ -24,11 +24,11 @@ const fps=15,arc=process.argv.includes('--arc');
       const run=await p.evaluate(()=>{
         const row=replay.row,track=row.tracks[1];
         return {key:row.name,policies:row.tracks.map(t=>t.policy),total:replay.total,
-          oldEnd:row.tracks[0].seconds,oldState:row.tracks[0].state,state:track.state,
+          newEnd:track.seconds,oldEnd:row.tracks[0].seconds,oldState:row.tracks[0].state,state:track.state,
           take:track.frames.find(f=>f.phase==='tuck')?.t,
           last:track.choices.at(-1)?.t,actions:track.choices.map(e=>e.a)};
       });
-      assert.deepEqual(run.policies,arc?['orbit','arc']:['sense','orbit']);
+      assert.deepEqual(run.policies,sail?[/^(blind|shift)/.test(run.key)?'rule':'arc','sail']:arc?['orbit','arc']:['sense','orbit']);
       assert.ok(run.total>0);
       await p.click('#peak');
       await p.selectOption('#pair','axles');
@@ -39,14 +39,17 @@ const fps=15,arc=process.argv.includes('--arc');
         },t);
         return Buffer.from(url.split(',')[1],'base64');
       };
-      const still=await frame(run.take!=null?run.take+.085:run.last+6);
+      const still=await frame(sail&&run.oldState==='collision'?run.oldEnd-.14:run.take!=null?run.take+.085:run.last+6);
       assert.ok(still.length>100000);
       fs.writeFileSync(path.join(out,run.key+'.png'),still);
       if(process.argv.includes('--still'))continue;
       const save=(png,n=1)=>{
         for(let j=0;j<n;j++)fs.writeFileSync(path.join(out,String(index++).padStart(4,'0')+'.png'),png);
       };
-      const clips=arc?[
+      const clips=sail?[
+        ...(run.state==='collision'?[[Math.max(0,run.newEnd-5),Math.min(run.total-2.4,run.newEnd+1),2]]:run.oldState==='collision'?[[Math.max(0,run.oldEnd-5),Math.min(run.total,run.oldEnd+1),2]]:[[4,11,2]]),
+        [Math.max(0,run.total-2.4),run.total,1]
+      ]:arc?[
         ...(run.oldState==='collision'?[[0,Math.min(run.oldEnd+1.2,run.total),4]]:[]),
         ...(run.take!=null&&i===0?[[run.take-.98,run.take+.86,.5]]:[]),
         ...(run.oldState==='veto'?[[run.oldEnd-2,run.total,2]]:[[Math.max(0,run.total-4),run.total,1]])
