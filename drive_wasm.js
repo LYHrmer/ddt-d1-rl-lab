@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=5e3ff7f339a5';
+import {moversAt} from './nav_carts.js?v=585081f648d3';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -77,6 +77,10 @@ export async function loadMuJoCo(baseURL=CDN,progress=()=>{}) {
 }
 
 export async function loadRobot(url=MODEL) {
+  if(url===MODEL&&globalThis.d1Verified){
+    const alt='https://cdn.jsdelivr.net/gh/DDTRobot/ddt_ros2_control@'+REV+'/urdfs/d1_description/mujoco/robot.xml';
+    return new TextDecoder().decode(await globalThis.d1Verified([url,alt],SHA));
+  }
   try { return await verifiedRobot(url); }
   catch(err) {
     if(url!==MODEL) throw err;

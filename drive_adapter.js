@@ -1,29 +1,31 @@
+import {Sail} from './sail_policy.js?v=585081f648d3';
+import {flankCloud} from './jump_vision.js?v=585081f648d3';
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=5e3ff7f339a5';
-import {balanceAction} from './jump_balance.js?v=5e3ff7f339a5';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=5e3ff7f339a5';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=5e3ff7f339a5';
-import {Pilot} from './drive_policy.js?v=5e3ff7f339a5';
-import {Grip} from './grip_policy.js?v=5e3ff7f339a5';
-import {Sense,readSensors} from './grip_sense.js?v=5e3ff7f339a5';
-import {Arc} from './arc_policy.js?v=5e3ff7f339a5';
-import {Orbit} from './orbit_policy.js?v=5e3ff7f339a5';
-import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=5e3ff7f339a5';
-import {stairObserver} from './stair_observer.js?v=5e3ff7f339a5';
-import {VectorPolicy} from './vector_policy.js?v=5e3ff7f339a5';
-import {Obstacle} from './vector_obstacle.js?v=5e3ff7f339a5';
-import {Fusion} from './fusion_policy.js?v=5e3ff7f339a5';
-import {Recovery} from './recovery_policy.js?v=5e3ff7f339a5';
-import {Summit} from './summit_policy.js?v=5e3ff7f339a5';
-import {Quad} from './quad_policy.js?v=5e3ff7f339a5';
-import {Traction} from './traction_policy.js?v=5e3ff7f339a5';
-import {Relay} from './relay_policy.js?v=5e3ff7f339a5';
-import {Stride} from './stride_policy.js?v=5e3ff7f339a5';
-import {Tempo} from './tempo_policy.js?v=5e3ff7f339a5';
-import {Support} from './support_policy.js?v=5e3ff7f339a5';
-import {Flow} from './flow_policy.js?v=5e3ff7f339a5';
-import {Range} from './range_policy.js?v=5e3ff7f339a5';
-import {Crossing} from './jump_control.js?v=5e3ff7f339a5';
+import {generatePeople,peopleModes} from './nav_people.js?v=585081f648d3';
+import {balanceAction} from './jump_balance.js?v=585081f648d3';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=585081f648d3';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=585081f648d3';
+import {Pilot} from './drive_policy.js?v=585081f648d3';
+import {Grip} from './grip_policy.js?v=585081f648d3';
+import {Sense,readSensors} from './grip_sense.js?v=585081f648d3';
+import {Arc} from './arc_policy.js?v=585081f648d3';
+import {Orbit} from './orbit_policy.js?v=585081f648d3';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=585081f648d3';
+import {stairObserver} from './stair_observer.js?v=585081f648d3';
+import {VectorPolicy} from './vector_policy.js?v=585081f648d3';
+import {Obstacle} from './vector_obstacle.js?v=585081f648d3';
+import {Fusion} from './fusion_policy.js?v=585081f648d3';
+import {Recovery} from './recovery_policy.js?v=585081f648d3';
+import {Summit} from './summit_policy.js?v=585081f648d3';
+import {Quad} from './quad_policy.js?v=585081f648d3';
+import {Traction} from './traction_policy.js?v=585081f648d3';
+import {Relay} from './relay_policy.js?v=585081f648d3';
+import {Stride} from './stride_policy.js?v=585081f648d3';
+import {Tempo} from './tempo_policy.js?v=585081f648d3';
+import {Support} from './support_policy.js?v=585081f648d3';
+import {Flow} from './flow_policy.js?v=585081f648d3';
+import {Range} from './range_policy.js?v=585081f648d3';
+import {Crossing} from './jump_control.js?v=585081f648d3';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -88,7 +90,7 @@ export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
     this.sense=weights.senseEnabled?new Sense(weights.gripSense):null;
-    this.orbit=weights.arcEnabled?new Arc(weights.orbit,weights.arc):weights.orbitEnabled?new Orbit(weights.orbit):null;
+    this.orbit=weights.sailEnabled?new Sail(weights,flankCloud):weights.arcEnabled?new Arc(weights.orbit,weights.arc):weights.orbitEnabled?new Orbit(weights.orbit):null;
     this.cameraMotor=this.sense&&weights.jumpMotor;
     if(this.sense)weights.deltaEnabled=true;
     const chain=weights.deltaEnabled||weights.chainEnabled;
@@ -229,6 +231,7 @@ export class Navigator {
         vy=Math.max(-.18,Math.min(.18,-2.1*this.sense.position[1]-.32*sim.ay));
         yaw_rate=0;
       }else [speed,vy,yaw_rate]=c.update(sim,align?null:skill,speed,vy,yaw_rate);
+      if(this.orbit?.sail&&this.orbit.bypass)this.vector.heading=0;
       if(this.orbit?.bypass)[speed,vy,yaw_rate]=this.orbit.follow(speed,vy,yaw_rate,this.sense.position,sim);
       if(align||((c.globalRoute||c.corrected)&&['scan','runup','roll','step'].includes(c.phase)))
         this.vector.heading=sim.yaw-6*(sim.yaw-Math.PI*Math.round(sim.yaw/Math.PI))-.16*sim.d.qvel[5];
@@ -335,7 +338,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=5e3ff7f339a5',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=585081f648d3',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -416,7 +419,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(!['auto','sense','orbit','arc'].includes(stairPolicy)&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(!['auto','sense','orbit','arc','sail'].includes(stairPolicy)&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -431,7 +434,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       dynamic?generateMotion(challenge,motionSeed):null;
     const spec={...base,challenge,motionSeed,motion,stairGrip,stairPolicy,stairRamp,movers:movingObjects(motion,0),
       boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
-    if(['arc','orbit'].includes(challenge))Object.assign(spec,{profile:[[-4,0],[30,0]],width:8,boxes:variants[challenge],
+    if(['sail','arc','orbit'].includes(challenge))Object.assign(spec,{profile:[[-4,0],[30,0]],width:8,boxes:variants[challenge],
       floorTiles:undefined,surfaces:[],pieces:undefined,segments:[],goal:25.3});
     if(sim)sim.dispose();
     sim=null;
@@ -447,7 +450,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
-    actor=new Navigator(['arc','orbit','sense'].includes(mode)?{...params,arcEnabled:mode==='arc',senseEnabled:true,orbitEnabled:mode==='orbit'}:weights,
+    actor=new Navigator(['sail','arc','orbit','sense'].includes(mode)?{...params,sailEnabled:mode==='sail',arcEnabled:mode==='arc',senseEnabled:true,orbitEnabled:mode==='orbit'}:weights,
       navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     if(mode==='classic')actor.grip=null;
     if(mode==='initial')actor.grip=new Grip(params.grip);
@@ -550,7 +553,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(['arc','orbit'].includes(route.challenge)&&state.x>=route.goal)terminal='finish';
+    else if(['sail','arc','orbit'].includes(route.challenge)&&state.x>=route.goal)terminal='finish';
     else if(navigation){
       if(state.x<=route.profile[0][0]||state.x>=route.profile.at(-1)[0]||Math.abs(state.y)>=route.width/2)terminal='collision';
     }

@@ -138,3 +138,11 @@ export function lateralSpace(sim,view){
   }
   return space.map(a=>Math.round(1000*a)/1000);
 }
+
+export function flankCloud(sim){
+  const {d,cam,rot,yaw}=sim,c=Math.cos(yaw),s=Math.sin(yaw);
+  const origin=Array.from(d.xpos.subarray(3*cam,3*cam+3));
+  const rotation=Array.from(d.xmat.subarray(9*cam,9*cam+9));
+  const [x,y,z]=[0,3,6].map(j=>.4075*rot[j]+.1*rot[j+2]);
+  return expose(sim,origin,rotation,[c*x+s*y,c*y-s*x,z],c,s,flank);
+}
