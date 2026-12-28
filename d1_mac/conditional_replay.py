@@ -49,7 +49,13 @@ def controls(g):
     mode = int(getattr(g, 'mode', w))
     if bool(mode) != bool(w):
         raise ValueError('Contradictory wheel compensation signals')
-    return dict(pose=int(p), mode=mode, chosen=g.decision is not None)
+    selected = dict(pose=int(p), mode=mode, chosen=g.decision is not None)
+    if hasattr(g, 'horizons'):
+        values = tuple(map(float, g.horizons))
+        if len(values) != 3 or not all(-1. <= v <= 1. for v in values):
+            raise ValueError('Expected three bounded horizon scores')
+        selected.update(horizons=values)
+    return selected
 
 
 def traction(p):
@@ -123,7 +129,7 @@ def full_trial(case, version, actor, parts):
     terrain(report['base'])
     frames = []
     for src, f in zip(row['frames'], report['frames'], strict=True):
-        selection = {k: src[k] for k in ('pose', 'mode', 'chosen') if k in src}
+        selection = {k: src[k] for k in ('pose', 'mode', 'chosen', 'horizons') if k in src}
         current = compact_frame(f, src['forwardSpeed'], src['setpoint'], src['request'], selection)
         frames.append(dict(current, states=f['stepStates'], impulse=f['upwardNs']))
     info = case[version]
@@ -208,9 +214,10 @@ def intervention(case, actor, parts):
                 pair=[ARMS.index((0, 1)), ARMS.index((1, 1))])
 
 
-def compare(row, actor, parts):
+def compare(row, actor, parts, previous=BalancedValue,
+            labels=('上轮 · 分离估值平衡版', '本轮 · 条件动作价值')):
     case = dict(row, index=row['name'], command=row['start'])
-    a = full_trial(case, 'previous', BalancedValue, parts)
+    a = full_trial(case, 'previous', previous, parts)
     b = full_trial(case, 'current', actor, parts)
     if a['base'] != b['base'] or a['frames'][0] != b['frames'][0]:
         raise ValueError('Mismatch in initial conditions')
@@ -218,7 +225,7 @@ def compare(row, actor, parts):
         raise ValueError('Unequal command sequences')
     base = a.pop('base')
     b.pop('base')
-    a['label'], b['label'] = '上轮 · 分离估值平衡版', '本轮 · 条件动作价值'
+    a['label'], b['label'] = labels
     # Prefer a transient failure or the first step where lifting outcomes diverge.
     focus = next((r['seconds'] for r in (a, b) if not r['success']), None)
     if focus is None:
@@ -257,7 +264,7 @@ def collection(names, actor, parts):
     return cases
 
 
-def export(cases, source, license_text, out):
+def export(cases, source, license_text, out, filename='D1-Conditional.html'):
     template = Path(__file__).with_suffix('.html').read_text()
     data = dict(cases=cases, labels=LABELS, poses=POSE, dt=DT, fork=FORK*DT)
     for token, value in [('__RENDER__', source), ('__THREE_LICENSE__', license_text),
@@ -266,12 +273,14 @@ def export(cases, source, license_text, out):
             raise ValueError('Expected exactly one '+token)
         template = template.replace(token, value)
     out.mkdir(parents=True, exist_ok=True)
-    (out/'D1-Conditional.html').write_text(template)
+    (out/filename).write_text(template)
     summary = []
     for c in cases:
         rows = [{k: v for k, v in r.items() if k != 'frames'} for r in c['tracks']]
         summary.append(dict(name=c['name'], short=c['short'], selection=c.get('selection'),
                             byPose=c.get('byPose'), focus=c['focus'], tracks=rows))
+        if c.get('multi'):
+            summary[-1].update(dataset=c['dataset'], decisions=c['decisions'])
     (out/'replay_metrics.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
 
 

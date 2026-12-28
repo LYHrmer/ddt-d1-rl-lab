@@ -40,7 +40,7 @@ STAIR_SNAPSHOTS = {
 STAIR_REFERENCES = tuple(STAIR_SNAPSHOTS)
 
 
-def collect_navigator(root, *, conditional=False):
+def collect_navigator(root, *, conditional=False, policy=None, baseline=False):
     """Repeat the independent Pilot sweep through the actual browser controller.
 
     Keep the same six courses, commands, contact observer and timing gates as
@@ -57,10 +57,10 @@ const site=name=>resolve(process.argv[2],name);
 const {loadMuJoCo,makeXML,Physics}=await import(pathToFileURL(site('drive_wasm.js')));
 const {Navigator}=await import(pathToFileURL(site('drive_adapter.js')));
 const params=JSON.parse(readFileSync(site('controller.json'),'utf8'));
-const conditional=process.argv.includes('--conditional');
-if(conditional){
-  assert.ok(params.gripConditional);
-  params.conditionalEnabled=true;
+const policy=process.argv[3];
+if(policy){
+  assert.ok(params['grip'+policy]);
+  if(policy!=='Effect')params[policy.toLowerCase()+'Enabled']=true;
 }
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const M=await loadMuJoCo('./mujoco'),results=[];
@@ -80,7 +80,7 @@ for(const route of params.courses){
       sim.reset();
       // Retain all stair heads here, independently of the UI's auto preset.
       const nav=new Navigator(params);
-      if(conditional)assert.equal(nav.grip?.constructor.name,'Conditional');
+      if(policy)assert.equal(nav.grip?.constructor.name,policy);
       else if(params.gripEffect)assert.equal(nav.grip?.constructor.name,'Effect');
       else if(params.gripSettle)assert.equal(nav.grip?.constructor.name,'Settle');
       else if(params.gripPhase)assert.equal(nav.grip?.constructor.name,'Phase');
@@ -119,8 +119,15 @@ console.log(JSON.stringify(results));
 """
     cmd = ['node', '--input-type=module', '-', root / 'site']
     if conditional:
-        cmd.append('--conditional')
-    with (root / ('navigator-conditional.json' if conditional else 'navigator.json')).open('w') as f:
+        if policy and policy != 'Conditional':
+            raise ValueError('Conflicting Navigator experiments')
+        policy = 'Conditional'
+    if policy:
+        if policy not in ('Effect', 'Conditional', 'Horizon'):
+            raise ValueError('Unknown Navigator experiment')
+        cmd.append(policy)
+    output = f'navigator-{policy.lower()}.json' if policy and not baseline else 'navigator.json'
+    with (root / output).open('w') as f:
         subprocess.run(cmd, input=script, text=True, stdout=f, check=True)
 
 

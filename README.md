@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[本末科技 D1 · 400 ms、1.2 s 和整程动作估值](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=HZ5&stairPolicy=horizon&v=023b9916ee17)**　按住 W 试驾 HZ5，切换「上轮轻量实验」复测。Mac 原生 L33 从翻倒变为四级全主动，CV64 峰值俯仰下降 9.47°。两批新工况合计通过 356 → 353/384，全主动 300 → 289/384。网页独立通过 119 → 122/128。新版可选，默认设置不变。[原生结果、消融和六组 3D 回放](d1_mac/STAIR_HORIZON.md) · [网页实验](d1_mac/GRIP_HORIZON_WEB.md) · [跨任务回归](d1_mac/HORIZON_REGRESSION.md)
+
 > **[本末科技 D1 · 按髋膝动作分配前后轴推进](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=CQ55&stairPolicy=conditional&v=63de5e34f447)**　按住 W 试驾 CQ55，切换「上轮实验」重跑。原生新工况通过 184/192，上轮 186/192，四级全主动均为 156/192。共同通过时台沿冲量下降 2.8%。网页独立通过 124/128，上轮 125/128。实验策略可选，保留原默认设置。[原生训练、消融与 3D 回放](d1_mac/STAIR_CONDITIONAL.md) · [网页训练](d1_mac/GRIP_CONDITIONAL_WEB.md) · [跨任务回归](d1_mac/CONDITIONAL_REGRESSION.md)
 
 > **[Mac 原生实验 · 分开学习姿态恢复和水平推进](d1_mac/STAIR_SPLIT_VALUE.md)**　从 4,379 个仿真快照分别试跑四种动作。平衡版更容易识别有害的推进补偿，独立确认集通过 174/192，上轮 Effect 通过 180/192。两套新模型可选，默认策略和在线驾驶版保持原样。

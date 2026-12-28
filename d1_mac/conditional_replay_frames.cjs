@@ -15,11 +15,18 @@ async function verify(page){
   assert.deepEqual(errors,[]);
   const state=()=>page.evaluate(()=>({t:replay.time,name:replay.selected,lengths:replay.lengths,
     short:replay.short,frames:replay.sample,focus:replay.focus,seconds:replay.seconds}));
-  const save=async(name,t=null,rate=null)=>{
-    const png=await page.evaluate(([v,r])=>{
+  const save=async(name,t=null,rate=null,note=null)=>{
+    const png=await page.evaluate(([v,r,caption])=>{
       if(v!==null)replay.draw(v,r);
-      return document.querySelector('#screen').toDataURL('image/png').split(',')[1];
-    },[t,rate]);
+      const source=document.querySelector('#screen');
+      if(!caption)return source.toDataURL('image/png').split(',')[1];
+      const canvas=source.cloneNode(),ctx=canvas.getContext('2d');
+      ctx.drawImage(source,0,0);
+      ctx.fillStyle='#0a151e';ctx.fillRect(0,853,1440,47);
+      ctx.fillStyle='#70f2cf';ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+      ctx.fillText(caption,24,883,1392);
+      return canvas.toDataURL('image/png').split(',')[1];
+    },[t,rate,note]);
     assert.ok(png.length>50000);
     fs.writeFileSync(path.join(dir,name+'.png'),Buffer.from(png,'base64'));
   };
@@ -34,6 +41,33 @@ async function verify(page){
     await page.click('#focus');
     assert.equal((await state()).t,focus);
     await save(label);
+    const multi=await page.locator('#horizon').isVisible();
+    let highlight=null;
+    if(multi&&await page.locator('#decision').isEnabled()){
+      const menu=page.locator('#decision');
+      const options=await menu.evaluate(s=>Array.from(s.options,o=>o.value).slice(1));
+      const gaps=[];
+      for(const [k,t] of options.entries()){
+        await menu.selectOption(t);
+        const r=await state(),left=r.frames[0],right=r.frames[1];
+        assert.equal(r.t,+t);
+        assert.equal(right.t,+t);
+        assert.equal(right.decisionNumber,k+1);
+        assert.equal(left.horizons,undefined);
+        assert.equal(right.horizons.length,3);
+        assert.ok(right.horizons.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+        gaps.push(Math.max(...right.horizons)-Math.min(...right.horizons));
+      }
+      await page.click('#spread');
+      const where=+options[gaps.indexOf(Math.max(...gaps))];
+      assert.equal((await state()).t,where);
+      await save(label+'-horizons');
+      if(name==='blind-L33')highlight=where;
+      for(const [key,target] of [['atShort',where-.02+.4],['atMiddle',where-.02+1.2],['atEnd',seconds],['atChoice',where]]){
+        await page.click('#'+key);
+        assert.ok(Math.abs((await state()).t-Math.min(seconds,target))<1e-6);
+      }
+    }
     if(short){
       const a=await state();
       assert.deepEqual(a.lengths,[.4,.38]);
@@ -73,10 +107,20 @@ async function verify(page){
       function pace(t){return short?.125:Math.abs(t-focus)<.7?.5:1.25}
       for(const mode of short?['compare','chosen','byPose']:['']){
         if(mode)await page.click('#'+mode);
-        const key=mode==='compare'?'pitch':mode==='chosen'?'wheel':short||i===0?'traction':i===2?'speed':i===3?'wheel':'edge';
+        const key=multi?['traction','speed','wheel','edge'][i%4]:
+          mode==='compare'?'pitch':mode==='chosen'?'wheel':short||i===0?'traction':i===2?'speed':i===3?'wheel':'edge';
         await page.selectOption('#plot',key);
         const end=(await state()).seconds;
-        for(let t=0;t<end;t+=pace(t)/fps)await save(next(),t,pace(t));
+        for(let t=0;t<end;t+=pace(t)/fps){
+          if(highlight!==null&&t>=highlight){
+            console.log('Maximum horizon spread at frame',frame);
+            const still=next(),at=(highlight-.02).toFixed(2);
+            await save(still,highlight,null,'本轮估值分差最大的一次决策    /    '+at+' s 做出选择，画面为该拍末帧    /    估值表示相对偏好，不能当作成功概率');
+            for(let k=1;k<fps*2.5;k++)fs.copyFileSync(path.join(dir,still+'.png'),path.join(dir,next()+'.png'));
+            highlight=null;
+          }
+          await save(next(),t,pace(t));
+        }
         const last=next();
         await save(last,end);
         for(let k=1;k<fps*1.4;k++)fs.copyFileSync(path.join(dir,last+'.png'),path.join(dir,next()+'.png'));

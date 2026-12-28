@@ -5,10 +5,12 @@ python -m d1_mac.test_conditional_regression .mac-cache/conditional-check --work
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
 import unittest
+from typing import Callable
 
 from .conditional_actions import ROOT
 from .drive_build import build
@@ -22,11 +24,7 @@ from .test_adaptive_regression import (
     jump_report, jump_savings,
 )
 
-WEB_WEIGHTS = base.HERE / 'results/grip_conditional_web/policy.json'
 SWEEP = ('stairs_50', 'stairs_60', 'stairs_70', 'stairs_80', 'mixed_60', 'uneven')
-REFERENCE = '790832c'
-EFFECT = base.HERE / 'results/stair_effect/regression.json'
-EFFECT_HASH = '54444b6b122d79273366189a9f6ceedc55ebc4a546c76c94fbbca2feb1cc226f'
 
 
 def read(path):
@@ -43,6 +41,30 @@ def native_policy(previous):
         return 'balanced-value', BalancedValue, balanced_signatures
     from .grip_conditional import Conditional, signatures
     return 'conditional', Conditional, signatures
+
+
+@dataclass(frozen=True)
+class Release:
+    """Same driving and scoring protocol for successive pairs of stair policies."""
+    results: Path
+    previous: Path
+    previous_sha256: str
+    reference: str
+    old_web: str
+    new_web: str
+    native: Callable
+    keep_web_rows: bool = False
+
+    @property
+    def web_weights(self):
+        return base.HERE / 'results' / f'grip_{self.new_web.lower()}_web' / 'policy.json'
+
+
+CONDITIONAL = Release(
+    ROOT, base.HERE / 'results/stair_effect/regression.json',
+    '54444b6b122d79273366189a9f6ceedc55ebc4a546c76c94fbbca2feb1cc226f',
+    '790832c', 'Effect', 'Conditional', native_policy,
+)
 
 
 def session_factory(policy, expected):
@@ -95,8 +117,8 @@ def swept_trial(spec, policy, expected):
                 trajectory_sha256=row['trajectory_sha256'])
 
 
-def do_native(root, workers, previous):
-    policy, expected, weights = native_policy(previous)
+def do_native(root, workers, previous, release=CONDITIONAL):
+    policy, expected, weights = release.native(previous)
     before = weights()
     specs = list(terrain.scenarios())
     with ProcessPoolExecutor(workers) as pool:
@@ -136,10 +158,10 @@ def sweep_pair(root, paired):
     return dict(stats, trials=len(rows), identical=sum(r['previous'] == r['current'] for r in rows), rows=rows)
 
 
-def native_pair(root, specs):
+def native_pair(root, specs, release):
     old, new = (read(root / path) for path in ('previous.json', 'native.json'))
     for data, previous in ((old, True), (new, False)):
-        policy, _, signature = native_policy(previous)
+        policy, _, signature = release.native(previous)
         if data['policy'] != policy or data['weights'] != signature():
             raise ValueError('Stale native logs for ' + policy)
     rows = []
@@ -163,9 +185,9 @@ def crowds(root, engine, suite):
     print(engine, 'people', suite[0], flush=True)
 
 
-def do_prior(root, workers):
+def do_prior(root, workers, release):
     # Native nav_hub uses its own controller and never enables a stair head.
-    do_native(root, workers, previous=True)
+    do_native(root, workers, previous=True, release=release)
     with ThreadPoolExecutor(workers) as pool:
         jobs = [pool.submit(impact_eval.measure, (root / 'site', root / 'pairs', name, 'current'))
                 for name in impact_eval.SUITES if name.startswith('native_')]
@@ -174,14 +196,14 @@ def do_prior(root, workers):
             job.result()
 
 
-def do_web(root, workers):
+def do_web(root, workers, release):
     build(root / 'site')
-    if read(root / 'site/controller.json').get('gripConditional') != read(WEB_WEIGHTS):
-        raise ValueError('Missing or stale conditional WASM weights')
+    if read(root / 'site/controller.json').get('grip' + release.new_web) != read(release.web_weights):
+        raise ValueError('Missing or stale WASM weights')
     with ThreadPoolExecutor(workers) as pool:
-        jobs = [pool.submit(collect_full_grip, root, 'Conditional'),
-                pool.submit(nominal.collect_navigator, root, conditional=True),
-                pool.submit(nominal.collect_navigator, root),
+        jobs = [pool.submit(collect_full_grip, root, release.new_web),
+                pool.submit(nominal.collect_navigator, root, policy=release.new_web),
+                pool.submit(nominal.collect_navigator, root, policy=release.old_web, baseline=True),
                 pool.submit(base.collect, root, 'wasm', list(terrain.scenarios())),
                 pool.submit(impact_eval.measure, (root / 'site', root / 'pairs', 'wasm_eval', 'current'))]
         jobs.extend(pool.submit(crowds, root, 'wasm', suite) for suite in base.SUITES)
@@ -189,18 +211,19 @@ def do_web(root, workers):
             job.result()
 
 
-def report(root):
-    prior = read(EFFECT)
-    if (sha256(EFFECT.read_bytes()).hexdigest() != EFFECT_HASH or prior['navigator']['changes']
+def report(root, release):
+    prior = read(release.previous)
+    if (sha256(release.previous.read_bytes()).hexdigest() != release.previous_sha256 or prior['navigator']['changes']
             or any(prior['terrain'][e]['changes'] for e in base.ENGINES)):
-        raise ValueError('Expected the unchanged Effect regression suite')
-    # Effect and Settle agree on every fixed case. Apply the archived deltas
+        raise ValueError('Expected the unchanged previous regression suite')
+    # All these releases agree on every fixed case. Apply the archived deltas
     # through Settle to compare each score and trajectory at recorded precision.
     specs = list(terrain.scenarios())
     nominal.summarize(root, specs, '6aef55b')
     results = read(root / 'regression.json')
-    pairs = native_pair(root, specs)
-    results.update(native_reference=REFERENCE, native_pair=pairs, previous_fixed_suite=EFFECT_HASH)
+    pairs = native_pair(root, specs, release)
+    results.update(native_reference=release.reference, native_pair=pairs,
+                   previous_fixed_suite=release.previous_sha256)
     results['native_sweep'] = sweep_pair(root, pairs)
     if results['crowd'] != prior['crowd']:
         raise ValueError('Pedestrian results changed')
@@ -210,31 +233,37 @@ def report(root):
     past.pop('matched_release', None)
     if past != results['jump'] or results['jump_savings'] != prior['jump_savings']:
         raise ValueError('Jump results changed')
-    results['wasm_full_grip'] = full_grip_report(root, 'Conditional')
-    if read(root / 'site/controller.json').get('gripConditional') != read(WEB_WEIGHTS):
+    results['wasm_full_grip'] = full_grip_report(root, release.new_web)
+    if read(root / 'site/controller.json').get('grip' + release.new_web) != read(release.web_weights):
         raise ValueError('Different WASM stair weights')
-    results['web_policy_sha256'] = sha256(WEB_WEIGHTS.read_bytes()).hexdigest()
+    results['web_policy_sha256'] = sha256(release.web_weights.read_bytes()).hexdigest()
+    old_name, new_name = release.old_web.lower(), release.new_web.lower()
     old = read(root / 'navigator.json')
-    new = read(root / 'navigator-conditional.json')
+    new = read(root / f'navigator-{new_name}.json')
     changes = []
     for a, b in zip(old, new, strict=True):
         if (a['route'], a['v']) != (b['route'], b['v']):
             raise ValueError('Different Navigator test conditions')
         if a != b:
             changes.append(dict(previous=a, current=b))
-    results['navigator_pair'] = dict(effect=nominal.sweep_stats(old),
-                                      conditional=nominal.sweep_stats(new), changes=changes)
-    dest = ROOT / 'regression.json'
+    results['navigator_pair'] = {old_name: nominal.sweep_stats(old),
+                                 new_name: nominal.sweep_stats(new), 'changes': changes}
+    if release.keep_web_rows:
+        results['navigator_pair']['rows'] = [
+            {'previous': a, 'current': b} for a, b in zip(old, new, strict=True)
+        ]
+    dest = release.results / 'regression.json'
     save(dest, results)
     print('Saved', dest)
-    check(results)
+    check(results, release)
 
 
-def check(data):
-    prior = read(EFFECT)
-    if data['previous_fixed_suite'] != sha256(EFFECT.read_bytes()).hexdigest():
+def check(data, release=CONDITIONAL):
+    prior = read(release.previous)
+    if not (data['previous_fixed_suite'] == release.previous_sha256
+            == sha256(release.previous.read_bytes()).hexdigest()):
         raise ValueError('Changed fixed-suite reference')
-    if data['web_policy_sha256'] != sha256(WEB_WEIGHTS.read_bytes()).hexdigest():
+    if data['web_policy_sha256'] != sha256(release.web_weights.read_bytes()).hexdigest():
         raise ValueError('Stale web results')
     if data['crowd'] != prior['crowd'] or data['jump_savings'] != prior['jump_savings']:
         raise ValueError('Unexpected crowd or energy measurements')
@@ -256,10 +285,10 @@ def check(data):
     if [(r['route'], r['speed'], r['alternate']) for r in pair['rows']] != specs:
         raise ValueError('Incorrect fixed driving conditions')
     for key, previous in (('previous', True), ('current', False)):
-        if (pair[key] != native_policy(previous)[2]() or pair['passed'][key] != 45
+        if (pair[key] != release.native(previous)[2]() or pair['passed'][key] != 45
                 or not all(r[key]['passed'] for r in pair['rows'])):
             raise ValueError(key + ' native regression')
-    if (len(pair['rows']) != 45 or data['wasm_full_grip']['policy'] != 'Conditional'
+    if (len(pair['rows']) != 45 or data['wasm_full_grip']['policy'] != release.new_web
             or not data['wasm_full_grip']['exact_match']):
         raise ValueError('Missing fixed trials')
     for engine in base.ENGINES:
@@ -269,7 +298,7 @@ def check(data):
         total = sum(r['passed'] for r in data['terrain'][engine]['scores'].values())
         if total != (45 if engine == 'native' else 109):
             raise ValueError(engine + ' fixed terrain regression')
-    for arm in ('effect', 'conditional'):
+    for arm in (release.old_web.lower(), release.new_web.lower()):
         if data['navigator_pair'][arm]['all']['passed'] != 48:
             raise ValueError('Navigator regression for ' + arm)
     for name, size in impact_eval.SUITES.items():
@@ -283,8 +312,8 @@ class TestConditionalRegression(unittest.TestCase):
         check(read(ROOT / 'regression.json'))
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(release, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('work', type=Path)
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--stage', choices=['prior', 'native', 'web', 'report', 'all'], default='all')
@@ -293,10 +322,14 @@ if __name__ == '__main__':
     (root / 'pairs').mkdir(parents=True, exist_ok=True)
     if args.stage in ('prior', 'all'):
         build(root / 'site')
-        do_prior(root, args.workers)
+        do_prior(root, args.workers, release)
     if args.stage in ('native', 'all'):
-        do_native(root, args.workers, previous=False)
+        do_native(root, args.workers, previous=False, release=release)
     if args.stage in ('web', 'all'):
-        do_web(root, args.workers)
+        do_web(root, args.workers, release)
     if args.stage in ('report', 'all'):
-        report(root)
+        report(root, release)
+
+
+if __name__ == '__main__':
+    main(CONDITIONAL, __doc__)

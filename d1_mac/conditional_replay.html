@@ -10,7 +10,11 @@ button:hover,select:hover{border-color:#6cdec9}button{cursor:pointer}button:disa
 #play{background:#81f3d7;color:#0b2d30;font-weight:600;min-width:77px}#case{flex:auto}
 #at{width:calc(100% - 36px);display:block;margin:1px 18px;accent-color:#70ead1;cursor:pointer}
 #screen{width:100%;height:auto;display:block}p{margin:6px 18px;color:#a7becc}#note{color:#dce7ee}
-#message{padding:36px 20px;text-align:center}#probe{border-top:1px solid #293f50;background:#132430}
+#message{padding:36px 20px;text-align:center}#probe,#horizon{border-top:1px solid #293f50;background:#132430}
+#horizon{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 18px}#horizon span{color:#a7becc}
+#pin{flex:1 1 100%;border-top:1px solid #344d60;padding-top:9px;color:#a7becc}
+#pin button{padding:3px 8px;margin:4px 2px}#anchor{display:inline-block;min-width:165px;color:#70f2cf}
+#horizon #selectedScores{display:block;color:#dce7ee}
 #probe label{min-width:0}#probe select{margin-left:4px}section{padding-bottom:14px}details{margin:12px 18px}
 details p{margin-left:0}summary{cursor:pointer}table{width:100%;border-collapse:collapse;white-space:nowrap}
 td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-child,td:first-child{text-align:left}
@@ -31,6 +35,16 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <div id="probe" hidden>
 <label>左侧<select id="left"></select></label><label>右侧<select id="right"></select></label>
 <button id="compare">复现失稳</button><button id="chosen">两版选择</button><button id="byPose">改变髋膝，重选推进</button>
+</div>
+<div id="horizon" hidden>
+<select id="decision" aria-label="按本轮恢复决策定位"></select>
+<button id="spread">最大分差</button>
+<span>曲线上方标出了决策时刻。选择一次决策，再查看后续状态。</span>
+<div id="pin" hidden>
+<strong id="anchor"></strong>
+<button id="atChoice">回到决策</button><button id="atShort">400 ms 后</button><button id="atMiddle">1.2 s 后</button><button id="atEnd">终局</button>
+<span id="selectedScores"></span>
+</div>
 </div>
 <p id="note"></p>
 <p>按左右方向键逐帧查看，或点击曲线定位。两侧共享同一时钟，先结束的一侧保持末帧。所有结果均来自 MuJoCo 仿真。</p>
@@ -93,7 +107,8 @@ async function main(){
  const views=await Promise.all(canvases.map(run));
  const pick=$('case'),at=$('at'),rate=$('rate'),plot=$('plot');
  const recording=new URLSearchParams(location.search).has('record');
- let data,pair,duration,clock=0,auto=false,last=performance.now(),samples=[],selectionMode='';
+ if(cases.some(c=>c.multi))document.title='本末科技 D1 · 三段动作估值与前后轴推进';
+ let data,pair,duration,clock=0,auto=false,last=performance.now(),samples=[],selectionMode='',pinned=null;
  function play(on){auto=on;last=performance.now();$('play').textContent=auto?'暂停':clock>=duration?'重播':'播放'}
  function chart(x,row,f,sig,lo,hi){
    const start=x+24,top=660,width=638,height=90;
@@ -101,6 +116,8 @@ async function main(){
    rect(start,top,width,height,'#0d202c',5);
    for(const y of [top,v(0),top+height])line(start,y,start+width,y,'#355265');
    if(data.short)line(u(.2),top,u(.2),top+height,'#bad1e4');
+   if(data.multi)for(const q of row.frames)if(q.chosen)line(u(q.t),top-9,u(q.t),top-2,sky,2);
+   if(pinned)line(u(pinned.decisionTime),top,u(pinned.decisionTime),top+height,sky,1.5);
    for(const [j,key] of sig.keys.entries()){
      const val=f[key].toFixed(sig.digits)+' '+sig.unit;
      text(start+j*304,644,sig.legend[j]+'   '+val,21,colors[j],600);
@@ -135,11 +152,25 @@ async function main(){
    rect(x+493,158,177,42,'#0b2130e8',7);
    text(x+654,186,'俯仰  '+f.pitch.toFixed(1)+'°',19,paper,550,'right');
    const action=f.mode==null?'基础控制':poses[f.pose]+'   ·   '+labels[f.mode];
-   text(x+24,569,(data.short?'当前  ':'')+action,22,paper,600);
+   const actionY=data.multi?559:569;
+   text(x+24,actionY,(data.short?'当前  ':'')+action,22,paper,600);
    const indicator=data.short?'前进 '+((f.x-row.frames[0].x)*100).toFixed(2)+' cm':
      '主动 '+f.states.filter(k=>k===2).length+'/4  ·  台沿 '+f.impulse.toFixed(1)+' N·s';
-   text(x+662,569,indicator,20,soft,500,'right');
-   line(x+24,598,x+662,598,'#365464');
+   text(x+662,actionY,indicator,20,soft,500,'right');
+   if(data.multi){
+     if(i){
+       const values=f.horizons||[null,null,null];
+       for(const [j,title] of ['400 ms','1.2 s','整程'].entries()){
+         const v=values[j],left=x+24+j*215;
+         text(left,596,title,19,soft);
+         text(left+185,596,v==null?'—':(v>0?'+':'')+v.toFixed(3),21,v==null?soft:v<0?orange:mint,650,'right');
+       }
+     }else{
+       text(x+24,596,'上轮只使用短期估值',19,soft);
+       text(x+662,596,'本轮所选动作的相对偏好   →',19,soft,500,'right');
+     }
+   }
+   line(x+24,data.multi?610:598,x+662,data.multi?610:598,'#365464');
    chart(x,row,f,sig,lo,hi);
    const summary=data.short?row.result:row.result+'  ·  主动 '+row.active+'/4';
    text(x+24,797,summary+'   '+seconds(row.seconds),21,row.success?mint:orange,650);
@@ -161,18 +192,36 @@ async function main(){
    samples=pair.map((r,i)=>{
      const f=r.frames[Math.min(samplesIndex,r.frames.length-1)];
      card(i,f,r,sig,lo,hi);
-     return {t:f.t,x:f.x,pitch:f.pitch,speed:f.speed,mode:f.mode,pose:f.pose,states:f.states};
+     return {t:f.t,x:f.x,pitch:f.pitch,speed:f.speed,mode:f.mode,pose:f.pose,states:f.states,
+        horizons:f.horizons,decisionNumber:f.decisionNumber};
    });
+   if(data.multi)$('decision').selectedIndex=samples[1].decisionNumber||0;
    rect(24,847,1392,4,'#304655',2);
    if(clock>0)rect(24,847,1392*clock/duration,4,mint,2);
-   text(24,883,data.short?'同一快照下单次动作干预，最长 200 ms。观测至 400 ms 或失稳。':
+   const share=i=>pair.map(row=>row.allocations[i]+'/'+row.decisions).join(' → ');
+   text(24,883,data.multi?'整程决策次数    /    偏前轴 '+share(2)+'      ·      偏后轴 '+share(3):
+     data.short?'同一快照下单次动作干预，最长 200 ms。观测至 400 ms 或失稳。':
      '同一指令从静止出发   /   绿格为四轮主动抬轮   /   先结束的一侧保持末帧',18,soft);
-   text(1416,883,'本末科技 D1    ·    MuJoCo 仿真    /    '+(data.name==='CV64'?'训练工况':'独立工况'),18,soft,500,'right');
+   text(1416,883,'本末科技 D1    ·    MuJoCo 仿真    /    '+(data.dataset||(data.name==='CV64'?'训练工况':'独立工况')),18,soft,500,'right');
  }
  function seek(t){draw(t);play(false)}
+ function pin(r){
+   pinned=r;$('pin').hidden=!r;
+   if(!r){seek(0);return}
+   $('anchor').textContent='本轮决策　'+seconds(r.decisionTime);
+   $('selectedScores').textContent=poses[r.pose]+' · '+labels[r.mode]+'　所选动作在 400 ms、1.2 s 和整程的估值分别为 '+
+     r.horizons.map(v=>v.toFixed(3)).join('、')+'。后续策略仍会继续决策。若先终止，该侧停在末帧。';
+   $('atChoice').onclick=()=>seek(r.t);
+   $('atShort').onclick=()=>seek(r.decisionTime+.4);
+   $('atMiddle').onclick=()=>seek(r.decisionTime+1.2);
+   $('atEnd').onclick=()=>seek(duration);
+   seek(r.t);
+ }
  function summary(){
    $('last').textContent=data.short?'向前位移':'台沿冲量';
-   $('estimate').hidden=$('aboutValue').hidden=!data.short;
+   $('aboutValue').hidden=!data.short;
+   $('estimate').hidden=!data.short&&!data.multi;
+   $('estimate').textContent=data.multi?'原修正 / 双轴 / 偏前 / 偏后':'推进估值';
    const rows=data.short?data.tracks:pair;
    const table=$('table');table.replaceChildren();
    rows.forEach((r,i)=>{
@@ -181,6 +230,7 @@ async function main(){
      for(const v of [r.label+chosen,r.result,seconds(r.seconds),r.rmse.toFixed(3)+' m/s',r.peak.toFixed(2)+'°',
              data.short?(r.distance*100).toFixed(2)+' cm':r.impulse.toFixed(2)+' N·s'])tr.insertCell().textContent=v;
      if(data.short)tr.insertCell().textContent=r.value.toFixed(3);
+     if(data.multi)tr.insertCell().textContent=r.allocations.join(' / ');
    });
  }
  function loadPair(ids,mode=''){
@@ -192,11 +242,24 @@ async function main(){
        '」，本轮选「'+data.tracks[data.selection[1]].label+'」。短窗结果与两套策略从静止出发的整程结果分别统计。';
    }else{
      $('note').textContent='从静止开始同步回放。上方车速按实际纵向速度与指令显示。下方一行是本次完整试验的结果，失败侧统计到终止时刻。';
+     if(data.multi)$('note').textContent+=' 右侧的分数比较本轮所选动作与其余七种组合在各时段内的相对表现，范围 −1 到 1，不能当作成功概率。决策后显示该拍末帧，动作维持期间沿用该次估值。';
    }
    summary();seek(0);
  }
  function set(i){
    pick.value=i;data=cases[i];$('probe').hidden=!data.short;
+   pinned=null;$('pin').hidden=true;
+   $('horizon').hidden=!data.multi;
+   if(data.multi){
+     const menu=$('decision');
+     menu.replaceChildren(new Option('本轮决策 · 共 '+data.decisions.length+' 次',''));
+     $('spread').disabled=menu.disabled=!data.decisions.length;
+     for(const [k,r] of data.decisions.entries())
+       menu.add(new Option((k+1)+'　'+seconds(r.decisionTime)+'　'+poses[r.pose]+' · '+labels[r.mode],r.t));
+     menu.onchange=()=>pin(data.decisions[menu.selectedIndex-1]);
+     const gap=r=>Math.max(...r.horizons)-Math.min(...r.horizons);
+     $('spread').onclick=()=>pin(data.decisions.reduce((a,b)=>gap(a)>=gap(b)?a:b));
+   }
    plot.querySelector('[value=edge]').disabled=data.short;
    if(data.short){
      for(const key of ['left','right']){
@@ -215,7 +278,7 @@ async function main(){
  $('compare').onclick=()=>loadPair(data.pair);
  $('chosen').onclick=()=>loadPair(data.selection,'chosen');
  $('byPose').onclick=()=>{plot.value='traction';loadPair(data.byPose,'byPose')};
- $('start').onclick=()=>seek(0);
+ $('start').onclick=()=>pin(null);
  $('focus').onclick=()=>seek(data.focus);
  $('play').onclick=()=>{if(clock>=duration)seek(0);play(!auto)};
  at.oninput=()=>seek(+at.value);

@@ -595,8 +595,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="conditional">本轮轻量实验 · 按姿态分配推进</option>
- <option value="effect">上轮实验 · 恢复效果与推进反馈</option>
+ <option value="horizon">本轮轻量实验 · 多时间尺度推进</option>
+ <option value="conditional">上轮轻量实验 · 按姿态分配推进</option>
+ <option value="effect">早期实验 · 恢复效果与推进反馈</option>
  <option value="settle">早期实验 · 恢复时长与退出承重</option>
  <option value="phase">早期实验 · 接触相位与失稳预测</option>
  <option value="margin">默认减速 · 跟速与姿态协同</option>
@@ -1547,6 +1548,8 @@ function readout(r){
        '推进 '+gait.values[1].toFixed(2);
      values=' · 姿态 '+gait.values[0].toFixed(2)+pose+' · '+drive+' '+
        (gait.allocation||(gait.choice[1]?'补偿':'保留'))+' · 进度差 '+Math.round(gait.lag*1000)+' mm';
+     if(gait.horizons)values+=' · 0.4 秒 / 1.2 秒 / 全程 '+
+       gait.horizons.map(x=>(x>0?'+':'')+x.toFixed(2)).join(' / ');
    }
    recovery.textContent=state+scores+support+effect+values+' · 介入 '+gait.entries+' / 主动退出 '+gait.exits+' / 再介入 '+gait.reentries;
  }
@@ -2045,6 +2048,8 @@ async function run(){
    const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
    const last=document.createElement('optgroup');
    last.label='牵引分配翻倒 · 3 组';
+   const horizonGroup=document.createElement('optgroup');
+   horizonGroup.label='多时间尺度推进 · 上轮翻倒';
    const conditionalGroup=document.createElement('optgroup');
    conditionalGroup.label='网页条件推进 · 上轮翻倒';
    const effectGroup=document.createElement('optgroup');
@@ -2061,10 +2066,10 @@ async function run(){
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     const bucket=id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     const bucket=id.startsWith('HZ')?horizonGroup:id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
      bucket.append(option);
    }
-   $('stairRamp').append(conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
+   $('stairRamp').append(horizonGroup,conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

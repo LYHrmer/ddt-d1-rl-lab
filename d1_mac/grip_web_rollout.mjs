@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {audit} from './test_drive_contacts.mjs';
-import {Phase,Settle,Effect,Conditional} from './grip_online.js';
+import {Phase,Settle,Effect,Conditional,Horizon} from './grip_online.js';
 
-export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,fork=null}={}){
+export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,fork=null}={}){
   const local=file=>import(pathToFileURL(resolve(dir,file)).href);
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
@@ -24,7 +24,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
   const dynamic=['qpos','qvel','ctrl','qacc_warmstart','efc_force'];
   function checkpoint(sim,nav,events,aux){
     const {p,...terrain}=nav.terrain;
-    const {conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
+    const {horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
     return structuredClone({terrain,grip,events,aux,
       body:Object.fromEntries(keys.map(k=>[k,sim[k]])),
       data:Object.fromEntries(dynamic.map(k=>[k,sim.d[k].slice()]))});
@@ -55,16 +55,17 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
     const wrapped=Object.create(M),force=new M.DoubleBuffer(6);
     const sim=new Physics(wrapped,makeXML(xml,course));
     const deployed=['pair','smoke','ablate'].includes(mode);
-    const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&!!weights,
-      gripConditional:conditional?weights:undefined,
+    const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&(horizon||!!weights),
+      horizonEnabled:horizon&&deployed&&!!weights,gripHorizon:horizon?weights:undefined,
+      gripConditional:horizon?params.gripConditional:conditional?weights:undefined,
       gripEffect:conditional?params.gripEffect:effect&&deployed?weights:undefined,
       gripSettle:effect?params.gripSettle:settle&&deployed?weights:undefined,
       gripPhase:effect||settle?params.gripPhase:deployed?weights:undefined});
     if(weights&&!deployed){
-      const Actor=conditional?Conditional:effect?Effect:settle?Settle:Phase;
+      const Actor=horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
       nav.grip=new Actor({...params.gripOnline,...params.gripLoad,...params.gripAdaptive,...params.gripWide,
         ...params.gripJoint,...params.gripReserve,...params.gripAxle,...params.gripMargin,
-        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...weights});
+        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...weights});
     }
     if(ablate)nav.grip[effect?'effectAblate':settle?'settleAblate':'phaseAblate']=ablate;
     const report=effect||settle&&weights;
@@ -105,7 +106,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
             sim.m.geom_friction.set(friction);
             resume(sim,nav,events,point);
           }
-          fork({ticks,sim,nav,events,exit,restore,advance:j=>{
+          fork({ticks,sim,nav,events,edges,exit,course,restore,advance:j=>{
             if(j&&typeof mu==='string')applyRoad(sim,mu,low,high,offset);
             const command=speed+(end-speed)*Math.min(1,Math.max(0,((ticks+j)*.02-start)/duration));
             nav.step(sim,{speed:command});
