@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Pulse · 原厂模型高速四连跳](https://lyhrmer.github.io/ddt-d1-rl-lab/pulse-start.html?route=nav_hub&challenge=pulse&stairPolicy=pulse&build=8dcb3fa)**　点「试跑」。50 Hz 策略调整轮速、轮腿支撑和姿态。常规高速 59/60，加压 20/30，另测移动横障 15/18。加压四连障仅 2/10，去掉显式重心特征总通过数持平。保留 Tack Trim 通用驾驶。仅供仿真实验。[报告](d1_mac/PULSE.md) · [权重](d1_mac/results/pulse/actor.json) · [失败复核](d1_mac/results/pulse/audit.json) · [下一轮](d1_mac/PULSE_NEXT.md)
+
 > **[D1 Tack Trim · 原厂模型中途复测与制动](https://lyhrmer.github.io/ddt-d1-rl-lab/tack-start.html?route=nav_hub&challenge=tack&stairPolicy=tack&build=97de91a)**　点「试跑」。历史 72/72，旧双墙 292/296，新独立集 182/192。调优规则 175，首次观测锁定动作 185。仍有 7 次 D435 碰墙，未证明稳定超过规则或整体节能。[实验与消融](d1_mac/TACK.md) · [失败明细](d1_mac/results/tack_trim/failures.json) · [交接](d1_mac/TACK_NEXT.md)
 
 > **[D1 Reef Flex · 原厂模型联合绕行](https://lyhrmer.github.io/ddt-d1-rl-lab/reef-start.html?route=nav_hub&challenge=reef&stairPolicy=reef&build=f0e83af)**　点「试跑」查看方向、外移、回切点和速度。历史 72/72，旧 70 次碰撞恢复 63 条，新增 7 条。新独立集 184/192，Sail 102，调优规则 178。相对 Sail 共同完成时节电 9.38%，对规则尚无稳定优势。新集仍有 4 次 D435 首接触。[报告与复现](d1_mac/REEF.md) · [失败](d1_mac/results/reef_flex/failures.json) · [交接](d1_mac/REEF_NEXT.md)

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const [html,out]=process.argv.slice(2);
-const fps=15,tack=process.argv.includes('--tack'),reef=tack||process.argv.includes('--reef'),sail=reef||process.argv.includes('--sail'),arc=process.argv.includes('--arc');
+const fps=15,pulse=process.argv.includes('--pulse'),tack=process.argv.includes('--tack'),reef=tack||process.argv.includes('--reef'),sail=reef||process.argv.includes('--sail'),arc=process.argv.includes('--arc');
 
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
@@ -27,10 +27,11 @@ const fps=15,tack=process.argv.includes('--tack'),reef=tack||process.argv.includ
         return {switchAt:e?.switch!=null?e.t+.02*(e.switch-1):null,
           scanAt:e?.at!=null?e.t+.02*e.at:null,trim:e?.trim,key:row.name,policies:row.tracks.map(t=>t.policy),total:replay.total,
           newEnd:track.seconds,oldEnd:row.tracks[0].seconds,oldState:row.tracks[0].state,state:track.state,
-          take:track.frames.find(f=>f.phase==='tuck')?.t,
+          launch:track.choices[0]?.t,take:track.frames.find(f=>f.phase==='tuck')?.t,
           last:track.choices.at(-1)?.t,actions:track.choices.map(e=>e.a)};
       });
-      assert.deepEqual(run.policies,tack?[run.key.startsWith('safe@')?'safe':run.key.startsWith('tack_')?'rule':'reef','tack']:reef?[run.key.startsWith('reef_')?'rule':'sail','reef']:sail?[/^(blind|shift)/.test(run.key)?'rule':'arc','sail']:arc?['orbit','arc']:['sense','orbit']);
+      if(pulse)assert.ok(['tack','prior','blind','no_com'].includes(run.policies[0])&&run.policies[1]==='pulse');
+      else assert.deepEqual(run.policies,tack?[run.key.startsWith('safe@')?'safe':run.key.startsWith('tack_')?'rule':'reef','tack']:reef?[run.key.startsWith('reef_')?'rule':'sail','reef']:sail?[/^(blind|shift)/.test(run.key)?'rule':'arc','sail']:arc?['orbit','arc']:['sense','orbit']);
       assert.ok(run.total>0);
       await p.click('#peak');
       await p.selectOption('#pair','axles');
@@ -41,14 +42,17 @@ const fps=15,tack=process.argv.includes('--tack'),reef=tack||process.argv.includ
         },t);
         return Buffer.from(url.split(',')[1],'base64');
       };
-      const still=await frame(sail&&run.oldState==='collision'?run.oldEnd-.14:run.take!=null?run.take+.085:run.last+6);
+      const still=await frame(pulse?(run.launch??0)+.54:sail&&run.oldState==='collision'?run.oldEnd-.14:run.take!=null?run.take+.085:run.last+6);
       assert.ok(still.length>100000);
       fs.writeFileSync(path.join(out,run.key+'.png'),still);
       if(process.argv.includes('--still'))continue;
       const save=(png,n=1)=>{
         for(let j=0;j<n;j++)fs.writeFileSync(path.join(out,String(index++).padStart(4,'0')+'.png'),png);
       };
-      const clips=tack?[
+      const focus=Math.max(0,Math.min(run.total-1,(run.launch??0)+.54));
+      const clips=pulse?(i===0||i===1?
+        [[0,focus-.54,1],[focus-.54,focus+.54,.5],[focus+.54,run.total,1]]:
+        [[0,run.total,2]]):tack?[
         ...(() => {
           const cut=Math.min(run.newEnd,run.oldEnd);
           const t=run.switchAt??run.scanAt??Math.min(9,cut);

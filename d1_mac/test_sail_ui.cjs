@@ -2,8 +2,8 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--reef'&&x!=='--tack');
-const policy=process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
+const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
+const policy=process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--enable-unsafe-swiftshader','--disable-background-networking']});
@@ -60,6 +60,15 @@ const policy=process.argv.includes('--tack')?'tack':process.argv.includes('--ree
     await p.screenshot({path:path.join(out,offline?'offline.png':'cold.png')});
     await p.click('#runLocal');
     await p.waitForFunction(()=>packet?.orbitActions?.length>=1);
+    if(policy==='pulse'){
+      const data=await p.evaluate(()=>[packet.pulse,packet.speed,packet.t]);
+      console.log('Pulse',data);
+      await p.waitForFunction(()=>document.querySelector('#senseMode').textContent.includes('跳越')&&
+        document.querySelector('#pilotV').textContent==='2.10'&&
+        document.querySelector('footer span').textContent.includes('2.10'));
+      assert.ok(data[0].rates.every(Number.isFinite)&&data[0].com.every(Number.isFinite));
+      await p.screenshot({path:path.join(out,offline?'offline-action.png':'cold-action.png')});
+    }
     if(policy==='reef'||policy==='tack'){
       if(policy==='tack')await p.waitForFunction(()=>packet.reefPlan?.brake>0,null,{timeout:85000});
       const choice=await p.evaluate(()=>packet.reefPlan);
@@ -68,7 +77,7 @@ const policy=process.argv.includes('--tack')?'tack':process.argv.includes('--ree
       await p.screenshot({path:path.join(out,offline?'offline-action.png':'cold-action.png')});
     }
     console.log('first action',await p.evaluate(()=>packet.orbitActions));
-    await p.waitForFunction(()=>['finish','collision','fallen'].includes(packet?.status)||packet?.t>83,null,{timeout:340000});
+    await p.waitForFunction(()=>['finish','collision','fallen','veto','offset','stall'].includes(packet?.status)||packet?.t>83,null,{timeout:340000});
     const r=await p.evaluate(()=>[packet.status,packet.t,packet.orbitActions,packet.y]);
     console.log(r);
     assert.equal(r[0],'finish');
