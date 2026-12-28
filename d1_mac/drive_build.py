@@ -76,6 +76,10 @@ def stair_trials():
     for row in blend['rows'][:128]:
         if not row['blend']['passed']:
             trials[f"AC{row['i']}"] = {k:row[k] for k in fields}
+    chain = json.loads((HERE/'results/grip_chain_web/paired.json').read_text())
+    for row in chain['rows'][:128]:
+        if not row['chain']['passed']:
+            trials[f"AD{row['i']}"] = {k:row[k] for k in fields}
     return trials
 
 
@@ -96,6 +100,7 @@ def build(out,archive=None):
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
+    data['gripDelta'] = json.loads((HERE/'results/grip_delta_web/policy.json').read_text())
     data['gripChain'] = json.loads((HERE/'results/grip_chain_web/policy.json').read_text())
     data['gripBlend'] = json.loads((HERE/'results/grip_blend_web/policy.json').read_text())
     data['gripHorizon'] = json.loads((HERE/'results/grip_horizon_web/policy.json').read_text())

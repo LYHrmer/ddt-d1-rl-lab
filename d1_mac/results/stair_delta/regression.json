@@ -1,0 +1,3463 @@
+{
+  "scope": "Nominal physics, fixed courses and seeds, no link routing or domain shifts.",
+  "reference": "6aef55b:d1_mac/results/stair_settle/regression.json",
+  "reference_sha256": {
+    "terrain.csv": "d4244e4948b8d4ee798d947fb12db5faa70f90f7818ed7b845974a5d3ac29545",
+    "crowd.csv": "826ae22d64f8cebdd1ac533119c4f7b470f06c42281ef92c449288dfa7bfd8f2"
+  },
+  "comparison": "Changed fields as [previous, current] at archived precision. Route digests cover qpos, qvel and ctrl at 50 Hz. Unchanged physical pass criteria.",
+  "gap": "Robot centre to pedestrian surface at 60 ms intervals, planning radius 0.62 m.",
+  "terrain": {
+    "native": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.47282116
+          }
+        }
+      },
+      "changes": []
+    },
+    "wasm": {
+      "scores": {
+        "route": {
+          "trials": 40,
+          "passed": 40
+        },
+        "sprint": {
+          "trials": 5,
+          "passed": 5,
+          "at_5_mps": {
+            "actual_mps": 5.0012787,
+            "peak_pitch_deg": 1.8078199,
+            "rmse_mps": 0.00243608,
+            "brake_m": 5.48142553
+          }
+        },
+        "terrain": {
+          "trials": 48,
+          "passed": 48,
+          "outside_10pct": [
+            {
+              "route": "stairs_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5276
+            },
+            {
+              "route": "stairs_70",
+              "command_mps": 0.55,
+              "actual_mps": 0.4235
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.45,
+              "actual_mps": 0.5275
+            },
+            {
+              "route": "mixed_60",
+              "command_mps": 0.5,
+              "actual_mps": 0.5624
+            }
+          ],
+          "four_active_edges": 31,
+          "active_edges": 163
+        },
+        "slopes": {
+          "trials": 16,
+          "passed": 16,
+          "outside_10pct": []
+        }
+      },
+      "changes": []
+    }
+  },
+  "crowd": {
+    "native": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6304,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6414
+    },
+    "wasm": {
+      "episodes": 100,
+      "arrived_stopped": 100,
+      "collisions": 0,
+      "min_pedestrian_gap_m": 0.6305,
+      "min_static_gap_m": 0.723,
+      "closest": {
+        "suite": "shifted",
+        "kind": "peak",
+        "seed": 7419,
+        "closestAt": 12.06
+      },
+      "mean_seconds": 12.6498
+    }
+  },
+  "navigator": {
+    "scope": "Extra WASM sweep through Navigator.step with the optional load-transfer gait when available versus the selected release. Six routes at 0.45 to 0.80 m/s. Four edges require 16 forward wheel crossings. An active edge requires all four wheels to flex and rise >10 mm for 20 ms before touching the new tread. Both requires four active edges and speed within 10%.",
+    "previous": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "current": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "changes": [],
+    "outside_10pct": [
+      {
+        "route": "stairs_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5276
+      },
+      {
+        "route": "stairs_70",
+        "command_mps": 0.55,
+        "actual_mps": 0.4235
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.45,
+        "actual_mps": 0.5275
+      },
+      {
+        "route": "mixed_60",
+        "command_mps": 0.5,
+        "actual_mps": 0.5624
+      }
+    ]
+  },
+  "native_reference": "0c32f19",
+  "native_pair": {
+    "previous": {
+      "feedback": "655e36fdb3d5db8621980a6895eb5fd1e4da4953fb86dedb216fa8c1026419d9",
+      "risk": "173b388985a9e117fa5c3258a7f928e2af3d8c03c30ce43e996826e17a1c1e1d",
+      "settle": "6836c75107ee558bd7d0027cb9c4d6c520ba40e44851d1a10167fc20c32324c2",
+      "balanced.json": "d50353cd895cb4971a0f0e5618cb3d6f0550d45238347b7c174da3215e9cfb0a",
+      "conditional": "80f73be6495d274d9f7d5bbc2582239af7583bf722c7d5d07f1ff59d6e4745dc",
+      "horizon": "cf996745618784ebd5a43b0538214e7c39c55c85bcb3d11cb1a090f665ee1c71",
+      "blend": "4e425d813b230e544b8b72d6acafc0b122b446dfeae9f3d91b5b96d581a7ea20",
+      "chain": "819194286cad4dbdd1fd5a8c4f13f280af84ba069524c186850fa25ebb20fe8c"
+    },
+    "current": {
+      "feedback": "655e36fdb3d5db8621980a6895eb5fd1e4da4953fb86dedb216fa8c1026419d9",
+      "risk": "173b388985a9e117fa5c3258a7f928e2af3d8c03c30ce43e996826e17a1c1e1d",
+      "settle": "6836c75107ee558bd7d0027cb9c4d6c520ba40e44851d1a10167fc20c32324c2",
+      "balanced.json": "d50353cd895cb4971a0f0e5618cb3d6f0550d45238347b7c174da3215e9cfb0a",
+      "conditional": "80f73be6495d274d9f7d5bbc2582239af7583bf722c7d5d07f1ff59d6e4745dc",
+      "horizon": "cf996745618784ebd5a43b0538214e7c39c55c85bcb3d11cb1a090f665ee1c71",
+      "blend": "4e425d813b230e544b8b72d6acafc0b122b446dfeae9f3d91b5b96d581a7ea20",
+      "chain": "819194286cad4dbdd1fd5a8c4f13f280af84ba069524c186850fa25ebb20fe8c",
+      "delta": "6abc402e9488099116349d2a73211753aabf3177e80cbaf6ef53bfc0ebf8a15c"
+    },
+    "trials": 45,
+    "passed": {
+      "previous": 45,
+      "current": 45
+    },
+    "identical": 45,
+    "direction_changes_match": true,
+    "speed_transitions_match": true,
+    "rows": [
+      {
+        "test": "route",
+        "route": "fusion",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 21.92,
+          "peak_pitch_deg": 13.534076426847543,
+          "trajectory_sha256": "0ad5dd11e3bc5450420f7518a92c39d62b29708c1bd702a7d268bf72db5c2aa8"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 21.92,
+          "peak_pitch_deg": 13.534076426847543,
+          "trajectory_sha256": "0ad5dd11e3bc5450420f7518a92c39d62b29708c1bd702a7d268bf72db5c2aa8"
+        }
+      },
+      {
+        "test": "route",
+        "route": "fusion_70",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 22.36,
+          "peak_pitch_deg": 14.67408582788864,
+          "trajectory_sha256": "6f546e40fe85d22849246c7886adb5b7370b6859d62ab1df252169af6f6fd642"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 22.36,
+          "peak_pitch_deg": 14.67408582788864,
+          "trajectory_sha256": "6f546e40fe85d22849246c7886adb5b7370b6859d62ab1df252169af6f6fd642"
+        }
+      },
+      {
+        "test": "route",
+        "route": "fusion_80",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 21.62,
+          "peak_pitch_deg": 19.102589411844043,
+          "trajectory_sha256": "58cf0b572518632ecc79e761428202b53d311c17fe3a3730d37f28683c5e8768"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 21.62,
+          "peak_pitch_deg": 19.102589411844043,
+          "trajectory_sha256": "58cf0b572518632ecc79e761428202b53d311c17fe3a3730d37f28683c5e8768"
+        }
+      },
+      {
+        "test": "route",
+        "route": "fusion_trail",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 43.34,
+          "peak_pitch_deg": 17.511678950859245,
+          "trajectory_sha256": "30924e306700f6164b0f154443148e570bec12300dd4884d539473a1bd04a483"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 43.34,
+          "peak_pitch_deg": 17.511678950859245,
+          "trajectory_sha256": "30924e306700f6164b0f154443148e570bec12300dd4884d539473a1bd04a483"
+        }
+      },
+      {
+        "test": "route",
+        "route": "fusion_ridge",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 53.44,
+          "peak_pitch_deg": 14.250560579349711,
+          "trajectory_sha256": "f024385761ad23cf12aba17ff42539d7dc4eb29325a321ce755a5798a98d769d"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 53.44,
+          "peak_pitch_deg": 14.250560579349711,
+          "trajectory_sha256": "f024385761ad23cf12aba17ff42539d7dc4eb29325a321ce755a5798a98d769d"
+        }
+      },
+      {
+        "test": "route",
+        "route": "stairs_50",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 6.16,
+          "peak_pitch_deg": 12.26614556077257,
+          "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 6.16,
+          "peak_pitch_deg": 12.26614556077257,
+          "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+        }
+      },
+      {
+        "test": "route",
+        "route": "stairs_60",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 6.12,
+          "peak_pitch_deg": 12.958117961239026,
+          "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 6.12,
+          "peak_pitch_deg": 12.958117961239026,
+          "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+        }
+      },
+      {
+        "test": "route",
+        "route": "stairs_70",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 6.12,
+          "peak_pitch_deg": 15.62325729788978,
+          "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 6.12,
+          "peak_pitch_deg": 15.62325729788978,
+          "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+        }
+      },
+      {
+        "test": "route",
+        "route": "stairs_80",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 6.5600000000000005,
+          "peak_pitch_deg": 14.300458985220034,
+          "trajectory_sha256": "511ee77d08ddb5b6b3febb4c4e3a91ec23ccf7ef53596be324d8e5ca41f97027"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 6.5600000000000005,
+          "peak_pitch_deg": 14.300458985220034,
+          "trajectory_sha256": "511ee77d08ddb5b6b3febb4c4e3a91ec23ccf7ef53596be324d8e5ca41f97027"
+        }
+      },
+      {
+        "test": "route",
+        "route": "mixed_60",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 13.3,
+          "peak_pitch_deg": 14.205980962410111,
+          "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 13.3,
+          "peak_pitch_deg": 14.205980962410111,
+          "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+        }
+      },
+      {
+        "test": "route",
+        "route": "uneven",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 6.08,
+          "peak_pitch_deg": 16.81561119783163,
+          "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 6.08,
+          "peak_pitch_deg": 16.81561119783163,
+          "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+        }
+      },
+      {
+        "test": "route",
+        "route": "slalom",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 16.12,
+          "peak_pitch_deg": 3.029746399288783,
+          "trajectory_sha256": "f36f60d397eed86be0211d8a12053ec3072c07c0e3185285ca5a3a0ed06f4401"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 16.12,
+          "peak_pitch_deg": 3.029746399288783,
+          "trajectory_sha256": "f36f60d397eed86be0211d8a12053ec3072c07c0e3185285ca5a3a0ed06f4401"
+        }
+      },
+      {
+        "test": "route",
+        "route": "rollers",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 9.34,
+          "peak_pitch_deg": 11.995290238464868,
+          "trajectory_sha256": "8780836de818d8a242fdb40119a075310a015dea3de925d5f7764ef01f658b85"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 9.34,
+          "peak_pitch_deg": 11.995290238464868,
+          "trajectory_sha256": "8780836de818d8a242fdb40119a075310a015dea3de925d5f7764ef01f658b85"
+        }
+      },
+      {
+        "test": "route",
+        "route": "bumps",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 8.3,
+          "peak_pitch_deg": 12.85747239367704,
+          "trajectory_sha256": "532c452d15f49e4bf1e0b15f33e6566a410ba545e5c8914933e841b5b24af64c"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 8.3,
+          "peak_pitch_deg": 12.85747239367704,
+          "trajectory_sha256": "532c452d15f49e4bf1e0b15f33e6566a410ba545e5c8914933e841b5b24af64c"
+        }
+      },
+      {
+        "test": "route",
+        "route": "dip",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 8.78,
+          "peak_pitch_deg": 15.485632501444702,
+          "trajectory_sha256": "14e50c12fad41584f1642690ea42254765298e38515e69d95b99f150de9bb414"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 8.78,
+          "peak_pitch_deg": 15.485632501444702,
+          "trajectory_sha256": "14e50c12fad41584f1642690ea42254765298e38515e69d95b99f150de9bb414"
+        }
+      },
+      {
+        "test": "route",
+        "route": "slope",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 11.68,
+          "peak_pitch_deg": 24.120786990316926,
+          "trajectory_sha256": "e6fe5a0167f2bdf3f0d0ef071beb772b016859a6e9faadb76cbc02b0b2eaac16"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 11.68,
+          "peak_pitch_deg": 24.120786990316926,
+          "trajectory_sha256": "e6fe5a0167f2bdf3f0d0ef071beb772b016859a6e9faadb76cbc02b0b2eaac16"
+        }
+      },
+      {
+        "test": "route",
+        "route": "slope_inv",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 11.86,
+          "peak_pitch_deg": 24.06162771847768,
+          "trajectory_sha256": "6887a12b2861058e36b434d990a0262f7cb6493634f28a3d31968de6cb8ea4c9"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 11.86,
+          "peak_pitch_deg": 24.06162771847768,
+          "trajectory_sha256": "6887a12b2861058e36b434d990a0262f7cb6493634f28a3d31968de6cb8ea4c9"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_43202",
+        "speed": 0.68,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 30.04,
+          "peak_pitch_deg": 4.312695142189808,
+          "trajectory_sha256": "cdfa5609280689997cc23487d390d25b6ed47c27f2484a56eb1a7793cbe1e7f2"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 30.04,
+          "peak_pitch_deg": 4.312695142189808,
+          "trajectory_sha256": "cdfa5609280689997cc23487d390d25b6ed47c27f2484a56eb1a7793cbe1e7f2"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_43202_slow",
+        "speed": 0.52,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 14.94,
+          "peak_pitch_deg": 4.694720244590195,
+          "trajectory_sha256": "e11cc3a261a7d4de5341df22631c9dcf53803579559e7bb93374ca37ea241e90"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 14.94,
+          "peak_pitch_deg": 4.694720244590195,
+          "trajectory_sha256": "e11cc3a261a7d4de5341df22631c9dcf53803579559e7bb93374ca37ea241e90"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_44111",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 12.98,
+          "peak_pitch_deg": 4.5249837290660055,
+          "trajectory_sha256": "748bfeb129b540494fc551c8b7f3edf481668687afb39b5cf235e28bd3ee0c2a"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 12.98,
+          "peak_pitch_deg": 4.5249837290660055,
+          "trajectory_sha256": "748bfeb129b540494fc551c8b7f3edf481668687afb39b5cf235e28bd3ee0c2a"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_44112",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.5,
+          "peak_pitch_deg": 4.973728588518321,
+          "trajectory_sha256": "a37140c92260b347700612342d607bab9f2bbe2db61a73a0278467243fbb6526"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.5,
+          "peak_pitch_deg": 4.973728588518321,
+          "trajectory_sha256": "a37140c92260b347700612342d607bab9f2bbe2db61a73a0278467243fbb6526"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_48108",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.36,
+          "peak_pitch_deg": 4.385173360031048,
+          "trajectory_sha256": "f6a1183336f4d0a36b9b8f9a4e3e9a85a98fd7cb2c99784d1fc0b62ca4938931"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.36,
+          "peak_pitch_deg": 4.385173360031048,
+          "trajectory_sha256": "f6a1183336f4d0a36b9b8f9a4e3e9a85a98fd7cb2c99784d1fc0b62ca4938931"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_48131",
+        "speed": 0.68,
+        "alternate": 0.52,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 13.120000000000001,
+          "peak_pitch_deg": 6.015913254540867,
+          "trajectory_sha256": "8b9414e43d5b9882b9d06d9ee0cfb73260921ca20185eff62f1c8b6a653711fe"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 13.120000000000001,
+          "peak_pitch_deg": 6.015913254540867,
+          "trajectory_sha256": "8b9414e43d5b9882b9d06d9ee0cfb73260921ca20185eff62f1c8b6a653711fe"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_48131_slow",
+        "speed": 0.52,
+        "alternate": 0.68,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 13.02,
+          "peak_pitch_deg": 5.3567229842129125,
+          "trajectory_sha256": "2577d3c86b005dc29ae87a95d5440e7395719780682f4a620875be43a889529c"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 13.02,
+          "peak_pitch_deg": 5.3567229842129125,
+          "trajectory_sha256": "2577d3c86b005dc29ae87a95d5440e7395719780682f4a620875be43a889529c"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_50123",
+        "speed": 0.67,
+        "alternate": 0.54,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.46,
+          "peak_pitch_deg": 5.129107119600098,
+          "trajectory_sha256": "d5ada0bf912680201ad6abb823b0097dc0a117fbaa64e7278f36012ca785cfe6"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.46,
+          "peak_pitch_deg": 5.129107119600098,
+          "trajectory_sha256": "d5ada0bf912680201ad6abb823b0097dc0a117fbaa64e7278f36012ca785cfe6"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.36,
+          "peak_pitch_deg": 5.376442151997336,
+          "trajectory_sha256": "887084cff0d049cdea08847a6f4663679ef0fe2c4be3c54569a3b4b6dd01c7ab"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.36,
+          "peak_pitch_deg": 5.376442151997336,
+          "trajectory_sha256": "887084cff0d049cdea08847a6f4663679ef0fe2c4be3c54569a3b4b6dd01c7ab"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101_058",
+        "speed": 0.58,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 34.56,
+          "peak_pitch_deg": 6.436580075528379,
+          "trajectory_sha256": "e7ac0869249a86f296157596b1565210a318a719160484100f2af4b593b6431b"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 34.56,
+          "peak_pitch_deg": 6.436580075528379,
+          "trajectory_sha256": "e7ac0869249a86f296157596b1565210a318a719160484100f2af4b593b6431b"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101_062",
+        "speed": 0.62,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 32.480000000000004,
+          "peak_pitch_deg": 4.5025976209255845,
+          "trajectory_sha256": "4cca253ce71e7b6fc9f0fc13caa7d868c405b093806d54046a243fbb5e2fa8d5"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 32.480000000000004,
+          "peak_pitch_deg": 4.5025976209255845,
+          "trajectory_sha256": "4cca253ce71e7b6fc9f0fc13caa7d868c405b093806d54046a243fbb5e2fa8d5"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101_6075",
+        "speed": 0.6075,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.04,
+          "peak_pitch_deg": 5.679743740733564,
+          "trajectory_sha256": "29d8f27102331a1fab7a1a059558f0a5154e029a1cd7b442d375c591cda56d0e"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.04,
+          "peak_pitch_deg": 5.679743740733564,
+          "trajectory_sha256": "29d8f27102331a1fab7a1a059558f0a5154e029a1cd7b442d375c591cda56d0e"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101_6175",
+        "speed": 0.6175,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 32.52,
+          "peak_pitch_deg": 5.562838869903791,
+          "trajectory_sha256": "331c1c3b6a80f5a674acb1f1e42560a9fe90592b96c8221561deca22fcf21dc6"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 32.52,
+          "peak_pitch_deg": 5.562838869903791,
+          "trajectory_sha256": "331c1c3b6a80f5a674acb1f1e42560a9fe90592b96c8221561deca22fcf21dc6"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52101_6325",
+        "speed": 0.6325,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 31.82,
+          "peak_pitch_deg": 5.00715362593402,
+          "trajectory_sha256": "612890659db2a14e48379f2e8371a2cddcea1391c2b77270c98ec0fcb4994ad6"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 31.82,
+          "peak_pitch_deg": 5.00715362593402,
+          "trajectory_sha256": "612890659db2a14e48379f2e8371a2cddcea1391c2b77270c98ec0fcb4994ad6"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_52124",
+        "speed": 0.66,
+        "alternate": 0.53,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 12.84,
+          "peak_pitch_deg": 4.934827868697109,
+          "trajectory_sha256": "c0c73d0d28a752f903f9edb2f22586333c1d62e66aa2f1f3edac1961faeabeac"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 12.84,
+          "peak_pitch_deg": 4.934827868697109,
+          "trajectory_sha256": "c0c73d0d28a752f903f9edb2f22586333c1d62e66aa2f1f3edac1961faeabeac"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_54122_split",
+        "speed": 0.65,
+        "alternate": 0.54,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 13.02,
+          "peak_pitch_deg": 5.578382054576152,
+          "trajectory_sha256": "03552e2ed317d23ada149a627ff8c91a9fa4e4a2d90c63025c4229598b9e684b"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 13.02,
+          "peak_pitch_deg": 5.578382054576152,
+          "trajectory_sha256": "03552e2ed317d23ada149a627ff8c91a9fa4e4a2d90c63025c4229598b9e684b"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_54123_cross",
+        "speed": 0.54,
+        "alternate": 0.65,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.22,
+          "peak_pitch_deg": 7.7723674943840235,
+          "trajectory_sha256": "d73026e63814e4a4acd9bc124a3c0dd6b6bc82ec3d8b1d16ff466b39047008a5"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.22,
+          "peak_pitch_deg": 7.7723674943840235,
+          "trajectory_sha256": "d73026e63814e4a4acd9bc124a3c0dd6b6bc82ec3d8b1d16ff466b39047008a5"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_54123_split",
+        "speed": 0.65,
+        "alternate": 0.54,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 13.06,
+          "peak_pitch_deg": 4.812471985052872,
+          "trajectory_sha256": "b2e44d236bc2eadeca6298a9b7f0ef594680cb4b2fafed30c5585127a21ef1e1"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 13.06,
+          "peak_pitch_deg": 4.812471985052872,
+          "trajectory_sha256": "b2e44d236bc2eadeca6298a9b7f0ef594680cb4b2fafed30c5585127a21ef1e1"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_56123_split",
+        "speed": 0.64,
+        "alternate": 0.55,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 12.88,
+          "peak_pitch_deg": 5.084477846125683,
+          "trajectory_sha256": "5c3087b1c72ebe45fa647aba29bd82a4cde9dac081352c0592130d29932eec98"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 12.88,
+          "peak_pitch_deg": 5.084477846125683,
+          "trajectory_sha256": "5c3087b1c72ebe45fa647aba29bd82a4cde9dac081352c0592130d29932eec98"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_bank",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 14.1,
+          "peak_pitch_deg": 1.8960585483542296,
+          "trajectory_sha256": "b0321def61ab503c8a6228082a136ad3b825f9adb9c836dc3728ff43ddec7cf4"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 14.1,
+          "peak_pitch_deg": 1.8960585483542296,
+          "trajectory_sha256": "b0321def61ab503c8a6228082a136ad3b825f9adb9c836dc3728ff43ddec7cf4"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_cross",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 33.32,
+          "peak_pitch_deg": 4.0574072007817845,
+          "trajectory_sha256": "29d91e93445b46f0b5aa9bbedbd1f98a24d0620607f82efd227288839ea03e42"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 33.32,
+          "peak_pitch_deg": 4.0574072007817845,
+          "trajectory_sha256": "29d91e93445b46f0b5aa9bbedbd1f98a24d0620607f82efd227288839ea03e42"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_rocks",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 12.9,
+          "peak_pitch_deg": 3.13779707094268,
+          "trajectory_sha256": "1f845bfac6eb364b08ba55dcd6dc10e8c0d8709f98f1734eeb17989457d1d594"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 12.9,
+          "peak_pitch_deg": 3.13779707094268,
+          "trajectory_sha256": "1f845bfac6eb364b08ba55dcd6dc10e8c0d8709f98f1734eeb17989457d1d594"
+        }
+      },
+      {
+        "test": "route",
+        "route": "quad_split",
+        "speed": 0.6,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "time_s": 12.92,
+          "peak_pitch_deg": 4.056932047761877,
+          "trajectory_sha256": "102b939d5b81e437bdc9e092b51f286744ee80b0e24ec0f69af895da20701edc"
+        },
+        "current": {
+          "passed": true,
+          "time_s": 12.92,
+          "peak_pitch_deg": 4.056932047761877,
+          "trajectory_sha256": "102b939d5b81e437bdc9e092b51f286744ee80b0e24ec0f69af895da20701edc"
+        }
+      },
+      {
+        "test": "sprint",
+        "route": "flat",
+        "speed": 2.2,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "actual_mps": 2.2033894395527533,
+          "peak_pitch_deg": 1.7127794839820216,
+          "rmse_mps": 0.003848945647651683,
+          "brake_m": 1.2221386456939918
+        },
+        "current": {
+          "passed": true,
+          "actual_mps": 2.2033894395527533,
+          "peak_pitch_deg": 1.7127794839820216,
+          "rmse_mps": 0.003848945647651683,
+          "brake_m": 1.2221386456939918
+        }
+      },
+      {
+        "test": "sprint",
+        "route": "flat",
+        "speed": 2.3,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "actual_mps": 2.300342926207859,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0007528232391177493,
+          "brake_m": 1.3282638864241463
+        },
+        "current": {
+          "passed": true,
+          "actual_mps": 2.300342926207859,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0007528232391177493,
+          "brake_m": 1.3282638864241463
+        }
+      },
+      {
+        "test": "sprint",
+        "route": "flat",
+        "speed": 3.0,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "actual_mps": 3.00003268575365,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0006279232602391852,
+          "brake_m": 2.133905399649425
+        },
+        "current": {
+          "passed": true,
+          "actual_mps": 3.00003268575365,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0006279232602391852,
+          "brake_m": 2.133905399649425
+        }
+      },
+      {
+        "test": "sprint",
+        "route": "flat",
+        "speed": 4.0,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "actual_mps": 4.000259173995546,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0014361912672689193,
+          "brake_m": 3.6110779067062495
+        },
+        "current": {
+          "passed": true,
+          "actual_mps": 4.000259173995546,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0014361912672689193,
+          "brake_m": 3.6110779067062495
+        }
+      },
+      {
+        "test": "sprint",
+        "route": "flat",
+        "speed": 5.0,
+        "alternate": null,
+        "identical": true,
+        "previous": {
+          "passed": true,
+          "actual_mps": 5.001278697042506,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0024360784290614157,
+          "brake_m": 5.47282116321648
+        },
+        "current": {
+          "passed": true,
+          "actual_mps": 5.001278697042506,
+          "peak_pitch_deg": 1.8078199033753686,
+          "rmse_mps": 0.0024360784290614157,
+          "brake_m": 5.47282116321648
+        }
+      }
+    ]
+  },
+  "previous_fixed_suite": "3d4205960b0e32d7049827793daa760b8d0f6374f54d69d95274ca28ffe1140c",
+  "native_sweep": {
+    "previous": {
+      "passed": 46,
+      "active4": 32
+    },
+    "current": {
+      "passed": 46,
+      "active4": 32
+    },
+    "trials": 48,
+    "identical": 48,
+    "rows": [
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 66.07892591289276,
+          "trajectory_sha256": "97ba63b4fe45426e6566ccd9c8a18d888afa053d96044ca277129aad70b728c4"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 66.07892591289276,
+          "trajectory_sha256": "97ba63b4fe45426e6566ccd9c8a18d888afa053d96044ca277129aad70b728c4"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 46.95127439438401,
+          "trajectory_sha256": "54d977ea7e76570670ec600e3069f124ee66f5d2ed3b4a993ac1c9a75e323843"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 46.95127439438401,
+          "trajectory_sha256": "54d977ea7e76570670ec600e3069f124ee66f5d2ed3b4a993ac1c9a75e323843"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 147.4108126695763,
+          "trajectory_sha256": "7b8664fcbfb79185278291969fed0e6dcc16b4e56bab062380a97b0445c6ce29"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 147.4108126695763,
+          "trajectory_sha256": "7b8664fcbfb79185278291969fed0e6dcc16b4e56bab062380a97b0445c6ce29"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 61.84531526243343,
+          "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 61.84531526243343,
+          "trajectory_sha256": "20a8dad2228a737dadf477ac9463bb13b2549907fdc19eec195c548c030b6db9"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 79.43343019575522,
+          "trajectory_sha256": "28c1b242b45929d3b2aabd6bab243179c6749597a72797dc3d42f923a7527cf7"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 79.43343019575522,
+          "trajectory_sha256": "28c1b242b45929d3b2aabd6bab243179c6749597a72797dc3d42f923a7527cf7"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 33.500427233877694,
+          "trajectory_sha256": "d2376e6b8ce51f671cfa85ba2723f1ec47be11f0becb2a5894468a5b8280e7d5"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 33.500427233877694,
+          "trajectory_sha256": "d2376e6b8ce51f671cfa85ba2723f1ec47be11f0becb2a5894468a5b8280e7d5"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 22.142171593038977,
+          "trajectory_sha256": "6cace4a07879e3d874dd4501bf91071e6f059dd665a594a2cbdd748926f6bc43"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 22.142171593038977,
+          "trajectory_sha256": "6cace4a07879e3d874dd4501bf91071e6f059dd665a594a2cbdd748926f6bc43"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 16.703227428699186,
+          "trajectory_sha256": "f90ca975c5655cb486db70197137507379fbbcf2bbf03b592e9ffb1b04c9a7ba"
+        },
+        "current": {
+          "route": "stairs_50",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 16.703227428699186,
+          "trajectory_sha256": "f90ca975c5655cb486db70197137507379fbbcf2bbf03b592e9ffb1b04c9a7ba"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 70.26919666021954,
+          "trajectory_sha256": "9b0ed56a5c2433c2a790b145acac6589bf1f8bfc4ec79579a282cb9a9ad82432"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 70.26919666021954,
+          "trajectory_sha256": "9b0ed56a5c2433c2a790b145acac6589bf1f8bfc4ec79579a282cb9a9ad82432"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 63.0286269860731,
+          "trajectory_sha256": "e0dc670ade5e73380b7ecc8fdbacd35d05141b23c866bb4e658ad5658a5354ff"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 63.0286269860731,
+          "trajectory_sha256": "e0dc670ade5e73380b7ecc8fdbacd35d05141b23c866bb4e658ad5658a5354ff"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 121.67762452121912,
+          "trajectory_sha256": "52cc1b5e7c02458acb6cc15e6edd641b327a921d20e8d781c8adc68fd16089d1"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 121.67762452121912,
+          "trajectory_sha256": "52cc1b5e7c02458acb6cc15e6edd641b327a921d20e8d781c8adc68fd16089d1"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 161.13150766925438,
+          "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 161.13150766925438,
+          "trajectory_sha256": "fc7cdc5d3ee0c90fb25f5d8524602b09816bc4cb5653954c70547103a9e94f10"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 89.8523937444461,
+          "trajectory_sha256": "95a96e81b9bea8fdd504253f67f674abc77fc85f039e85f56be7e8890c6a03f8"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 89.8523937444461,
+          "trajectory_sha256": "95a96e81b9bea8fdd504253f67f674abc77fc85f039e85f56be7e8890c6a03f8"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 71.72296044654917,
+          "trajectory_sha256": "3399ba18455ff0afa3d123146e7b481430faa938df0cab3535c0241b9f3cbe47"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 71.72296044654917,
+          "trajectory_sha256": "3399ba18455ff0afa3d123146e7b481430faa938df0cab3535c0241b9f3cbe47"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 21.63277922085817,
+          "trajectory_sha256": "c64ec744bb745ca4eacab2133e8d35353f61906469f29f1ac52fcf656a5f0862"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 21.63277922085817,
+          "trajectory_sha256": "c64ec744bb745ca4eacab2133e8d35353f61906469f29f1ac52fcf656a5f0862"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 17.675463833008198,
+          "trajectory_sha256": "487ac63c5560aa2945e5800be08b82d6dfc9cb06b532070135267cbbb392f689"
+        },
+        "current": {
+          "route": "stairs_60",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 17.675463833008198,
+          "trajectory_sha256": "487ac63c5560aa2945e5800be08b82d6dfc9cb06b532070135267cbbb392f689"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 83.74018012779489,
+          "trajectory_sha256": "a49640c2dad6b5ac9599595d84ec286836b51587ffe63e7e4364b3b21af9391f"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 83.74018012779489,
+          "trajectory_sha256": "a49640c2dad6b5ac9599595d84ec286836b51587ffe63e7e4364b3b21af9391f"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 112.30109440221486,
+          "trajectory_sha256": "62221ff68000cce20cacc641383d53a7022bc0422dfe029ceba5513f560b2aff"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 112.30109440221486,
+          "trajectory_sha256": "62221ff68000cce20cacc641383d53a7022bc0422dfe029ceba5513f560b2aff"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.55,
+          "state": "fallen",
+          "passed": false,
+          "active": 1,
+          "upward_Ns": 80.55316567041729,
+          "trajectory_sha256": "3497a13e66ba431cae40210a532e790fa7f73af4f7254cc63c36494f19304dad"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.55,
+          "state": "fallen",
+          "passed": false,
+          "active": 1,
+          "upward_Ns": 80.55316567041729,
+          "trajectory_sha256": "3497a13e66ba431cae40210a532e790fa7f73af4f7254cc63c36494f19304dad"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 200.1597253144621,
+          "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 200.1597253144621,
+          "trajectory_sha256": "7c74d1d204b43a1816aa051952c2d7867be0764a780270216b2a285820100b28"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 209.18518523006136,
+          "trajectory_sha256": "77119a75bd8fa878928622221d023b4ca44bf22ecc797a54db956855777f4429"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 209.18518523006136,
+          "trajectory_sha256": "77119a75bd8fa878928622221d023b4ca44bf22ecc797a54db956855777f4429"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 94.60435135326964,
+          "trajectory_sha256": "0b2806d50f98e90b2b6b5b68c72e6e34bcb63b1e0e557a262f03da0349c42136"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 94.60435135326964,
+          "trajectory_sha256": "0b2806d50f98e90b2b6b5b68c72e6e34bcb63b1e0e557a262f03da0349c42136"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 33.794453023266314,
+          "trajectory_sha256": "f55ded8cdf264c5929029f2afdb56ede6177bef618dd59fe4e1f0596923a6368"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 33.794453023266314,
+          "trajectory_sha256": "f55ded8cdf264c5929029f2afdb56ede6177bef618dd59fe4e1f0596923a6368"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 48.83197738917609,
+          "trajectory_sha256": "ede8261f169afb852067e1358630663b1bc270a0e2055b7d83ac453b371b034d"
+        },
+        "current": {
+          "route": "stairs_70",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 48.83197738917609,
+          "trajectory_sha256": "ede8261f169afb852067e1358630663b1bc270a0e2055b7d83ac453b371b034d"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 179.63908746654226,
+          "trajectory_sha256": "e581bd95002f4f7d19306a70daec8d795c4b161fbd35b86c99497f89dcbb00cb"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 179.63908746654226,
+          "trajectory_sha256": "e581bd95002f4f7d19306a70daec8d795c4b161fbd35b86c99497f89dcbb00cb"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 1,
+          "upward_Ns": 74.4151437685876,
+          "trajectory_sha256": "7f15fcd67ef8eb330e4dc3f11771f9f1e0660cf4326f45d60224b6ab1b457118"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 1,
+          "upward_Ns": 74.4151437685876,
+          "trajectory_sha256": "7f15fcd67ef8eb330e4dc3f11771f9f1e0660cf4326f45d60224b6ab1b457118"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 56.56824023447379,
+          "trajectory_sha256": "0e6ddc0e7dd1a56da72b920a7d929f5c6e836b8b403aad3eecbc936d32739944"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 56.56824023447379,
+          "trajectory_sha256": "0e6ddc0e7dd1a56da72b920a7d929f5c6e836b8b403aad3eecbc936d32739944"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 386.996936702847,
+          "trajectory_sha256": "511ee77d08ddb5b6b3febb4c4e3a91ec23ccf7ef53596be324d8e5ca41f97027"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 386.996936702847,
+          "trajectory_sha256": "511ee77d08ddb5b6b3febb4c4e3a91ec23ccf7ef53596be324d8e5ca41f97027"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 126.31123844722167,
+          "trajectory_sha256": "2acdc22fe66c79817185a3611115366690c2dc7c717aaa9ad7f7dc9c7aada100"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 126.31123844722167,
+          "trajectory_sha256": "2acdc22fe66c79817185a3611115366690c2dc7c717aaa9ad7f7dc9c7aada100"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 198.35095946228185,
+          "trajectory_sha256": "ea0824559a95ce630cf113cf805d61200f2e40417b23cf2381fccbfeb1b26ac2"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 198.35095946228185,
+          "trajectory_sha256": "ea0824559a95ce630cf113cf805d61200f2e40417b23cf2381fccbfeb1b26ac2"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 126.24024157596453,
+          "trajectory_sha256": "7c303b65cc57a8d4ae5077e16707dd9dd6c6b050ccd1c6972ec762104dd839a6"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 126.24024157596453,
+          "trajectory_sha256": "7c303b65cc57a8d4ae5077e16707dd9dd6c6b050ccd1c6972ec762104dd839a6"
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 147.8227494724519,
+          "trajectory_sha256": "2cf6260ea501084fdebd6d48c46477f1d75e9013eab93a1935af59ebd91cb586"
+        },
+        "current": {
+          "route": "stairs_80",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 147.8227494724519,
+          "trajectory_sha256": "2cf6260ea501084fdebd6d48c46477f1d75e9013eab93a1935af59ebd91cb586"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 168.18593577583124,
+          "trajectory_sha256": "d39ff3eb1d082ed989fc87e64a035c27fde336b6217b8d6994edcbb19ca3d2b5"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 168.18593577583124,
+          "trajectory_sha256": "d39ff3eb1d082ed989fc87e64a035c27fde336b6217b8d6994edcbb19ca3d2b5"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 196.9843183633109,
+          "trajectory_sha256": "facbdf457c8039d3fb019a83b1f38a6416773c018d16bc7d8962bfe855201f09"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 196.9843183633109,
+          "trajectory_sha256": "facbdf457c8039d3fb019a83b1f38a6416773c018d16bc7d8962bfe855201f09"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 71.88459251069264,
+          "trajectory_sha256": "5ebe3fb894e5b31c81389a2c98bf21b2a9540719f3f11e1f6e1598460e1af607"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.55,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 71.88459251069264,
+          "trajectory_sha256": "5ebe3fb894e5b31c81389a2c98bf21b2a9540719f3f11e1f6e1598460e1af607"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 137.090188400341,
+          "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 137.090188400341,
+          "trajectory_sha256": "2e4fc303fa012f8a09a3d24cac8bb27d111d049b9249fa746f7eaffacccf20dd"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 102.43223558744941,
+          "trajectory_sha256": "60a34e8216a5e4f4b559ba7b119e07d3ea8e0d56eec76006890db5f135622e64"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 102.43223558744941,
+          "trajectory_sha256": "60a34e8216a5e4f4b559ba7b119e07d3ea8e0d56eec76006890db5f135622e64"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 81.49405564564574,
+          "trajectory_sha256": "ffb64c6348e48615b6d32e1b3c4e64332f7890bb93274f06a7830037ddffc5e9"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 81.49405564564574,
+          "trajectory_sha256": "ffb64c6348e48615b6d32e1b3c4e64332f7890bb93274f06a7830037ddffc5e9"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 24.235562242242082,
+          "trajectory_sha256": "c7631291b31af685b06adfbccdfe3beb64fb110898a2f8bffa60bb1c9eb82c2d"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 24.235562242242082,
+          "trajectory_sha256": "c7631291b31af685b06adfbccdfe3beb64fb110898a2f8bffa60bb1c9eb82c2d"
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 18.83242723506068,
+          "trajectory_sha256": "c21d8d35db975aebf79fddb8e1d0dd02b710f7e9f85b97cb3906c5d3c0214ece"
+        },
+        "current": {
+          "route": "mixed_60",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 18.83242723506068,
+          "trajectory_sha256": "c21d8d35db975aebf79fddb8e1d0dd02b710f7e9f85b97cb3906c5d3c0214ece"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 66.83271230410288,
+          "trajectory_sha256": "5fcd5a855e23cdd7f6009770a9d2a047344a563372b41816e033ee3760cb91ee"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.45,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 66.83271230410288,
+          "trajectory_sha256": "5fcd5a855e23cdd7f6009770a9d2a047344a563372b41816e033ee3760cb91ee"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 243.83053723881497,
+          "trajectory_sha256": "c1a2744bc2ea4597a247dc85aba9f280a62f816d0ee0e27ef2c9cb86906338b3"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.5,
+          "state": "finish",
+          "passed": true,
+          "active": 2,
+          "upward_Ns": 243.83053723881497,
+          "trajectory_sha256": "c1a2744bc2ea4597a247dc85aba9f280a62f816d0ee0e27ef2c9cb86906338b3"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.55,
+          "state": "stall",
+          "passed": false,
+          "active": 1,
+          "upward_Ns": 124.73535973587693,
+          "trajectory_sha256": "08f653f0697e8ad3a801eb46360d9fc0df9785ba5e98ff2e85aaf41becaa2a39"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.55,
+          "state": "stall",
+          "passed": false,
+          "active": 1,
+          "upward_Ns": 124.73535973587693,
+          "trajectory_sha256": "08f653f0697e8ad3a801eb46360d9fc0df9785ba5e98ff2e85aaf41becaa2a39"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 70.28192589645366,
+          "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.6,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 70.28192589645366,
+          "trajectory_sha256": "5a19fa5cad7e325a694430da88003986e81ff09c12a7496f7dd2f005297a2fee"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 148.08539362540398,
+          "trajectory_sha256": "2acbc4cc4a0663093aa32625b39c0cb968e371dd2ce7767a8738370ab3ed707a"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.65,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 148.08539362540398,
+          "trajectory_sha256": "2acbc4cc4a0663093aa32625b39c0cb968e371dd2ce7767a8738370ab3ed707a"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 62.68874998283657,
+          "trajectory_sha256": "bd303362378fda3624817c42b0d2d62edace994e7ead56b692826cba38ac72a7"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.7,
+          "state": "finish",
+          "passed": true,
+          "active": 4,
+          "upward_Ns": 62.68874998283657,
+          "trajectory_sha256": "bd303362378fda3624817c42b0d2d62edace994e7ead56b692826cba38ac72a7"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 185.61086103426774,
+          "trajectory_sha256": "3dc6a5113a7fe2d7400bf99024c235292ce6d2e6da31f67237387456901d27b6"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.75,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 185.61086103426774,
+          "trajectory_sha256": "3dc6a5113a7fe2d7400bf99024c235292ce6d2e6da31f67237387456901d27b6"
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 41.69957515308483,
+          "trajectory_sha256": "697d558fd75ab6b8e3e7286da505af6a58d8ab82e145e9a7cea82d2ceb81843b"
+        },
+        "current": {
+          "route": "uneven",
+          "speed": 0.8,
+          "state": "finish",
+          "passed": true,
+          "active": 3,
+          "upward_Ns": 41.69957515308483,
+          "trajectory_sha256": "697d558fd75ab6b8e3e7286da505af6a58d8ab82e145e9a7cea82d2ceb81843b"
+        }
+      }
+    ]
+  },
+  "jump": {
+    "reference": "e3f47f0:d1_mac/results/jump_impact/paired.json",
+    "sha256": "c6e96a1e8a58a50d5f1fabd36aea680e1007f364e59133e1e91efeddfd26e655",
+    "exact_trials": 207,
+    "groups": {
+      "native_eval": {
+        "passed": 24,
+        "total": 24,
+        "settled": 24,
+        "tiltDeg": {
+          "mean": 1.0999846237992406,
+          "worst": 1.1011092316937587
+        },
+        "settleS": {
+          "mean": 0.17400000000000002,
+          "worst": 0.17400000000000002
+        },
+        "batteryJ": {
+          "mean": 689.4571152823365,
+          "worst": 693.0760459233095
+        },
+        "peakW": {
+          "mean": 3459.8474917918693,
+          "worst": 3460.7593514726086
+        },
+        "peak100W": {
+          "mean": 1877.0257196916648,
+          "worst": 1877.292179839233
+        },
+        "seconds": {
+          "mean": 5.54,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.029148575752603993,
+          "worst": 0.024312250518321938
+        },
+        "impactG": {
+          "mean": 4.050224300405696,
+          "worst": 4.052301817471877
+        }
+      },
+      "wasm_eval": {
+        "passed": 24,
+        "total": 24,
+        "settled": 24,
+        "tiltDeg": {
+          "mean": 1.0999846237998647,
+          "worst": 1.1011092316973528
+        },
+        "settleS": {
+          "mean": 0.17400000000000002,
+          "worst": 0.17400000000000002
+        },
+        "batteryJ": {
+          "mean": 689.457115282303,
+          "worst": 693.0760459232938
+        },
+        "peakW": {
+          "mean": 3459.847491791876,
+          "worst": 3460.759351472788
+        },
+        "peak100W": {
+          "mean": 1877.0257196916468,
+          "worst": 1877.2921798392165
+        },
+        "seconds": {
+          "mean": 5.54,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.029148575753063018,
+          "worst": 0.02431225051836741
+        },
+        "impactG": {
+          "mean": 4.050224300406092,
+          "worst": 4.052301817473827
+        }
+      },
+      "native_stress": {
+        "passed": 15,
+        "total": 15,
+        "settled": 15,
+        "tiltDeg": {
+          "mean": 1.7837416478010186,
+          "worst": 3.105802794000681
+        },
+        "settleS": {
+          "mean": 0.182,
+          "worst": 0.216
+        },
+        "batteryJ": {
+          "mean": 700.2431035836162,
+          "worst": 819.0154796835611
+        },
+        "peakW": {
+          "mean": 3520.8335020174754,
+          "worst": 3683.0498834153377
+        },
+        "peak100W": {
+          "mean": 1881.0487258148237,
+          "worst": 1974.2355090749033
+        },
+        "seconds": {
+          "mean": 5.4879999999999995,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.02971835480747699,
+          "worst": 0.02234338145909576
+        },
+        "impactG": {
+          "mean": 4.231449327875831,
+          "worst": 4.999710452984044
+        }
+      },
+      "native_varied": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.111350093375507,
+          "worst": 6.045368472572794
+        },
+        "settleS": {
+          "mean": 0.19358333333333333,
+          "worst": 0.23600000000000002
+        },
+        "batteryJ": {
+          "mean": 698.1661178941927,
+          "worst": 799.7843379296162
+        },
+        "peakW": {
+          "mean": 3565.041347864288,
+          "worst": 3865.7703719184415
+        },
+        "peak100W": {
+          "mean": 1870.1234673967042,
+          "worst": 1980.0291263070094
+        },
+        "seconds": {
+          "mean": 5.48625,
+          "worst": 5.94
+        },
+        "bodyGapM": {
+          "mean": 0.031456100600720266,
+          "worst": 0.015149620675197142
+        },
+        "impactG": {
+          "mean": 3.93681692264311,
+          "worst": 5.37478435491119
+        }
+      },
+      "native_fresh": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.423300546398438,
+          "worst": 6.368596390992245
+        },
+        "settleS": {
+          "mean": 0.20116666666666666,
+          "worst": 0.244
+        },
+        "batteryJ": {
+          "mean": 712.0520953085065,
+          "worst": 801.5297828370057
+        },
+        "peakW": {
+          "mean": 3524.754240492277,
+          "worst": 3870.455435188939
+        },
+        "peak100W": {
+          "mean": 1891.3174758525638,
+          "worst": 1981.638032280453
+        },
+        "seconds": {
+          "mean": 5.45625,
+          "worst": 5.7
+        },
+        "bodyGapM": {
+          "mean": 0.027912650946050405,
+          "worst": 0.015593556729905386
+        },
+        "impactG": {
+          "mean": 3.772193615404322,
+          "worst": 4.826125628063156
+        }
+      },
+      "native_holdout": {
+        "passed": 48,
+        "total": 48,
+        "settled": 48,
+        "tiltDeg": {
+          "mean": 2.186577604610227,
+          "worst": 5.669858801078259
+        },
+        "settleS": {
+          "mean": 0.19491666666666668,
+          "worst": 0.232
+        },
+        "batteryJ": {
+          "mean": 703.729516459508,
+          "worst": 812.9335952277229
+        },
+        "peakW": {
+          "mean": 3539.9878763263273,
+          "worst": 3874.539700124665
+        },
+        "peak100W": {
+          "mean": 1884.5094316915352,
+          "worst": 1979.9293720380579
+        },
+        "seconds": {
+          "mean": 5.45125,
+          "worst": 5.82
+        },
+        "bodyGapM": {
+          "mean": 0.029073516179501505,
+          "worst": 0.016305220439619152
+        },
+        "impactG": {
+          "mean": 3.8720366504707866,
+          "worst": 5.409702376473919
+        }
+      }
+    }
+  },
+  "jump_savings": {
+    "reference": "f791951:d1_mac/results/jump_power/paired.json",
+    "sha256": "9a61cd2ed0894e42d10bec5234167382f6e0a4dd5d61d0bbefdcdcc6dd874024",
+    "policy": "6ba68d1",
+    "group": "previous",
+    "scope": "Same 24 nominal challenge and pace pairs in both engines. Full episodes, simulated battery estimates. Percent reduction of means relative to the archived 6ba68d1 gait before power allocation.",
+    "native": {
+      "matched": 24,
+      "means": {
+        "batteryJ": {
+          "baseline": 767.2248211717674,
+          "current": 689.4571152823365,
+          "reduction_pct": 10.13623435314016
+        },
+        "peakW": {
+          "baseline": 4924.878793784578,
+          "current": 3459.8474917918693,
+          "reduction_pct": 29.747560566193943
+        },
+        "peak100W": {
+          "baseline": 1978.5697953520385,
+          "current": 1877.0257196916648,
+          "reduction_pct": 5.132195786012506
+        }
+      }
+    },
+    "wasm": {
+      "matched": 24,
+      "means": {
+        "batteryJ": {
+          "baseline": 767.2248211717721,
+          "current": 689.457115282303,
+          "reduction_pct": 10.13623435314508
+        },
+        "peakW": {
+          "baseline": 4924.878793784607,
+          "current": 3459.847491791876,
+          "reduction_pct": 29.74756056619422
+        },
+        "peak100W": {
+          "baseline": 1978.5697953520278,
+          "current": 1877.0257196916468,
+          "reduction_pct": 5.132195786012906
+        }
+      }
+    }
+  },
+  "wasm_full_grip": {
+    "controller_sha256": "9916ef98a9e7350710226aaa374a886bb507e33b9a996cbd79086e1a655919f8",
+    "policy": "Delta",
+    "sample_hz": 50,
+    "cruise_s": [
+      5,
+      10
+    ],
+    "record": {
+      "peak_mps": 5.008907905429813,
+      "release_x_m": 44.49071317952562,
+      "brake_m": 5.481425533574068,
+      "final_mps": 3.277459026318547e-05,
+      "settled_s": 2.16,
+      "stopped": true,
+      "max_y_m": 0.0007961039511667494,
+      "peak_pitch_deg": 1.8078199033749456,
+      "target_mps": 5,
+      "cruise_mps": 5.0012786970425225,
+      "rmse_mps": 0.002436078429077119,
+      "t95_s": 2.02
+    },
+    "exact_match": true
+  },
+  "web_policy_sha256": "5cd27153ace0b5a9bdac59a8fc4eab0fdc560ebb95ece43e6b9fd14494b40d13",
+  "navigator_pair": {
+    "chain": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "delta": {
+      "all": {
+        "trials": 48,
+        "passed": 48,
+        "four_active_edges": 32,
+        "active_edges": 167,
+        "within_10pct": 44,
+        "both": 29,
+        "max_pitch_deg": 30.7667,
+        "finish_mae_mps": 0.028044
+      },
+      "stairs_80": {
+        "trials": 8,
+        "passed": 8,
+        "four_active_edges": 6,
+        "active_edges": 30,
+        "within_10pct": 8,
+        "both": 6,
+        "max_pitch_deg": 19.4883,
+        "finish_mae_mps": 0.0158
+      }
+    },
+    "changes": [],
+    "rows": [
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.4498,
+          "speedOK": true,
+          "pitchDeg": 12.7779
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.4498,
+          "speedOK": true,
+          "pitchDeg": 12.7779
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.499,
+          "speedOK": true,
+          "pitchDeg": 14.5733
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.499,
+          "speedOK": true,
+          "pitchDeg": 14.5733
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5576,
+          "speedOK": true,
+          "pitchDeg": 14.2987
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5576,
+          "speedOK": true,
+          "pitchDeg": 14.2987
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6065,
+          "speedOK": true,
+          "pitchDeg": 11.1727
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6065,
+          "speedOK": true,
+          "pitchDeg": 11.1727
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6548,
+          "speedOK": true,
+          "pitchDeg": 12.2677
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6548,
+          "speedOK": true,
+          "pitchDeg": 12.2677
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7005,
+          "speedOK": true,
+          "pitchDeg": 13.6923
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7005,
+          "speedOK": true,
+          "pitchDeg": 13.6923
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7531,
+          "speedOK": true,
+          "pitchDeg": 14.4384
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7531,
+          "speedOK": true,
+          "pitchDeg": 14.4384
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_50",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.8073,
+          "speedOK": true,
+          "pitchDeg": 14.2769
+        },
+        "current": {
+          "route": "stairs_50",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.8073,
+          "speedOK": true,
+          "pitchDeg": 14.2769
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5276,
+          "speedOK": false,
+          "pitchDeg": 13.9016
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5276,
+          "speedOK": false,
+          "pitchDeg": 13.9016
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5449,
+          "speedOK": true,
+          "pitchDeg": 17.6757
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5449,
+          "speedOK": true,
+          "pitchDeg": 17.6757
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5445,
+          "speedOK": true,
+          "pitchDeg": 21.9171
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5445,
+          "speedOK": true,
+          "pitchDeg": 21.9171
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6476,
+          "speedOK": true,
+          "pitchDeg": 11.4327
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6476,
+          "speedOK": true,
+          "pitchDeg": 11.4327
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6821,
+          "speedOK": true,
+          "pitchDeg": 11.716
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6821,
+          "speedOK": true,
+          "pitchDeg": 11.716
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7386,
+          "speedOK": true,
+          "pitchDeg": 12.2711
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7386,
+          "speedOK": true,
+          "pitchDeg": 12.2711
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.7941,
+          "speedOK": true,
+          "pitchDeg": 18.0543
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.7941,
+          "speedOK": true,
+          "pitchDeg": 18.0543
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_60",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.8427,
+          "speedOK": true,
+          "pitchDeg": 16.7577
+        },
+        "current": {
+          "route": "stairs_60",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.8427,
+          "speedOK": true,
+          "pitchDeg": 16.7577
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.4916,
+          "speedOK": true,
+          "pitchDeg": 17.8065
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.4916,
+          "speedOK": true,
+          "pitchDeg": 17.8065
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.5007,
+          "speedOK": true,
+          "pitchDeg": 20.2384
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.5007,
+          "speedOK": true,
+          "pitchDeg": 20.2384
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.4235,
+          "speedOK": false,
+          "pitchDeg": 26.481
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.4235,
+          "speedOK": false,
+          "pitchDeg": 26.481
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.6139,
+          "speedOK": true,
+          "pitchDeg": 19.9004
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.6139,
+          "speedOK": true,
+          "pitchDeg": 19.9004
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6736,
+          "speedOK": true,
+          "pitchDeg": 15.6778
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6736,
+          "speedOK": true,
+          "pitchDeg": 15.6778
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6888,
+          "speedOK": true,
+          "pitchDeg": 15.3528
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6888,
+          "speedOK": true,
+          "pitchDeg": 15.3528
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7303,
+          "speedOK": true,
+          "pitchDeg": 15.5086
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7303,
+          "speedOK": true,
+          "pitchDeg": 15.5086
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_70",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7392,
+          "speedOK": true,
+          "pitchDeg": 15.4867
+        },
+        "current": {
+          "route": "stairs_70",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7392,
+          "speedOK": true,
+          "pitchDeg": 15.4867
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.4589,
+          "speedOK": true,
+          "pitchDeg": 16.6609
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.4589,
+          "speedOK": true,
+          "pitchDeg": 16.6609
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5204,
+          "speedOK": true,
+          "pitchDeg": 17.0845
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5204,
+          "speedOK": true,
+          "pitchDeg": 17.0845
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5418,
+          "speedOK": true,
+          "pitchDeg": 16.7316
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5418,
+          "speedOK": true,
+          "pitchDeg": 16.7316
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6091,
+          "speedOK": true,
+          "pitchDeg": 18.1704
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6091,
+          "speedOK": true,
+          "pitchDeg": 18.1704
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6468,
+          "speedOK": true,
+          "pitchDeg": 17.0573
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6468,
+          "speedOK": true,
+          "pitchDeg": 17.0573
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.659,
+          "speedOK": true,
+          "pitchDeg": 16.7336
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.659,
+          "speedOK": true,
+          "pitchDeg": 16.7336
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7606,
+          "speedOK": true,
+          "pitchDeg": 19.4883
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7606,
+          "speedOK": true,
+          "pitchDeg": 19.4883
+        }
+      },
+      {
+        "previous": {
+          "route": "stairs_80",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.775,
+          "speedOK": true,
+          "pitchDeg": 16.6123
+        },
+        "current": {
+          "route": "stairs_80",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.775,
+          "speedOK": true,
+          "pitchDeg": 16.6123
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5275,
+          "speedOK": false,
+          "pitchDeg": 13.4102
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5275,
+          "speedOK": false,
+          "pitchDeg": 13.4102
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5624,
+          "speedOK": false,
+          "pitchDeg": 12.9342
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.5624,
+          "speedOK": false,
+          "pitchDeg": 12.9342
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5229,
+          "speedOK": true,
+          "pitchDeg": 28.1588
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5229,
+          "speedOK": true,
+          "pitchDeg": 28.1588
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6446,
+          "speedOK": true,
+          "pitchDeg": 10.6425
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6446,
+          "speedOK": true,
+          "pitchDeg": 10.6425
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.691,
+          "speedOK": true,
+          "pitchDeg": 11.3756
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.691,
+          "speedOK": true,
+          "pitchDeg": 11.3756
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7424,
+          "speedOK": true,
+          "pitchDeg": 12.2927
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7424,
+          "speedOK": true,
+          "pitchDeg": 12.2927
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.8097,
+          "speedOK": true,
+          "pitchDeg": 14.6948
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.8097,
+          "speedOK": true,
+          "pitchDeg": 14.6948
+        }
+      },
+      {
+        "previous": {
+          "route": "mixed_60",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.8378,
+          "speedOK": true,
+          "pitchDeg": 17.1377
+        },
+        "current": {
+          "route": "mixed_60",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.8378,
+          "speedOK": true,
+          "pitchDeg": 17.1377
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.4471,
+          "speedOK": true,
+          "pitchDeg": 30.7667
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.45,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.4471,
+          "speedOK": true,
+          "pitchDeg": 30.7667
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.496,
+          "speedOK": true,
+          "pitchDeg": 30.6223
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.5,
+          "crossed": 16,
+          "passed": true,
+          "active": 1,
+          "actual": 0.496,
+          "speedOK": true,
+          "pitchDeg": 30.6223
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5788,
+          "speedOK": true,
+          "pitchDeg": 15.9924
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.55,
+          "crossed": 16,
+          "passed": true,
+          "active": 3,
+          "actual": 0.5788,
+          "speedOK": true,
+          "pitchDeg": 15.9924
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6462,
+          "speedOK": true,
+          "pitchDeg": 13.0708
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.6,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.6462,
+          "speedOK": true,
+          "pitchDeg": 13.0708
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.679,
+          "speedOK": true,
+          "pitchDeg": 13.6085
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.65,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.679,
+          "speedOK": true,
+          "pitchDeg": 13.6085
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7023,
+          "speedOK": true,
+          "pitchDeg": 14.3843
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.7,
+          "crossed": 16,
+          "passed": true,
+          "active": 4,
+          "actual": 0.7023,
+          "speedOK": true,
+          "pitchDeg": 14.3843
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.7305,
+          "speedOK": true,
+          "pitchDeg": 20.2399
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.75,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.7305,
+          "speedOK": true,
+          "pitchDeg": 20.2399
+        }
+      },
+      {
+        "previous": {
+          "route": "uneven",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.7676,
+          "speedOK": true,
+          "pitchDeg": 19.1048
+        },
+        "current": {
+          "route": "uneven",
+          "v": 0.8,
+          "crossed": 16,
+          "passed": true,
+          "active": 2,
+          "actual": 0.7676,
+          "speedOK": true,
+          "pitchDeg": 19.1048
+        }
+      }
+    ]
+  }
+}

@@ -36,15 +36,17 @@ class Meter(ForceAudit):
             self.moved+=int(p.transferred>0.)
 
 
-def evaluate(row,disable=None):
+def evaluate(row,disable=None,*,actor=Chain,details=None):
     meter=Meter()
     choices=[]
     marks=[]
-    class Logged(Chain):
+    class Logged(actor):
         def select(self,obs):
             p,k=super().select(obs)
             choices.append([p,k,self.chain_action,self.chain_value,self.front_prediction,
                             *self.blend_weights,*self.traction_values])
+            if details is not None:
+                choices[-1].extend(details(self))
             marks.append((len(meter.front)-1,obs[15]))
             return p,k
     m,e=audit(row,Logged,force_audit=meter,disable=disable)

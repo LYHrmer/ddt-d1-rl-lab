@@ -52,12 +52,15 @@ class PairedRegression:
             self.assertEqual(nominal.sweep_stats(rows), pair[name.lower()])
 
     def test_previous_failures_without_deceleration(self):
-        # Recompute the failed constant-speed runs without an observer. Count
+        self.assert_no_recovery(lambda row: not row['passed'])
+
+    def assert_no_recovery(self, include):
+        # Recompute selected constant-speed runs without an observer. Count
         # recovery decisions separately from elementary terrain control.
         sweep = read(self.release.results / 'regression.json')['native_sweep']
         specs = {s['name']: s for s in terrain.scenarios()}
         for pair in sweep['rows']:
-            if pair['previous']['passed']:
+            if not include(pair['previous']):
                 continue
             for key in ('previous', 'current'):
                 row = pair[key]
@@ -72,6 +75,7 @@ class PairedRegression:
                 with self.subTest(policy=policy, course=row['route'], speed=row['speed']):
                     spec = dict(specs[row['route']], speed=row['speed'])
                     result = run_course(spec, True, use_range=True, session=session)
+                    self.assertEqual(len(sessions), 1)
                     self.assertEqual(result['trajectory_sha256'], row['trajectory_sha256'])
                     self.assertEqual(result['terminal'], row['state'])
                     grip = sessions[0].grip

@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[本末科技 D1 · 同状态对照与连续轮端控制](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AD60&stairPolicy=delta&v=946b9f7c6bcd&build=93f75de3)**　按住 W 尝试网页 AD60，切换至 Chain 复测。原生 CHL20、CHV46 恢复四级全主动，BL56 再次翻倒。384 条新行程通过 344 → 354，全主动 305 → 300。台沿支撑下降，后轴占比上升。关闭新增动作也能在首批得到相同的通过名单。Delta 保留为实验选项。[训练、消融与 3D 回放](d1_mac/STAIR_DELTA.md) · [网页训练](d1_mac/GRIP_DELTA_WEB.md) · [跨任务回归](d1_mac/DELTA_REGRESSION.md)
+
 > **[本末科技 D1 · 连续多步价值与前后轴驱动](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AC41&stairPolicy=chain&v=d1a6bfb08837&build=a49d66ccd)**　按住 W 试驾 AC41，切换「上轮轻量实验」复测。原生 BL56、BV38 恢复四级全主动通过。384 条新行程通过 361 → 349，四级全主动 306 → 295。后轴推进份额降低，台沿支撑增加。网页通过 125 → 124，全主动 97 → 100。新策略仅供实验，保留原默认控制。[训练、消融与六组 3D 对照](d1_mac/STAIR_CHAIN.md) · [网页实测](d1_mac/GRIP_CHAIN_WEB.md) · [固定回归](d1_mac/CHAIN_REGRESSION.md)
 
 > **[本末科技 D1 · 自适应时长与轮地牵引力](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AB93&stairPolicy=blend&v=a8e55a4aeb8c&build=c44896d)**　按住 W 试驾低附着 AB93，切换「上轮轻量实验」复测。原生 HL0、HV36 均恢复四级全主动。384 条新工况通过 363 → 359，四级全主动 309 → 316。后轴绝对推进冲量下降，份额上升。网页通过数持平，保留原默认策略。[原生训练、消融和六组 3D 回放](d1_mac/STAIR_BLEND.md) · [网页实测](d1_mac/GRIP_BLEND_WEB.md) · [固定回归](d1_mac/BLEND_REGRESSION.md)

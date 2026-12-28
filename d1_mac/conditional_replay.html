@@ -26,6 +26,7 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <nav>
 <select id="case" aria-label="工况"></select>
 <button id="play">播放</button><button id="start">从头</button><button id="focus">关键帧</button>
+<button id="intervene" hidden>同状态换一次动作</button>
 <select id="view" aria-label="视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
 <select id="plot" aria-label="轨迹曲线"><option value="traction">前后轴牵引力</option><option value="wheel">前后轮速补偿</option><option value="speed">车速与指令</option><option value="load">前后轴轮载</option><option value="pitch">机身俯仰</option><option value="edge">台沿向上冲量</option></select>
 <select id="rate" aria-label="播放速度"><option value=".125">0.125×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
@@ -37,10 +38,12 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <button id="compare">复现失稳</button><button id="chosen">两版选择</button><button id="byPose">改变髋膝，重选推进</button>
 </div>
 <div id="horizon" hidden>
+<select id="previousDecision" aria-label="按上轮恢复决策定位" hidden></select>
 <select id="decision" aria-label="按本轮恢复决策定位"></select>
 <button id="spread">最大分差</button>
 <button id="shift" hidden>权重偏移最大</button>
 <button id="forecast" hidden>预测误差最大</button>
+<button id="uncertain" hidden>预测不确定性最大</button>
 <button id="transfer" hidden>扭矩转移最大</button>
 <span>曲线上方标出了决策时刻。选择一次决策，再查看后续状态。</span>
 <div id="pin" hidden>
@@ -52,6 +55,11 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <p id="note"></p>
 <p>按左右方向键逐帧查看，或点击曲线定位。两侧共享同一时钟，先结束的一侧保持末帧。所有结果均来自 MuJoCo 仿真。</p>
 <details><summary>查看本组数据及读图说明</summary>
+<div id="aboutDelta" hidden>
+<p>常规对照中，左侧 Chain 从离散动作中选择轮速增量和扭矩分配，右侧 Delta 选择连续值。点击各自的决策菜单查看名义目标，画面显示按接触状态和余量调整后的轮速增量。实测轮速曲线是每轴两个轮关节的平均角速度。扭矩请求延迟 20 ms，受电机上限和制动约束。PD 表示保留原电机反馈。前轴正扭矩占比取本拍前轮正扭矩积分除以四轮正扭矩积分，分母为零时留空。</p>
+<p>两侧各自的蓝色区域从该侧决策时刻开始，最长 200 ms，包含指令延迟。前轴有效冲量取前轴推进扣除后轴制动抵消的部分，按 500 Hz 积分。仿真实现值在回放后计算。右侧 ± 表示模型估计的一倍标准差，误差取决于工况。两次决策可能不在同一时刻，截短窗口不参加最大误差比较。</p>
+<p>Chain 显示三步动作估值。Delta 的相对价值比较同一状态下所选动作和保持基础轮速及电机反馈的 A0。两种数值不可直接比较。「同状态换一次动作」让两侧都使用 Delta，仅在左侧替换一次动作。预测误差、不确定性和扭矩转移三个按钮均定位到右侧。</p>
+</div>
 <div id="aboutChain" hidden>
 <p>右侧动作编号代表前、后轴新增轮速和双轴支撑时的前轴正扭矩目标。轮速增量已按接触情况和余量调整，单位为 rad/s。轮速补偿曲线包含基础控制器的修正。前轴正扭矩的请求延迟 20 ms 送到电机控制器。PD 表示沿用独立轮速反馈。左右两侧各自分配，制动时不转移，受单轮扭矩上限约束。实测占比取每个 20 ms 内四轮正扭矩积分中前轴所占的比例，正扭矩为零时留空。</p>
 <p>蓝色区域从本轮决策时刻开始，长度最多 200 ms，包含指令延迟。模型在决策时预测前轴可用牵引冲量，保留该动作期间继续显示原预测。回放根据此后发生的仿真接触计算实际值，按 500 Hz 积分每步前轴牵引力与两轴合力中的较小值，负值取零。左侧按相同时间区间统计。提前终止的窗口标记为截短，未用于定位最大预测误差。三步估值用于比较动作，不能当作力或成功率。</p>
@@ -112,6 +120,7 @@ const signScore=v=>v==null?'—':(v>0?'+':'')+v.toFixed(3);
 const percent=v=>v==null?'—':(v*100).toFixed(1)+'%';
 const offset=v=>(v>0?'+':'')+v.toFixed(2);
 const split=v=>v==null||v<0?'PD':percent(v);
+const deltaLabel=([f,r,s])=>f===0&&r===0&&s===-1?'A0 保持':'连续';
 function condition(d){
  if(!d.mode)return '固定低附着    μ '+d.mu.toFixed(2);
  const a=d.mu.toFixed(2),b=d.low.toFixed(2);
@@ -137,16 +146,27 @@ async function main(){
    signals.torque={keys:['frontTorque','rearTorque'],legend:['前轴轮端扭矩','后轴轮端扭矩'],unit:'N·m',digits:2};
    plot.add(new Option('前后轴轮端扭矩','torque'));
  }
- let interval=null;
+ if(cases.some(c=>c.delta)){
+   document.title='本末科技 D1 · 连续控制与前轴牵引不确定性';
+   signals.angular={keys:['frontRate','rearRate'],legend:['前轮实测','后轮实测'],unit:'rad/s',digits:2};
+   signals.propulsion={keys:['frontNs','rearNs'],legend:['前轴累计推进','后轴累计推进'],unit:'N·s',digits:2};
+   plot.add(new Option('实测前后轮速','angular'));
+   plot.add(new Option('两轴累计推进冲量','propulsion'));
+ }
+ let interval=null,priorInterval=null;
  let data,pair,duration,clock=0,auto=false,last=performance.now(),samples=[],selectionMode='',pinned=null;
  function play(on){auto=on;last=performance.now();$('play').textContent=auto?'暂停':clock>=duration?'重播':'播放'}
- function chart(x,row,f,sig,lo,hi){
+ function chart(x,row,f,sig,lo,hi,windowInfo){
    const start=x+24,top=660,width=638,height=90;
    const u=t=>start+width*t/duration,v=n=>top+height*(hi-n)/(hi-lo);
    rect(start,top,width,height,'#0d202c',5);
-   if(interval)rect(u(interval.decisionTime),top,u(interval.windowEnd)-u(interval.decisionTime),height,'#28516b');
+   if(windowInfo)rect(u(windowInfo.decisionTime),top,u(windowInfo.windowEnd)-u(windowInfo.decisionTime),height,'#28516b');
    for(const y of [top,v(0),top+height])line(start,y,start+width,y,'#355265');
    if(data.short)line(u(.2),top,u(.2),top+height,'#bad1e4');
+   if(data.counterfactual){
+     const tick=u(data.branch.tick*dt);
+     line(tick,top,tick,top+height,orange,2);
+   }
    if(data.multi)for(const q of row.frames)if(q.chosen)line(u(q.t-dt),top-9,u(q.t-dt),top-2,sky,2);
    if(sig===signals.weights){
      for(const [j,label] of sig.legend.entries())
@@ -161,7 +181,8 @@ async function main(){
        }
      }
    }
-   if(pinned)line(u(pinned.decisionTime),top,u(pinned.decisionTime),top+height,sky,1.5);
+   if(pinned&&(!data.counterfactual||Math.abs(pinned.decisionTime-data.branch.tick*dt)>1e-7))
+     line(u(pinned.decisionTime),top,u(pinned.decisionTime),top+height,sky,1.5);
    for(const [j,key] of sig.keys.entries()){
      const val=f[key].toFixed(sig.digits)+' '+sig.unit;
      text(start+j*304,644,sig.legend[j]+'   '+val,21,colors[j],600);
@@ -176,6 +197,7 @@ async function main(){
  }
  function card(i,f,row,sig,lo,hi){
    const x=24+706*i,accent=i?mint:sky,done=clock>=row.seconds-1e-7;
+   const forecast=data.delta&&!i?priorInterval:interval;
    rect(x,78,686,749+extra,slate,12);
    rect(x+20,99,6,24,accent,3);
    const prefix=selectionMode==='chosen'?(i?'本轮 · ':'上轮 · '):'';
@@ -201,30 +223,32 @@ async function main(){
    }
    const action=f.mode==null?'基础控制':poses[f.pose]+'   ·   '+labels[f.mode];
    const actionY=data.multi?559:569;
-   const prefixAction=f.chainAction!=null?'A'+f.chainAction+'   /   ':data.short?'当前  ':extra&&f.mode!=null?'所选  ':'';
+   const modified=data.counterfactual&&!i&&f.decisionNumber===data.branch.index+1;
+   const prefixAction=modified?'改 A'+data.branch.action+'   /   ':f.deltaAction?deltaLabel(f.deltaAction)+'   /   ':f.chainAction!=null?'A'+f.chainAction+'   /   ':data.short?'当前  ':extra&&f.mode!=null?'所选  ':'';
    text(x+24,actionY,prefixAction+action,22,paper,600,'left',365);
    const indicator=data.short?'前进 '+((f.x-row.frames[0].x)*100).toFixed(2)+' cm':
      '主动 '+f.states.filter(k=>k===2).length+'/4  ·  台沿 '+f.impulse.toFixed(1)+' N·s';
    text(x+662,actionY,indicator,20,soft,500,'right');
    if(data.chain){
-     const pair=i?f.ratePair:[f.frontWheel,f.rearWheel];
-     text(x+24,596,(i?'轮速增量':'轮速修正')+'    '+(pair?'前 '+offset(pair[0])+'    后 '+offset(pair[1])+' rad/s':'—'),19,paper,550,'left',395);
+     const controlled=i||data.delta,pair=controlled?f.ratePair:[f.frontWheel,f.rearWheel];
+     text(x+24,596,(controlled?'轮速增量':'轮速修正')+'    '+(pair?'前 '+offset(pair[0])+'    后 '+offset(pair[1])+' rad/s':'—'),19,paper,550,'left',395);
      text(x+662,596,'前轴请求   '+split(f.driveShare),19,accent,600,'right');
      text(x+24,630,'前轴正扭矩    到达控制器 '+split(f.delayedShare)+'    /    实测 '+percent(f.positiveShare),19,soft,500,'left',477);
-     if(f.chainValue!=null)text(x+662,630,'三步估值  '+signScore(f.chainValue),18,soft,500,'right',175);
-     if(interval){
-       const count=i?interval.ticks:interval.previousTicks;
-       const amount=i?interval.realized:interval.previousRealized;
-       const end=interval.decisionTime+count*dt;
-       const span=count?interval.decisionTime.toFixed(2)+' – '+seconds(end)+(count<10?'  截短':''):'该侧已终止';
+     if(f.chainValue!=null)text(x+662,630,(f.deltaAction?'相对价值  ':'三步估值  ')+signScore(f.chainValue),18,soft,500,'right',175);
+     if(forecast){
+       const count=controlled?forecast.ticks:forecast.previousTicks;
+       const amount=controlled?forecast.realized:forecast.previousRealized;
+       const end=forecast.decisionTime+count*dt;
+       const span=count?forecast.decisionTime.toFixed(2)+' – '+seconds(end)+(count<10?'  截短':''):'该侧已终止';
        text(x+24,666,'前轴可用冲量    /    '+span,19,sky,550);
-       if(i)text(x+24,694,'预测  '+interval.prediction.toFixed(2)+' N·s',20,mint,600);
+       const deviation=f.tractionStd!=null?' ± '+f.tractionStd.toFixed(2):'';
+       if(controlled)text(x+24,694,'预测  '+forecast.prediction.toFixed(2)+deviation+' N·s',20,accent,600,'left',387);
        else text(x+24,694,'按本轮决策时间对齐',18,soft);
        text(x+662,694,'仿真实现  '+(amount==null?'—':amount.toFixed(2)+' N·s'),20,paper,600,'right');
      }else{
-       text(x+24,683,i?'当前无前轴冲量预测':'上轮按原轮速反馈分配扭矩',19,soft);
+       text(x+24,683,controlled?'当前无前轴冲量预测':'上轮按原轮速反馈分配扭矩',19,soft);
      }
-     if(i&&f.transferred>0)text(x+662,666,'本拍扭矩转移积分  '+f.transferred.toFixed(4)+' N·m·s',17,soft,500,'right',285);
+     if(controlled&&f.transferred>0)text(x+662,666,'本拍扭矩转移积分  '+f.transferred.toFixed(4)+' N·m·s',17,soft,500,'right',285);
    }else if(data.adaptiveWeights){
      const weights=i?f.blend:data.fixedWeights;
      for(const [j,title] of ['400 ms','1.2 s','整程'].entries()){
@@ -263,9 +287,10 @@ async function main(){
    }
    g.save();g.translate(0,extra);
    line(x+24,data.multi?610:598,x+662,data.multi?610:598,'#365464');
-   chart(x,row,f,sig,lo,hi);
+   chart(x,row,f,sig,lo,hi,forecast);
    const summary=data.short?row.result:row.result+'  ·  主动 '+row.active+'/4';
    text(x+24,797,summary+'   '+seconds(row.seconds),21,row.success?mint:orange,650);
+   if(data.delta&&f.frontNs+f.rearNs>0)text(x+356,797,'累计后轴 '+percent(f.rearNs/(f.frontNs+f.rearNs)),18,soft,550,'center',145);
    text(x+662,797,'跟速 RMSE  '+row.rmse.toFixed(3)+' m/s',20,soft,500,'right');
    g.restore();
  }
@@ -284,6 +309,8 @@ async function main(){
    const samplesIndex=Math.floor((clock+1e-7)/dt);
    const current=pair[1].frames[Math.min(samplesIndex,pair[1].frames.length-1)];
    interval=data.chain&&current.decisionNumber?data.decisions[current.decisionNumber-1]:null;
+   const earlier=pair[0].frames[Math.min(samplesIndex,pair[0].frames.length-1)];
+   priorInterval=data.delta&&earlier.decisionNumber?data.previousDecisions[earlier.decisionNumber-1]:null;
    samples=pair.map((r,i)=>{
      const f=r.frames[Math.min(samplesIndex,r.frames.length-1)];
      card(i,f,r,sig,lo,hi);
@@ -291,14 +318,18 @@ async function main(){
         horizons:f.horizons,decisionNumber:f.decisionNumber,blend:f.blend,tractionValues:f.tractionValues,
         frontTraction:f.frontTraction,rearTraction:f.rearTraction,frontTorque:f.frontTorque,rearTorque:f.rearTorque,
         chainAction:f.chainAction,driveShare:f.driveShare,delayedShare:f.delayedShare,ratePair:f.ratePair,
-        transferred:f.transferred,positiveShare:f.positiveShare,prediction:f.prediction};
+        deltaAction:f.deltaAction,tractionStd:f.tractionStd,frontRate:f.frontRate,rearRate:f.rearRate,
+        frontNs:f.frontNs,rearNs:f.rearNs,transferred:f.transferred,positiveShare:f.positiveShare,prediction:f.prediction};
    });
    if(data.multi)$('decision').selectedIndex=samples[1].decisionNumber||0;
+   if(data.delta)$('previousDecision').selectedIndex=samples[0].decisionNumber||0;
    g.save();g.translate(0,extra);
    rect(24,847,1392,4,'#304655',2);
    if(clock>0)rect(24,847,1392*clock/duration,4,mint,2);
    const share=i=>pair.map(row=>row.allocations[i]+'/'+row.decisions).join(' → ');
-   text(24,883,data.chain?'本轮蓝色区间为预测窗口   /   扭矩请求延迟 20 ms   /   PD 表示保留原分配':
+   text(24,883,data.counterfactual?'橙线处只替换一次动作   /   此后两侧均由 Delta 闭环控制   /   训练难例诊断':
+     data.delta?'蓝色为各侧预测窗口   /   ± 为一倍标准差   /   后轴占比按累计推进冲量计算':
+     data.chain?'本轮蓝色区间为预测窗口   /   扭矩请求延迟 20 ms   /   PD 表示保留原分配':
      data.multi?'整程决策次数    /    偏前轴 '+share(2)+'      ·      偏后轴 '+share(3):
      data.short?'同一快照下单次动作干预，最长 200 ms。观测至 400 ms 或失稳。':
      '同一指令从静止出发   /   绿格为四轮主动抬轮   /   先结束的一侧保持末帧',18,soft);
@@ -306,15 +337,19 @@ async function main(){
    g.restore();
  }
  function seek(t){draw(t);play(false)}
- function pin(r){
+ function pin(r,prior=false){
    pinned=r;$('pin').hidden=!r;
    if(!r){seek(0);return}
-   $('anchor').textContent='本轮决策　'+seconds(r.decisionTime);
+   $('anchor').textContent=(prior?(data.counterfactual?'对照决策　':'上轮决策　'):'本轮决策　')+seconds(r.decisionTime);
    if(data.chain){
-     const [a,b,c]=data.actions[r.chainAction];
-     $('selectedScores').textContent='A'+r.chainAction+'　'+poses[r.pose]+' · '+labels[r.mode]+
+     const [a,b,c]=r.deltaAction||data.actions[r.chainAction];
+     const modified=prior&&data.counterfactual&&r===data.previousDecisions[data.branch.index];
+     const kind=modified?'改 A'+data.branch.action:r.deltaAction?deltaLabel(r.deltaAction):'A'+r.chainAction;
+     const valuation=r.deltaAction?'相对 A0 的估计增益 ':'三步估值 ';
+     const uncertainty=r.deltaAction?' ± '+r.tractionStd.toFixed(2):'';
+     $('selectedScores').textContent=kind+'　'+poses[r.pose]+' · '+labels[r.mode]+
        '　名义轮速增量为前轴 '+offset(a)+'、后轴 '+offset(b)+' rad/s，双轴支撑时前轴正扭矩请求为 '+split(c)+
-       '。三步估值 '+signScore(r.chainValue)+'。前轴可用冲量预测 '+r.prediction.toFixed(2)+' N·s，在 '+
+       '。'+valuation+signScore(r.chainValue)+'。前轴可用冲量预测 '+r.prediction.toFixed(2)+uncertainty+' N·s，在 '+
        (r.ticks*20)+' ms 内实现 '+r.realized.toFixed(2)+' N·s'+(r.ticks<10?'（提前终止）':'')+'。';
      $('atForecast').onclick=()=>seek(r.windowEnd);
    }else $('selectedScores').textContent=poses[r.pose]+' · '+labels[r.mode]+'　所选动作在 400 ms、1.2 s 和整程的估值分别为 '+
@@ -331,7 +366,8 @@ async function main(){
    $('last').textContent=data.short?'向前位移':'台沿冲量';
    $('aboutValue').hidden=!data.short;
    $('aboutBlend').hidden=!data.adaptiveWeights;
-   $('aboutChain').hidden=!data.chain;
+   $('aboutChain').hidden=!data.chain||!!data.delta;
+   $('aboutDelta').hidden=!data.delta;
    $('forceReport').hidden=!extra;
    if(extra){
      const rows=$('impulses');rows.replaceChildren();
@@ -364,15 +400,30 @@ async function main(){
        '」，本轮选「'+data.tracks[data.selection[1]].label+'」。短窗结果与两套策略从静止出发的整程结果分别统计。';
    }else{
      $('note').textContent='从静止开始同步回放。上方车速按实际纵向速度与指令显示。下方一行是本次完整试验的结果，失败侧统计到终止时刻。';
-     if(data.chain)$('note').textContent+=' 右侧轮速增量以本轮当前状态下的原控制量为基准。蓝色区间对应本次前轴冲量预测，实测结果由回放事后计算。扭矩请求延迟 20 ms，再受制动和电机上限约束。';
+     if(data.delta)$('note').textContent+=' 两侧独立决策。蓝色区间表示各自的前轴冲量预测窗，± 表示一倍标准差。右侧相对价值以同状态下不新增轮端控制的 A0 为基准。PD 表示保留原电机反馈。下方后轴占比随累计推进冲量更新。';
+     else if(data.chain)$('note').textContent+=' 右侧轮速增量以本轮当前状态下的原控制量为基准。蓝色区间对应本次前轴冲量预测，实测结果由回放事后计算。扭矩请求延迟 20 ms，再受制动和电机上限约束。';
      else if(data.adaptiveWeights)$('note').textContent+=' 本轮每次决策都会重新分配三段权重，未介入时留空。估值表示相对偏好，不能当作成功概率。所选补偿仍受接触状态约束。牵引曲线取自仿真轮地接触力。';
      else if(data.multi)$('note').textContent+=' 右侧的分数比较本轮所选动作与其余七种组合在各时段内的相对表现，范围 −1 到 1，不能当作成功概率。';
      if(data.multi)$('note').textContent+=' 决策后显示该拍末帧，动作维持期间沿用该次估值。';
+     if(data.counterfactual){
+       const {action,index,tick}=data.branch;
+       $('note').textContent='橙线标出 '+seconds(tick*dt)+' 的第 '+(index+1)+' 次决策。此前两侧轨迹完全相同。右侧按 Delta 原策略执行，左侧'+
+         (action?'因本轮全程保留 A0，仅在首个不同的 Chain 建议处改用 A'+action:'仅将首个非中性动作改回 A0')+
+         '，后续决策交还 Delta。条件和时刻预先指定，这条诊断不计入通过率。';
+     }
    }
    summary();seek(0);
  }
- function set(i){
+ function set(i,counterfactual=false){
    pick.value=i;data=cases[i];$('probe').hidden=!data.short;
+   $('intervene').hidden=!data.branch;
+   $('intervene').textContent=counterfactual?'返回两版对照':'同状态换一次动作';
+   $('intervene').onclick=()=>set(i,!counterfactual);
+   if(counterfactual){
+     const {track,index,records}=data.branch;
+     data={...data,counterfactual:true,tracks:[track,data.tracks[1]],previousDecisions:records,
+       focus:data.decisions[index].t};
+   }
    pinned=null;$('pin').hidden=true;
    $('horizon').hidden=!data.multi;
    if(data.multi){
@@ -381,8 +432,23 @@ async function main(){
      $('spread').disabled=menu.disabled=!data.decisions.length;
      $('spread').hidden=!!data.chain;
      for(const [k,r] of data.decisions.entries())
-       menu.add(new Option((k+1)+'　'+seconds(r.decisionTime)+'　'+(data.chain?'A'+r.chainAction+'　':'')+poses[r.pose]+' · '+labels[r.mode],r.t));
+       menu.add(new Option((data.delta?'本轮 ':'')+(k+1)+'　'+seconds(r.decisionTime)+'　'+(data.delta?deltaLabel(r.deltaAction)+'　':data.chain?'A'+r.chainAction+'　':'')+poses[r.pose]+' · '+labels[r.mode],r.t));
      menu.onchange=()=>pin(data.decisions[menu.selectedIndex-1]);
+     const prior=$('previousDecision');
+     prior.hidden=$('uncertain').hidden=!data.delta;
+     if(data.delta){
+       const left=data.counterfactual?'对照':'上轮';
+       prior.replaceChildren(new Option(left+'决策 · 共 '+data.previousDecisions.length+' 次',''));
+       prior.disabled=!data.previousDecisions.length;
+       for(const [k,r] of data.previousDecisions.entries()){
+         const modified=data.counterfactual&&k===data.branch.index;
+         const kind=modified?'改 A'+data.branch.action:r.deltaAction?deltaLabel(r.deltaAction):'A'+r.chainAction;
+         prior.add(new Option(left+' '+(k+1)+'　'+seconds(r.decisionTime)+'　'+kind+'　'+poses[r.pose]+' · '+labels[r.mode],r.t));
+       }
+       prior.onchange=()=>pin(data.previousDecisions[prior.selectedIndex-1],true);
+       $('uncertain').disabled=menu.disabled;
+       $('uncertain').onclick=()=>pin(data.decisions.reduce((a,b)=>a.tractionStd>=b.tractionStd?a:b));
+     }
      const gap=r=>Math.max(...r.horizons)-Math.min(...r.horizons);
      $('spread').onclick=()=>pin(data.decisions.reduce((a,b)=>gap(a)>=gap(b)?a:b));
      $('shift').hidden=!data.adaptiveWeights;
@@ -413,6 +479,7 @@ async function main(){
    rate.value=data.short?'.125':'1';
    plot.value=data.short?'pitch':'traction';
    loadPair(data.pair);
+   if(counterfactual)pin(data.decisions[data.branch.index]);
  }
  cases.forEach((row,i)=>pick.add(new Option(row.name+(row.short?'  ·  同一快照的八种组合':
    '  ·  整程  /  '+row.tracks.map(r=>r.result+' '+r.active+'/4').join(' → ')),i)));
@@ -444,7 +511,8 @@ async function main(){
  set(0);$('message').hidden=true;$('panel').hidden=false;
  window.replay={set,draw,get seconds(){return duration},get sample(){return samples},get time(){return clock},
    get active(){return auto},get selected(){return data.name},get short(){return data.short},get focus(){return data.focus},
-   get fixedWeights(){return data.fixedWeights},get window(){return interval},
+   get fixedWeights(){return data.fixedWeights},get window(){return interval},get previousWindow(){return priorInterval},
+   get intervention(){return data.counterfactual?data.branch.tick:null},
    get lengths(){return pair.map(r=>r.seconds)}};
  if(!recording)play(true);
  requestAnimationFrame(tick);

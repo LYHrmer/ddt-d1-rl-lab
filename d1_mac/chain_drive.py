@@ -46,13 +46,18 @@ class Drive(Blend):
         self.chain_action,self.chain_value,self.front_prediction=self.choose_motor(self.chain_state)
         return pose,mode
 
+    def motor_command(self):
+        return ACTIONS[self.chain_action]
+
     def step(self,*args):
         u=super().step(*args)
         self.drive_share=-1.
         self.rate_pair=(0.,0.)
         if not self.in_recovery or self.settle_age<2:
             return u
-        f,r,share=ACTIONS[self.chain_action]
+        f,r,share=self.motor_command()
+        if not (-1.35<=f<=1.35 and -1.35<=r<=1.35 and (share==-1. or 0.22<=share<=.78)):
+            raise ValueError('Invalid axle command')
         a,b=self.contact_phase
         # Current contact confidence interpolates the rate request each
         # tick, including between decisions. No motion command in free swing.

@@ -48,7 +48,7 @@ def physical_sample(p):
     return front, rear, a, b, pa, pb, useful
 
 
-def drive_meter(sim):
+def drive_meter(sim, on_sample=None):
     original = sim.sensors.record
     samples = []
     pending = None
@@ -56,6 +56,8 @@ def drive_meter(sim):
     def record(p, action):
         original(p, action)
         samples.append(physical_sample(p))
+        if on_sample is not None:
+            on_sample(p, *samples[-1][:2])
 
     def flush(initial):
         nonlocal pending
@@ -81,7 +83,7 @@ def drive_meter(sim):
     return flush
 
 
-def windows(frames, records, previous):
+def windows(frames, records, previous=None, *, extra=()):
     """Join each forecast to its original 200 ms interval, including the FIFO."""
     for i, f in enumerate(frames):
         if ('mode' in f) != ('chainAction' in f):
@@ -89,39 +91,43 @@ def windows(frames, records, previous):
         if 'mode' not in f:
             continue
         r = records[f['decisionNumber']-1]
-        state = {k: f[k] for k in ('chainAction', 'prediction', 'chainValue')}
+        state = {k: f[k] for k in ('chainAction', 'prediction', 'chainValue', *extra)}
         if not f['chosen']:
             if any(r[k] != v for k, v in state.items()):
                 raise ValueError('Forecast changed during a held action')
             continue
-        current, earlier = frames[i:i+WINDOW], previous[i:i+WINDOW]
+        current = frames[i:i+WINDOW]
+        earlier = previous[i:i+WINDOW] if previous is not None else []
         if (not math.isclose(r['decisionTime'], f['t']-DT)
                 or not math.isclose(current[-1]['t'], r['decisionTime']+len(current)*DT)
                 or any(a['t'] != b['t'] for a, b in zip(current, earlier))):
             raise ValueError('Invalid decision timestamp')
         r.update(state, ratePair=f['ratePair'], driveShare=f['driveShare'],
                  windowEnd=current[-1]['t'], ticks=len(current),
-                 realized=sum(q['frontUsefulNs'] for q in current),
-                 previousTicks=len(earlier),
-                 previousRealized=sum(q['frontUsefulNs'] for q in earlier) if earlier else None)
+                 realized=sum(q['frontUsefulNs'] for q in current))
+        if previous is not None:
+            r.update(previousTicks=len(earlier),
+                     previousRealized=sum(q['frontUsefulNs'] for q in earlier) if earlier else None)
 
 
-def verify_motor(row, data):
+def verify_motor(row, data, *, previous=False, suffix=lambda d: ()):
     """Cross-check independent 500 Hz probes against the evaluation, not just outcomes."""
-    if row['choices'] != [[d['pose'], d['mode'], d['chainAction'], d['chainValue'], d['prediction'],
-                           *d['blend'], *d['tractionValues']] for d in data['decisions']]:
+    prefix = 'prior_' if previous else ''
+    choices = data['previousDecisions' if previous else 'decisions']
+    if row[prefix+'choices'] != [[d['pose'], d['mode'], d['chainAction'], d['chainValue'], d['prediction'],
+                                  *d['blend'], *d['tractionValues'], *suffix(d)] for d in choices]:
         raise ValueError('Chain actions or predictions differ from evaluation')
-    for r, (tick, _, measured, complete) in zip(data['decisions'], row['forecasts'], strict=True):
+    for r, (tick, _, measured, complete) in zip(choices, row[prefix+'forecasts'], strict=True):
         if (not math.isclose(r['decisionTime'], tick*DT) or (r['ticks'] == WINDOW) != complete
                 or not math.isclose(r['realized'], measured, abs_tol=1.e-10, rel_tol=1.e-12)):
             raise ValueError('Front traction window differs from evaluation')
-    current = data['tracks'][1]
+    current = data['tracks'][0 if previous else 1]
     frames = current['frames']
     current.update(requested=sum(f['delayedShare'] is not None for f in frames),
                    moved=sum(f['transferred'] > 0. for f in frames),
                    transfer=sum(f['transferred'] for f in frames))
-    if (any(current[k] != row[k] for k in ('requested', 'moved'))
-            or not math.isclose(current['transfer'], row['transfer'], abs_tol=1.e-12, rel_tol=1.e-12)):
+    if (any(current[k] != row[prefix+k] for k in ('requested', 'moved'))
+            or not math.isclose(current['transfer'], row[prefix+'transfer'], abs_tol=1.e-12, rel_tol=1.e-12)):
         raise ValueError('Motor torque redistribution differs from evaluation')
 
 

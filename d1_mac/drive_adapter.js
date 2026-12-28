@@ -5,7 +5,7 @@ import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
-import {Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
 import {stairObserver} from './stair_observer.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
@@ -84,13 +84,15 @@ export function navigationRanges(points,rot,yaw){
 export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
-    const recoveryActor=weights.chainEnabled?Chain:weights.blendEnabled?Blend:weights.horizonEnabled?Horizon:weights.conditionalEnabled?Conditional:Effect;
+    const chain=weights.deltaEnabled||weights.chainEnabled;
+    const recoveryActor=weights.deltaEnabled?Delta:chain?Chain:weights.blendEnabled?Blend:weights.horizonEnabled?Horizon:weights.conditionalEnabled?Conditional:Effect;
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
       weights.gripPhase&&weights.gripMargin&&weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new (weights.gripSettle?(weights.gripEffect?recoveryActor:Settle):Phase)({...weights.gripOnline,
         ...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve,...weights.gripAxle,...weights.gripMargin,...weights.gripPhase,...weights.gripSettle,...weights.gripEffect,
-        ...(weights.conditionalEnabled||weights.horizonEnabled||weights.blendEnabled||weights.chainEnabled?weights.gripConditional:{}),
-        ...(weights.horizonEnabled||weights.blendEnabled||weights.chainEnabled?weights.gripHorizon:{}),
-        ...(weights.blendEnabled||weights.chainEnabled?weights.gripBlend:{}),...(weights.chainEnabled?weights.gripChain:{})}):
+        ...(weights.conditionalEnabled||weights.horizonEnabled||weights.blendEnabled||chain?weights.gripConditional:{}),
+        ...(weights.horizonEnabled||weights.blendEnabled||chain?weights.gripHorizon:{}),
+        ...(weights.blendEnabled||chain?weights.gripBlend:{}),...(chain?weights.gripChain:{}),
+        ...(weights.deltaEnabled?weights.gripDelta:{})}):
       weights.gripMargin&&weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new Margin({...weights.gripOnline,
         ...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve,...weights.gripAxle,...weights.gripMargin}):
       weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new Axle({...weights.gripOnline,...weights.gripLoad,
@@ -357,7 +359,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -382,7 +384,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
       stairRamp!=='steady'||stairGrip==='slow'?'margin':'online';
-    const weights=mode==='chain'?{...params,chainEnabled:true}:mode==='blend'?{...params,blendEnabled:true}:mode==='horizon'?{...params,horizonEnabled:true}:mode==='conditional'?{...params,conditionalEnabled:true}:mode==='effect'?params:mode==='settle'?{...params,gripEffect:undefined}:mode==='phase'?{...params,gripSettle:undefined}:mode==='margin'?{...params,gripPhase:undefined}:mode==='axle'?{...params,gripMargin:undefined}:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
+    const weights=mode==='delta'?{...params,deltaEnabled:true}:mode==='chain'?{...params,chainEnabled:true}:mode==='blend'?{...params,blendEnabled:true}:mode==='horizon'?{...params,horizonEnabled:true}:mode==='conditional'?{...params,conditionalEnabled:true}:mode==='effect'?params:mode==='settle'?{...params,gripEffect:undefined}:mode==='phase'?{...params,gripSettle:undefined}:mode==='margin'?{...params,gripPhase:undefined}:mode==='axle'?{...params,gripMargin:undefined}:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
@@ -518,6 +520,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
         frontPrediction:g.frontPrediction,forecast:g.forecast,chainAction:g.chainAction,
         chainValue:g.chainValue,slot:g.slot,ratePair:g.direct?.slice(0,2)??[0,0],
         torquePair:g.direct?.slice(2)??[0,0]});
+      if(g instanceof Delta&&g.deltaAction)Object.assign(extra.recoveryControl,{
+        deltaAction:g.deltaAction,chainValue:g.deltaValue,frontPrediction:g.deltaFront,
+        tractionStd:g.tractionStd,forecast:null});
       Object.assign(extra.recoveryControl,{deciding:!!g.values,values:g.values,lag:g.effectLag,
         choice:[Number(g.allocation>=3),direction],allocation:['原分配','偏前轴','偏后轴'][direction]});
     }else if(g instanceof Effect)Object.assign(extra.recoveryControl,{effect:g.effectValue,gain:g.effectGain,lag:g.effectLag});

@@ -480,7 +480,10 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy=='chain':
+            if stair_policy=='delta':
+                from .grip_delta import Delta
+                self.grip = Delta()
+            elif stair_policy=='chain':
                 from .grip_chain import Chain
                 self.grip = Chain()
             elif stair_policy=='blend':
@@ -912,6 +915,8 @@ class Session:
                 if hasattr(g,'chain_action'):
                     extra['recoveryControl'].update(chainAction=g.chain_action,frontPrediction=g.front_prediction,
                         chainValue=g.chain_value,ratePair=g.rate_pair,driveShare=g.drive_share)
+                if hasattr(g,'delta_action'):
+                    extra['recoveryControl'].update(deltaAction=g.delta_action,tractionStd=g.traction_std)
             elif hasattr(g,'effect_value'):
                 extra['recoveryControl'].update(effect=g.effect_value,gain=g.effect_gain,
                                                 lag=float(g.effect_lag))
@@ -1078,7 +1083,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
                                                   'split-value','balanced-value','conditional','conditional-raw',
-                                                  'horizon','horizon-active','blend','chain'),default='axle',
+                                                  'horizon','horizon-active','blend','chain','delta'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

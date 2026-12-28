@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {audit,tractionStep} from './stair_observer.js';
-import {Phase,Settle,Effect,Conditional,Horizon,Blend,Chain} from './grip_online.js';
+import {Phase,Settle,Effect,Conditional,Horizon,Blend,Chain,Delta} from './grip_online.js';
 
-export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,chain=false,traction=false,effective=false,fork=null}={}){
+export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,chain=false,delta=false,traction=false,effective=false,fork=null}={}){
   const local=file=>import(pathToFileURL(resolve(dir,file)).href);
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
@@ -24,7 +24,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
   const dynamic=['qpos','qvel','ctrl','qacc_warmstart','efc_force'];
   function checkpoint(sim,nav,events,aux){
     const {p,...terrain}=nav.terrain;
-    const {chainPolicy,blendPolicy,horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
+    const {deltaPolicy,chainPolicy,blendPolicy,horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
     return structuredClone({terrain,grip,events,aux,
       body:Object.fromEntries(keys.map(k=>[k,sim[k]])),
       data:Object.fromEntries(dynamic.map(k=>[k,sim.d[k].slice()]))});
@@ -57,7 +57,8 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
     const deployed=['pair','smoke','ablate'].includes(mode);
     const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&(horizon||!!weights),
       horizonEnabled:horizon&&deployed&&(blend||!!weights),
-      chainEnabled:chain&&deployed&&!!weights,gripChain:chain?weights:undefined,
+      deltaEnabled:delta&&deployed&&!!weights,gripDelta:delta?weights:undefined,
+      chainEnabled:chain&&deployed&&(delta||!!weights),gripChain:delta?params.gripChain:chain?weights:undefined,
       blendEnabled:blend&&deployed&&(chain||!!weights),gripBlend:chain?params.gripBlend:blend?weights:undefined,
       gripHorizon:blend?params.gripHorizon:horizon?weights:undefined,
       gripConditional:horizon?params.gripConditional:conditional?weights:undefined,
@@ -65,10 +66,10 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
       gripSettle:effect?params.gripSettle:settle&&deployed?weights:undefined,
       gripPhase:effect||settle?params.gripPhase:deployed?weights:undefined});
     if(weights&&!deployed){
-      const Actor=chain?Chain:blend?Blend:horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
+      const Actor=delta?Delta:chain?Chain:blend?Blend:horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
       nav.grip=new Actor({...params.gripOnline,...params.gripLoad,...params.gripAdaptive,...params.gripWide,
         ...params.gripJoint,...params.gripReserve,...params.gripAxle,...params.gripMargin,
-        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...(blend?params.gripHorizon:{}),...(chain?params.gripBlend:{}),...weights});
+        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...(blend?params.gripHorizon:{}),...(chain?params.gripBlend:{}),...(delta?params.gripChain:{}),...weights});
     }
     if(ablate)nav.grip[effect?'effectAblate':settle?'settleAblate':'phaseAblate']=ablate;
     const report=effect||settle&&weights;

@@ -25,18 +25,18 @@ CHAIN = Release(
 )
 
 
-class TestChainRegression(PairedRegression, unittest.TestCase):
-    release = CHAIN
+class MotorRegression(PairedRegression):
+    """Fixed tests for controllers with a delayed axle torque request."""
 
-    def test_previous_failures_without_deceleration(self):
+    def assert_no_recovery(self, include):
         # A requested split is applied one tick later. Check the physical
         # allocator too, independently of the policy's own action counters.
         with patch('d1_mac.step_env.split_wheel_drive', side_effect=AssertionError('unexpected transfer')):
-            super().test_previous_failures_without_deceleration()
+            super().assert_no_recovery(include)
 
     def test_constant_speed_and_braking(self):
-        trials = read(CHAIN.results / 'regression.json')['native_pair']['rows']
-        policy, expected, _ = native_policy(False)
+        trials = read(self.release.results / 'regression.json')['native_pair']['rows']
+        policy, expected, _ = self.release.native(False)
         session = session_factory(policy, expected)
         with patch('d1_mac.step_env.split_wheel_drive', side_effect=AssertionError('unexpected transfer')):
             result = measure(((5., 10),), session=session)
@@ -44,6 +44,10 @@ class TestChainRegression(PairedRegression, unittest.TestCase):
         self.assertTrue(result['stopped'])
         self.assertEqual(result['cruise_mps'], speed['actual_mps'])
         self.assertEqual(result['brake_m'], speed['brake_m'])
+
+
+class TestChainRegression(MotorRegression, unittest.TestCase):
+    release = CHAIN
 
 
 if __name__ == '__main__':

@@ -295,6 +295,11 @@ def export(cases, source, license_text, out, filename='D1-Conditional.html'):
             summary[-1].update(previousDecisions=c['previousDecisions'])
         if c.get('adaptiveWeights'):
             summary[-1].update(fixedWeights=c['fixedWeights'])
+        if c.get('branch'):
+            probe=c['branch']
+            summary[-1]['branch']=dict(index=probe['index'], action=probe['action'], tick=probe['tick'],
+                                        track={k:v for k,v in probe['track'].items() if k!='frames'},
+                                        records=probe['records'])
     (out/'replay_metrics.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
 
 
