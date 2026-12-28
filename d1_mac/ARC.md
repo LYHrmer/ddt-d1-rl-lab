@@ -1,6 +1,6 @@
 # Arc · D1 连续越障与主动回正
 
-[Arc 单文件在线驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/arc.html?build=a5bc6c8) · [分块加载版](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=arc&stairPolicy=arc&v=5e3ff7f339a5&build=c2b67ee) · [保留 Orbit 入口](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=orbit&stairPolicy=orbit&v=5e3ff7f339a5&build=c2b67ee) · [独立评估](results/arc/combined.json) · [历史回归](results/arc/history.json) · [平台回归](results/arc/regression.json) · [同步回放记录](results/arc/replay_metrics.json)
+[Arc 单文件在线驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/arc.html?route=nav_hub&challenge=arc&stairPolicy=arc&build=a5bc6c8) · [分块加载版](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=arc&stairPolicy=arc&v=5e3ff7f339a5&build=c2b67ee) · [保留 Orbit 入口](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=orbit&stairPolicy=orbit&v=5e3ff7f339a5&build=c2b67ee) · [独立评估](results/arc/combined.json) · [历史回归](results/arc/history.json) · [平台回归](results/arc/regression.json) · [同步回放记录](results/arc/replay_metrics.json)
 
 **独立 64 条，Arc 和本轮调优前视规则均全过。** 同场景下 Arc 平均快 2.57%，模拟电耗低 2.27%。规则共享新学习的回正和回程控制后，二者仍全部通过，时间和电耗差的配对区间均跨零。没有证据证明学习选路本身全面胜过强规则。去掉后继价值后只过 52 条，支持在这类有延迟后果的岔路上学习提前选侧。
 
@@ -130,7 +130,7 @@ Orbit 的四动作网络已经能从局部几何选动作，但绕哪一侧仅�
 
 在线驾驶先加载物理引擎，再直接从 DDTRobot 固定版本 e7b32d9 获取网格，逐个验证大小、面数和 SHA-256，完成后自动替换轻量外观。右下角显示实际加载状态。慢网或厂商资源不可达时仍可使用轻量外观并重试。网页相机采用真实安装位置与支架、示意外壳。精细相机模型用于原生回放。GitHub Pages 不转发厂商 STL，含原厂网格的完整回放与离线驾驶只留本机。网页的原厂外观和轻量外观切换不改变策略或仿真状态。
 
-网页版本的分块下载在本次长延迟公网测试中出现超时。另提供 [arc.html](https://lyhrmer.github.io/ddt-d1-rl-lab/arc.html?build=a5bc6c8)，用一个压缩包传输网页、MuJoCo 和控制器，原厂 XML 和 STL 仍从外部源读取。arc_local 生成的 D1-Arc-Drive.html 才是包含本机所有资源的离线版，请勿发布。[Chrome 本地试跑记录](results/arc/browser.json)与[回放指标](results/arc/replay_metrics.json)分别记录。
+网页版本的分块下载在本次长延迟公网测试中出现超时。另提供 [arc.html](https://lyhrmer.github.io/ddt-d1-rl-lab/arc.html?route=nav_hub&challenge=arc&stairPolicy=arc&build=a5bc6c8)，用一个压缩包传输网页、MuJoCo 和控制器，原厂 XML 和 STL 仍从外部源读取。在公网 Chrome 中核对单文件页与发布构建逐字节一致，确认为 nav_hub 场景与 arc 挑战，首动作右绕，复位成功。完整四段驾驶在本机使用相同构建验证。arc_local 生成的 D1-Arc-Drive.html 才是包含本机所有资源的离线版，请勿发布。[Chrome 本地试跑记录](results/arc/browser.json)与[回放指标](results/arc/replay_metrics.json)分别记录。
 
 ## 复现与接手
 
