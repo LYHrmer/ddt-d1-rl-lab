@@ -1,6 +1,6 @@
 # D1 换乘枢纽与站厅导航
 
-> **[本末科技 D1 · 四级 8 cm 台阶接触相位与失稳预警](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=RH6&stairPolicy=phase&v=e91e8882a5f2)**　按住 W 试跑 RH6，切换「上轮 · 跟速与姿态协同」比较。原生 CL48、NV43、HV10 均通过。384 次新减速试验通过 327 → 336，四级全主动 247 → 269。共同通过时跟速误差增大，网页新样本通过 125 → 124 / 128。新版供对比试用，交互驾驶保留原默认策略。[训练与 3D 回放](STAIR_PHASE.md) · [网页消融](GRIP_PHASE_WEB.md) · [上轮](STAIR_MARGIN.md) · [11 cm 跳跃](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=e91e8882a5f2)
+> **[本末科技 D1 · 四级 8 cm 台阶恢复实验](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=RS25&stairPolicy=settle&v=24df74aee5da)**　按住 W 复现 RS25，切换「上轮实验」从起点对比。Mac 原生修复 14/15 个旧失败，独立 192 次四级全主动通过 137 → 149，台沿冲量下降，跟速误差增大。网页独立组通过 125/128 持平，全主动减少，保留原默认策略。[论文与训练对照](STAIR_SETTLE.md) · [网页实验](GRIP_SETTLE_WEB.md) · [上轮原生](STAIR_FEEDBACK.md) · [上轮网页](GRIP_PHASE_WEB.md) · [11 cm 跳跃](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=24df74aee5da)
 
 > **[11 cm 跳跃功率对照](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=leapPower&v=f61af14cfc01)**　选择侧视并点「试跑」，切换「11 cm · 早期策略」复跑。24 组标称仿真中，平均瞬时峰值下降 29.7%，全程电耗下降 9.6%，最小净空减少 8.8 mm。[低附着四级 8 cm 台阶](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=stairs_80&stairGrip=low&v=116590763ccb)按住 W 驾驶。原生随机扰动通过率从 53/80 提高到 73/80。[跳跃训练与回放](JUMP_POWER.md) · [楼梯难例与失败边界](GRIP_STAIRS.md)
 

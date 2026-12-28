@@ -33,8 +33,8 @@ def scenarios():
         yield dict(name=name, speed=speed, goal=float(goal), ticks=round((90. if goal>20. else 45.)/DT))
 
 
-def native(spec, support, *, use_range=False):
-    s = Session(spec['name'], support=support,use_range=use_range)
+def native(spec, support, *, use_range=False, session=Session):
+    s = session(spec['name'], support=support, use_range=use_range)
     if s.quad is not None:
         raise ValueError('Unexpected off-road controller')
     digest = sha256()

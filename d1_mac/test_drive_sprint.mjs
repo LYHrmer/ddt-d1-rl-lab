@@ -99,6 +99,11 @@ function run(){
   if(fullGrip){
     const nav=reset();
     assert.ok(nav.grip);
+    if(weights.gripSettle){
+      assert.equal(nav.grip.constructor.name,'Settle');
+      const prior=new Navigator({...weights,gripSettle:undefined},'flat');
+      assert.equal(prior.grip.constructor.name,'Phase');
+    }else if(weights.gripPhase)assert.equal(nav.grip.constructor.name,'Phase');
     const record=measure([[5,10]],nav);
     console.log(JSON.stringify({controller_sha256:digest(config),policy:nav.grip.constructor.name,
       sample_hz:50,cruise_s:[5,10],record}));

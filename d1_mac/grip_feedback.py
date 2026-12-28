@@ -107,6 +107,7 @@ class Feedback(Phase):
         blind=self.feedback_ablate=='capacity'
         self.score=decide(w,self.risk_pair,self.last_risk,self.in_recovery,angle+.105*gyro,
                           self.phase_state[0],.5 if blind else self.capacity)
+        self.score=self.duration_score(self.score,x,angle,gyro,error)
         self.last_risk=self.instability
         on=self.score>0.
         if self.feedback_ablate=='hold' and self.in_recovery:on=True
@@ -123,11 +124,18 @@ class Feedback(Phase):
                            self.phase_state[0],angle,gyro,blind)
             self.phase_filter=w[22]*self.phase_filter+(1.-w[22])*self.coord_gain*correction
         else:
-            # Never apply a stale command after a policy exit.
             self.phase_filter.fill(0.)
-            return u
+        self.shape_response(on,u,x,angle,gyro,error)
+        if not on and not np.any(self.phase_filter):return u
         for j,c in enumerate(self.contact_phase):
             if not c:self.phase_filter[3*j:3*j+3]=0.
         self.applied_phase=np.clip(u+self.phase_filter,-CAP,CAP)
         self.changes+=int(np.max(abs(self.applied_phase-u))>1.e-9)
         return self.applied_phase
+
+    def duration_score(self,score,x,angle,gyro,error):
+        return score
+
+    def shape_response(self,on,u,x,angle,gyro,error):
+        """By default there is no control after leaving recovery."""
+        return

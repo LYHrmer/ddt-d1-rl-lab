@@ -18,9 +18,9 @@ TRANSITIONS = ((2.2,4), (5.,4), (3.,3), (5.,3), (2.2,3))
 DIRECTIONS = [(v,r) for v in (0.,-.25,.25) for r in (0.,-.70,.70) if v or r]
 
 
-def measure(sequence):
+def measure(sequence, *, session=Session):
     """Drive then hold a zero command for 3 s. Use 50 Hz observer samples only."""
-    s = Session('flat')
+    s = session('flat')
     p = s.p
     samples, stages = [], []
     for target, seconds in (*sequence, (0.,3)):
@@ -58,9 +58,9 @@ def measure(sequence):
     return result
 
 
-def change_direction(vy, yaw_rate):
+def change_direction(vy, yaw_rate, *, session=Session):
     """Start a 3 s turn or lateral command at speed, then brake for 3 s."""
-    s = Session('flat')
+    s = session('flat')
     p = s.p
     handoff = entry = None
     samples = []
@@ -88,11 +88,11 @@ def change_direction(vy, yaw_rate):
                 max_y_m=float(y.max()), stopped=bool(len(speed)==450 and speed[-25:].max()<=.05))
 
 
-def evaluate():
+def evaluate(*, session=Session):
     fingerprint = sha256(FILE.read_bytes()).hexdigest()
-    records = [measure(((v,10),)) for v in SPEEDS]
-    transitions = measure(TRANSITIONS)
-    direction = [change_direction(v, r) for v, r in DIRECTIONS]
+    records = [measure(((v,10),), session=session) for v in SPEEDS]
+    transitions = measure(TRANSITIONS, session=session)
+    direction = [change_direction(v, r, session=session) for v, r in DIRECTIONS]
     if sha256(FILE.read_bytes()).hexdigest()!=fingerprint:
         raise ValueError('Vector checkpoint changed during evaluation')
     return dict(vector_sha256=fingerprint, sample_hz=round(1/DT), drive_s=10,

@@ -59,11 +59,13 @@ async function verify(page){
     const traction=await page.locator('#timing').isVisible();
     const margin=await page.locator('#tracking').isVisible();
     const phased=await page.locator('#phaseContact').isVisible();
+    const settled=await page.locator('#decision').isVisible();
     if(traction){
       assert.equal(initial,phased?'speed':'frontWheel');
       const controls=[['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']];
       if(margin)controls.push(['negRoom','frontNegRoom'],['nearRoom','frontGap'],['tracking','speedError']);
       if(phased)controls.push(['phaseContact','frontContact'],['stability','instability']);
+      if(settled)controls.push(['authority','capacity'],['readiness','settleReady']);
       for(const [id,key] of controls){
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),key);
@@ -77,7 +79,8 @@ async function verify(page){
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),key);
         const [old,current]=(await state()).samples;
-        assert.equal(old.instability,undefined);
+        if(settled)assert.ok(old.instability>=0&&old.instability<=1);
+        else assert.equal(old.instability,undefined);
         assert.ok(current.phaseWindow&&current.instability>=0&&current.instability<=1);
         if(id==='firstRecovery')assert.ok(current.recovering&&current.phaseChanged);
         if(id==='firstAlert')assert.ok(current.instability>=current.phaseGate);
@@ -109,6 +112,19 @@ async function verify(page){
     if(await page.locator('#stages').isVisible()){
       for(const j of [0,1]){
         await page.selectOption('#track',String(j));
+        if(settled&&await page.locator('#decision').isEnabled()){
+          const menu=page.locator('#decision');
+          const ticks=await menu.evaluate(s=>[...s.options].slice(1).map(o=>o.value));
+          for(const sec of new Set([ticks[0],ticks[1]??ticks[0],ticks.at(-1)])){
+            await menu.selectOption(sec);
+            const f=(await state()).samples[j];
+            assert.equal(f.t,Number(sec));
+            assert.equal(await page.locator('#plot').inputValue(),'decisionShare');
+            assert.ok(['enter','exit','forced'].includes(f.switchEvent));
+            assert.equal(f.recovering,f.switchEvent==='enter');
+            if(f.switchEvent==='exit')assert.ok(f.postExit&&(!j||f.settleRelease));
+          }
+        }
         if(traction){
           const events=[['firstCap','frontWheel'],['peakRate','pitchRate']];
           if(margin)events.push(['firstNeg','frontNegRoom'],['peakError','speedError']);
@@ -213,7 +229,7 @@ async function verify(page){
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
-      const axes=phased?['speed','speedError','pitch','speed']:
+      const axes=settled?['speed','frontMean','upwardNs','speed']:phased?['speed','speedError','pitch','speed']:
         margin?['speed','frontWheel','frontGap','speedError']:
         traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
       const view=initial==='matchedNs'?initial:axes[clip++%axes.length];

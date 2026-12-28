@@ -230,7 +230,8 @@ def comparison(old, new, parts, expected, baseline=None):
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
     reserve = baseline=='4d2b129' and case_id=='brake46'
-    phased = baseline=='eb06ba8'
+    settled = baseline=='9422ef8'
+    phased = settled or baseline=='eb06ba8'
     margin = phased or baseline=='7ccd2de'
     traction = baseline=='80d58be' or margin
     joint = baseline=='d90ff48' or reserve or traction
@@ -323,7 +324,7 @@ def comparison(old, new, parts, expected, baseline=None):
                     f['rearNegRoom'] = 5.+f['rearWheel']
                     f['frontGap'] = 5.-abs(f['frontWheel'])
                     f['rearGap'] = 5.-abs(f['rearWheel'])
-                if phased and trace is new:
+                if phased and (settled or trace is new):
                     for k in ('instability','frontContact','rearContact'):
                         if not 0.<=raw[k]<=1.:
                             raise ValueError(f'Invalid {k} for {case_id}')
@@ -334,17 +335,31 @@ def comparison(old, new, parts, expected, baseline=None):
                         f[k] = raw[k]
                     if f['recovering'] and not f['phaseWindow']:
                         raise ValueError('Correction outside window for '+case_id)
-                    if f['phaseChanged'] and not f['recovering']:
+                    if settled:
+                        for k in ('capacity','settleRelease','switchEvent','entryNo','exitNo','postExit'):
+                            f[k]=raw[k]
+                        f['decisionShare']=raw['decisionShare']
+                        f['settleMs']=20*raw['settleAge']
+                        if trace is new:
+                            f['settleReady']=raw['settleReady']
+                        if not (0<=f['capacity']<=1 and 0<=f.get('settleReady',0)<=1):
+                            raise ValueError('Invalid authority or readiness for '+case_id)
+                        if f['settleRelease'] and (f['recovering'] or not f['phaseWindow'] or not f['postExit']):
+                            raise ValueError('Correction outside release window for '+case_id)
+                    if f['phaseChanged'] and not (f['recovering'] or f.get('settleRelease')):
                         raise ValueError('Unexpected phase command change for '+case_id)
-                    if not web:
+                    if not web and not settled:
                         f['phaseGate'] = raw['phaseGate']
                         if not 0.<f['phaseGate']<=1.:
                             raise ValueError('Invalid alert threshold for '+case_id)
-            if phased and trace is new:
+            if phased and (settled or trace is new):
                 r['peakRisk'] = max((s['instability'] for s in r['frames'] if s['phaseWindow']),default=None)
                 r['recoveryMs'] = 20*sum(s['recovering'] for s in r['frames'])
                 r['changedMs'] = 20*sum(s['phaseChanged'] for s in r['frames'])
-                if not web:
+                if settled:
+                    r['settleStats']=trace['settleStats']
+                    r['releaseMs']=20*sum(f['settleRelease'] and f['phaseChanged'] for f in r['frames'])
+                elif not web:
                     r['alertGate'] = sorted(set(s['phaseGate'] for s in r['frames']))
                     r['firstWarning'] = next((s['t'] for s in r['frames'] if s['phaseWindow']
                                               and s['instability']>=s['phaseGate']),None)
@@ -412,7 +427,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
                 joint=joint,shared=shared,reserve=reserve,traction=traction,margin=margin,phased=phased,
-                caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
+                caseId=case_id,settled=settled,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
 
@@ -433,7 +448,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['phased'] for c in cases):
+    if any(c['settled'] for c in cases):
+        text = text.replace('跳越与低附着上楼','恢复时长、退出承重与台沿支撑')
+    elif any(c['phased'] for c in cases):
         text = text.replace('跳越与低附着上楼','接触相位、失稳预判与跟速')
     elif any(c['margin'] for c in cases):
         text = text.replace('跳越与低附着上楼','双向轮速余量、姿态恢复与跟速')

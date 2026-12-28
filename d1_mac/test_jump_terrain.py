@@ -31,9 +31,9 @@ def scenarios():
         yield dict(name=name, speed=start, alternate=alt, goal=world_for(name).goal, ticks=4500)
 
 
-def offroad(spec):
+def offroad(spec, *, session=None):
     from d1_mac.drive_server import DT, Session
-    s = Session(spec['name'])
+    s = (session or Session)(spec['name'])
     digest = sha256()
     xs = []
     peak = 0.
@@ -66,14 +66,16 @@ def offroad(spec):
                 trajectory_sha256=digest.hexdigest())
 
 
-def native(specs):
+def native(specs, *, session=None):
     from d1_mac.support_terrain import native as regular
     from d1_mac.sprint_audit import evaluate
     if specs != list(scenarios()):
         raise ValueError('Mismatched courses or speed commands')
-    records = [offroad(s) if s['name'].startswith('quad_') else
-               regular(s, True, use_range=True) for s in specs]
-    return dict(routes=records, sprint=evaluate())
+    # Older snapshots replayed by baseline() predate the session keyword.
+    opts = {} if session is None else dict(session=session)
+    records = [offroad(s, **opts) if s['name'].startswith('quad_') else
+               regular(s, True, use_range=True, **opts) for s in specs]
+    return dict(routes=records, sprint=evaluate(**opts))
 
 
 def baseline(folder):
