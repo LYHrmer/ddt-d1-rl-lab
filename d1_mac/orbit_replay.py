@@ -10,7 +10,7 @@ from .sense_replay import frame,record,track,environment
 from .p0_replay import assets,compact,archive
 
 
-def compare(group,parts,arc=False,sail=False,reef=False):
+def compare(group,parts,arc=False,sail=False,reef=False,tack=False,trim=False):
     scene=group['scene']
     tracks=[]
     base={}
@@ -25,7 +25,14 @@ def compare(group,parts,arc=False,sail=False,reef=False):
     if reef:
         from .reef_flex_eval import actor as chooser
         reference='rule' if scene['name'].startswith('reef_') else 'sail'
-    for arm in ((reference,'reef') if reef else (reference,'sail') if sail else ('orbit','arc') if arc else ('sense','learned')):
+    if tack:
+        from .tack_eval import actor as chooser
+        reference='rule' if scene['name'].startswith('tack_') else 'reef'
+    if trim:
+        from .tack_trim_eval import actor as chooser
+        if group.get('ablation'):
+            reference='safe'
+    for arm in ((reference,'tack') if tack else (reference,'reef') if reef else (reference,'sail') if sail else ('orbit','arc') if arc else ('sense','learned')):
         frames=[]
         def capture(s,initial):
             if initial:
@@ -63,7 +70,9 @@ def compare(group,parts,arc=False,sail=False,reef=False):
     return dict(name=scene['name'],dataset=('开发验证' if scene['name'].startswith('dev') else '历史回归' if scene['name'].startswith(('test','novel')) else '独立三段组合') if arc else '陌生三段组合',orbit=scene,base=base,tracks=tracks)
 
 
-def render(out,keys,arc=False,sail=False,reef=False,workers=1):
+def render(out,keys,arc=False,sail=False,reef=False,workers=1,tack=False,trim=False):
+    tack=tack or trim
+    reef=reef or tack
     sail=sail or reef
     arc=arc or sail
     out.mkdir(parents=True,exist_ok=True)
@@ -79,24 +88,38 @@ def render(out,keys,arc=False,sail=False,reef=False,workers=1):
     if reef:
         from .reef_flex_eval import digest,ROOT as directory
         frozen=digest()
-    for split in (('regress','history','blind','shift','dev') if reef else ('history','blind','shift','dev') if sail else ('history','hold','shift','dev') if arc else ('dev','test','novel')):
-        prefix=('test','novel') if split=='history' else ('blind','shift') if split=='regress' else 'reef_'+split if reef else split
-        if not any(v.startswith(prefix) for v in keys):
+    if tack:
+        from .tack_eval import digest,ROOT as directory
+        frozen=digest()
+    if trim:
+        from .tack_trim_eval import digest,ROOT as directory
+        frozen=digest()
+    for split in (('regress','last','history','blind','shift','dev') if tack else ('regress','history','blind','shift','dev') if reef else ('history','blind','shift','dev') if sail else ('history','hold','shift','dev') if arc else ('dev','test','novel')):
+        prefix=('test','novel') if split=='history' else ('blind','shift') if split=='regress' else 'reef_' if split=='last' else 'tack_'+split if tack else 'reef_'+split if reef else split
+        if not any((v.removeprefix('safe@') if trim else v).startswith(prefix) for v in keys):
             continue
         data=json.loads((directory/(split+'.json')).read_text())
         if data['weights']!=frozen:
             raise ValueError('Wrong release '+split)
         records.update((g['scene']['name'],g) for g in data['rows'])
+    if trim:
+        for key in keys:
+            if key.startswith('safe@tack_'):
+                records[key]=dict(records[key[5:]],ablation=True)
     source,license_text,parts=assets()
     rows=[]
     from concurrent.futures import ProcessPoolExecutor
     from contextlib import nullcontext
     from functools import partial
-    replay=partial(compare,parts=parts,arc=arc,sail=sail,reef=reef)
+    replay=partial(compare,parts=parts,arc=arc,sail=sail,reef=reef,tack=tack,trim=trim)
     with ProcessPoolExecutor(workers) if workers>1 else nullcontext() as pool:
         for k,row in zip(keys,(pool.map if pool else map)(replay,[records[k] for k in keys]),strict=True):
             rows.append(row)
-            if reef:
+            if trim and k.startswith('safe@'):
+                rows[-1].update(dataset='独立集消融',name=k)
+            elif tack:
+                rows[-1]['dataset']='开发集' if k.startswith('tack_dev') else '独立三段组合' if k.startswith('tack_') else '历史回归'
+            elif reef:
                 rows[-1]['dataset']='开发集' if k.startswith('reef_dev') else '独立三段组合' if k.startswith('reef_') else '历史回归'
             print(k,[t['state'] for t in rows[-1]['tracks']],flush=True)
     report=dict(weights=frozen,meshes=parts,dt=.02,rows=[dict(scene=r['orbit'],tracks=[
@@ -132,13 +155,33 @@ def render(out,keys,arc=False,sail=False,reef=False,workers=1):
     text(x+25,242,'外移 '+(100*joint.amplitude).toFixed(1)+' cm   回切 +'+joint.gate.toFixed(2)+' m   '+(j%2?'0.195':'0.064')+' m/s',16,ink,560);
   }
   ''')
+    if tack:
+        template=template.replace("stall:'卡阶'","stall:'卡停'")
+        template=template.replace("e.t<=t&&e.profile!=null","e.t<=t&&t<e.t+e.duration&&e.profile!=null")
+        template=template.replace('Reef 与 Sail、调优规则','Tack 与 Reef Flex、调优规则').replace('Reef   /   本轮','Tack   /   本轮')
+        template=template.replace('Sail   /   上轮','Reef Flex  / 上轮')
+        template=template.replace('Reef 联合选择左右方向、外移幅度、回切点和纵速。','Tack 在入弯时二次观测，根据墙距、腿部余量和当前速度选择制动与回切。')
+        template=template.replace('  const joint=r.choices', '''  const move=r.choices.filter(e=>e.t<=t&&t<e.t+e.duration&&e.joint).at(-1);
+  if(move){
+    const seen=move.k!=null&&t>=move.t+.02*move.at;
+    const back=seen&&move.switch!=null&&t>=move.t+.02*(move.switch-1);
+    const tag=back?'回切':seen?'复测':'选侧';
+    rect(x+14,220,470,32,'#081522df',8);
+    const info=seen?'外移 '+(100*move.amplitude).toFixed(1)+' cm　制动 '+move.brake.toFixed(3)+' m/s　回切 +'+move.gate.toFixed(2)+' m':'等待第二帧深度观测';
+    text(x+25,242,tag+'　'+info,16,ink,560);
+  }
+  const joint=r.choices''')
+    if trim:
+        template=template.replace('Tack   /   本轮','Tack Trim / 本轮').replace('Tack 与 Reef Flex','Tack Trim 与 Reef Flex')
+        template=template.replace("'Reef Flex  / 上轮'", "r.policy==='safe'?'去主成本项':'Reef Flex  / 上轮'")
+        template=template.replace("const tag=back?'回切'", "const tag=back&&move.trim?'再制动':back?'回切'").replace('move.brake.toFixed(3)',"(back&&move.trim?[0,.028,.037,.044][move.trim]:move.brake).toFixed(3)")
     for token,value in [('__THREE_LICENSE__',license_text),('__RENDER__',source),
                         ('__TRACES__',archive(compact(rows).encode()))]:
         if template.count(token)!=1:
             raise ValueError(token)
         template=template.replace(token,value)
-    (out/('D1-Reef.html' if reef else 'D1-Sail.html' if sail else 'D1-Arc.html' if arc else 'D1-Orbit.html')).write_text(template)
-    (out/('reef_metrics.json' if reef else 'sail_metrics.json' if sail else 'replay_metrics.json')).write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
+    (out/('D1-Tack.html' if tack else 'D1-Reef.html' if reef else 'D1-Sail.html' if sail else 'D1-Arc.html' if arc else 'D1-Orbit.html')).write_text(template)
+    (out/('tack_metrics.json' if tack else 'reef_metrics.json' if reef else 'sail_metrics.json' if sail else 'replay_metrics.json')).write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
 
 
 if __name__=='__main__':
@@ -148,6 +191,8 @@ if __name__=='__main__':
     p.add_argument('--arc',action='store_true')
     p.add_argument('--sail',action='store_true')
     p.add_argument('--reef',action='store_true')
+    p.add_argument('--tack',action='store_true')
+    p.add_argument('--trim',action='store_true')
     p.add_argument('--workers',type=int,default=1)
     a=p.parse_args()
-    render(a.out,a.cases,a.arc,a.sail,a.reef,a.workers)
+    render(a.out,a.cases,a.arc,a.sail,a.reef,a.workers,a.tack,a.trim)

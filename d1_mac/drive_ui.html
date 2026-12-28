@@ -519,6 +519,7 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="tack">Tack Trim · 中途重观测</option>
    <option value="reef">Reef · 双侧联合绕行</option>
    <option value="sail">Sail · 双侧错位越障</option>
    <option value="arc">Arc · 错位侧墙越障</option>
@@ -610,6 +611,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="tack">Tack Trim · 反馈制动与回切</option>
  <option value="reef">Reef · 幅度与回切速度</option>
  <option value="sail">Sail · 尾缘回切与双侧选路</option>
  <option value="arc">Arc · 前视选路与回正</option>
@@ -713,9 +715,9 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail','reef'].includes($('stairPolicy').value);
-const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail','reef'].includes($('challenge').value);
-const optionTitle=()=>$('stairPolicy').value==='reef'?'Reef':$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
+const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail','reef','tack'].includes($('stairPolicy').value);
+const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail','reef','tack'].includes($('challenge').value);
+const optionTitle=()=>$('stairPolicy').value==='tack'?'Tack Trim':$('stairPolicy').value==='reef'?'Reef':$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
 let orbitDrive=false;
 const speedText=v=>v.toFixed(stairMode()?3:fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
@@ -1213,7 +1215,7 @@ function navReadout(r){
    $('navDist').textContent=Math.max(0,r.goal-r.x).toFixed(1)+' m';
    $('algorithm').disabled=$('compare').disabled=true;
    const jp=r.reefPlan;
-   $('plannerNote').textContent=jp?'联合决策　横障外移 '+(jp.a*100).toFixed(1)+' cm　回切点 +'+jp.gate.toFixed(2)+' m　回程纵速 '+jp.v.toFixed(3)+' m/s':'深度相机、IMU、估计轮载与速度输入　·　不指定越障动作';
+   $('plannerNote').textContent=jp?.cap?'回切修正　制动至 '+jp.cap.toFixed(3)+' m/s　横移后恢复 '+jp.v.toFixed(3)+' m/s':jp?.brake!=null?'二次观测　外移 '+(100*jp.a).toFixed(1)+' cm　制动至 '+jp.brake.toFixed(3)+' m/s　回切 +'+jp.gate.toFixed(2)+' m　回程 '+jp.v.toFixed(3)+' m/s':jp?'联合决策　横障外移 '+(jp.a*100).toFixed(1)+' cm　回切点 +'+jp.gate.toFixed(2)+' m　回程纵速 '+jp.v.toFixed(3)+' m/s':'深度相机、IMU、估计轮载与速度输入　·　不指定越障动作';
    $('navThere').textContent='终点 '+r.goal.toFixed(1)+' m';
  }
  showMap();
@@ -2221,7 +2223,7 @@ async function run(){
  const legacy=saved[query.get('stairGrip')];
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
  const policy=query.get('stairPolicy');
- if(!meta.wasm)for(const k of ['orbit','arc','sail','reef'])$('challenge').querySelector('[value='+k+']').disabled=true;
+ if(!meta.wasm)for(const k of ['orbit','arc','sail','reef','tack'])$('challenge').querySelector('[value='+k+']').disabled=true;
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
    Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');

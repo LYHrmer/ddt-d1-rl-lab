@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Tack Trim · 原厂模型中途复测与制动](https://lyhrmer.github.io/ddt-d1-rl-lab/tack-start.html?route=nav_hub&challenge=tack&stairPolicy=tack&build=97de91a)**　点「试跑」。历史 72/72，旧双墙 292/296，新独立集 182/192。调优规则 175，首次观测锁定动作 185。仍有 7 次 D435 碰墙，未证明稳定超过规则或整体节能。[实验与消融](d1_mac/TACK.md) · [失败明细](d1_mac/results/tack_trim/failures.json) · [交接](d1_mac/TACK_NEXT.md)
+
 > **[D1 Reef Flex · 原厂模型联合绕行](https://lyhrmer.github.io/ddt-d1-rl-lab/reef-start.html?route=nav_hub&challenge=reef&stairPolicy=reef&build=f0e83af)**　点「试跑」查看方向、外移、回切点和速度。历史 72/72，旧 70 次碰撞恢复 63 条，新增 7 条。新独立集 184/192，Sail 102，调优规则 178。相对 Sail 共同完成时节电 9.38%，对规则尚无稳定优势。新集仍有 4 次 D435 首接触。[报告与复现](d1_mac/REEF.md) · [失败](d1_mac/results/reef_flex/failures.json) · [交接](d1_mac/REEF_NEXT.md)
 
 > **[D1 Sail · 原厂模型在线驾驶](https://lyhrmer.github.io/ddt-d1-rl-lab/start.html?route=nav_hub&challenge=sail&stairPolicy=sail&build=b55823c)**　点「试跑」。历史连续越障 72/72，旧独立回归 64/64。新独立 226/296，调优固定规则 213/296，配对优势 4.39 个百分点。仍有 70 次碰撞，历史共同成功路线平均多耗 36.3 J。仅供仿真实验。[报告与回放](d1_mac/SAIL.md) · [权重](d1_mac/results/sail/policy.json) · [失败明细](d1_mac/results/sail/failures.json) · [下一轮](d1_mac/SAIL_NEXT.md)

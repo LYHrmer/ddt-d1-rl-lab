@@ -25,7 +25,9 @@ def build(root,policy='sail'):
     template=Path(__file__).with_suffix('.html').read_text()
     if policy=='reef':
         template=template.replace('Sail','Reef').replace('SAIL','REEF').replace('双侧错位越障试验道','联合绕行越障试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','相机观测双侧净空，策略联合选择方向、幅度、回切点和纵速。')
-    (root/('reef-start.html' if policy=='reef' else 'start.html')).write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
+    if policy=='tack':
+        template=template.replace('Sail','Tack').replace('SAIL','TACK').replace('双侧错位越障试验道','反馈制动越障试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','D435 在绕行中再次测量侧墙与挡块，策略据此选择制动速度和回切点。')
+    (root/(policy+'-start.html' if policy in ('reef','tack') else 'start.html')).write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
 
 
 if __name__=='__main__':

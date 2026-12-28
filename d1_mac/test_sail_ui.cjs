@@ -2,8 +2,8 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--reef');
-const policy=process.argv.includes('--reef')?'reef':'sail';
+const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--reef'&&x!=='--tack');
+const policy=process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--enable-unsafe-swiftshader','--disable-background-networking']});
@@ -60,7 +60,8 @@ const policy=process.argv.includes('--reef')?'reef':'sail';
     await p.screenshot({path:path.join(out,offline?'offline.png':'cold.png')});
     await p.click('#runLocal');
     await p.waitForFunction(()=>packet?.orbitActions?.length>=1);
-    if(policy==='reef'){
+    if(policy==='reef'||policy==='tack'){
+      if(policy==='tack')await p.waitForFunction(()=>packet.reefPlan?.brake>0,null,{timeout:85000});
       const choice=await p.evaluate(()=>packet.reefPlan);
       console.log('joint action',choice);
       assert.ok(choice&&choice.a>0&&choice.gate>0&&choice.v>0);

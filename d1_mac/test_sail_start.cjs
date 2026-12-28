@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const [site,offline,policy='sail']=process.argv.slice(2);
-const entry=policy==='reef'?'reef-start.html':'start.html';
+const entry=policy==='sail'?'start.html':policy+'-start.html';
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']});
  try{

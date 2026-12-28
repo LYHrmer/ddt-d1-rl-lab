@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const [html,out]=process.argv.slice(2);
-const fps=15,reef=process.argv.includes('--reef'),sail=reef||process.argv.includes('--sail'),arc=process.argv.includes('--arc');
+const fps=15,tack=process.argv.includes('--tack'),reef=tack||process.argv.includes('--reef'),sail=reef||process.argv.includes('--sail'),arc=process.argv.includes('--arc');
 
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
@@ -23,12 +23,14 @@ const fps=15,reef=process.argv.includes('--reef'),sail=reef||process.argv.includ
       await p.selectOption('#case',String(i));
       const run=await p.evaluate(()=>{
         const row=replay.row,track=row.tracks[1];
-        return {key:row.name,policies:row.tracks.map(t=>t.policy),total:replay.total,
+        const e=track.choices.find(e=>e.joint);
+        return {switchAt:e?.switch!=null?e.t+.02*(e.switch-1):null,
+          scanAt:e?.at!=null?e.t+.02*e.at:null,trim:e?.trim,key:row.name,policies:row.tracks.map(t=>t.policy),total:replay.total,
           newEnd:track.seconds,oldEnd:row.tracks[0].seconds,oldState:row.tracks[0].state,state:track.state,
           take:track.frames.find(f=>f.phase==='tuck')?.t,
           last:track.choices.at(-1)?.t,actions:track.choices.map(e=>e.a)};
       });
-      assert.deepEqual(run.policies,reef?[run.key.startsWith('reef_')?'rule':'sail','reef']:sail?[/^(blind|shift)/.test(run.key)?'rule':'arc','sail']:arc?['orbit','arc']:['sense','orbit']);
+      assert.deepEqual(run.policies,tack?[run.key.startsWith('safe@')?'safe':run.key.startsWith('tack_')?'rule':'reef','tack']:reef?[run.key.startsWith('reef_')?'rule':'sail','reef']:sail?[/^(blind|shift)/.test(run.key)?'rule':'arc','sail']:arc?['orbit','arc']:['sense','orbit']);
       assert.ok(run.total>0);
       await p.click('#peak');
       await p.selectOption('#pair','axles');
@@ -46,7 +48,18 @@ const fps=15,reef=process.argv.includes('--reef'),sail=reef||process.argv.includ
       const save=(png,n=1)=>{
         for(let j=0;j<n;j++)fs.writeFileSync(path.join(out,String(index++).padStart(4,'0')+'.png'),png);
       };
-      const clips=reef?[
+      const clips=tack?[
+        ...(() => {
+          const cut=Math.min(run.newEnd,run.oldEnd);
+          const t=run.switchAt??run.scanAt??Math.min(9,cut);
+          const hits=run.state!=='finish'||run.oldState!=='finish';
+          if(!hits)return [[Math.max(0,t-4),Math.min(run.total-2.4,t+4),2]];
+          const windows=[[Math.max(0,cut-5),Math.min(run.total-2.4,cut+1),2]];
+          if(run.trim&&Math.abs(t-cut)>4)windows.push([Math.max(0,t-2.5),Math.min(run.total-2.4,t+3),2]);
+          return windows.filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0]);
+        })(),
+        [Math.max(0,run.total-2.4),run.total,1]
+      ]:reef?[
         ...(run.oldState==='collision'||run.state==='collision'?
           [[Math.max(0,Math.min(run.newEnd,run.oldEnd)-6),Math.min(run.total-2.4,Math.min(run.newEnd,run.oldEnd)+1),2]]:
           [[5,13,2]]),
