@@ -119,3 +119,22 @@ export function jumpVision(sim,transverse=false){
           width:mm(width),lateral:mm((high+low)/2),clipped:left===0||right===W-1,
           landing:landing(points,floor,back)};
 }
+
+// Arc samples the upper part of the same calibrated depth image.
+const flank=rays(79*42,i=>[8+8*Math.floor(i/42),4*(i%42)]);
+export function lateralSpace(sim,view){
+  const {d,cam,rot,yaw}=sim,c=Math.cos(yaw),s=Math.sin(yaw);
+  const origin=Array.from(d.xpos.subarray(3*cam,3*cam+3));
+  const rotation=Array.from(d.xmat.subarray(9*cam,9*cam+9));
+  const [x,y,z]=[0,3,6].map(j=>.4075*rot[j]+.1*rot[j+2]);
+  const p=expose(sim,origin,rotation,[c*x+s*y,c*y-s*x,z],c,s,flank);
+  const space=[2.3,2.3,2.3,2.3];
+  for(let i=0;i<p.length;i+=3){
+    const dx=p[i]-view.distance,dy=p[i+1]-view.lateral;
+    if(dx>=-.75&&dx<2.55&&p[i+2]>-.24&&Math.abs(dy)>.5){
+      const j=(dy>0?0:2)+(dx>=1.12?1:0);
+      space[j]=Math.min(space[j],Math.abs(dy));
+    }
+  }
+  return space.map(a=>Math.round(1000*a)/1000);
+}
