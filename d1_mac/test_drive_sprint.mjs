@@ -1,4 +1,4 @@
-// node d1_mac/test_drive_sprint.mjs SITE [--full-grip [--policy=Effect]]
+// node d1_mac/test_drive_sprint.mjs SITE [--full-grip [--policy=Effect|--policy=Conditional]]
 // Use actual world vx, not the target or the policy's inertial estimate.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -99,6 +99,10 @@ function run(){
   if(fullGrip){
     const requested=process.argv.find(arg=>arg.startsWith('--policy='))?.slice(9);
     let selected=weights;
+    if(requested==='Conditional'){
+      assert.ok(weights.gripConditional);
+      selected={...weights,conditionalEnabled:true};
+    }
     const subset={...weights};
     // Check each fallback. Older release commands may request a prior head.
     for(const name of ['Effect','Settle','Phase','Margin']){

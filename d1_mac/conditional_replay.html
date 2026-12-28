@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末科技 D1 · 姿态动作与前后轴推进</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a151e;color:#f1f6f9;font:15px/1.6 -apple-system,"PingFang SC",sans-serif}
+main{max-width:1440px;margin:auto}nav,#probe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 18px}
+button,select{color:inherit;background:#162c3b;border:1px solid #344d60;border-radius:7px;padding:7px 12px;font:inherit;max-width:100%}
+button:hover,select:hover{border-color:#6cdec9}button{cursor:pointer}button:disabled{opacity:.4}
+#play{background:#81f3d7;color:#0b2d30;font-weight:600;min-width:77px}#case{flex:auto}
+#at{width:calc(100% - 36px);display:block;margin:1px 18px;accent-color:#70ead1;cursor:pointer}
+#screen{width:100%;height:auto;display:block}p{margin:6px 18px;color:#a7becc}#note{color:#dce7ee}
+#message{padding:36px 20px;text-align:center}#probe{border-top:1px solid #293f50;background:#132430}
+#probe label{min-width:0}#probe select{margin-left:4px}section{padding-bottom:14px}details{margin:12px 18px}
+details p{margin-left:0}summary{cursor:pointer}table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-child,td:first-child{text-align:left}
+[hidden]{display:none!important}@media(max-width:650px){nav{padding:10px;gap:5px}button,select{font-size:13px;padding:5px 9px}#case{width:100%}}
+</style>
+<main>
+<div id="message">载入本末科技 D1 原厂模型与 MuJoCo 轨迹…</div>
+<section id="panel" hidden>
+<nav>
+<select id="case" aria-label="工况"></select>
+<button id="play">播放</button><button id="start">从头</button><button id="focus">关键帧</button>
+<select id="view" aria-label="视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
+<select id="plot" aria-label="轨迹曲线"><option value="traction">前后轴牵引力</option><option value="wheel">前后轮速补偿</option><option value="speed">车速与指令</option><option value="load">前后轴轮载</option><option value="pitch">机身俯仰</option><option value="edge">台沿向上冲量</option></select>
+<select id="rate" aria-label="播放速度"><option value=".125">0.125×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</nav>
+<canvas id="screen" width="1440" height="900" aria-label="D1 双轨同步 3D 回放"></canvas>
+<input id="at" type="range" aria-label="回放时刻" step="0.02" min="0">
+<div id="probe" hidden>
+<label>左侧<select id="left"></select></label><label>右侧<select id="right"></select></label>
+<button id="compare">复现失稳</button><button id="chosen">两版选择</button><button id="byPose">改变髋膝，重选推进</button>
+</div>
+<p id="note"></p>
+<p>按左右方向键逐帧查看，或点击曲线定位。两侧共享同一时钟，先结束的一侧保持末帧。所有结果均来自 MuJoCo 仿真。</p>
+<details><summary>查看本组数据及读图说明</summary>
+<div style="overflow:auto"><table><thead><tr><th>轨迹</th><th>结果</th><th>时长</th><th>跟速 RMSE</th><th>俯仰峰值</th><th id="last"></th><th id="estimate">推进估值</th></tr></thead><tbody id="table"></tbody></table></div>
+<p id="aboutValue">推进估值用于比较同一髋膝动作下的四种轮速方案。分数越高越有利。模型会根据进度、姿态和换载等因素校正选择，最终方案可能与原始分数最高的一项不同。分数不代表成功概率。</p>
+<p>牵引力取仿真中每根轴两轮与地面接触的切向力沿赛道前进方向的分量之和，正值为向前，不含正撞台阶的法向力。除首帧为瞬时值外，按过去 20 ms 的 10 个物理步取均值。轮速补偿是控制器下发的附加轮速指令。轮载是每根轴两轮的垂直接触力之和。</p>
+<p>整程中，绿格表示该级四轮均主动抬轮，橙格表示已经过沿但未达到四轮主动标准。台沿冲量与速度误差按各侧实际运行至停止统计。训练例与独立例分开标示，单条回放不能反映整体通过率。</p>
+</details>
+</section>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id),clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const presets=[],mixed=()=>false,quad=()=>false,isNav=()=>false;
+__RENDER__
+ scene.background=scene.fog.color;
+ renderer.setSize(686,386,false);
+ cam.aspect=686/386;
+ nav=null;
+ return (base,f)=>{
+   prev=null;packet={...base,...f};lastPacket=0;dirty=true;
+   mode=$('view').value;
+   angle=mode==='side'?-.25:mode==='follow'?.18:0;
+   tilt=mode==='side'?.028:0;
+   zoom=mode==='top'?.81:mode==='side'?.76:mode==='follow'?1.19:1;
+   render(0);
+ };
+}
+const screen=$('screen'),g=screen.getContext('2d',{alpha:false});
+const paper='#f2f7fb',soft='#adbfce',mint='#70f2cf',orange='#ffba72',sky='#a6cbff',slate='#192f3e',bg='#0a151e';
+function text(x,y,s,size=21,color=paper,weight=500,align='left',max=700){
+ g.font=weight+' '+size+'px -apple-system,"PingFang SC",sans-serif';
+ g.textAlign=align;g.fillStyle=color;g.fillText(s,x,y,max);
+}
+function rect(x,y,w,h,c,r=0){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill()}
+function line(x,y,x2,y2,c,width=1){
+ g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.strokeStyle=c;g.lineWidth=width;g.stroke();
+}
+const signals={
+ traction:{keys:['frontTraction','rearTraction'],legend:['前轴牵引','后轴牵引'],unit:'N',digits:1},
+ wheel:{keys:['frontWheel','rearWheel'],legend:['前轴','后轴'],unit:'rad/s',digits:2,limits:[-5,5]},
+ speed:{keys:['speed','setpoint'],legend:['车速','指令'],unit:'m/s',digits:2},
+ load:{keys:['frontLoad','rearLoad'],legend:['前轴','后轴'],unit:'N',digits:0},
+ pitch:{keys:['pitch'],legend:['俯仰角'],unit:'°',digits:2},
+ edge:{keys:['impulse'],legend:['台沿向上冲量'],unit:'N·s',digits:1}
+};
+const colors=[mint,orange];
+const seconds=n=>n.toFixed(2)+' s';
+function condition(d){
+ if(!d.mode)return '固定低附着    μ '+d.mu.toFixed(2);
+ const a=d.mu.toFixed(2),b=d.low.toFixed(2);
+ return (d.mode==='patch'?'局部湿滑':'渐变附着')+'    μ '+a+' → '+b+(d.mode==='patch'?' → '+a:'');
+}
+async function main(){
+ const bytes=Uint8Array.from(atob('__TRACES__'),v=>v.charCodeAt(0));
+ const {cases,dt,poses,labels,fork}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ const canvases=[0,1].map(()=>document.createElement('canvas'));
+ const views=await Promise.all(canvases.map(run));
+ const pick=$('case'),at=$('at'),rate=$('rate'),plot=$('plot');
+ const recording=new URLSearchParams(location.search).has('record');
+ let data,pair,duration,clock=0,auto=false,last=performance.now(),samples=[],selectionMode='';
+ function play(on){auto=on;last=performance.now();$('play').textContent=auto?'暂停':clock>=duration?'重播':'播放'}
+ function chart(x,row,f,sig,lo,hi){
+   const start=x+24,top=660,width=638,height=90;
+   const u=t=>start+width*t/duration,v=n=>top+height*(hi-n)/(hi-lo);
+   rect(start,top,width,height,'#0d202c',5);
+   for(const y of [top,v(0),top+height])line(start,y,start+width,y,'#355265');
+   if(data.short)line(u(.2),top,u(.2),top+height,'#bad1e4');
+   for(const [j,key] of sig.keys.entries()){
+     const val=f[key].toFixed(sig.digits)+' '+sig.unit;
+     text(start+j*304,644,sig.legend[j]+'   '+val,21,colors[j],600);
+     g.lineWidth=2.6;g.strokeStyle=colors[j];g.beginPath();
+     for(const q of row.frames)g.lineTo(u(q.t),v(q[key]));
+     g.stroke();
+   }
+   line(u(f.t),top,u(f.t),top+height,paper,2);
+   for(const [j,key] of sig.keys.entries()){
+     g.beginPath();g.arc(u(f.t),v(f[key]),4.6,0,Math.PI*2);g.fillStyle=colors[j];g.fill();
+   }
+ }
+ function card(i,f,row,sig,lo,hi){
+   const x=24+706*i,accent=i?mint:sky,done=clock>=row.seconds-1e-7;
+   rect(x,78,686,749,slate,12);
+   rect(x+20,99,6,24,accent,3);
+   const prefix=selectionMode==='chosen'?(i?'本轮 · ':'上轮 · '):'';
+   text(x+40,120,prefix+row.label,25,accent,650,'left',462);
+   if(data.short){
+     text(x+666,120,done?row.result:clock===0?'同一快照':clock<=.2?'干预中':'恢复原控制',21,
+       done&&!row.success?orange:paper,600,'right');
+   }else{
+     for(let k=0;k<4;k++){
+       const state=f.states[k],color=state===2?mint:state===1?orange:'#30485a';
+       rect(x+496+44*k,94,36,32,color,5);text(x+514+44*k,118,String(k+1),20,state?bg:soft,700,'center');
+     }
+   }
+   views[i](data.base,f);
+   g.drawImage(canvases[i],x,142);
+   rect(x+16,158,258,42,'#0b2130e8',7);
+   text(x+30,186,'车速  '+f.speed.toFixed(2)+'   /   '+f.setpoint.toFixed(2)+'  m/s',19,paper,550);
+   rect(x+493,158,177,42,'#0b2130e8',7);
+   text(x+654,186,'俯仰  '+f.pitch.toFixed(1)+'°',19,paper,550,'right');
+   const action=f.mode==null?'基础控制':poses[f.pose]+'   ·   '+labels[f.mode];
+   text(x+24,569,(data.short?'当前  ':'')+action,22,paper,600);
+   const indicator=data.short?'前进 '+((f.x-row.frames[0].x)*100).toFixed(2)+' cm':
+     '主动 '+f.states.filter(k=>k===2).length+'/4  ·  台沿 '+f.impulse.toFixed(1)+' N·s';
+   text(x+662,569,indicator,20,soft,500,'right');
+   line(x+24,598,x+662,598,'#365464');
+   chart(x,row,f,sig,lo,hi);
+   const summary=data.short?row.result:row.result+'  ·  主动 '+row.active+'/4';
+   text(x+24,797,summary+'   '+seconds(row.seconds),21,row.success?mint:orange,650);
+   text(x+662,797,'跟速 RMSE  '+row.rmse.toFixed(3)+' m/s',20,soft,500,'right');
+ }
+ function draw(t,pace){
+   clock=clamp(t,0,duration);at.value=clock;
+   rect(0,0,1440,900,bg);
+   text(24,48,'D1   /   '+data.name,28,paper,700);
+   const tag=selectionMode==='chosen'?'两版选择':selectionMode==='byPose'?'指定髋膝后重选推进':'单次干预';
+   text(320,46,data.short?'第 239 拍  ·  '+tag+'  /  Settle 轨迹 4.78 s':
+    '四级 8 cm   /   '+condition(data.base.roadDomain)+'   /   '+data.start.toFixed(2)+' → '+data.end.toFixed(2)+' m/s',
+    22,soft,500,'left',810);
+   text(1414,47,(pace?pace+'×    ':'')+seconds(clock)+'   /   '+seconds(duration),22,paper,600,'right');
+   const sig=signals[plot.value];
+   const all=pair.flatMap(r=>r.frames.flatMap(f=>sig.keys.map(k=>f[k])));
+   const [lo,hi]=sig.limits||[Math.min(0,...all),Math.max(.001,...all)];
+   const samplesIndex=Math.floor((clock+1e-7)/dt);
+   samples=pair.map((r,i)=>{
+     const f=r.frames[Math.min(samplesIndex,r.frames.length-1)];
+     card(i,f,r,sig,lo,hi);
+     return {t:f.t,x:f.x,pitch:f.pitch,speed:f.speed,mode:f.mode,pose:f.pose,states:f.states};
+   });
+   rect(24,847,1392,4,'#304655',2);
+   if(clock>0)rect(24,847,1392*clock/duration,4,mint,2);
+   text(24,883,data.short?'同一快照下单次动作干预，最长 200 ms。观测至 400 ms 或失稳。':
+     '同一指令从静止出发   /   绿格为四轮主动抬轮   /   先结束的一侧保持末帧',18,soft);
+   text(1416,883,'本末科技 D1    ·    MuJoCo 仿真    /    '+(data.name==='CV64'?'训练工况':'独立工况'),18,soft,500,'right');
+ }
+ function seek(t){draw(t);play(false)}
+ function summary(){
+   $('last').textContent=data.short?'向前位移':'台沿冲量';
+   $('estimate').hidden=$('aboutValue').hidden=!data.short;
+   const rows=data.short?data.tracks:pair;
+   const table=$('table');table.replaceChildren();
+   rows.forEach((r,i)=>{
+     const chosen=data.short?data.selection.map((q,k)=>q===i?' · '+(k?'本轮':'上轮')+'选择':'').join(''):'';
+     const tr=table.insertRow();
+     for(const v of [r.label+chosen,r.result,seconds(r.seconds),r.rmse.toFixed(3)+' m/s',r.peak.toFixed(2)+'°',
+             data.short?(r.distance*100).toFixed(2)+' cm':r.impulse.toFixed(2)+' N·s'])tr.insertCell().textContent=v;
+     if(data.short)tr.insertCell().textContent=r.value.toFixed(3);
+   });
+ }
+ function loadPair(ids,mode=''){
+   selectionMode=mode;
+   pair=ids.map(i=>data.tracks[i]);duration=Math.max(...pair.map(r=>r.seconds));at.max=duration;
+   if(data.short){
+     $('left').value=ids[0];$('right').value=ids[1];
+     $('note').textContent='短窗从另一条 Settle 轨迹的 '+seconds(fork)+' 快照分叉。上轮选「'+data.tracks[data.selection[0]].label+
+       '」，本轮选「'+data.tracks[data.selection[1]].label+'」。短窗结果与两套策略从静止出发的整程结果分别统计。';
+   }else{
+     $('note').textContent='从静止开始同步回放。上方车速按实际纵向速度与指令显示。下方一行是本次完整试验的结果，失败侧统计到终止时刻。';
+   }
+   summary();seek(0);
+ }
+ function set(i){
+   pick.value=i;data=cases[i];$('probe').hidden=!data.short;
+   plot.querySelector('[value=edge]').disabled=data.short;
+   if(data.short){
+     for(const key of ['left','right']){
+       const menu=$(key);menu.replaceChildren();
+       data.tracks.forEach((r,j)=>menu.add(new Option(r.label,j)));
+     }
+   }
+   rate.value=data.short?'.125':'1';
+   plot.value=data.short?'pitch':'traction';
+   loadPair(data.pair);
+ }
+ cases.forEach((row,i)=>pick.add(new Option(row.name+(row.short?'  ·  同一快照的八种组合':
+   '  ·  整程  /  '+row.tracks.map(r=>r.result+' '+r.active+'/4').join(' → ')),i)));
+ pick.onchange=()=>set(+pick.value);
+ for(const id of ['left','right'])$(id).onchange=()=>loadPair([+$('left').value,+$('right').value]);
+ $('compare').onclick=()=>loadPair(data.pair);
+ $('chosen').onclick=()=>loadPair(data.selection,'chosen');
+ $('byPose').onclick=()=>{plot.value='traction';loadPair(data.byPose,'byPose')};
+ $('start').onclick=()=>seek(0);
+ $('focus').onclick=()=>seek(data.focus);
+ $('play').onclick=()=>{if(clock>=duration)seek(0);play(!auto)};
+ at.oninput=()=>seek(+at.value);
+ $('view').onchange=plot.onchange=()=>draw(clock);
+ screen.onclick=e=>{
+   const box=screen.getBoundingClientRect(),x=(e.clientX-box.left)*1440/box.width,y=(e.clientY-box.top)*900/box.height;
+   if(y>=642&&y<=761)seek(Math.round(clamp((x-(x<720?48:754))/638,0,1)*duration/dt)*dt);
+ };
+ document.addEventListener('keydown',e=>{
+   if(e.target===at||e.target.tagName==='SELECT'||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+   e.preventDefault();seek((Math.round(clock/dt)+(e.key==='ArrowLeft'?-1:1))*dt);
+ });
+ function tick(now){
+   if(auto){
+     draw(clock+Math.max(0,now-last)*Number(rate.value)/1000,+rate.value);
+     if(clock>=duration)play(false);
+   }
+   last=now;requestAnimationFrame(tick);
+ }
+ set(0);$('message').hidden=true;$('panel').hidden=false;
+ window.replay={set,draw,get seconds(){return duration},get sample(){return samples},get time(){return clock},
+   get active(){return auto},get selected(){return data.name},get short(){return data.short},get focus(){return data.focus},
+   get lengths(){return pair.map(r=>r.seconds)}};
+ if(!recording)play(true);
+ requestAnimationFrame(tick);
+}
+main().catch(e=>{$('message').textContent='无法读取本地回放。请使用支持 WebGL 2 的现代浏览器。'+e.message;console.error(e)});
+</script></html>

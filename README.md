@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[本末科技 D1 · 按髋膝动作分配前后轴推进](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=CQ55&stairPolicy=conditional&v=63de5e34f447)**　按住 W 试驾 CQ55，切换「上轮实验」重跑。原生新工况通过 184/192，上轮 186/192，四级全主动均为 156/192。共同通过时台沿冲量下降 2.8%。网页独立通过 124/128，上轮 125/128。实验策略可选，保留原默认设置。[原生训练、消融与 3D 回放](d1_mac/STAIR_CONDITIONAL.md) · [网页训练](d1_mac/GRIP_CONDITIONAL_WEB.md) · [跨任务回归](d1_mac/CONDITIONAL_REGRESSION.md)
+
 > **[Mac 原生实验 · 分开学习姿态恢复和水平推进](d1_mac/STAIR_SPLIT_VALUE.md)**　从 4,379 个仿真快照分别试跑四种动作。平衡版更容易识别有害的推进补偿，独立确认集通过 174/192，上轮 Effect 通过 180/192。两套新模型可选，默认策略和在线驾驶版保持原样。
 
 > **[本末科技 D1 · 四级 8 cm 台阶恢复效果实验](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=RE96&stairPolicy=effect&v=42507d23b6f2)**　按住 W 复现 RE96，切换「上轮实验」从起点比较。原生策略修复 V12 等 7/8 个历史翻倒，独立通过 181 → 173/192。共同通过时跟速改善，台沿冲量变化不明确。网页版独立通过 123/128 持平，全主动减少。新版可选，原默认策略保留。[训练、消融与 3D 回放](d1_mac/STAIR_EFFECT.md) · [网页实验](d1_mac/GRIP_EFFECT_WEB.md) · [上轮原生](d1_mac/STAIR_SETTLE.md) · [上轮网页](d1_mac/GRIP_SETTLE_WEB.md) · [11 cm 跳跃](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=42507d23b6f2)

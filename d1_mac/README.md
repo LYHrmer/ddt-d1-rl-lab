@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> **[四级 8 cm 台阶 · 条件动作价值学习](STAIR_CONDITIONAL.md)**　用 `--stair-policy conditional` 让原生推进模型根据髋膝动作选择前后轴分配，`conditional-raw` 去掉整程参数校准，`balanced-value` 复现上轮。附 CV64 八种动作及三条独立工况的原厂 3D 对照。[网页试驾 CQ55](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=CQ55&stairPolicy=conditional&v=63de5e34f447) · [网页结果](GRIP_CONDITIONAL_WEB.md) · [直行、地形、人流和跳跃回归](CONDITIONAL_REGRESSION.md)
+
 > **[Mac 原生驾驶 · 姿态与推进动作价值](STAIR_SPLIT_VALUE.md)**　启动时加 `--stair-policy balanced-value` 查看两项分数和各自的选择。用 `split-value` 对比首版，`effect` 复现上轮，`settle` 复现两套新模型的基础控制。附同一状态下四种恢复动作的离线对照页生成命令。
 
 > **[本末科技 D1 · 四级 8 cm 台阶恢复效果实验](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=RE96&stairPolicy=effect&v=42507d23b6f2)**　按住 W 复现 RE96，切换「上轮实验」从起点比较。原生策略修复 V12 等 7/8 个历史翻倒，独立通过 181 → 173/192。共同通过时跟速改善，台沿冲量变化不明确。网页版独立通过 123/128 持平，全主动减少。新版可选，原默认策略保留。[训练、消融与 3D 回放](STAIR_EFFECT.md) · [网页实验](GRIP_EFFECT_WEB.md) · [上轮原生](STAIR_SETTLE.md) · [上轮网页](GRIP_SETTLE_WEB.md) · [11 cm 跳跃](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=nav_hub&challenge=leap&v=42507d23b6f2)

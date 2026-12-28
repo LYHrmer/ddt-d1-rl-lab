@@ -40,8 +40,9 @@ def advance(s,c,i,surface):
     return cmd
 
 
-def branch(source,c,i,surface,arm):
+def branch(source,c,i,surface,arm,observe=None):
     s=deepcopy(source)
+    finish=observe(s) if observe is not None else None
     s.grip.branch=arm
     p=s.p
     trace=[]
@@ -61,6 +62,7 @@ def branch(source,c,i,surface,arm):
            tilt=float(np.sqrt(np.mean(pitch**2))),rate=float(np.sqrt(np.mean(rate**2))),
            rmse=float(np.sqrt(np.mean((cmd-v)**2))),reverse=float(np.maximum(-v,0.).sum()*DT),
            distance=dx,debt=float(cmd.sum()*DT-dx))
+    if finish is not None:m.update(finish())
     return s.grip.first,first,m
 
 

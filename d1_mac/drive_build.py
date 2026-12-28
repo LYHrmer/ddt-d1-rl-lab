@@ -60,6 +60,10 @@ def stair_trials():
     for i in (65,85,96,1,101):
         row = settle['fresh']['rows'][i]
         trials[f'RE{i}'] = {k:row[k] for k in fields}
+    effect = json.loads((HERE/'results/grip_effect_web/paired.json').read_text())
+    for i, row in enumerate(effect['fresh']['rows']):
+        if not row['effect']['passed']:
+            trials[f'CQ{i}'] = {k:row[k] for k in fields}
     return trials
 
 
@@ -80,6 +84,7 @@ def build(out,archive=None):
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
+    data['gripConditional'] = json.loads((HERE/'results/grip_conditional_web/policy.json').read_text())
     data['gripEffect'] = json.loads((HERE/'results/grip_effect_web/policy.json').read_text())
     data['gripSettle'] = json.loads((HERE/'results/grip_settle_web/policy.json').read_text())
     data['gripPhase'] = json.loads((HERE/'results/grip_phase_web/policy.json').read_text())
