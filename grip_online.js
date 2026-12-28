@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=d1a6bfb08837';
+import {Grip} from './grip_policy.js?v=946b9f7c6bcd';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -907,6 +907,85 @@ export class Chain extends Blend {
     this.slot=Math.floor(tick/10);
     this.direct=this.chainAction?m.plans[this.chainAction][this.slot].slice():null;
     if(m.noTorque&&this.direct)this.direct[2]=this.direct[3]=0;
+    return action;
+  }
+}
+
+
+// Smooth, action-conditional advantage over the base Chain pulse. Every
+// 200 ms we solve a bounded 4-D quadratic in wheel rates and motor torques.
+const driveLimits=[1,1,.35,.35];
+const bound=(x,s=1)=>Math.max(-s,Math.min(s,x));
+const meanOf=v=>v.reduce((a,b)=>a+b,0)/v.length;
+function ensemble(model,x){
+  const scaled=x.map((v,i)=>bound((v-model.center[i])/model.scale[i],4));
+  return model.nets.map(net=>{
+    let v=scaled;
+    for(const [j,[w,b]] of net.entries())v=w.map((r,k)=>{
+      let t=b[k];
+      for(let i=0;i<r.length;i++)t+=r[i]*v[i];
+      return j===2?t:Math.tanh(t);
+    });
+    return {s:v.slice(0,4),c:v.slice(4,8).map(z=>.4/(1+Math.exp(-z))),
+      mu:v[8]*4,h:v.slice(9,13),var:.15+Math.exp(Math.max(-4,Math.min(5,v[13]+1)))};
+  });
+}
+export class Delta extends Chain {
+  constructor(params){
+    super(params);
+    const m=params.delta;
+    const ok=(a,n)=>a?.length===n&&a.every(Number.isFinite);
+    const shape=[38,40,24,14];
+    if(m?.version!==1||!ok(m.center,38)||!ok(m.scale,38)||m.scale.some(v=>v<=0)||
+       ![m.sigma,m.ridge,m.trust,m.risk,m.gain].every(v=>Number.isFinite(v)&&v>=0&&v<=20)||
+       !m.sigma||m.nets?.length!==5||!m.nets.every(net=>net.length===3&&net.every(([w,b],j)=>
+        ok(b,shape[j+1])&&w.length===shape[j+1]&&w.every(a=>ok(a,shape[j])))))
+      throw Error('Invalid continuous motor policy');
+    this.deltaPolicy=m;
+  }
+  clearAllocation(){
+    super.clearAllocation();
+    this.deltaStarted=false;
+    this.deltaAction=this.deltaValue=this.deltaFront=this.tractionStd=null;
+  }
+  optimize(){
+    const m=this.deltaPolicy,origin=this.direct??[0,0,0,0];
+    const x=[...this.conditionalX,Number(this.allocation>=3),...this.values,...this.blendWeights,
+             ...this.tractionValues,...origin,this.slot,this.chainValue,this.frontPrediction];
+    const outputs=ensemble(m,x);
+    const a=origin.map((v,j)=>v/driveLimits[j]);
+    const forecast=z=>{
+      const estimates=outputs.map(o=>o.h.reduce((mu,h,i)=>mu+h*z[i],o.mu));
+      const avg=meanOf(estimates);
+      return [Math.max(0,avg),m.sigma*Math.sqrt(meanOf(outputs.map((o,i)=>o.var+(estimates[i]-avg)**2)))];
+    };
+    const relative=z=>meanOf(outputs.map(o=>o.s.reduce((v,b,i)=>
+      v+b*(z[i]-a[i])-.5*o.c[i]*(z[i]**2-a[i]**2),0)));
+    // The prior uncertainty scales both the traction bonus and a stay-close cost.
+    const uncertainty=forecast(a)[1];
+    const confidence=1/(1+m.risk*uncertainty);
+    const stay=m.trust/confidence;
+    const z=a.map((v,j)=>{
+      const b=meanOf(outputs.map(o=>o.s[j]+confidence*m.gain*o.h[j]));
+      const c=meanOf(outputs.map(o=>o.c[j]));
+      const optimum=bound((b+stay*v)/(c+m.ridge+stay));
+      return m.coarse?Math.round(optimum*2)/2:optimum;
+    });
+    this.deltaValue=relative(z);
+    [this.deltaFront,this.tractionStd]=forecast(z);
+    if(![...z,this.deltaValue,this.deltaFront,this.tractionStd].every(Number.isFinite))
+      throw Error('Non-finite continuous action');
+    this.deltaAction=z.map((v,j)=>v*driveLimits[j]);
+  }
+  step(...args){
+    const action=super.step(...args);
+    this.deltaStarted=false;
+    if(!this.settleActive||this.conditionalAge<2)return action;
+    if(this.conditionalX){
+      this.optimize();
+      this.deltaStarted=true;
+    }
+    this.direct=this.deltaAction;
     return action;
   }
 }
