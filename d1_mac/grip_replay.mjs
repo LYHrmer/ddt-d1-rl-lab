@@ -21,7 +21,11 @@ const [dir,out,mode,...extra]=process.argv.slice(2);
 // --margin-all also includes newly lost ramps and changed held-out outcomes.
 // --margin-preview can collect the three development trajectories while
 // testing is in progress. Rerun --margin-all against the finished report.
-const margin=['--margin','--margin-all','--margin-extra','--margin-previous','--margin-preview'].includes(mode);
+// --phase covers the four RH cases, --phase-all adds any changes to
+// pass/fail and the first new held-out case. --phase-extra GROUP:ID ...
+// selects individual runs. Retain the official full Margin as the baseline.
+const phase=['--phase','--phase-all','--phase-extra','--phase-previous','--phase-preview'].includes(mode);
+const margin=phase||['--margin','--margin-all','--margin-extra','--margin-previous','--margin-preview'].includes(mode);
 const traction=margin||['--axle','--axle-all','--axle-extra','--axle-previous'].includes(mode);
 const joint=traction||['--joint','--joint-extra','--joint-previous'].includes(mode);
 const wide=joint||mode==='--wide',adaptive=wide||mode==='--adaptive';
@@ -31,6 +35,7 @@ const {loadMuJoCo,makeXML,Physics,EnergyMeter}=await local('drive_wasm.js');
 const {Navigator}=await local('drive_adapter.js');
 const {applyRoad}=await local('grip_online.js');
 const params=JSON.parse(readFileSync(resolve(dir,'controller.json')));
+if(!phase)delete params.gripPhase;
 if(!margin)delete params.gripMargin;
 if(!traction){delete params.gripAxle;delete params.gripReserve}
 if(!joint)delete params.gripJoint;
@@ -90,6 +95,14 @@ function record(weights,{speed:command=.5,end=command,mu=null,low=.38,high=.72,o
         if(wide){
           f.setpoint=setpoint;
           if(margin)f.forwardSpeed=sim.d.qvel[0];
+          if(phase&&weights.gripPhase){
+            const actor=nav.grip;
+            [f.frontContact,f.rearContact]=actor.contactPhase;
+            f.instability=actor.phaseRisk;
+            f.phaseWindow=actor.phaseWindow;
+            f.phaseChanged=actor.phaseChanged;
+            f.recovering=Boolean(actor.phaseWindow&&actor.phaseChoice);
+          }
           f.frontNs=events.reduce((n,row)=>n+row[0].upward+row[1].upward,0);
           f.stepNs=events.map(row=>row.reduce((n,e)=>n+e.upward,0));
           f.stepStates=events.map(row=>!row.every(e=>e.crossed)?0:row.every(e=>e.active)?2:1);
@@ -155,20 +168,28 @@ mkdirSync(out,{recursive:true});
 assert.ok(params.gripLoad?.loadControl.some(Boolean),'Build the site with trained web parameters first');
 if(joint){
   const read=name=>JSON.parse(readFileSync(new URL('./results/'+name+'.json',import.meta.url)));
-  const prior=margin?read('grip_axle_web/paired'):traction?read('grip_reserve_web/paired'):null;
+  const prior=phase?read('grip_margin_web/paired'):margin?read('grip_axle_web/paired'):traction?read('grip_reserve_web/paired'):null;
   const groups=['braking','confirm','jointFresh'];
   if(margin)groups.push('reserveFresh');
+  if(phase)groups.push('axleFresh');
   const archive=traction?Object.fromEntries(groups.map(k=>[k,prior[k].rows])):
     {braking:read('grip_wide_web/paired').braking.rows,confirm:read('grip_wide_web/confirmation').rows};
-  if(margin)archive.axleFresh=prior.fresh.rows;
-  const dataset=margin?'grip_margin_web/paired':traction?'grip_axle_web/paired':'grip_joint_web/paired';
+  if(margin)archive[phase?'marginFresh':'axleFresh']=prior.fresh.rows;
+  const dataset=phase?'grip_phase_web/paired':margin?'grip_margin_web/paired':traction?'grip_axle_web/paired':'grip_joint_web/paired';
   const previousOnly=mode.endsWith('-previous'),custom=mode.endsWith('-extra');
   const file=new URL('./results/'+dataset+'.json',import.meta.url);
-  const tests=(previousOnly||mode==='--margin-preview')&&!existsSync(file)?null:read(dataset);
+  const tests=(previousOnly||mode.endsWith('-preview'))&&!existsSync(file)?null:read(dataset);
   const failed=Object.entries(archive).flatMap(([group,rows])=>
-    rows.flatMap((r,i)=>r[margin?'axle':traction?'reserve':'wide'].passed?[]:[group+':'+i]));
-  assert.equal(failed.length,margin?3:traction?7:14);
-  const cases=custom?extra:failed;
+    rows.flatMap((r,i)=>r[phase?'margin':margin?'axle':traction?'reserve':'wide'].passed?[]:[group+':'+i]));
+  assert.equal(failed.length,phase?0:margin?3:traction?7:14);
+  const cases=custom?extra:phase?[6,59,57,30].map(i=>'marginFresh:'+i):failed;
+  if(mode==='--phase-all'){
+    for(const group of [...Object.keys(archive),'fresh'])
+      for(const [i,r] of tests[group].rows.entries()){
+        const key=group+':'+i;
+        if((r.margin.passed!==r.phase.passed||key==='fresh:0')&&!cases.includes(key))cases.push(key);
+      }
+  }
   if(mode==='--margin-all'){
     for(const group of [...Object.keys(archive),'fresh'])
       for(const [i,r] of tests[group].rows.entries())
@@ -183,7 +204,8 @@ if(joint){
   }
   assert.ok(cases.length&&new Set(cases).size===cases.length);
   if(!custom)assert.equal(extra.length,0);
-  const policy=margin?'gripMargin':traction?'gripAxle':'gripJoint';
+  const policy=phase?'gripPhase':margin?'gripMargin':traction?'gripAxle':'gripJoint';
+  if(phase)assert.ok(params.gripMargin,'Previous Margin weights required');
   if(margin)assert.ok(params.gripAxle,'Previous Axle weights required');
   const versions=[['old',{...params,[policy]:undefined}]];
   if(!previousOnly){
@@ -203,9 +225,10 @@ if(joint){
           assert.equal(c[k],published[k],code+' '+k);
       }
       const data=record(weights,c);
-      const prefix={braking:'RB',confirm:'RC',jointFresh:'RJ',reserveFresh:'RF',axleFresh:'RA',fresh:margin?'RH':'N'};
+      const prefix={braking:'RB',confirm:'RC',jointFresh:'RJ',reserveFresh:'RF',axleFresh:'RA',marginFresh:'RH',fresh:phase?'RN':margin?'RH':'N'};
       data.index=traction?(prefix[group]??group)+i:code.replace(':','');
-      const r=margin?(name==='old'?published?.axle??c.axle:published?.margin):
+      const r=phase?(name==='old'?published?.margin??c.margin:published?.phase):
+        margin?(name==='old'?published?.axle??c.axle:published?.margin):
         traction?(name==='old'?published?.reserve??c.reserve:published?.axle):
         name==='old'?published?.wide??c.wide:published?.joint;
       if(tests)assert.ok(r,'Missing paired evaluation for '+code);

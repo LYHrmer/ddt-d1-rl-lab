@@ -594,8 +594,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="margin">本轮 · 跟速与姿态协同</option>
- <option value="axle">上轮 · 牵引分配与姿态恢复</option>
+ <option value="phase">本轮实验 · 接触相位与失稳预测</option>
+ <option value="margin">上轮 · 跟速与姿态协同</option>
+ <option value="axle">早期试验 · 牵引分配与姿态恢复</option>
  <option value="reserve">早期试验 · 推进与连续换载</option>
  <option value="joint">早期试验 · 联合换载与抬轮</option>
  <option value="wide">早期试验 · 减速换载</option>
@@ -607,6 +608,8 @@ body.nav #densityHUD:not([hidden]){
 </select>
 <div id="slipTelemetry" hidden title="由承重轮速与惯性速度差估计。可信度反映轮载，不代表地面摩擦系数。"></div>
 <div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
+ <span title="当前风险分数。数值越大越危险，非真实翻倒概率。" hidden>失稳风险分数<b id="phaseRisk">—</b></span>
+ <span title="前后轴接触置信度。越接近 100%，承重越充分。" hidden>接触 · 前 / 后<b id="contactPhase">—</b></span>
  <span title="前轴正向轮速补偿达到 4.99 rad/s 的累计时长。">前轴正向 ≥ +4.99<b id="frontCapMs">—</b></span>
  <span title="后轴正向轮速补偿达到 4.99 rad/s 的累计时长。">后轴正向 ≥ +4.99<b id="rearCapMs">—</b></span>
  <span title="前轴反向轮速补偿达到 −4.99 rad/s 的累计时长。">前轴反向 ≤ −4.99<b id="frontNegMs">—</b></span>
@@ -1546,6 +1549,12 @@ function readout(r){
      $('rearBar').style.width=(total>1?100*rear/total:0)+'%';
      $('transfer').textContent=Number.isFinite(scan.transfer)?Math.round(100*scan.transfer)+'%':'—';
      if(!$('jointReadout').hidden){
+       const showRisk=Number.isFinite(scan.phaseRisk)&&Array.isArray(scan.contactPhase);
+       for(const id of ['phaseRisk','contactPhase'])$(id).parentElement.hidden=!showRisk;
+       if(showRisk){
+         $('phaseRisk').textContent=scan.phaseRisk.toFixed(2);
+         $('contactPhase').textContent=scan.contactPhase.map(v=>Math.round(100*v)+'%').join(' / ');
+       }
        $('phasePeak').textContent=(scan.phase>0?'+':'')+(scan.phase*1000).toFixed(1)+' mm';
        $('wheelPeak').textContent=scan.wheel.toFixed(2)+' rad/s';
        $('frontCapMs').textContent=scan.frontCapMs+' ms';
@@ -2013,7 +2022,9 @@ async function run(){
    recent.label='联合换载难例 · 固定路面与指令';
    const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
    const last=document.createElement('optgroup');
-   last.label='上轮新增翻倒 · 3 组';
+   last.label='牵引分配翻倒 · 3 组';
+   const phaseGroup=document.createElement('optgroup');
+   phaseGroup.label='接触相位 · 变附着与跟速';
    restored.label='连续换载翻倒 · 7 组';
    other.label='连续换载新样本翻倒 · 6 组';
    for(const [id,c] of Object.entries(config.stairTrials)){
@@ -2022,10 +2033,10 @@ async function run(){
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     const bucket=['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     const bucket=id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
      bucket.append(option);
    }
-   $('stairRamp').append(last,restored,other,recent,group);
+   $('stairRamp').append(phaseGroup,last,restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

@@ -31,6 +31,7 @@ For the d90ff48 comparison with shared active risers see joint_replay.py.
 For the 4d2b129 #46 comparison see reserve_replay.py.
 For the 80d58be traction comparison see axle_replay.py.
 For the 7ccd2de bidirectional wheel margins see margin_replay.py.
+For the eb06ba8 contact and recovery comparison see phase_replay.py.
 """
 import argparse
 import json
@@ -229,7 +230,8 @@ def comparison(old, new, parts, expected, baseline=None):
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
     reserve = baseline=='4d2b129' and case_id=='brake46'
-    margin = baseline=='7ccd2de'
+    phased = baseline=='eb06ba8'
+    margin = phased or baseline=='7ccd2de'
     traction = baseline=='80d58be' or margin
     joint = baseline=='d90ff48' or reserve or traction
     shared = []
@@ -321,6 +323,34 @@ def comparison(old, new, parts, expected, baseline=None):
                     f['rearNegRoom'] = 5.+f['rearWheel']
                     f['frontGap'] = 5.-abs(f['frontWheel'])
                     f['rearGap'] = 5.-abs(f['rearWheel'])
+                if phased and trace is new:
+                    for k in ('instability','frontContact','rearContact'):
+                        if not 0.<=raw[k]<=1.:
+                            raise ValueError(f'Invalid {k} for {case_id}')
+                        f[k] = raw[k]
+                    for k in ('phaseWindow','recovering','phaseChanged'):
+                        if type(raw[k]) is not bool:
+                            raise ValueError(f'Invalid {k} for {case_id}')
+                        f[k] = raw[k]
+                    if f['recovering'] and not f['phaseWindow']:
+                        raise ValueError('Correction outside window for '+case_id)
+                    if f['phaseChanged'] and not f['recovering']:
+                        raise ValueError('Unexpected phase command change for '+case_id)
+                    if not web:
+                        f['phaseGate'] = raw['phaseGate']
+                        if not 0.<f['phaseGate']<=1.:
+                            raise ValueError('Invalid alert threshold for '+case_id)
+            if phased and trace is new:
+                r['peakRisk'] = max((s['instability'] for s in r['frames'] if s['phaseWindow']),default=None)
+                r['recoveryMs'] = 20*sum(s['recovering'] for s in r['frames'])
+                r['changedMs'] = 20*sum(s['phaseChanged'] for s in r['frames'])
+                if not web:
+                    r['alertGate'] = sorted(set(s['phaseGate'] for s in r['frames']))
+                    r['firstWarning'] = next((s['t'] for s in r['frames'] if s['phaseWindow']
+                                              and s['instability']>=s['phaseGate']),None)
+                    if any(s['recovering'] and (r['firstWarning'] is None or s['t']<r['firstWarning'])
+                           for s in r['frames']):
+                        raise ValueError('No alert before intervention for '+case_id)
             for i,f in enumerate(r['frames']):
                 recent = r['frames'][max(0,i-4):i+1]
                 for k in ('front','rear'):
@@ -363,6 +393,13 @@ def comparison(old, new, parts, expected, baseline=None):
                        target['seconds'])
         elif target['status']=='fallen':
             focus=target['seconds']
+        elif phased and a['success'] and b['success']:
+            # Stop after both versions cross the first stair where the
+            # four-wheel active lift outcome differs.
+            for j,(left,right) in enumerate(zip(a['stages'],b['stages'],strict=True)):
+                if left!=right:
+                    focus=max(a['stepTimes'][j],b['stepTimes'][j])
+                    break
     if reserve:
         contact = next(f['t'] for f in a['frames'] if f['thirdNs']>0.)
         # End the close-up after the previous policy's rear command saturates.
@@ -374,7 +411,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r['peakW'],2),'W',round(r['batteryJ'],2),'J',
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
-                joint=joint,shared=shared,reserve=reserve,traction=traction,margin=margin,
+                joint=joint,shared=shared,reserve=reserve,traction=traction,margin=margin,phased=phased,
                 caseId=case_id,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
@@ -396,7 +433,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['margin'] for c in cases):
+    if any(c['phased'] for c in cases):
+        text = text.replace('跳越与低附着上楼','接触相位、失稳预判与跟速')
+    elif any(c['margin'] for c in cases):
         text = text.replace('跳越与低附着上楼','双向轮速余量、姿态恢复与跟速')
     elif any(c['traction'] for c in cases):
         text = text.replace('跳越与低附着上楼','前后轴牵引、跟速与姿态恢复')

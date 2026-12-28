@@ -28,6 +28,14 @@ def full_grip_report(root, policy):
         raise ValueError(f'Expected {policy}, loaded {extra["policy"]}')
     if any(extra[k] != flat[k] for k in ('controller_sha256', 'sample_hz', 'cruise_s')):
         raise ValueError('Controller or timing differs between paired sprints')
+    # Both logs could be from the same stale site in a resumed regression.
+    payload = (root / 'site/controller.json').read_bytes()
+    if sha256(payload).hexdigest() != extra['controller_sha256']:
+        raise ValueError('Sprint logs do not match the evaluated site')
+    if policy == 'Phase':
+        weights = json.loads((base.HERE / 'results/grip_phase_web/policy.json').read_text())
+        if json.loads(payload).get('gripPhase') != weights:
+            raise ValueError('Site does not contain the released Phase weights')
     cruise = next(r for r in flat['records'] if r['target_mps'] == 5)
     if extra['record'] != cruise:
         raise ValueError('Enabling the stair controller altered the 5 m/s flat trial')

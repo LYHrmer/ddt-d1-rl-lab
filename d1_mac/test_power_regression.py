@@ -18,7 +18,9 @@ from . import test_p0_regression as base
 
 REFERENCES = {'6ba68d1': 'nav_p0', 'f791951': 'jump_power', '3b2dbe0': 'jump_recovery',
               'e3f47f0': 'jump_impact', '09c27a4': 'stair_adaptive', 'd90ff48': 'stair_wide',
-              '4d2b129': 'stair_joint', '80d58be': 'stair_reserve', '7ccd2de': 'stair_traction'}
+              '4d2b129': 'stair_joint', '80d58be': 'stair_reserve', '7ccd2de': 'stair_traction',
+              'eb06ba8': 'stair_margin'}
+MARGIN_SHA256 = 'df95ac9d052692705d93939d5a7330bc7a7aba61c60b7257911a5f25a7beecf6'
 TRACTION_SHA256 = '694694c58ef477e47b88ca790964272765ca55fe8a682b4e97ea5d3a3204e656'
 RESERVE_SHA256 = 'd4bad116116ebdd09aa3542e1a664f0a8037ae8eda9d7616dc3331745042f074'
 JOINT_SHA256 = '4615a33265803b42ad573b6897583f73ad6c8f0ef187f35aa0a2c38f2819e4e8'
@@ -31,6 +33,7 @@ POWER_SHA256 = '0227e0ba100fdfa71867edf697d9ee21a06d7c77b49972613081d368af7a8232
 STAIR_SNAPSHOTS = {
     'e3f47f0': IMPACT_SHA256, '09c27a4': ADAPTIVE_SHA256, 'd90ff48': WIDE_SHA256,
     '4d2b129': JOINT_SHA256, '80d58be': RESERVE_SHA256, '7ccd2de': TRACTION_SHA256,
+    'eb06ba8': MARGIN_SHA256,
 }
 STAIR_REFERENCES = tuple(STAIR_SNAPSHOTS)
 
@@ -68,7 +71,9 @@ for(const route of params.courses){
   try {
     for(const v of [.45,.50,.55,.60,.65,.70,.75,.80]){
       sim.reset();
+      // Retain all stair heads here, independently of the UI's auto preset.
       const nav=new Navigator(params);
+      if(params.gripPhase)assert.equal(nav.grip?.constructor.name,'Phase');
       const {events,track,setDelta}=audit(M,sim,edges,force);
       wrapped.mj_step=(m,d)=>{
         M.mj_step(m,d);

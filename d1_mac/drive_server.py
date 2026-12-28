@@ -402,7 +402,7 @@ class Session:
                  traction=True,traction_weights=None,feedback=True,relay=True,relay_weights=None,
                  stride=True,stride_weights=None,tempo=True,tempo_weights=None,
                  support=True,support_weights=None,use_range=True,range_weights=None,challenge='off',motion_seed=42,
-                 people_react=True,stair_policy='margin'):
+                 people_react=True,stair_policy='phase'):
         self.name,self.weights = name,weights
         self.legacy = legacy
         self.challenge = challenge
@@ -480,7 +480,10 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy in ('margin','margin-wheel'):
+            if stair_policy=='phase':
+                from .grip_phase import Phase
+                self.grip = Phase()
+            elif stair_policy in ('margin','margin-wheel'):
                 from .grip_margin import Margin
                 self.grip = Margin(omit='legs' if stair_policy=='margin-wheel' else None)
             elif stair_policy=='axle':
@@ -1021,8 +1024,8 @@ if __name__=='__main__':
     parser.add_argument('--weights',type=Path,default=WEIGHTS)
     parser.add_argument('--max-sessions',type=int,default=6)
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
-    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel'),default='axle',
-                        help='Previous controller, signed margins or signed margins with new hip/knee corrections disabled')
+    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase'),default='axle',
+                        help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()
     if not 0<=args.port<=65535 or not 1<=args.max_sessions<=32:

@@ -450,3 +450,79 @@ export class Margin extends Axle {
     return this.queue;
   }
 }
+
+// Keep the signed wheel response but remove the last layer's hip/knee terms.
+// This mask applies equally to both alternatives of the previous selector.
+const wheelsOnly=w=>w?.map((v,i)=>i===2||i===5||i>=12?v:0);
+export class Phase extends Margin {
+  constructor(params){
+    super({...params,margin:wheelsOnly(params.margin),marginAlt:wheelsOnly(params.marginAlt)});
+    this.phasePolicy=params.phase;
+    this.phaseAlt=params.phaseAlt;
+    this.phaseTree=params.phaseTree;
+    for(const w of this.phaseTree?[this.phasePolicy,this.phaseAlt]:[this.phasePolicy])
+      if(w?.length!==16||!w.every(Number.isFinite))throw Error('Invalid contact phase policy');
+  }
+  get phaseRisk(){return this.phaseWindow?this.previewRisk:0}
+  get contactPhase(){return [this.frontContact,this.rearContact]}
+  reset(){
+    super.reset();
+    this.phaseChoice=0;
+    this.phaseWindow=this.phaseChanged=false;
+    this.phaseEntry=null;
+    this.frontContact=this.rearContact=this.previewRisk=0;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    // Filter wheel loads but drop the corresponding gate on loss of contact.
+    this.phaseWindow=this.phaseChanged=false;
+    const loaded=i=>clip((Math.min(force[i],force[i+1])-8)/52);
+    const lf=loaded(0),lr=loaded(2);
+    const cf=this.frontContact=Math.min(lf,.40*this.frontContact+.60*lf);
+    const cr=this.rearContact=Math.min(lr,.40*this.rearContact+.60*lr);
+    if(!this.braking||obs.body[0]<=0)return a;
+    let f=0,r=0;
+    for(const p of surface.faces){
+      if(p.n<2)continue;
+      const h=clip((p.h-.072)/.006)*this.braking,x=p.x-surface.x;
+      f=Math.max(f,h*(1-Math.abs(x-.318)/.17));
+      r=Math.max(r,h*(1-Math.abs(x+.018)/.16));
+    }
+    const g=Math.max(f,r);
+    if(!g)return a;
+    this.phaseWindow=true;
+    // Project body pitch forward 105 ms. Predictive control uses IMU and
+    // contact feedback only, not the eventual success or ground friction.
+    const pitch=obs.body[3]*.1,omega=obs.body[4]/.3;
+    const preview=pitch+.105*omega;
+    const err=Math.tanh((obs.body[0]-obs.speed)*4);
+    const projected=this.phaseAblate==='preview'?pitch:preview;
+    const risk=this.previewRisk=Math.max(.76*this.previewRisk,
+      clip((Math.abs(projected)-.255)/.22),clip((Math.abs(err)-.55)*1.8)*(1-Math.min(cf,cr)));
+    if(!this.phaseEntry){
+      const x=this.phaseEntry=[err,this.deficit,obs.speed,pitch,omega,preview,cf,cr,
+        this.share,this.frontShare,this.risk,this.braking,a[2],a[5],f,r,this.handoff];
+      let t=this.phaseTree;
+      while(t&&t.mode==null)t=x[t.feature]<=t.cut?t.left:t.right;
+      this.phaseChoice=t?.mode??1;
+    }
+    if(!this.phaseChoice)return a;
+    const w=this.phaseChoice===2?this.phaseAlt:this.phasePolicy;
+    // Posture branch: only unload the swinging axle with opposite support.
+    // Propulsion branch: leave the wheel request unchanged while airborne.
+    const lean=Math.tanh(-3.6*(projected+.18)),e=.60*err+.40*this.deficit;
+    // Test-only interventions leave the first-event selector unchanged.
+    const gated=this.phaseAblate!=='contact',front=gated?cf:1,rear=gated?cr:1;
+    const swingF=gated?f*cr*(1-.5*cf):f,swingR=gated?r*cf*(1-.5*cr):r;
+    const z=g*(1-.65*risk);
+    const v=[swingF*(w[0]+w[4]*lean),swingF*(w[1]+w[5]*lean),
+      front*z*(w[8]*e+w[10]*(err-this.deficit))+front*r*w[12]+front*g*risk*w[14]*lean,
+      swingR*(w[2]+w[6]*lean),swingR*(w[3]+w[7]*lean),
+      rear*z*(w[9]*e+w[11]*(err-this.deficit))+rear*f*w[13]+rear*g*risk*w[15]*lean];
+    const cap=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((x,i)=>Math.min(cap[i],Math.max(-cap[i],x+v[i])));
+    this.phaseChanged=this.queue.some((x,i)=>Math.abs(x-a[i])>1e-10);
+    this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}

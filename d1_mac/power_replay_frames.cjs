@@ -58,15 +58,32 @@ async function verify(page){
     const reserve=await page.locator('#slowThird').isVisible();
     const traction=await page.locator('#timing').isVisible();
     const margin=await page.locator('#tracking').isVisible();
+    const phased=await page.locator('#phaseContact').isVisible();
     if(traction){
-      assert.equal(initial,'frontWheel');
+      assert.equal(initial,phased?'speed':'frontWheel');
       const controls=[['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']];
       if(margin)controls.push(['negRoom','frontNegRoom'],['nearRoom','frontGap'],['tracking','speedError']);
+      if(phased)controls.push(['phaseContact','frontContact'],['stability','instability']);
       for(const [id,key] of controls){
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),key);
         assert.equal((await state()).t,focus);
       }
+    }
+    if(phased){
+      for(const [id,key] of [['peakRisk','instability'],['firstAlert','instability'],['firstRecovery','frontContact']]){
+        const button=page.locator('#'+id);
+        if(!await button.isVisible()||await button.isDisabled())continue;
+        await page.click('#'+id);
+        assert.equal(await page.locator('#plot').inputValue(),key);
+        const [old,current]=(await state()).samples;
+        assert.equal(old.instability,undefined);
+        assert.ok(current.phaseWindow&&current.instability>=0&&current.instability<=1);
+        if(id==='firstRecovery')assert.ok(current.recovering&&current.phaseChanged);
+        if(id==='firstAlert')assert.ok(current.instability>=current.phaseGate);
+        await save(id+'-'+i);
+      }
+      await page.click('#focus');
     }
     if(reserve){
       await page.click('#slowThird');
@@ -196,7 +213,8 @@ async function verify(page){
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
-      const axes=margin?['speed','frontWheel','frontGap','speedError']:
+      const axes=phased?['speed','speedError','pitch','speed']:
+        margin?['speed','frontWheel','frontGap','speedError']:
         traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
       const view=initial==='matchedNs'?initial:axes[clip++%axes.length];
       await page.selectOption('#plot',view);
