@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=ad339019eadc';
+import {Grip} from './grip_policy.js?v=63de5e34f447';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -666,5 +666,76 @@ export class Effect extends Settle {
     v[5]+=request*r-shift;
     v[1]+=z*front*cr*(w[14]+w[15]*lean);
     v[4]+=z*rear*cf*(w[16]+w[17]*lean);
+  }
+}
+
+// Evaluate axle allocation *after* choosing the hip/knee response. Each row
+// of axle values compares a front/rear bias to Effect at the SAME posture.
+export class Conditional extends Effect {
+  constructor(params){
+    super(params);
+    const model=params.conditional;
+    const valid=(node,d=0)=>Array.isArray(node)?d<8&&node.length===4&&
+      Number.isInteger(node[0])&&node[0]>=0&&node[0]<22&&Number.isFinite(node[1])&&
+      valid(node[2],d+1)&&valid(node[3],d+1):Number.isFinite(node)&&Math.abs(node)<=1;
+    if(model?.version!==1||model.heads?.length!==5||
+       !model.heads.every(t=>Array.isArray(t)&&t.length>0&&t.every(n=>valid(n)))||
+       ![model.pose,model.drive].every(v=>v>=0&&v<=1))
+      throw Error('Invalid conditional recovery policy');
+    this.conditionalPolicy=model;
+  }
+  reset(){
+    super.reset();
+    this.clearAllocation();
+  }
+  clearAllocation(){
+    this.conditionalAge=0;
+    this.conditionalX=null;
+    this.allocation=0;
+    this.values=null;
+  }
+  step(...args){
+    const a=super.step(...args);
+    if(!this.settleActive)this.clearAllocation();
+    return a;
+  }
+  select(x){
+    const m=this.conditionalPolicy;
+    const predict=j=>{
+      let y=0;
+      for(let n of m.heads[j]){
+        while(Array.isArray(n))n=x[n[0]]<=n[1]?n[2]:n[3];
+        y+=n;
+      }
+      return y/m.heads[j].length;
+    };
+    const score=predict(0),pose=Number(score>m.pose);
+    const front=predict(1+2*pose),rear=predict(2+2*pose);
+    this.values=[score,front,rear];
+    return 3*pose+(Math.max(front,rear)>m.drive?(front>rear?1:2):0);
+  }
+  revise(v,c){
+    const ref=v.slice();
+    super.revise(v,c);
+    if(!c.z)return;
+    const {front,rear,cf,cr,f,r,err,bias,lean}=c;
+    this.conditionalX=null;
+    // The first tick and all exit tails remain unmodified.
+    if(++this.conditionalAge<2)return;
+    if((this.conditionalAge-2)%10===0){
+      const x=this.conditionalX=[front,rear,cf,cr,f,r,err,bias,lean,this.share,this.deficit,
+        this.phaseRisk,this.settleReady,this.braking,this.effectValue,this.effectDrive,
+        ref[1]-v[1],ref[4]-v[4],v[2],v[5],this.conditionalAge/100,this.risk];
+      this.allocation=this.select(x);
+    }
+    if(this.allocation>=3)for(const i of [0,1,3,4])v[i]=ref[i];
+    // Loaded axle request, in wheel speed residual units. Contact and slip
+    // scale the available authority. Settle applies common final saturation.
+    const drive=this.allocation%3;
+    if(!drive)return;
+    const demand=1.5*err+.80*this.effectDrive;
+    const shift=(drive===1?1:-1)*Math.min(f,r)*.55;
+    v[2]+=demand*f*(drive===1?1:.2)+shift;
+    v[5]+=demand*r*(drive===2?1:.2)-shift;
   }
 }
