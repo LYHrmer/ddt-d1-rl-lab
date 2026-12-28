@@ -3246,18 +3246,36 @@ globalThis.d1Verified=async function(urls,digest,size){
     const hit=await cache.match(key);
     if(hit)return await validate(await hit.arrayBuffer());
   }catch{}
-  for(let pass=0;pass<2;pass++){
+  // A slow, progressing mesh must not lose its connection to a wall clock
+  // deadline. Avoid racing two copies of a multi-megabyte STL on a thin link.
+  for(let attempt=0;attempt<urls.length*2;attempt++){
     const ctrl=new AbortController();
-    const timer=setTimeout(()=>ctrl.abort(),size?150000:24000);
+    let timer;
+    const active=ms=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>ctrl.abort(),ms);
+    };
     try{
-      const bytes=await Promise.any(urls.map(async(url,i)=>{
-        if(i)await new Promise(resolve=>setTimeout(resolve,pass?500:2200));
-        if(ctrl.signal.aborted)throw Error('Cancelled');
-        const r=await fetch(url,{signal:ctrl.signal,cache:pass?'reload':'default'});
-        if(!r.ok)throw Error('HTTP '+r.status);
-        return validate(await r.arrayBuffer());
-      }));
-      ctrl.abort();
+      active(attempt?30000:16000);
+      const url=urls[attempt%urls.length];
+      const r=await fetch(url,{signal:ctrl.signal,cache:attempt>=urls.length?'reload':'default'});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      active(45000);
+      let bytes;
+      if(size&&r.body){
+        const reader=r.body.getReader(),out=new Uint8Array(size);
+        let offset=0;
+        for(;;){
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(!value.length)continue;
+          if(offset+value.length>size)throw Error('D1 文件过长');
+          out.set(value,offset);offset+=value.length;
+          active(45000);
+        }
+        if(offset!==size)throw Error('D1 文件不完整');
+        bytes=await validate(out.buffer);
+      }else bytes=await validate(await r.arrayBuffer());
       if(cache)try{await cache.put(key,new Response(bytes))}catch{}
       return bytes;
     }catch{}finally{clearTimeout(timer);ctrl.abort()}
