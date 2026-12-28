@@ -485,7 +485,8 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         self.sense = None
-        self.orbit = stair_policy=='orbit' and not legacy
+        self.arc = stair_policy=='arc' and not legacy
+        self.orbit = (stair_policy=='orbit' or self.arc) and not legacy
         self.sensor_policy = (stair_policy=='sense' or self.orbit) and not legacy
         self.orbit_scan = False
         if not legacy and name not in nav_world.COURSES:
@@ -689,7 +690,10 @@ class Session:
         if p.tick>=START and (self.sensor_policy or getattr(self.grip,'sensor_policy',False)):
             if self.sense is None:
                 from .sense_policy import LocalPolicy
-                if self.orbit:
+                if self.arc:
+                    from .arc_policy import Arc
+                    self.sense = Arc()
+                elif self.orbit:
                     from .orbit_policy import Orbit
                     self.sense = Orbit()
                 else:
@@ -709,7 +713,7 @@ class Session:
             from .jump_vision import jump_vision
             # Use the IMU heading to deskew subsequent transverse faces
             # after a manoeuvre leaves some residual yaw.
-            deskew = self.orbit and self.sense.previous>=0
+            deskew = self.orbit and (self.sense.previous>=0 or (getattr(self.sense,'arc',False) and abs(rot[1,0])>.001))
             view = jump_vision(p,transverse=True) if deskew else jump_vision(p)
             # The optical fit covers transverse faces up to 20 cm high.
             # Tall walls must not interrupt an ongoing avoidance manoeuvre.
@@ -741,12 +745,24 @@ class Session:
                     t[0]['x']-x0-2.5*rot[0,0],t[0]['y']-y0-2.5*rot[1,0]))[1]
             align = c.global_route and self.skill_request=='align'
             request = self.skill_request
-            if self.sense:
+            if self.sense and (not getattr(self.sense,"arc",False) or c.global_route):
                 request = self.sense.command(c,request,x,y,r,speed,self.sensors.travel)
-            x,y,r = c.update(p,None if align else request,x,y,r,speed,rot)
+            if getattr(self.sense,'arc',False) and not c.global_route:
+                self.sense.measure(p,c,self.sensors.velocity,rot)
+                request = self.sense.control(c,x,y,r,speed,self.sensors.travel)
+            if request=='recenter':
+                # Before opening the scan only. The original veto still applies
+                # at every crossing, including the first frame after recovery.
+                assert not c.phase and not c.skill
+                c.corrected = True
+                self.actor.heading = 0.
+                x,y,r = self.sense.trim(c.odom)
+            else:
+                x,y,r = c.update(p,None if align else request,x,y,r,speed,rot)
             if self.sense and c.phase=='aborted' and x>0. and not y and not r:
                 x = 0.
-            if align or (c.global_route and c.phase in ('scan','runup','roll','step')):
+            corrected = getattr(c,'corrected',False) and c.phase in ('scan','runup','roll','step')
+            if align or corrected or (c.global_route and c.phase in ('scan','runup','roll','step')):
                 heading = math.atan2(rot[1,0],rot[0,0])
                 # Track the signed corridor normal during the straight
                 # approach and damp the turn gait's residual yaw.
@@ -1164,7 +1180,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
                                                   'split-value','balanced-value','conditional','conditional-raw',
-                                                  'horizon','horizon-active','blend','chain','delta','sense','orbit'),default='axle',
+                                                  'horizon','horizon-active','blend','chain','delta','sense','orbit','arc'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

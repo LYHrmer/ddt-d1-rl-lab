@@ -10,10 +10,18 @@ from .step_env import DT
 def trial(row,actor,trace=None):
     world=build(row)
     s=Session('nav_hub',world=world,stair_policy='orbit')
-    s.sense=Orbit(actor)
+    s.sense=actor if isinstance(actor,Orbit) else Orbit(actor)
     p=s.p
     apply_domain(p,row['domain'])
     s.sensors.energy=LiveMeter(p)
+    if 'start' in row:
+        import numpy as np
+        import mujoco as mj
+        y,yaw=row['start']
+        p.d.qpos[1]+=y
+        s.sensors.travel[1]+=y
+        mj.mju_mulQuat(p.d.qpos[3:7], np.array([math.cos(yaw/2),0.,0.,math.sin(yaw/2)]),p.d.qpos[3:7].copy())
+        mj.mj_forward(p.m,p.d)
     if trace:
         trace(s,True)
     history=[]
@@ -44,6 +52,11 @@ def trial(row,actor,trace=None):
             e['peak']=max(e['peak'],angle)
             e['speed_error']+=abs(row['speed']-float(p.d.qvel[0]))
             e['n']+=1
+            c=s.crossing
+            if c and c.skill:
+                e['executed']=c.skill
+                if c.frame is not None and not p.d.ncon:
+                    e['active_air']=e.get('active_air',0)+20
             if not p.d.ncon:
                 e['air']+=20
         if s.terminal or (s.crossing and s.crossing.phase=='aborted'):
@@ -68,4 +81,5 @@ def trial(row,actor,trace=None):
                  ok=j+1<len(events) or state=='finish')
         e['speed_error']/=max(1,e.pop('n'))
     return dict(name=row['name'],state=state,passed=state=='finish',end=end,y=y,peak=peak,
-                events=events,options=[e['a'] for e in events])
+                yaw=math.atan2(p.d.xmat[p.b,3],p.d.xmat[p.b,0]),
+                approaches=getattr(s.sense,'approaches',[]),events=events,options=[e['a'] for e in events])

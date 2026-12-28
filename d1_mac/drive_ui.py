@@ -9,6 +9,26 @@ from .view3d import geometry, renderer_files
 from .visual_model import make_visual_model
 
 
+def oem_manifest():
+    """Defer vendor geometry to the pinned public upstream. No STL redistribution."""
+    import xml.etree.ElementTree as ET
+    from d1_gpu_lab import assets
+    from .fetch_meshes import BASE,MESHES,REV
+    model=assets._source('robot.xml',assets.ROBOT_SHA)
+    files={m.get('name'):m.get('file') for m in model.findall('./asset/mesh')}
+    mounts=[]
+    for b in model.find('worldbody').iter('body'):
+        for g in b.findall("./geom[@class='visual']"):
+            mounts.append([b.get('name'),files[g.get('mesh')],
+                           list(map(float,g.get('pos','0 0 0').split())),
+                           list(map(float,g.get('quat','1 0 0 0').split()))])
+    if len(mounts)!=22 or set(files.values())!=set(MESHES):
+        raise ValueError('Unexpected vendor mount layout')
+    cdn=f'https://cdn.jsdelivr.net/gh/DDTRobot/ddt_ros2_control@{REV}/urdfs/d1h_description/meshes/'
+    plate=(Path(__file__).parent/'hardware/adapter.stl').read_bytes()
+    return dict(roots=[BASE,cdn],files=MESHES,mounts=mounts,plate=base64.b64encode(plate).decode())
+
+
 @lru_cache(maxsize=2)
 def page(wasm=False) -> bytes:
     """Embed verified Three.js and manufacturer geometry; no remote browser scripts."""
@@ -30,9 +50,9 @@ def page(wasm=False) -> bytes:
                                 'nav_links.js','nav_control.js','nav_map.js','nav_scene.js')
                     for line in (Path(__file__).parent / src).read_text(encoding='utf-8').splitlines()
                     if not line.startswith('import '))
-    meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm),allow_nan=False,separators=(',',':'))
+    meta = json.dumps(dict(meshes=meshes,parts=parts,wasm=wasm,oem=oem_manifest() if wasm else None),allow_nan=False,separators=(',',':'))
     fields = {
-        '__D1_NAV__':nav,
+        '__D1_NAV__':nav+('\n'+Path(__file__).with_name('drive_oem.js').read_text() if wasm else ''),
         '__THREE_LICENSE__':license_text.decode(),
         '__D1_META__':meta.replace('<',r'\u003c'),
         '__THREE_MODULE__':base64.b64encode(js).decode(),

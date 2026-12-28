@@ -6,6 +6,7 @@ import os
 from . import test_sense_regression as suites
 from . import sense_circuit as circuit
 from .orbit_eval import fingerprint,episode
+from .orbit_policy import ROOT
 from .select_phase import save
 
 
@@ -17,20 +18,25 @@ def ramp_trial(row):
     from .train_coord import ramp
     d=row['domain']
     r=run((d,row['start'],True,False),controller=lambda _:Sense(),schedule=partial(ramp,row),
-          road=road(d),audit=True,stair_policy='orbit')
+          road=road(d),audit=True,stair_policy='arc' if os.environ.get('D1_TEST_ARC')=='1' else 'orbit')
     def select(data):
         return {k:data[k] for k in ('passed','state','active_steps','speed_rmse_mps','upward_Ns')}
     return dict(name=row['name'],group=row['group'],current=select(r),previous=select(row['current']))
 
 
-def run(root,stage,n):
+def run(root,stage,n,arc=False):
+    if arc:
+        from .arc_eval import digest as snapshot
+        os.environ['D1_TEST_ARC']='1'
+    else:
+        snapshot=fingerprint
     os.environ['D1_TEST_ORBIT']='1'
     (root/'pairs').mkdir(parents=True,exist_ok=True)
-    frozen=fingerprint()
+    frozen=snapshot()
     if stage=='native':
-        suites.native_courses(root,n,True)
+        suites.native_courses(root,n,'arc' if arc else True)
     elif stage=='circuit':
-        jobs=[(k,s,'orbit') for k in circuit.HOLDOUT for s in (.60,.70,.80)]
+        jobs=[(k,s,'arc' if arc else 'orbit') for k in circuit.HOLDOUT for s in (.60,.70,.80)]
         with ProcessPoolExecutor(n) as pool:
             results=list(pool.map(circuit.trial,jobs))
         save(root/'circuit.json',results)
@@ -63,10 +69,10 @@ def run(root,stage,n):
                     print('ramps',len(results),sum(x['current']['passed'] for x in results),flush=True)
         save(root/'ramps.json',results)
     elif stage=='web':
-        suites.web_courses(root,n,'Orbit')
+        suites.web_courses(root,n,'Arc' if arc else 'Orbit')
     else:
         suites.navigation(root,stage.split('-')[1],n)
-    if frozen!=fingerprint():
+    if frozen!=snapshot():
         raise ValueError('Policy changed')
     save(root/(stage+'-version.json'),frozen)
 
@@ -76,5 +82,6 @@ if __name__=='__main__':
     p.add_argument('root',type=Path)
     p.add_argument('stage',choices=('native','web','nav-native','nav-wasm','circuit','ramps','recheck'))
     p.add_argument('--workers',type=int,default=4)
+    p.add_argument('--arc',action='store_true')
     a=p.parse_args()
-    run(a.root,a.stage,a.workers)
+    run(a.root,a.stage,a.workers,a.arc)

@@ -50,7 +50,7 @@ def boxes(row):
         out.append(box('hurdle',a['x'],a['y'],a['d']/2,a['w']/2,a['h']))
         if a['block']:
             out.append(box('hurdle',a['x']+a['block'],a['y'],.080,a['w']/2,.31))
-    return out
+    return out+row.get("wings",[])
 
 
 def build(row):

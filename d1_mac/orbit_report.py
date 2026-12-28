@@ -31,13 +31,20 @@ def crowd(root,engine):
                 rows=[{k:r[k] for k in fields} for r in episodes])
 
 
-def report(root):
-    snapshots=fingerprint()
+def report(root,arc=False):
+    target=ROOT
+    if arc:
+        from .arc_eval import digest,ROOT as target
+        snapshots=digest()
+        if snapshots!=s.read(target/'lock.json'):
+            raise ValueError('Unfrozen models')
+    else:
+        snapshots=fingerprint()
     for stage in ('native','web','circuit','ramps','nav-native','nav-wasm','recheck'):
-        if s.read(root/(stage+'-version.json'))!=snapshots:
+        if s.read(root/(stage+'-version.json'))!=(fingerprint() if stage=='recheck' else snapshots):
             raise RuntimeError('Inconsistent version '+stage)
     prior=s.read(PRIOR/'regression.json')
-    web=s.web_records(root,'orbit')
+    web=s.web_records(root,'arc' if arc else 'orbit')
     native=s.read(root/'native.json')
     native['terrain']=s.read(root/'sweep-native.json')['rows']
     stages=dict()
@@ -98,10 +105,14 @@ def report(root):
         print(engine,d['fixed']['states'],d['sweep']['passed'],d['sweep']['active4'],
               d['sprint'][-1]['cruise_mps'],d['crowd']['arrived'],d['crowd']['collisions'])
     print('ramps',grouped['all'],'circuit',result['circuit']['current'])
-    save(ROOT/'regression.json',result)
+    if arc:
+        result.update(prior='8d25c46',baseline='Orbit',reference='Sense for previous columns')
+    save(target/'regression.json',result)
 
 
 if __name__=='__main__':
     p=ArgumentParser(description=__doc__)
     p.add_argument('root',type=Path)
-    report(p.parse_args().root)
+    p.add_argument('--arc',action='store_true')
+    args=p.parse_args()
+    report(args.root,args.arc)

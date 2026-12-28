@@ -6,8 +6,10 @@ const [site,out]=process.argv.slice(2);
 
 (async()=>{
   const server=http.createServer((req,res)=>{
-    const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
-    if(!/^(?:index.html|controller.json|mujoco\/(?:mujoco.js|part-\d+.bin))$/.test(file))return res.writeHead(404).end();
+    const bundle=process.argv.includes('--bundle');
+    const file=new URL(req.url,'http://localhost').pathname.slice(1)||(bundle?'arc.html':'index.html');
+    if(bundle&&file!=='arc.html')return res.writeHead(404).end();
+    if(!/^(?:arc.html|index.html|controller.json|mujoco\/(?:mujoco.js|part-\d+.bin))$/.test(file))return res.writeHead(404).end();
     const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.bin':'application/octet-stream'};
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]});
     res.end(fs.readFileSync(path.join(site,file)));
@@ -21,23 +23,43 @@ const [site,out]=process.argv.slice(2);
     const p=await browser.newPage({viewport:{width:1440,height:1020}});
     const errors=[];
     await p.route('**/robot.xml',route=>route.fulfill({path:'.d1-mjcf/robot.xml',contentType:'application/xml'}));
+    const oem=process.argv.includes('--oem');
+    if(oem)await p.route('**/meshes/*.STL',route=>route.fulfill({
+      path:path.join('.d1-mjcf/meshes',path.basename(route.request().url())),
+      headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/octet-stream'}));
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     const wait=f=>p.waitForFunction(f,null,{timeout:90000});
     const shot=name=>p.screenshot({path:path.join(out,name+'.png'),fullPage:true});
     const ready=()=>wait(()=>typeof packet!=='undefined'&&!reset&&packet?.status==='ready');
-    if(process.argv.includes('--orbit')){
-      await p.goto(url+'route=nav_hub&challenge=orbit&stairPolicy=orbit');
+    const arc=process.argv.includes('--arc');
+    if(arc||process.argv.includes('--orbit')){
+      const key=arc?'arc':'orbit';
+      await p.goto(url+'route=nav_hub&challenge='+key+'&stairPolicy='+key);
       await ready();
-      assert.equal(await p.inputValue('#challenge'),'orbit');
+      assert.equal(await p.inputValue('#challenge'),key);
+      if(oem){
+        await wait(()=>document.querySelector('#modelDetail').dataset.model==='oem');
+        await p.click('#modelDetail');
+        assert.equal(await p.getAttribute('#modelDetail','data-model'),'proxy');
+        await p.click('#modelDetail');
+        assert.equal(await p.getAttribute('#modelDetail','data-model'),'oem');
+        await p.click('#side');
+        await shot('oem');
+      }
       await p.click('#runLocal');
       await wait(()=>packet?.orbitActions?.length>=1);
-      await shot('orbit-start');
+      await shot(key+'-start');
       await p.waitForFunction(()=>['finish','collision','fallen'].includes(packet?.status)||packet?.t>65,null,{timeout:300000});
-      await shot('orbit-end');
-      const row=await p.evaluate(()=>({status:packet.status,t:packet.t,x:packet.x,y:packet.y,actions:packet.orbitActions}));
+      await shot(key+'-end');
+      const row=await p.evaluate(()=>({status:packet.status,t:packet.t,x:packet.x,y:packet.y,corrections:packet.corrections,actions:packet.orbitActions}));
       console.log(JSON.stringify(row));
       assert.equal(row.status,'finish');
-      assert.deepEqual(row.actions,['roll','step','jump','detour']);
+      assert.deepEqual(row.actions,arc?['right','step','jump','left']:['roll','step','jump','detour']);
+      await p.click('#reset');
+      await ready();
+      assert.deepEqual(await p.evaluate(()=>packet.orbitActions),[]);
+      assert.equal(await p.inputValue('#stairPolicy'),key);
+      console.log('Reset OK');
       assert.deepEqual(errors,[]);
       return;
     }

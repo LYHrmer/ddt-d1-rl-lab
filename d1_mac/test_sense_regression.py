@@ -49,12 +49,14 @@ def counts(row):
 def active_trial(spec, sweep, orbit=False):
     policy, expected, _ = native_policy(False)
     if orbit:
-        policy = 'orbit'
+        policy = 'arc' if orbit=='arc' else 'orbit'
     sessions = []
     test = swept_trial if sweep else fixed_trial
     record = test(spec, policy, expected, sessions.append)
     targets = [record] if spec else [*record['records'], record['transitions'], *record['direction_changes']]
     for i, (s, result) in enumerate(zip(sessions, targets, strict=True)):
+        if orbit=='arc' and not getattr(s.sense,'arc',False):
+            raise ValueError('Inactive Arc controller')
         if orbit and (not s.orbit or not hasattr(s.sense, 'events')):
             raise ValueError('Inactive Orbit controller')
         if len(s.sense.loads) != 4 or not all(map(math.isfinite, s.sense.loads)):
@@ -138,7 +140,7 @@ def diagnose(root, workers):
 def native_courses(root, workers, orbit=False):
     policy, _, signature = native_policy(False)
     if orbit:
-        policy = 'orbit'
+        policy = 'arc' if orbit=='arc' else 'orbit'
     before = signature()
     specs = list(terrain.scenarios())
     with ProcessPoolExecutor(workers) as pool:

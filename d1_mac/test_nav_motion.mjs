@@ -24,7 +24,7 @@ for line in sys.stdin:
     if packet.get('reset'):
         options={'people_react':packet['peopleReact']} if 'peopleReact' in packet else {}
         if ${sense?'True':'False'}:
-            options['stair_policy']='${process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}'
+            options['stair_policy']='${process.env.D1_TEST_ARC==='1'?'arc':process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}'
         s=Session('nav_hub',challenge=packet['challenge'],motion_seed=packet['motionSeed'],**options)
     else:
         s.command(packet,s.p.tick*DT)
@@ -71,7 +71,7 @@ async function wasm(dt,site,sense){
   const original=Object.getOwnPropertyDescriptor(performance,'now');
   Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
   return {
-    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}:{})})},
+    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:process.env.D1_TEST_ARC==='1'?'arc':process.env.D1_TEST_ORBIT==='1'?'orbit':'sense'}:{})})},
     close(){if(original)Object.defineProperty(performance,'now',original);else delete performance.now}
   };
 }

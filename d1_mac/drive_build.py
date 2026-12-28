@@ -99,7 +99,8 @@ def build(out,archive=None):
             'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
-    modules += ('grip_online.js','grip_sense.js','stair_observer.js','orbit_policy.js')
+    modules += ('grip_online.js','grip_sense.js','stair_observer.js','orbit_policy.js','arc_policy.js')
+    data['arc'] = json.loads((HERE/'results/arc/arc.json').read_text())
     data['orbit'] = json.loads((HERE/'results/orbit/policy.json').read_text())
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
@@ -140,6 +141,12 @@ def build(out,archive=None):
         box('hurdle',x,y,d/2,w/2,h) for x,y,d,w,h in
         [(2.55,0.,.04,1.35,.015),(9.15,-.02,.05,1.4,.058),
          (15.6,.01,.04,1.45,.11),(22.2,.03,.04,1.28,.18)]]
+    data['navChallenges']['nav_hub']['arc'] = [
+        box('hurdle',x,y,d/2,w/2,h) for x,y,d,w,h in
+        [(2.55,-.03,.04,1.23,.17),(9.15,-.02,.05,1.4,.058),
+         (15.6,.01,.04,1.45,.11),(22.2,.03,.04,1.28,.18)]]
+    data['navChallenges']['nav_hub']['arc'].extend([
+        box('wall',4.47,1.57,.19,.86,.52),box('wall',24.1,-1.57,.19,.86,.52)])
     data['stairTrials'] = stair_trials()
     data['courses'] = []
     for k,v in COURSES.items():
