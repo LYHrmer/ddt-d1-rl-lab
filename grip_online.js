@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=63de5e34f447';
+import {Grip} from './grip_policy.js?v=023b9916ee17';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -737,5 +737,51 @@ export class Conditional extends Effect {
     const shift=(drive===1?1:-1)*Math.min(f,r)*.55;
     v[2]+=demand*f*(drive===1?1:.2)+shift;
     v[5]+=demand*r*(drive===2?1:.2)-shift;
+  }
+}
+
+// One fixed leg decision and three time scales for the three axle choices.
+// Each pair of regression heads is relative to the unmodified drive request.
+export class Horizon extends Conditional {
+  constructor(params){
+    super(params);
+    const model=params.horizon;
+    const valid=(n,level=0)=>Array.isArray(n)?level<8&&n.length===4&&Number.isInteger(n[0])&&
+      n[0]>=0&&n[0]<26&&Number.isFinite(n[1])&&valid(n[2],level+1)&&valid(n[3],level+1):
+      Number.isFinite(n)&&Math.abs(n)<=1;
+    if(model?.version!==1||model.heads?.length!==6||
+       !model.heads.every(h=>Array.isArray(h)&&h.length>0&&h.every(t=>valid(t)))||
+       model.weights?.length!==3||!model.weights.every(x=>Number.isFinite(x)&&x>=0)||
+       Math.abs(model.weights.reduce((s,v)=>s+v)-1)>1e-8||
+       !Number.isFinite(model.margin)||model.margin<0||model.margin>1)
+      throw Error('Invalid multi-horizon recovery policy');
+    this.horizonPolicy=model;
+  }
+  clearAllocation(){
+    super.clearAllocation();
+    this.horizons=null;
+  }
+  select(state){
+    const previous=super.select(state);
+    const pose=Number(previous>=3);
+    const x=[...state,pose,...this.values],m=this.horizonPolicy;
+    const q=m.heads.map(trees=>{
+      let s=0;
+      for(let n of trees){
+        while(Array.isArray(n))n=x[n[0]]<=n[1]?n[2]:n[3];
+        s+=n;
+      }
+      return s/trees.length;
+    });
+    const byTime=m.weights.map((_,i)=>[0,q[2*i],q[2*i+1]]);
+    const estimate=[0,1,2].map(a=>m.weights.reduce((s,w,i)=>s+w*byTime[i][a],0));
+    const rank=estimate.slice();
+    rank[0]=m.margin;
+    const [chosen,other]=[0,1,2].sort((a,b)=>rank[b]-rank[a]);
+    this.values=[this.values[0],estimate[1],estimate[2]];
+    // Signed preference for the selected action over the runner-up.
+    // A negative number indicates disagreement with the aggregate ranking.
+    this.horizons=byTime.map(row=>row[chosen]-row[other]);
+    return 3*pose+chosen;
   }
 }
