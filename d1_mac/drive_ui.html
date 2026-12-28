@@ -126,7 +126,7 @@ select{padding-right:8px;max-width:245px;font-weight:620}
 @media(max-width:1100px){#stairHUD:not([hidden]){grid-template-columns:1.25fr 1fr;gap:7px;padding:9px 14px}
  #axleGauge{grid-column:1/-1}
  #stairHUD b{font-size:15px}#stairHUD small{font-size:11px}}
-#slipTelemetry{font-size:11px;font-variant-numeric:tabular-nums;color:var(--cyan);margin:1px 0 5px}
+#slipTelemetry,#recoveryControl{font-size:11px;font-variant-numeric:tabular-nums;color:var(--cyan);margin:1px 0 5px}
 #jointReadout:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;
  border-top:1px solid var(--line);margin:6px 0;padding:7px 0 0;font-size:11px;color:#b8ccdc}
 #jointReadout b{display:block;font-variant-numeric:tabular-nums;color:#e6f1ff;font-size:14px}
@@ -582,6 +582,7 @@ body.nav #densityHUD:not([hidden]){
 <div class="triplet"><div><small>前向位置</small><b id="position">0.00 m</b></div><div><small>俯仰</small><b id="pitch">0.0°</b></div><div><small>横滚</small><b id="roll">0.0°</b></div></div>
 </section>
 <section id="settings">
+<div id="recoveryControl" hidden title="每 20 ms 重评。余量根据轮速指令空间、接触程度与打滑估算。退出计数只含策略主动退出。"></div>
 <select id="stairGrip" hidden aria-label="选择台阶路面与起始速度">
  <option value="normal">正常附着 · 自由驾驶</option>
  <option value="slow" data-speed="0.5">正常附着 · 0.500 m/s</option>
@@ -1528,6 +1529,13 @@ function legReadout(q){
 }
 function readout(r){
  legReadout(r.quad);
+ const recovery=$('recoveryControl'),gait=r.recoveryControl;
+ recovery.hidden=!gait;
+ if(gait){
+   const state=gait.valid?(gait.active?'恢复中':'监测中'):'等待减速越阶';
+   const scores=gait.valid?' · 风险 '+gait.risk.toFixed(2)+' · 推进余量 '+Math.round(gait.capacity*100)+'%':'';
+   recovery.textContent=state+scores+' · 介入 '+gait.entries+' / 主动退出 '+gait.exits+' / 再介入 '+gait.reentries;
+ }
  const slip=$('slipTelemetry');
  slip.hidden=r.course!=='stairs_80'||!meta.wasm;
  $('jointReadout').hidden=slip.hidden||!Number.isFinite(r.stairs?.phase);

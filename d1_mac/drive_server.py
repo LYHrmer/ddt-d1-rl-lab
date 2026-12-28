@@ -480,7 +480,10 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy=='phase':
+            if stair_policy=='feedback':
+                from .grip_feedback import Feedback
+                self.grip = Feedback()
+            elif stair_policy=='phase':
                 from .grip_phase import Phase
                 self.grip = Phase()
             elif stair_policy in ('margin','margin-wheel'):
@@ -708,6 +711,10 @@ class Session:
                 if self.recovery:
                     trim = self.recovery.trim(trim,yaw,rate,getattr(self.driver.lift,'visible',()))
                 steer += trim
+        # The straight-line estimator did not observe this manoeuvre. Do not
+        # resume a previous recovery or report stale authority on return.
+        if self.manual and hasattr(self.grip,'in_recovery') and self.grip.checked:
+            self.grip.reset()
         if self.quad is not None:
             if x>0. and not y and not r and not self.vector_mode:
                 from .traction_policy import observe
@@ -863,6 +870,11 @@ class Session:
                                    correction=self.quad.correction if self.quad else [0.,0.],
                                    height=self.quad.height if self.quad else [0.]*4,
                                    valid=self.quad.valid if self.quad else [False]*4))
+        if self.name=='stairs_80' and hasattr(self.grip,'in_recovery'):
+            g=self.grip
+            extra['recoveryControl']=dict(valid=g.checked,active=bool(g.in_recovery),
+                risk=float(g.instability),capacity=float(g.capacity),
+                entries=g.entries,exits=g.exits,reentries=g.reentries)
         return dict(**extra,course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
                     speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
                     side=self.side,stepping=bool(gait.level),vy=self.vy,yaw_rate=self.yaw_rate,
@@ -1024,7 +1036,7 @@ if __name__=='__main__':
     parser.add_argument('--weights',type=Path,default=WEIGHTS)
     parser.add_argument('--max-sessions',type=int,default=6)
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
-    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase'),default='axle',
+    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

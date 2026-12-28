@@ -111,6 +111,9 @@ class Phase(Margin):
         if self.disable=='prediction':
             self.instability=float(abs(angle)>.46 or speed<.14)
         self.peak_prediction=max(self.peak_prediction,self.instability)
+        return self.respond(u,x,angle,gyro,body[0]-speed)
+
+    def respond(self,u,x,angle,gyro,error):
         if self.phase_action is None:
             actions,gates,tree=policy()
         else:
@@ -129,7 +132,7 @@ class Phase(Margin):
         # Release the additional command smoothly once the disturbance is gone.
         self.last_phase=max(self.instability,(self.last_phase or 0.)*abs(w[13]))
         amp=self.coord_gain*self.last_phase
-        correction=amp*residual(w,u,self.contact_phase,body[0]-speed,self.phase_state[0],
+        correction=amp*residual(w,u,self.contact_phase,error,self.phase_state[0],
                                 angle,gyro,self.disable)
         self.phase_filter=.23*self.phase_filter+.77*correction
         if self.disable!='contact':
