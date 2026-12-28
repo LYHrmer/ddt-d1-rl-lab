@@ -3248,7 +3248,7 @@ async function mountD1(T,rigs,paint,manifest,progress){
       let loaded=false;
       for(const root of manifest.roots){
         try{
-          const response=await fetch(root+name,{signal:AbortSignal.timeout(45000),cache:'force-cache'});
+          const response=await fetch(root+name,{signal:AbortSignal.timeout(180000),cache:'force-cache'});
           if(!response.ok)continue;
           const bytes=await response.arrayBuffer();
           if(bytes.byteLength!==size)continue;
@@ -3263,7 +3263,7 @@ async function mountD1(T,rigs,paint,manifest,progress){
       if(!loaded)throw Error('下载或校验失败 '+name);
     }
   };
-  await Promise.all([worker(),worker(),worker(),worker()]);
+  await Promise.all([worker(),worker()]);
   const mounts=new Map(rigs.map(r=>[r.name,new T.Group()]));
   for(const [body,file,pos,[w,x,y,z]] of manifest.mounts){
     const tint=file.endsWith('foot.STL')?0x22303c:file.endsWith('calf.STL')?0x42586c:
@@ -4704,6 +4704,7 @@ async function run(){
    renderer.setSize(w,h,false);cam.aspect=w/h;dirty=true;
  }).observe($('scene'));
  world.addEventListener('webglcontextlost',e=>{e.preventDefault();halt();message('图形渲染暂停，请重新加载页面',true)});
+ let loadAppearance;
  if(meta.wasm){
    document.querySelector('.sub').textContent='MUJOCO WASM　/　感知与三轴控制';
    const footer=document.querySelector('footer span:last-child'),badge=$('modelDetail');
@@ -4735,7 +4736,10 @@ async function run(){
      if(!exact)return requestOEM();
      wantOEM=!wantOEM;switchView();badge.blur();
    };
-   requestOEM();
+   // Download the visual assets only after MuJoCo and controls are available.
+   loadAppearance=requestOEM;
+   badge.disabled=true;
+   footer.textContent='正在启动仿真 · 随后加载原厂外观';
    message('载入浏览器物理引擎…');
  }
  async function browserDriver(){
@@ -4760,6 +4764,7 @@ async function run(){
  let loading=true;
  const config=await endpoint.config(info=>{if(loading)message(info)}).finally(()=>{loading=false});
  if(!config.courses?.length)throw Error('无可用场地');
+ loadAppearance?.();
  if(!config.courses.some(c=>c.id===course))course=config.courses[0].id;
  routeOptions(config.courses);
  const query=new URLSearchParams(location.search);
