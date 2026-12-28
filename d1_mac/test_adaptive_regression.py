@@ -22,7 +22,7 @@ from .test_power_regression import base, terrain
 PAIRS = 'c6e96a1e8a58a50d5f1fabd36aea680e1007f364e59133e1e91efeddfd26e655'
 POWER_PAIRS = '9a61cd2ed0894e42d10bec5234167382f6e0a4dd5d61d0bbefdcdcc6dd874024'
 NATIVE_POLICIES = {'settle': 'Settle', 'effect': 'Effect'}
-WEB_LAYERS = ('Margin', 'Phase', 'Settle', 'Effect', 'Conditional', 'Horizon', 'Blend')
+WEB_LAYERS = ('Margin', 'Phase', 'Settle', 'Effect', 'Conditional', 'Horizon', 'Blend', 'Chain')
 
 
 def native_signature(policy='settle'):

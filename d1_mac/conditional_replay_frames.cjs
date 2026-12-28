@@ -43,16 +43,17 @@ async function verify(page){
     await save(label);
     const multi=await page.locator('#horizon').isVisible();
     const blend=await page.locator('#shift').isVisible();
-    if(blend){
+    const chain=await page.locator('#forecast').isVisible();
+    if(blend||chain){
       assert.equal(await page.locator('#impulses tr').count(),2);
       assert.equal(await page.locator('#impulses td').count(),14);
       assert.equal(await page.locator('#impulses').evaluate(e=>/NaN|undefined/.test(e.textContent)),false);
     }
-    let highlight=null;
+    let highlight=null,transfer=false;
     if(multi&&await page.locator('#decision').isEnabled()){
       const menu=page.locator('#decision');
       const options=await menu.evaluate(s=>Array.from(s.options,o=>o.value).slice(1));
-      const gaps=[],shifts=[];
+      const gaps=[],shifts=[],errorsPerWindow=[];
       const fixed=await page.evaluate(()=>replay.fixedWeights);
       for(const [k,t] of options.entries()){
         await menu.selectOption(t);
@@ -60,7 +61,23 @@ async function verify(page){
         assert.equal(r.t,+t);
         assert.equal(right.t,+t);
         assert.equal(right.decisionNumber,k+1);
-        if(blend){
+        if(chain){
+          const forecast=await page.evaluate(()=>replay.window);
+          assert.ok(Math.abs(forecast.decisionTime+.02-right.t)<1e-6);
+          assert.equal(forecast.chainAction,right.chainAction);
+          assert.equal(forecast.prediction,right.prediction);
+          assert.ok(Number.isFinite(forecast.realized)&&forecast.realized>=0);
+          assert.ok(forecast.ticks>=1&&forecast.ticks<=10);
+          assert.equal(left.chainAction,undefined);
+          assert.equal(right.ratePair.length,2);
+          for(const f of [left,right]){
+            assert.ok(Number.isFinite(f.frontTorque)&&Number.isFinite(f.rearTorque));
+            assert.ok(f.positiveShare==null||f.positiveShare>=0&&f.positiveShare<=1);
+          }
+          errorsPerWindow.push(forecast.ticks===10?Math.abs(forecast.prediction-forecast.realized):-1);
+          await page.click('#atForecast');
+          assert.equal((await state()).t,forecast.windowEnd);
+        }else if(blend){
           if(left.mode!=null)assert.deepEqual(left.blend,fixed);
           assert.equal(left.tractionValues,undefined);
           assert.equal(right.blend.length,3);
@@ -75,10 +92,12 @@ async function verify(page){
         assert.ok(right.horizons.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
         gaps.push(Math.max(...right.horizons)-Math.min(...right.horizons));
       }
-      await page.click('#spread');
-      const where=+options[gaps.indexOf(Math.max(...gaps))];
+      const valid=chain&&Math.max(...errorsPerWindow)>=0,values=chain?errorsPerWindow:gaps;
+      const where=+options[values.indexOf(Math.max(...values))];
+      if(chain&&!valid)await menu.selectOption(String(where));
+      else await page.click(chain?'#forecast':'#spread');
       assert.equal((await state()).t,where);
-      await save(label+'-horizons');
+      await save(label+(chain?'-forecast':'-horizons'));
       if(name==='blind-L33')highlight=where;
       for(const [key,target] of [['atShort',where-.02+.4],['atMiddle',where-.02+1.2],['atEnd',seconds],['atChoice',where]]){
         await page.click('#'+key);
@@ -94,6 +113,17 @@ async function verify(page){
         await save(label+'-bands');
         await page.selectOption('#plot','traction');
         if(i<2)highlight=at;
+      }
+      if(chain){
+        if(i<2&&valid)highlight=where;
+        if(await page.locator('#transfer').isEnabled()){
+          await page.click('#transfer');
+          const r=await state(),f=r.frames[1];
+          assert.ok(f.transferred>0&&f.delayedShare!=null);
+          await page.selectOption('#plot','torque');
+          await save(label+'-torque');
+          if(i===1){highlight=r.t;transfer=true}
+        }
       }
     }
     if(short){
@@ -135,15 +165,18 @@ async function verify(page){
       function pace(t){return short?.125:Math.abs(t-focus)<.7?.5:1.25}
       for(const mode of short?['compare','chosen','byPose']:['']){
         if(mode)await page.click('#'+mode);
-        const key=blend?'traction':multi?['traction','speed','wheel','edge'][i%4]:
+        const key=chain?(transfer?'torque':'traction'):blend?'traction':multi?['traction','speed','wheel','edge'][i%4]:
           mode==='compare'?'pitch':mode==='chosen'?'wheel':short||i===0?'traction':i===2?'speed':i===3?'wheel':'edge';
         await page.selectOption('#plot',key);
         const end=(await state()).seconds;
         for(let t=0;t<end;t+=pace(t)/fps){
           if(highlight!==null&&t>=highlight){
-            console.log(blend?'Maximum weight shift at frame':'Maximum horizon spread at frame',frame);
+            console.log(chain?(transfer?'Maximum transfer at frame':'Maximum prediction error at frame'):
+              blend?'Maximum weight shift at frame':'Maximum horizon spread at frame',frame,highlight);
             const still=next(),at=(highlight-.02).toFixed(2);
-            await save(still,highlight,null,blend?
+            await save(still,highlight,null,chain?(transfer?
+              '单拍扭矩转移量最大    /    '+highlight.toFixed(2)+' s 周期结束    /    到达控制器的分配目标来自上一拍，实测值受电机上限和制动约束':
+              '完整窗口中前轴冲量预测误差最大    /    '+at+' s 决策    /    蓝色区域为随后 200 ms，仿真实现值取自这个时段的接触记录'):blend?
               '本轮权重与上轮固定值差异最大的一次决策    /    '+at+' s    /    牵引估值表示相对偏好，下方曲线为接触力的前向切向分量':
               '本轮估值分差最大的一次决策    /    '+at+' s 做出选择，画面为该拍末帧    /    估值表示相对偏好，不能当作成功概率');
             for(let k=1;k<fps*2.5;k++)fs.copyFileSync(path.join(dir,still+'.png'),path.join(dir,next()+'.png'));

@@ -34,6 +34,26 @@ def scene(step=True):
     return mj.MjModel.from_xml_string(ET.tostring(doc, encoding='unicode'))
 
 
+def split_wheel_drive(ctrl,front_fraction,cap):
+    """Share positive torque on each side, retaining braking and both motor limits.
+
+    The request is issued during double support. Never reverse a brake to
+    create traction or ask either wheel to absorb more than its headroom.
+    """
+    if not 0.<=front_fraction<=1.:
+        raise ValueError('Invalid front torque share')
+    moved=0.
+    for i in (3,7):
+        f,r=ctrl[i],ctrl[i+8]
+        if f<0. or r<0.:
+            continue
+        total=f+r
+        new=min(cap[i],max(total-cap[i+8],total*front_fraction))
+        ctrl[i],ctrl[i+8]=new,total-new
+        moved+=abs(new-f)
+    return moved
+
+
 class Plant:
     def __init__(self, m, *, fast_flat=False):
         # Limits are local to this plant. All other sessions retain their scale.
@@ -64,6 +84,8 @@ class Plant:
         self.brake = None
         self.last = np.zeros(6)
         self.last_legs = np.zeros((4,3))
+        self.pending_share = self.applied_share = None
+        self.transferred = 0.
 
     def enable_sprint(self):
         """Expand flat straight-line wheel authority until the next reset."""
@@ -108,7 +130,7 @@ class Plant:
         self.brake = max(0., self.brake - .052)
         return .69*self.brake
 
-    def advance(self, base, delta, audit=None, *, steer=0., leg_offsets=None):
+    def advance(self, base, delta, audit=None, *, steer=0., leg_offsets=None, drive_share=None):
         """delta per axle in rad, rad, rad/s. Apply exactly one 20 ms FIFO."""
         d = self.d
         targets = np.zeros(16)
@@ -130,6 +152,8 @@ class Plant:
         if self.scale[3]!=SCALE[3]:
             targets[3::4] *= SCALE[3]/self.scale[3]
         action = self.io.issue(targets)*self.scale
+        self.applied_share,self.pending_share=self.pending_share,drive_share
+        self.transferred=0.
         dq = np.zeros(16)
         dq[3::4] = action[3::4]
         action[3::4] = 0.
@@ -137,6 +161,9 @@ class Plant:
         q = Q0 + action
         for servo in range(SERVO_STEPS):
             d.ctrl[:] = np.clip(P*(q-d.qpos[7:23]) + D*(dq-d.qvel[6:22]), -self.limits, self.limits)
+            if self.applied_share is not None:
+                moved=split_wheel_drive(d.ctrl,self.applied_share,self.limits)
+                self.transferred+=moved*self.m.opt.timestep*SUBSTEPS
             if audit is None:
                 mj.mj_step(self.m, d, nstep=SUBSTEPS)
             else:

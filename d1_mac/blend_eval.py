@@ -47,10 +47,10 @@ def metric_pair(rows,func):
     return paired([[func(r,k) for k in ARMS] for r in rows])
 
 
-def report(rows):
+def report(rows,*,gate_summary=dynamics):
     both=[r for r in rows if all(r[k]['passed'] for k in ARMS)]
     s=comparison(rows,ARMS)
-    s['gates']=dynamics(rows)
+    s['gates']=gate_summary(rows)
     for k,tag in zip(ARMS,('prior','decisions')):
         counts=np.sum([r[tag] for r in rows],axis=(0,1))
         s[k]['modes']=counts.tolist()

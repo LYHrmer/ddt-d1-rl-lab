@@ -48,6 +48,11 @@ def paired(row, actor, parts, split):
     weights = Horizon().params[:3]
     fixed = tuple(w/sum(weights) for w in weights)
     data.update(multi=True, adaptiveWeights=True, fixedWeights=fixed, dataset=GROUPS[split])
+    return verify_tracks(data, row, fixed)
+
+
+def verify_tracks(data, row, fixed=None):
+    """Compare the two captured decision matrices with the frozen evaluation."""
     for i, key in enumerate(('prior', 'decisions')):
         track = data['tracks'][i]
         records = trace(track['frames'], None if i else fixed)
@@ -66,15 +71,15 @@ def paired(row, actor, parts, split):
     return data
 
 
-def collection(names, actor, sig, parts):
+def evaluated(names, sig, source, root):
     if not names or len(names) != len(set(names)):
         raise ValueError('Select distinct case names')
     selected = {}
     for split in GROUPS:
-        expected = list(cases(split))
+        expected = list(source(split))
         if not any(c['name'] in names for c in expected):
             continue
-        report = json.loads((ROOT/(split+'.json')).read_text())
+        report = json.loads((root/(split+'.json')).read_text())
         if report['weights'] != sig:
             raise ValueError('Changed model since evaluation of '+split)
         for c, row in zip(expected, report['rows'], strict=True):
@@ -85,7 +90,11 @@ def collection(names, actor, sig, parts):
     missing = set(names)-selected.keys()
     if missing:
         raise ValueError('Unknown cases '+', '.join(sorted(missing)))
-    return [paired(selected[n][0], actor, parts, selected[n][1]) for n in names]
+    return [selected[n] for n in names]
+
+
+def collection(names, actor, sig, parts):
+    return [paired(row, actor, parts, split) for row, split in evaluated(names, sig, cases, ROOT)]
 
 
 if __name__ == '__main__':

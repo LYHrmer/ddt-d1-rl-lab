@@ -109,13 +109,13 @@ def meter(sim):
     return flush
 
 
-def measure_forces(case, actor, frames):
+def measure_forces(case, actor, frames, probe=meter):
     """Replay once with a read-only force probe, verifying alignment frame by frame."""
     s = Session('stairs_80')
     apply_domain(s.p, case['domain'])
     s.grip = actor()
     surface = road(case['domain'])
-    force = meter(s)
+    force = probe(s)
     for i, f in enumerate(frames):
         if i and advance(s, case, i-1, surface) != f['setpoint']:
             raise ValueError('Changed speed command in force replay')
@@ -131,7 +131,7 @@ def compact_frame(f, speed, setpoint, wheels, feedback):
                 frontWheel=float(wheels[2]), rearWheel=float(wheels[5]), **feedback)
 
 
-def full_trial(case, version, actor, parts):
+def full_trial(case, version, actor, parts, probe=meter):
     """Reuse the paired experiment's stage, event, wheel and speed checks."""
     row = json.loads(capture(case, version, actor, controls))
     report = track(row, parts)
@@ -143,7 +143,7 @@ def full_trial(case, version, actor, parts):
         current = compact_frame(f, src['forwardSpeed'], src['setpoint'], src['request'], selection)
         frames.append(dict(current, states=f['stepStates'], impulse=f['upwardNs']))
     info = case[version]
-    measure_forces(case, actor, frames)
+    measure_forces(case, actor, frames, probe)
     return dict(base=report['base'], frames=frames, seconds=report['seconds'],
                 result='通过' if info['passed'] else {'stall': '卡阶', 'fallen': '翻倒'}.get(info['state'], '未通过'),
                 success=info['passed'], active=info['active_steps'], impulse=info['upward_Ns'],
@@ -225,10 +225,10 @@ def intervention(case, actor, parts):
 
 
 def compare(row, actor, parts, previous=BalancedValue,
-            labels=('上轮 · 分离估值平衡版', '本轮 · 条件动作价值')):
+            labels=('上轮 · 分离估值平衡版', '本轮 · 条件动作价值'), probe=meter):
     case = dict(row, index=row['name'], command=row['start'])
-    a = full_trial(case, 'previous', previous, parts)
-    b = full_trial(case, 'current', actor, parts)
+    a = full_trial(case, 'previous', previous, parts, probe)
+    b = full_trial(case, 'current', actor, parts, probe)
     if a['base'] != b['base'] or a['frames'][0] != b['frames'][0]:
         raise ValueError('Mismatch in initial conditions')
     if any(x['setpoint'] != y['setpoint'] for x, y in zip(a['frames'], b['frames'])):
@@ -291,8 +291,10 @@ def export(cases, source, license_text, out, filename='D1-Conditional.html'):
                             byPose=c.get('byPose'), focus=c['focus'], tracks=rows))
         if c.get('multi'):
             summary[-1].update(dataset=c['dataset'], decisions=c['decisions'])
+        if c.get('adaptiveWeights') or c.get('chain'):
+            summary[-1].update(previousDecisions=c['previousDecisions'])
         if c.get('adaptiveWeights'):
-            summary[-1].update(fixedWeights=c['fixedWeights'], previousDecisions=c['previousDecisions'])
+            summary[-1].update(fixedWeights=c['fixedWeights'])
     (out/'replay_metrics.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
 
 

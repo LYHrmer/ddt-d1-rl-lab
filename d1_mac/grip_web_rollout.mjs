@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {audit,tractionStep} from './stair_observer.js';
-import {Phase,Settle,Effect,Conditional,Horizon,Blend} from './grip_online.js';
+import {Phase,Settle,Effect,Conditional,Horizon,Blend,Chain} from './grip_online.js';
 
-export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,traction=false,fork=null}={}){
+export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,chain=false,traction=false,effective=false,fork=null}={}){
   const local=file=>import(pathToFileURL(resolve(dir,file)).href);
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
@@ -20,11 +20,11 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
   // During screening only, restore that common simulation prefix and its audit.
   // No state from either controller is used during final independent replays.
   const cache=new Map();
-  const keys=['ax','ay','axleV','tick','v','speed','last','applied'];
+  const keys=['ax','ay','axleV','tick','v','speed','last','applied','driveTorque'];
   const dynamic=['qpos','qvel','ctrl','qacc_warmstart','efc_force'];
   function checkpoint(sim,nav,events,aux){
     const {p,...terrain}=nav.terrain;
-    const {blendPolicy,horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
+    const {chainPolicy,blendPolicy,horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
     return structuredClone({terrain,grip,events,aux,
       body:Object.fromEntries(keys.map(k=>[k,sim[k]])),
       data:Object.fromEntries(dynamic.map(k=>[k,sim.d[k].slice()]))});
@@ -57,24 +57,25 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
     const deployed=['pair','smoke','ablate'].includes(mode);
     const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&(horizon||!!weights),
       horizonEnabled:horizon&&deployed&&(blend||!!weights),
-      blendEnabled:blend&&deployed&&!!weights,gripBlend:blend?weights:undefined,
+      chainEnabled:chain&&deployed&&!!weights,gripChain:chain?weights:undefined,
+      blendEnabled:blend&&deployed&&(chain||!!weights),gripBlend:chain?params.gripBlend:blend?weights:undefined,
       gripHorizon:blend?params.gripHorizon:horizon?weights:undefined,
       gripConditional:horizon?params.gripConditional:conditional?weights:undefined,
       gripEffect:conditional?params.gripEffect:effect&&deployed?weights:undefined,
       gripSettle:effect?params.gripSettle:settle&&deployed?weights:undefined,
       gripPhase:effect||settle?params.gripPhase:deployed?weights:undefined});
     if(weights&&!deployed){
-      const Actor=blend?Blend:horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
+      const Actor=chain?Chain:blend?Blend:horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
       nav.grip=new Actor({...params.gripOnline,...params.gripLoad,...params.gripAdaptive,...params.gripWide,
         ...params.gripJoint,...params.gripReserve,...params.gripAxle,...params.gripMargin,
-        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...(blend?params.gripHorizon:{}),...weights});
+        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...(blend?params.gripHorizon:{}),...(chain?params.gripBlend:{}),...weights});
     }
     if(ablate)nav.grip[effect?'effectAblate':settle?'settleAblate':'phaseAblate']=ablate;
     const report=effect||settle&&weights;
     let window=0,on=0,changes=0,exitTicks=-1,postLoad=0,postN=0,last=null,rebound=0,exits=0;
     try {
       const {events,track,setDelta}=audit(M,sim,edges,force);
-      const impulse=Array(7).fill(0);
+      const impulse=Array(effective?8:7).fill(0);
       wrapped.mj_step=(m,d)=>{
         M.mj_step(m,d);
         const u=sim.applied;
@@ -100,7 +101,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
         if(typeof mu==='string')applyRoad(sim,mu,low,high,offset);
         const prior=resume(sim,nav,events,cache.get(key));
         ({peak,ticks,entry,finish,gain,sumCmd,countCmd,sumErr,prevLoad,variation,frontCapMs,rearCapMs,frontNegMs,rearNegMs,reserveCost,errors}=prior);
-        if(traction)impulse.splice(0,7,...prior.impulse);
+        if(traction)impulse.splice(0,impulse.length,...prior.impulse);
       }
       while(ticks<(deployed?2250:650)){
         if(typeof mu==='string')applyRoad(sim,mu,low,high,offset);
@@ -110,7 +111,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
           const point=checkpoint(sim,nav,events,null);
           const friction=sim.m.geom_friction.slice(),entryImpulse=impulse.slice();
           function restore(){
-            impulse.splice(0,7,...entryImpulse);
+            impulse.splice(0,impulse.length,...entryImpulse);
             sim.m.geom_friction.set(friction);
             resume(sim,nav,events,point);
           }
@@ -140,7 +141,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
           }
           last=u.share;
         }
-        if(typeof log==='function')log(nav.grip,{x0,x:sim.d.qpos[0],error:command-sim.d.qvel[0],pitch:sim.pitch});
+        if(typeof log==='function')log(nav.grip,{x0,x:sim.d.qpos[0],usable:impulse[7],inside:x0>=enter&&sim.d.qpos[0]<=exit-.1,error:command-sim.d.qvel[0],pitch:sim.pitch});
         else if(log)log.push({pitch:Math.abs(pitchBefore),risk:nav.grip.phaseRisk,
           active:nav.grip.phaseWindow,next:Math.abs(sim.pitch),choice:nav.grip.phaseChoice});
         gain=Math.max(gain,nav.grip.gain||0);

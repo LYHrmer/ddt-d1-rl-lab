@@ -595,8 +595,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="blend">本轮轻量实验 · 自适应融合与牵引</option>
- <option value="horizon">上轮轻量实验 · 多时间尺度推进</option>
+ <option value="chain">本轮轻量实验 · 连续轮速与扭矩</option>
+ <option value="blend">上轮轻量实验 · 自适应融合与牵引</option>
+ <option value="horizon">早期轻量实验 · 多时间尺度推进</option>
  <option value="conditional">早期轻量实验 · 按姿态分配推进</option>
  <option value="effect">早期实验 · 恢复效果与推进反馈</option>
  <option value="settle">早期实验 · 恢复时长与退出承重</option>
@@ -613,7 +614,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="classic">早期步态</option>
 </select>
 <div id="slipTelemetry" hidden title="由承重轮速与惯性速度差估计。可信度反映轮载，不代表地面摩擦系数。"></div>
-<div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
+<div id="jointReadout" hidden title="正值代表更早触发。轮速显示各层轮速修正的最大绝对值。网页连续动作模式的正反向时长取基础轮速请求，额外序列在恢复状态栏单列。误差和换载统计从首级前 0.5 m 到末级后 0.6 m。">
  <span title="当前风险分数。数值越大越危险，非真实翻倒概率。" hidden>失稳风险分数<b id="phaseRisk">—</b></span>
  <span title="前后轴接触置信度。越接近 100%，承重越充分。" hidden>接触 · 前 / 后<b id="contactPhase">—</b></span>
  <span title="前轴正向轮速补偿达到 4.99 rad/s 的累计时长。">前轴正向 ≥ +4.99<b id="frontCapMs">—</b></span>
@@ -1553,6 +1554,14 @@ function readout(r){
        gait.horizons.map(x=>(x>0?'+':'')+x.toFixed(2)).join(' / ');
      if(gait.blendWeights)values+=' · 权重 '+gait.blendWeights.map(x=>Math.round(100*x)+'%').join(' / ');
    }
+   if(gait.deciding&&gait.chainAction!=null&&Number.isFinite(gait.chainValue)){
+     values+=' · 动作 '+gait.chainAction+(gait.slot!=null?' 第 '+(gait.slot+1)+'/3 段':'')+' · 价值 '+gait.chainValue.toFixed(2);
+     if(Number.isFinite(gait.frontPrediction))values+=' · 前轴预测 0.2 秒 '+gait.frontPrediction.toFixed(2)+' N·s';
+     if(Number.isFinite(gait.forecast))values+=' / 0.6 秒 '+gait.forecast.toFixed(2)+' N·s';
+     if(gait.ratePair)values+=' · 轮速修正 前 / 后 '+gait.ratePair.map(x=>x.toFixed(2)).join(' / ')+' rad/s';
+     if(gait.torquePair)values+=' · 每轮前馈 前 / 后 '+gait.torquePair.map(x=>x.toFixed(2)).join(' / ')+' N·m';
+     if(Number.isFinite(gait.driveShare))values+=gait.driveShare<0?' · 保留电机反馈控制':' · 前轴请求 '+Math.round(100*gait.driveShare)+'%';
+   }
    if(r.stairs?.tractionN){
      const [f,b]=r.stairs.positiveNs;
      values+=' · 仿真切向力 前 '+Math.round(r.stairs.tractionN[0])+' / 后 '+Math.round(r.stairs.tractionN[1])+' N';
@@ -2055,8 +2064,10 @@ async function run(){
    const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
    const last=document.createElement('optgroup');
    last.label='牵引分配翻倒 · 3 组';
+   const chainGroup=document.createElement('optgroup');
+   chainGroup.label='连续动作 · 上轮网页翻倒';
    const blendGroup=document.createElement('optgroup');
-   blendGroup.label='融合与牵引 · 上轮网页翻倒';
+   blendGroup.label='融合与牵引 · 历史网页翻倒';
    const horizonGroup=document.createElement('optgroup');
    horizonGroup.label='多时间尺度推进 · 上轮翻倒';
    const conditionalGroup=document.createElement('optgroup');
@@ -2075,10 +2086,10 @@ async function run(){
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     const bucket=id.startsWith('AB')?blendGroup:id.startsWith('HZ')?horizonGroup:id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     const bucket=id.startsWith('AC')?chainGroup:id.startsWith('AB')?blendGroup:id.startsWith('HZ')?horizonGroup:id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
      bucket.append(option);
    }
-   $('stairRamp').append(blendGroup,horizonGroup,conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
+   $('stairRamp').append(chainGroup,blendGroup,horizonGroup,conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();
