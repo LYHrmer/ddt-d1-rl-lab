@@ -1,4 +1,4 @@
-// node d1_mac/test_drive_sprint.mjs SITE [--full-grip]
+// node d1_mac/test_drive_sprint.mjs SITE [--full-grip [--policy=Effect]]
 // Use actual world vx, not the target or the policy's inertial estimate.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -30,10 +30,10 @@ const vector=readFileSync('d1_mac/results/vector/policy.json');
 assert.deepEqual(weights.vector,JSON.parse(vector));
 const digest=data=>createHash('sha256').update(data).digest('hex');
 const deg=180/Math.PI;
-function reset(){
+function reset(parameters=weights){
   sim.reset();
   assert.equal(sim.wheelScale,34);
-  const nav=new Navigator(weights,'flat');
+  const nav=new Navigator(parameters,'flat');
   for(let i=0;i<10;i++)nav.step(sim);
   return nav;
 }
@@ -97,13 +97,21 @@ function changeDirection(vy,yaw_rate){
 }
 function run(){
   if(fullGrip){
-    const nav=reset();
+    const requested=process.argv.find(arg=>arg.startsWith('--policy='))?.slice(9);
+    let selected=weights;
+    const subset={...weights};
+    // Check each fallback. Older release commands may request a prior head.
+    for(const name of ['Effect','Settle','Phase','Margin']){
+      const field='grip'+name;
+      if(!subset[field])continue;
+      assert.equal(new Navigator(subset,'flat').grip?.constructor.name,name);
+      if(name===requested)selected={...subset};
+      if(name==='Margin')break;
+      delete subset[field];
+    }
+    const nav=reset(selected);
     assert.ok(nav.grip);
-    if(weights.gripSettle){
-      assert.equal(nav.grip.constructor.name,'Settle');
-      const prior=new Navigator({...weights,gripSettle:undefined},'flat');
-      assert.equal(prior.grip.constructor.name,'Phase');
-    }else if(weights.gripPhase)assert.equal(nav.grip.constructor.name,'Phase');
+    if(requested)assert.equal(nav.grip.constructor.name,requested);
     const record=measure([[5,10]],nav);
     console.log(JSON.stringify({controller_sha256:digest(config),policy:nav.grip.constructor.name,
       sample_hz:50,cruise_s:[5,10],record}));

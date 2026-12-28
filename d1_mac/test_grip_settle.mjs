@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {stairRunner} from './grip_web_rollout.mjs';
+import {stairRunner,compare,intervals,recoveryStats} from './grip_web_rollout.mjs';
 
 const [dir,mode='smoke',out='d1_mac/results/grip_settle_web',shard]=process.argv.slice(2);
 const stages=['train','rank','screen','freeze','pair','merge','ablate','contrast','smoke'];
@@ -231,7 +231,7 @@ const archived=({g,i})=>old[g==='phaseFresh'?'fresh':g].rows[i].phase;
 const live=()=>JSON.parse(readFileSync(new URL('./results/grip_settle_web/policy.json',import.meta.url)));
 function checkDeployment(){
  assert.deepEqual(params.gripSettle,live());
- assert.equal(new Navigator(params).grip.constructor.name,'Settle');
+ assert.equal(new Navigator({...params,gripEffect:undefined}).grip.constructor.name,'Settle');
  assert.equal(new Navigator({...params,gripSettle:undefined}).grip.constructor.name,'Phase');
 }
 if(mode==='pair'){
@@ -255,90 +255,6 @@ if(mode==='pair'){
    }
  }
  write('pair'+p+'.json',rows);
-}
-// Use the full denominator for success and active counts. Continuous values
-// average successful runs only. compare() also reports paired successes and
-// the contact impulse over exactly the same successful, active risers.
-function groupSummary(rows,key){
- const ok=rows.filter(r=>r[key].passed).map(r=>r[key]);
- const active=sum(ok.map(r=>r.active));
- return {n:rows.length,passed:ok.length,speedOK:ok.filter(r=>r.speedOK).length,active,
-   allActive:ok.filter(r=>r.active===4).length,upwardNs:rounded(ok.map(r=>r.upwardNs)),
-   frontNegMs:rounded(ok.map(r=>r.frontNegMs)),rearNegMs:rounded(ok.map(r=>r.rearNegMs)),p95:rounded(ok.map(r=>r.p95)),reserveCost:rounded(ok.map(r=>r.reserveCost)),
-   frontCapMs:rounded(ok.map(r=>r.frontCapMs)),rearCapMs:rounded(ok.map(r=>r.rearCapMs)),rmse:rounded(ok.map(r=>r.rmse)),loadTV:rounded(ok.map(r=>r.loadTV)),activeNs:active?round(sum(ok.map(r=>r.activeNs))/active):null,peak:rounded(ok.map(r=>r.peak))};
-}
-function compare(rows,names=['phase','settle']){
- const ok=rows.filter(r=>names.every(k=>r[k].passed));
- const matched=ok.flatMap(r=>[0,1,2,3].flatMap(j=>names.every(k=>r[k].stages[j].active)?[names.map(k=>r[k].stages[j].upwardNs)]:[]));
- const summary={};
- for(const [i,k] of names.entries()){
-   summary[k]={...groupSummary(rows,k),matched:groupSummary(ok,k),
-    sharedActive:matched.length,sharedMeanNs:rounded(matched.map(u=>u[i]))};
- }
- if(names.length===2){
-    const [a,b]=names;
-    summary.fixed=rows.flatMap((r,i)=>!r[a].passed&&r[b].passed?[i]:[]);
-    summary.lost=rows.flatMap((r,i)=>r[a].passed&&!r[b].passed?[i]:[]);
-    summary.failed=rows.flatMap((r,i)=>!r[b].passed?[i]:[]);
- }
- return summary;
-}
-// Resample complete command curves, preserving the paired outcomes on
-// the four surfaces and the common-success denominator for velocity.
-function intervals(rows){
- const seed=449211,draws=5000;
- let state=seed;
- const batches=[];
- for(let i=0;i<rows.length;i+=4){
-   const group=rows.slice(i,i+4);
-   assert.deepEqual(group.map(r=>r.mu),[null,group[0].low,'smooth','patch']);
-   for(const field of ['speed','end','start','duration','low','high','offset'])
-      assert.ok(group.every(c=>c[field]===group[0][field]));
-   const common=group.filter(c=>c.phase.passed&&c.settle.passed);
-   const same=common.flatMap(c=>c.phase.stages.flatMap((s,j)=>{
-     const next=c.settle.stages[j];
-     return s.active&&next.active?[next.upwardNs-s.upwardNs]:[];
-   }));
-   batches.push([sum(group.map(c=>c.settle.passed-c.phase.passed)),
-      sum(group.map(c=>(c.settle.passed&&c.settle.active===4)-(c.phase.passed&&c.phase.active===4))),
-      sum(common.map(c=>c.settle.rmse-c.phase.rmse)),common.length,
-      sum(common.map(c=>c.settle.upwardNs-c.phase.upwardNs)),sum(same),same.length]);
- }
- const distribution=[[],[],[],[],[]],m=batches.length;
- for(let t=0;t<draws;t++){
-    const a=Array(7).fill(0);
-    for(let j=0;j<m;j++){
-      state=(Math.imul(1664525,state)+1013904223)>>>0;
-      const r=batches[Math.floor(m*state/4294967296)];
-      for(let k=0;k<a.length;k++)a[k]+=r[k];
-    }
-    for(let k=0;k<2;k++)distribution[k].push(100*a[k]/rows.length);
-    if(a[3]){
-      distribution[2].push(a[2]/a[3]);
-      distribution[3].push(a[4]/a[3]);
-    }
-    if(a[6])distribution[4].push(a[5]/a[6]);
- }
- const ci=values=>{
-   values.sort((a,b)=>a-b);
-   return [.025,.975].map(q=>round(values[Math.floor(values.length*q)]));
- };
- return {seed,draws,curves:m,passedPP:ci(distribution[0]),allActivePP:ci(distribution[1]),
-    commonRMSE:ci(distribution[2]),commonNs:ci(distribution[3]),sharedMeanNs:ci(distribution[4])};
-}
-
-function recoveryStats(rows,key){
- const episodes=rows.map(c=>c[key].recovery);
- const keys=['window','on','changes','exits','entries','reentries','rebound','postN','forced'];
- for(const d of episodes){
-   assert.ok(keys.every(k=>Number.isInteger(d[k])&&d[k]>=0));
-   assert.ok(d.entries>=d.reentries&&d.entries>=d.exits+d.forced&&d.entries<=d.exits+d.forced+1);
-   assert.ok(d.on<=d.window&&d.changes<=d.window);
- }
- const totals=Object.fromEntries(keys.map(k=>[k,sum(episodes.map(t=>t[k]))]));
- const count=k=>episodes.filter(t=>t[k]>0).length;
- return {...totals,entered:count('entries'),reentered:count('reentries'),exited:count('exits'),changed:count('changes'),
-  postChange:totals.postN?round(sum(episodes.map(t=>t.postLoad))/totals.postN):null};
 }
 function summary(rows){
  return {...compare(rows),recovery:recoveryStats(rows,'settle')};
@@ -513,7 +429,7 @@ if(mode==='smoke'){
    assert.deepEqual(run(c,params.gripSettle),c.settle);
    for(const k of omissions)assert.deepEqual(run(c,params.gripSettle,k),c[k]);
  }
- const actor=new Navigator(params).grip;
+ const actor=new Navigator({...params,gripEffect:undefined}).grip;
  const proto=Object.getPrototypeOf(Object.getPrototypeOf(actor)),saved=proto.step;
  try{
    proto.step=()=>Array(6).fill(0);

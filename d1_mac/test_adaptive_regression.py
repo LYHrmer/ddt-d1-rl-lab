@@ -2,10 +2,14 @@
 
 python -m d1_mac.test_adaptive_regression .mac-cache/settle --reference b0ebefa \
     --native-stair-policy settle --full-grip Settle --jump-savings --workers 2
+python -m d1_mac.test_adaptive_regression .mac-cache/effect --reference 6aef55b \
+    --native-stair-policy effect --full-grip Effect --jump-savings --workers 4
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from hashlib import sha256
+from importlib import import_module
 import json
 from pathlib import Path
 from statistics import mean
@@ -17,38 +21,43 @@ from .test_power_regression import base, terrain
 
 PAIRS = 'c6e96a1e8a58a50d5f1fabd36aea680e1007f364e59133e1e91efeddfd26e655'
 POWER_PAIRS = '9a61cd2ed0894e42d10bec5234167382f6e0a4dd5d61d0bbefdcdcc6dd874024'
+NATIVE_POLICIES = {'settle': 'Settle', 'effect': 'Effect'}
+WEB_LAYERS = ('Margin', 'Phase', 'Settle', 'Effect')
 
 
-def settle_session(*args, **kwargs):
-    """Exercise the opt-in recovery controller without changing the interactive default."""
+def native_signature(policy='settle'):
+    name = NATIVE_POLICIES[policy]
+    module = import_module('.grip_' + policy, __package__)
+    return dict(policy=name, sha256=module.signatures())
+
+
+def native_session(*args, policy, **kwargs):
+    """Check the exact controller class on every run, including subclass releases."""
     from .drive_server import Session
-    from .grip_settle import Settle
-    s = Session(*args, stair_policy='settle', **kwargs)
-    if not isinstance(s.grip, Settle):
-        raise ValueError(f'Native course {s.name} did not load Settle')
+    expected = getattr(import_module('.grip_' + policy, __package__), NATIVE_POLICIES[policy])
+    s = Session(*args, stair_policy=policy, **kwargs)
+    if type(s.grip) is not expected:
+        raise ValueError(f'Native course {s.name} did not load {expected.__name__}')
     return s
 
 
-def native_signature():
-    from .grip_settle import signatures
-    return dict(policy='Settle', sha256=signatures())
-
-
-def save_settle(root, records, signature):
-    if signature != native_signature():
-        raise ValueError('Native Settle weights changed during evaluation')
+def save_native(root, records, signature):
+    if signature != native_signature(signature['policy'].lower()):
+        raise ValueError('Native weights changed during evaluation')
     (root / 'native.json').write_text(json.dumps(dict(records, stair_controller=signature), allow_nan=False))
 
 
-def collect_settle(root, specs):
-    signature = native_signature()
-    records = terrain.native(specs, session=settle_session)
-    save_settle(root, records, signature)
+def collect_native(root, specs, policy):
+    signature = native_signature(policy)
+    records = terrain.native(specs, session=partial(native_session, policy=policy))
+    save_native(root, records, signature)
 
 
-def collect_full_grip(root):
-    """Repeat the flat 5 m/s trial with every stair head available."""
+def collect_full_grip(root, policy=None):
+    """Repeat the 5 m/s trial with the requested stair controller and its dependencies."""
     cmd = ['node', base.HERE / 'test_drive_sprint.mjs', root / 'site', '--full-grip']
+    if policy:
+        cmd.append('--policy=' + policy)
     (root / 'full-grip.json').write_bytes(subprocess.check_output(cmd))
 
 
@@ -63,10 +72,11 @@ def full_grip_report(root, policy):
     payload = (root / 'site/controller.json').read_bytes()
     if sha256(payload).hexdigest() != extra['controller_sha256']:
         raise ValueError('Sprint logs do not match the evaluated site')
-    if policy in ('Phase', 'Settle'):
-        for layer in (('Phase', 'Settle') if policy == 'Settle' else ('Phase',)):
+    if policy in WEB_LAYERS:
+        site = json.loads(payload)
+        for layer in WEB_LAYERS[:WEB_LAYERS.index(policy) + 1]:
             weights = json.loads((base.HERE / f'results/grip_{layer.lower()}_web/policy.json').read_text())
-            if json.loads(payload).get('grip' + layer) != weights:
+            if site.get('grip' + layer) != weights:
                 raise ValueError(f'Site does not contain the released {layer} weights')
     cruise = next(r for r in flat['records'] if r['target_mps'] == 5)
     if extra['record'] != cruise:
@@ -125,7 +135,7 @@ def main():
     parser.add_argument('workdir', type=Path)
     parser.add_argument('--workers', type=int, default=3)
     parser.add_argument('--reference', choices=nominal.STAIR_REFERENCES, default='e3f47f0')
-    parser.add_argument('--native-stair-policy', choices=['settle'],
+    parser.add_argument('--native-stair-policy', choices=NATIVE_POLICIES,
                         help='Require the experimental native stair controller on all 45 fixed trials')
     parser.add_argument('--full-grip', metavar='POLICY', help='Also test the named stair controller at 5 m/s')
     parser.add_argument('--jump-savings', action='store_true', help='Compare nominal jumps with the pre-power gait')
@@ -138,11 +148,12 @@ def main():
         cache.mkdir(parents=True, exist_ok=True)
         build(root / 'site')
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            jobs = [pool.submit(collect_settle, root, specs) if e == 'native' and args.native_stair_policy
+            jobs = [pool.submit(collect_native, root, specs, args.native_stair_policy)
+                    if e == 'native' and args.native_stair_policy
                     else pool.submit(base.collect, root, e, specs) for e in base.ENGINES]
             jobs.append(pool.submit(nominal.collect_navigator, root))
             if args.full_grip:
-                jobs.append(pool.submit(collect_full_grip, root))
+                jobs.append(pool.submit(collect_full_grip, root, args.full_grip))
             jobs.extend(pool.submit(impact_eval.measure, (root / 'site', cache, name, 'current'))
                         for name in impact_eval.SUITES)
             jobs.extend(pool.submit(base.collect_people, root, e, *suite)
@@ -163,8 +174,9 @@ def main():
     report['jump'] = jump
     native_controller = json.loads((root / 'native.json').read_text()).get('stair_controller')
     if args.native_stair_policy or native_controller:
-        if native_controller != native_signature():
-            raise ValueError('Native logs do not match the Settle release')
+        policy = args.native_stair_policy or native_controller['policy'].lower()
+        if native_controller != native_signature(policy):
+            raise ValueError(f'Native logs do not match {policy}')
         report['native_stair_controller'] = native_controller
     if args.full_grip:
         report['wasm_full_grip'] = full_grip_report(root, args.full_grip)

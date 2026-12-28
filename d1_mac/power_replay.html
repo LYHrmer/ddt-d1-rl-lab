@@ -18,7 +18,14 @@ button:hover,select:hover{border-color:#70e4ca}
 #stages{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #stages label{color:#acc3d3;font-size:13px}
 #stages button{font-variant-numeric:tabular-nums;padding:8px 10px}
-#firstCap:disabled,#firstNeg:disabled,#stages button:disabled{opacity:.46;cursor:default}
+button:disabled{opacity:.46;cursor:default}
+#effectControls,#auxiliary>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#effectControls{flex:1 0 100%;max-width:100%;min-width:0;padding-top:9px;border-top:1px solid #2b4556}
+#effectControls>#stages{width:100%;padding-top:3px}
+#effectControls button:is(#progress,#holdScore,#gain){color:#9af3da;border-color:#3e8375}
+#auxiliary{width:100%;margin:0}
+#auxiliary summary{font-size:14px;color:#acc3d3}
+#auxiliary>div{padding-top:7px}
 #jointControls{display:flex;flex-wrap:wrap;gap:7px}
 #matched,#slowThird{color:#a7ffdd;border-color:#3e8375}
 #play{min-width:70px;color:#092129;background:#71e6d0;font-weight:700}
@@ -49,7 +56,9 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <output id="stamp" for="at"></output>
    <button id="slowThird" hidden>第三级慢放 · ¼×</button>
    <select id="case" aria-label="对照工况"></select>
-   <button id="focus">关键动作</button><button id="a">左侧功率峰值</button><button id="b">右侧功率峰值</button>
+   <button id="focus">关键动作</button>
+   <div id="effectControls" hidden></div>
+   <button id="a">左侧功率峰值</button><button id="b">右侧功率峰值</button>
    <button id="event" hidden>触地时刻</button>
    <button id="impactA" hidden>上轮落地冲击</button><button id="impactB" hidden>本轮落地冲击</button>
    <button id="edgeA" hidden>上轮台沿支撑峰值</button><button id="edgeB" hidden>本轮台沿支撑峰值</button>
@@ -68,6 +77,8 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
      <button id="peakRisk" hidden>本轮风险峰值</button><button id="firstAlert" hidden>本轮首次预警</button>
      <button id="firstRecovery" hidden>本轮首次修正</button>
      <button id="readiness" hidden>退出就绪度</button><button id="authority" hidden>推进余量</button>
+     <button id="progress" hidden>推进差距</button>
+     <button id="holdScore" hidden>维持分数</button><button id="gain" hidden>姿态修正系数</button>
    </div>
    <div id="stages" hidden>
      <label for="track" id="trackLabel">定位四轮过沿</label>
@@ -76,6 +87,8 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
      <button type="button">第 1 级</button><button type="button">第 2 级</button>
      <button type="button">第 3 级</button><button type="button">第 4 级</button>
    </div>
+   <button id="worstLag" hidden>恢复中最大落后</button>
+   <button id="firstReverse" hidden>恢复中首次后退</button>
    <button id="firstCap" hidden>前轴首次接近上限</button>
    <button id="firstNeg" hidden>首次接近负限幅</button>
    <button id="peakError" hidden>最大速度误差</button>
@@ -84,6 +97,7 @@ td,th{padding:4px 10px;text-align:right;border-bottom:1px solid #294353}th:first
    <select id="plot" aria-label="曲线指标"></select>
    <select id="view" aria-label="两侧视角"><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载</option></select>
    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+   <details id="auxiliary" hidden><summary>查看轮腿、姿态、承重与功率控制项</summary><div></div></details>
  </nav>
  <details id="catalog" hidden>
    <summary>对照表</summary>
@@ -206,6 +220,10 @@ function contact(x,y,f){
  }
 }
 const line={
+ progressMM:{title:'推进差距',unit:'mm',digits:1},
+ effectValue:{title:'维持分数',unit:'',digits:2},
+ effectGain:{title:'姿态修正系数',unit:'×',digits:2},
+ effectLag:{title:'估算推进差距',unit:'mm',digits:1,scale:1000},
  settleReady:{title:'退出就绪度',unit:'',digits:2},
  capacity:{title:'推进余量',unit:'',digits:2},
  settleMs:{title:'本次恢复持续时间',unit:'ms',digits:0},
@@ -252,7 +270,7 @@ function chart(x,row,f,t,accent,data){
  const key=$('plot').value,{title,unit,digits,scale=1}=line[key];
  const [lo,hi]=data.bounds[key];
  const u=sec=>x+20+650*sec/data.duration,v=val=>718-58*(clamp(val,lo,hi)-lo)/(hi-lo);
- const phaseChart=['instability','frontContact','capacity','settleReady','settleMs'].includes(key);
+ const phaseChart=['instability','frontContact','capacity','settleReady','settleMs','effectValue','effectGain','effectLag'].includes(key);
  const missing=f[key]==null||(phaseChart&&!f.phaseWindow);
  const val=key==='gap'&&!missing?showGap(f):missing?'—':(f[key]*scale).toFixed(digits)+' '+unit;
  const twin=!missing&&{frontContact:'rearContact',frontLoad:'rearLoad',frontMean:'rearMean',frontKnee:'rearKnee',frontWheel:'rearWheel',
@@ -303,6 +321,9 @@ function chart(x,row,f,t,accent,data){
    if(key==='estimatedSpeed')legend='传感器估计值';
    if(phaseChart)legend=f[key]===undefined?'上轮未配置':!f.phaseWindow?'评估窗口外':
      key==='instability'&&f.phaseGate!=null?'预警阈值 '+f.phaseGate.toFixed(2):f.phaseChanged?'修正中':'观测中';
+   if(key==='progressMM')legend='近 240 ms   ·   正值为落后';
+   if(!missing&&key==='effectValue')legend='越高越倾向维持';
+   if(!missing&&key==='effectLag')legend='由控制器估速积分';
  }
  text(x+670,648,legend,18,ink,600,'right');
  if(data.wide&&data.domain.rampEnd){
@@ -352,7 +373,7 @@ function chart(x,row,f,t,accent,data){
      c.beginPath();
      let active=false;
      for(const s of row.frames){
-       if(key==='decisionShare'?s[k]==null:!s.phaseWindow){active=false;continue}
+       if(s[k]==null||(key!=='decisionShare'&&!s.phaseWindow)){active=false;continue}
        if(active)c.lineTo(u(s.t-.02),v(s[k]));else c.moveTo(u(s.t-.02),v(s[k]));
        c.lineTo(u(s.t),v(s[k]));active=true;
      }
@@ -454,7 +475,8 @@ function renderCard(i,row,f,t,canvas,data){
  rect(x+21,98,6,25,accent,3);
  text(x+40,120,i?'本轮策略':'上轮策略',26,accent,700);
  if(!i&&data.baseline)text(x+168,118,data.baseline,17,dim);
- const label=data.settled?(i?'恢复时长与退出后承重':'持续重评与推进余量'):
+ const label=data.effect?(i?'恢复效果评估与动作调整':'恢复时长与退出后承重'):
+   data.settled?(i?'恢复时长与退出后承重':'持续重评与推进余量'):
    data.phased?(i?(row.changedMs?'接触相位约束与失稳预判':'关闭上轮髋膝增量 · 未额外修正'):'双向轮速余量与跟速协同'):
    data.margin?(i?'双向轮速余量与跟速协同':'前后轴牵引与姿态恢复'):
    data.traction?(i?'前后轴牵引与姿态恢复':'连续换载与推进余量'):
@@ -527,6 +549,8 @@ function dimensions(rows){
    if(!values.length)continue;
    const hi=Math.max(.1,...values),lo=Math.min(0,...values);
    bounds[key]=['risk','confidence','shareRisk','switchGain','instability','frontContact','settleReady','capacity','decisionShare'].includes(key)?[0,1]:[lo,hi];
+   if(key==='effectValue')bounds[key]=[-1,1];
+   if(key==='effectGain')bounds[key]=[0,1.5];
  }
  return {duration:Math.max(...rows.map(r=>r.seconds)),bounds};
 }
@@ -560,6 +584,7 @@ function details(data){
      if(data.phased){
        metric('失稳风险峰值',r=>r.peakRisk==null?'—':r.peakRisk.toFixed(3));
        if(data.settled){
+         if(data.effect)metric('恢复中最大推进落后量',r=>r.maxLagMM==null?'—':r.maxLagMM.toFixed(1)+' mm');
          metric('介入 / 主动退出 / 窗口结束',r=>[r.settleStats.entered,r.settleStats.exits,r.settleStats.forced].join(' / '));
          metric('同一窗口再次介入',r=>r.settleStats.reentries);
          metric('退出后 160 ms 内再次介入',r=>r.settleStats.rapid);
@@ -659,10 +684,13 @@ function details(data){
    '俯仰角速度用前后相邻帧估算，换载均值取最近五帧。'+
    (data.web?'编号 RB、RC、RJ 和 RF 分别对应网页减速、确认和两批历史新增组。':'编号 L 为低附着，V 为变附着。T、C 前缀分别指更早的迁移和确认组，N 表示本轮新增工况。')+note.textContent;
  if(data.settled)note.textContent='选择上轮或本轮，再选择介入或退出时刻，可同步查看两侧的前轴承重占比。青色为恢复中，金色标出每次主动退出后最长 160 ms，即使再次介入也继续观察。窗口结束造成的退出单独统计。每次退出各计 8 帧，判停时截断，重叠帧可重复计入。总轮载低于 56 N 的帧留空，帧间变化只取相邻有效帧。'+
-   '退出后若未再次介入，本轮仍可依据实时轮载逐渐减弱修正。退出就绪度和推进余量为 0 至 1 的控制指标，推进余量根据轮载、滑移和正向轮速指令余量估计。L 为低附着，V 为变附着，Old 为历史样本，NL、NV 为独立样本。失败时冲量只累积至终止，不宜与完整通过的全程值直接比较。'+note.textContent;
+   '退出后若未再次介入，本轮仍可依据实时轮载逐渐减弱修正。退出就绪度和推进余量为 0 至 1 的控制指标，推进余量根据轮载、滑移和正向轮速指令余量估计。L 为低附着，V 为变附着。'+
+   (data.effect?'V12、NL、NV 和 Old 等为历史工况，EL、EV 为本轮独立样本。':'Old 为历史样本，NL、NV 为独立样本。')+
+   '失败时冲量只累积至终止，不宜与完整通过的全程值直接比较。'+note.textContent;
  else if(data.phased)note.textContent='本轮保留上轮的轮速补偿，关闭上轮新增的髋膝修正。底部显示本轮控制器的支撑置信度和风险分数，两者均在 0 至 1 之间，风险未经实车概率标定。评估窗口外留空。右图青色区间和修正时长仅统计额外修正实际改变了动作指令的帧。'+
    (data.web?'网页使用前后轴各自较轻一侧的轮载，按俯仰外推和速度偏差评估风险。RH 为上轮留出组，RN 为本轮独立测试。':
     '原生控制器采用前后轴总轮载，取低速停滞和过度俯仰两类预测风险的较大值。风险达到 '+b.alertGate.join(' / ')+' 后触发预警，策略仍可跳过修正。L 为低附着，V 为变附着。C、N 为早期组，H、R 为上轮留出组，F 为本轮独立测试。')+note.textContent;
+ if(data.effect)note.textContent='推进差距取近 240 ms 指令距离减去仿真纵向位移，正值表示落后。估算推进差距由本轮控制器在评估窗口内根据估速计算，最长 240 ms。维持分数从 −1 到 1，越高越倾向维持原恢复修正，不能解释为成功概率。姿态修正系数只反映恢复动作的调节强度。'+note.textContent;
  note.hidden=!note.textContent;
 }
 
@@ -677,6 +705,22 @@ function stageList(r){
  const canvases=[0,1].map(()=>document.createElement('canvas')),views=await Promise.all(canvases.map(run));
  const select=$('case'),at=$('at'),toggle=$('play'),record=new URLSearchParams(location.search).has('record');
  let data,duration,t=0,auto=false,now=performance.now(),shown=[],step;
+ const effectMode=cases.every(row=>row.effect);
+ if(effectMode){
+   // Keep the motions under review close to the timeline, with all older
+   // telemetry available via a single disclosure below.
+   const primary=$('effectControls'),extra=$('auxiliary');
+   primary.hidden=extra.hidden=false;
+   const contents=extra.querySelector('div');
+   for(const id of ['view','rate','plot','progress','holdScore','gain','firstRecovery','stages','firstReverse','worstLag'])
+     primary.append($(id));
+   while(primary.nextElementSibling!==extra)contents.append(primary.nextElementSibling);
+   $('screen').setAttribute('aria-label','本末科技 D1 双视窗三维回放与恢复控制对照');
+   for(const trial of cases)for(const row of trial.pair){
+     const values=row.frames.filter(f=>f.recovering).map(f=>f.progressMM);
+     row.maxLagMM=values.length?Math.max(0,...values):null;
+   }
+ }
  cases.forEach((r,i)=>{
    const id=r.caseId?r.caseId.replace(/^heldout_/,''):r.domain.mu?'μ '+r.domain.mu.toFixed(3):r.enhanced?'标称':'';
    const ramp=r.domain.rampEnd?' → '+r.domain.end.toFixed(3):'';
@@ -692,7 +736,7 @@ function stageList(r){
    if(settled){
      const header=$('catalog').querySelector('thead tr');
      header.cells[3].textContent='恢复时长 / ms';
-     header.cells[4].textContent='160 ms 内再介入 / 次';
+     header.cells[4].textContent=effectMode?'恢复中最大落后 / mm':'160 ms 内再介入 / 次';
      header.cells[6].textContent='台沿冲量 / N·s';
    }else if(extra){
      const header=$('catalog').querySelector('thead tr');
@@ -706,7 +750,7 @@ function stageList(r){
      jump.textContent=(r.web?'网页 ':'原生 ')+r.caseId;
      jump.onclick=()=>{set(i);seek(data.focus);$('screen').scrollIntoView({block:'start'})};
      for(const show of [outcome,v=>v.stages.filter(Boolean).length,v=>settled?v.recoveryMs:v.reserveStats.front_cap_ms,
-       v=>settled?v.settleStats.rapid:v.reserveStats.rear_cap_ms,v=>v.speedRMSE.toFixed(3),
+       v=>effectMode?v.maxLagMM?.toFixed(1)??'—':settled?v.settleStats.rapid:v.reserveStats.rear_cap_ms,v=>v.speedRMSE.toFixed(3),
        v=>(settled?v.upwardNs:v.maxPitch).toFixed(1)])
        tr.insertCell().textContent=r.pair.map(show).join(' → ');
      if(extra)for(const axle of ['front','rear'])
@@ -731,10 +775,11 @@ function stageList(r){
    shown=data.pair.map((row,i)=>{
      const f=views[i](row,t,step);
      renderCard(i,row,f,t,canvases[i],data);
-     return {t:f.t,j:f.j,phase:f.phase,success:row.success,instability:f.instability,phaseWindow:f.phaseWindow,
+     return {t:f.t,j:f.j,speed:f.speed,phase:f.phase,success:row.success,instability:f.instability,phaseWindow:f.phaseWindow,
        frontContact:f.frontContact,rearContact:f.rearContact,recovering:f.recovering,
        entryNo:f.entryNo,exitNo:f.exitNo,switchEvent:f.switchEvent,postExit:f.postExit,capacity:f.capacity,
        settleMs:f.settleMs,settleRelease:f.settleRelease,settleReady:f.settleReady,decisionShare:f.decisionShare,
+       progressMM:f.progressMM,effectValue:f.effectValue,effectGain:f.effectGain,effectLag:f.effectLag,
        phaseChanged:f.phaseChanged,phaseGate:f.phaseGate};
    });
    rect(20,853,1400,4,'#264455',2);
@@ -777,8 +822,17 @@ function stageList(r){
        const state=done?'已结束':f.recovering?'恢复中  '+f.settleMs+' ms':
          f.settleRelease?'退出后缓释':f.postExit?'退出后观察':f.phaseWindow?'评估中':'窗口外';
        text(x+20,892,state,20,done?dim:f.recovering?mint:f.postExit?amber:dim,650);
-       text(x+222,892,'介入  '+f.entryNo+'    /    主动退出  '+f.exitNo,19,ink,600);
-       text(x+670,892,'推进余量   '+(!done&&f.phaseWindow?f.capacity.toFixed(2):'—'),19,dim,600,'right');
+       if(data.effect){
+         const live=!done&&f.phaseWindow;
+         const label=f.progressMM>=0?'落后  ':'超前  ';
+         text(x+225,892,done?'介入 '+f.entryNo+' 次':label+Math.abs(f.progressMM).toFixed(0)+' mm',18,ink,600);
+         const summary=i&&live&&f.recovering?'维持 '+f.effectValue.toFixed(2)+'   ·   姿态 ×'+f.effectGain.toFixed(2):
+           '介入 '+f.entryNo+' 次   ·   退出 '+f.exitNo+' 次';
+         text(x+670,892,done?'退出 '+f.exitNo+' 次':summary,18,dim,600,'right');
+       }else{
+         text(x+222,892,'介入  '+f.entryNo+'    /    主动退出  '+f.exitNo,19,ink,600);
+         text(x+670,892,'推进余量   '+(!done&&f.phaseWindow?f.capacity.toFixed(2):'—'),19,dim,600,'right');
+       }
      }
    }else if(data.phased){
      const f=shown[1];
@@ -857,6 +911,12 @@ function stageList(r){
    $('decision').hidden=$('authority').hidden=$('readiness').hidden=!data.settled;
    $('authority').onclick=()=>{plot.value='capacity';draw(t)};
    $('readiness').onclick=()=>{plot.value='settleReady';draw(t)};
+   for(const [id,key] of [['progress','progressMM'],['holdScore','effectValue'],['gain','effectGain']]){
+     $(id).hidden=!data.effect;
+     $(id).disabled=!data.bounds[key];
+     $(id).onclick=()=>{plot.value=key;draw(t)};
+   }
+   $('worstLag').hidden=$('firstReverse').hidden=!data.effect;
    if(data.phased){
      const peak=candidate.frames.find(f=>f.phaseWindow&&f.instability===candidate.peakRisk);
      const active=candidate.frames.find(f=>f.phaseChanged&&f.recovering);
@@ -907,6 +967,16 @@ function stageList(r){
        const cap=row.frames.find(f=>f.reserveWindow&&(f.frontWheel>=4.99||data.margin&&f.rearWheel>=4.99));
        const peak=row.frames.reduce((a,b)=>Math.abs(a.pitchRate)>=Math.abs(b.pitchRate)?a:b);
        const side=row===candidate?'本轮':'上轮';
+       if(data.effect){
+         const lag=row.frames.reduce((a,f)=>f.recovering&&f.progressMM>(a?.progressMM??0)?f:a,null);
+         const reverse=row.frames.find(f=>f.recovering&&f.speed<0);
+         $('worstLag').disabled=!lag;
+         $('worstLag').textContent=side+(lag?'恢复中最大落后':'恢复中未落后');
+         $('worstLag').onclick=()=>{plot.value='progressMM';seek(lag.t)};
+         $('firstReverse').disabled=!reverse;
+         $('firstReverse').textContent=side+(reverse?'恢复中首次后退':'恢复中未后退');
+         $('firstReverse').onclick=()=>{plot.value='speed';seek(reverse.t)};
+       }
        $('firstCap').disabled=!cap;
        $('firstCap').textContent=side+(cap?'前轴首次接近上限':'前轴未接近上限');
        $('firstCap').onclick=()=>{plot.value='frontWheel';seek(cap.t)};

@@ -112,14 +112,15 @@ def timeline(samples,expected):
     return stats
 
 
-def capture(case,version):
+def capture(case,version,actor=None,observe=None):
     current=version=='current'
-    actor=Settle if current else Feedback
+    if actor is None:actor=Settle if current else Feedback
+    settled=issubclass(actor,Settle)
     empty=dict(reserveWindow=False,instability=0.,frontContact=0.,rearContact=0.,
                recovering=False,phaseWindow=False,phaseChanged=False,
                settleAge=0,settleRelease=False,capacity=0.,switchEvent='',entryNo=0,exitNo=0,
                postExit=False,decisionShare=None)
-    if current:empty.update(settleReady=0.)
+    if settled:empty.update(settleReady=0.)
     samples=[empty]*(1+case['domain']['delay'])
 
     class Meter(actor):
@@ -141,9 +142,10 @@ def capture(case,version):
                       instability=float(self.instability),recovering=active,
                       frontContact=float(self.contact_phase[0]),rearContact=float(self.contact_phase[1]),
                       settleAge=age,settleRelease=False,switchEvent=switch,capacity=float(self.capacity))
-            if current:
+            if settled:
                 info.update(settleRelease=bool(self.settle_release),settleReady=float(self.settle_ready))
                 if self.settle_age!=age:raise ValueError('Duration mismatch in '+case['index'])
+            if observe is not None:info.update(observe(self))
             samples.append(info)
             return u
 

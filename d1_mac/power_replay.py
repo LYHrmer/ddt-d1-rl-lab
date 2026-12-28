@@ -230,7 +230,8 @@ def comparison(old, new, parts, expected, baseline=None):
     adaptive = any('upwardNs' in r for r in pair)
     wide = all('stepTimes' in r for r in pair)
     reserve = baseline=='4d2b129' and case_id=='brake46'
-    settled = baseline=='9422ef8'
+    effect = baseline=='6aef55b'
+    settled = effect or baseline=='9422ef8'
     phased = settled or baseline=='eb06ba8'
     margin = phased or baseline=='7ccd2de'
     traction = baseline=='80d58be' or margin
@@ -340,8 +341,15 @@ def comparison(old, new, parts, expected, baseline=None):
                             f[k]=raw[k]
                         f['decisionShare']=raw['decisionShare']
                         f['settleMs']=20*raw['settleAge']
-                        if trace is new:
+                        if trace is new or effect:
                             f['settleReady']=raw['settleReady']
+                        if effect and trace is new:
+                            for k in ('effectValue','effectGain','effectLag'):
+                                f[k]=raw.get(k)
+                                if f['phaseWindow'] and (f[k] is None or not math.isfinite(f[k])):
+                                    raise ValueError('Missing policy telemetry for '+case_id)
+                            if f['phaseWindow'] and not (-1<=f['effectValue']<=1 and 0<=f['effectGain']<=1.5):
+                                raise ValueError('Unexpected policy output for '+case_id)
                         if not (0<=f['capacity']<=1 and 0<=f.get('settleReady',0)<=1):
                             raise ValueError('Invalid authority or readiness for '+case_id)
                         if f['settleRelease'] and (f['recovering'] or not f['phaseWindow'] or not f['postExit']):
@@ -367,6 +375,12 @@ def comparison(old, new, parts, expected, baseline=None):
                            for s in r['frames']):
                         raise ValueError('No alert before intervention for '+case_id)
             for i,f in enumerate(r['frames']):
+                if effect:
+                    # Common retrospective comparison, independent of each
+                    # controller's sensor estimate and its active window.
+                    start=max(0,i-12)
+                    commanded=.02*sum(s['setpoint'] for s in r['frames'][start+1:i+1])
+                    f['progressMM']=1000*(commanded-(f['x']-r['frames'][start]['x']))
                 recent = r['frames'][max(0,i-4):i+1]
                 for k in ('front','rear'):
                     f[k+'Mean'] = sum(s[k+'Load'] for s in recent)/len(recent)
@@ -427,7 +441,7 @@ def comparison(old, new, parts, expected, baseline=None):
               round(r.get('peakPitchDeg',r['maxPitch']),2),'deg')
     return dict(kind=kind,title=title,subtitle=subtitle,pair=pair,focus=focus,domain=domain,dt=20,
                 joint=joint,shared=shared,reserve=reserve,traction=traction,margin=margin,phased=phased,
-                caseId=case_id,settled=settled,command=old.get('command'),baseline=baseline,enhanced=enhanced,
+                caseId=case_id,settled=settled,effect=effect,command=old.get('command'),baseline=baseline,enhanced=enhanced,
                 web=web,impact=impact,forecast=forecast,adaptive=adaptive,wide=wide)
 
 
@@ -448,7 +462,9 @@ def build(jump, stairs, destination, baseline=None, web=None):
     if not cases:
         raise ValueError('No comparisons supplied')
     text = Path(__file__).with_suffix('.html').read_text()
-    if any(c['settled'] for c in cases):
+    if any(c['effect'] for c in cases):
+        text = text.replace('跳越与低附着上楼','恢复动作评估、推进进度与台沿支撑')
+    elif any(c['settled'] for c in cases):
         text = text.replace('跳越与低附着上楼','恢复时长、退出承重与台沿支撑')
     elif any(c['phased'] for c in cases):
         text = text.replace('跳越与低附着上楼','接触相位、失稳预判与跟速')

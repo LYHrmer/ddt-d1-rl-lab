@@ -32,6 +32,7 @@ async function verify(page){
   };
   const total=await page.locator('#case option').count();
   assert.ok(total>0);
+  if(await page.locator('#auxiliary').isVisible())await page.click('#auxiliary summary');
   const selected=pick?pick.slice(8).split(',').map(Number):null;
   if(selected)assert.ok(selected.every(i=>Number.isInteger(i)&&i>=0&&i<total));
   if(await page.locator('#catalog').isVisible()){
@@ -60,12 +61,16 @@ async function verify(page){
     const margin=await page.locator('#tracking').isVisible();
     const phased=await page.locator('#phaseContact').isVisible();
     const settled=await page.locator('#decision').isVisible();
+    const effect=await page.locator('#progress').isVisible();
     if(traction){
       assert.equal(initial,phased?'speed':'frontWheel');
       const controls=[['room','frontRoom'],['timing','speed'],['pitchRate','pitchRate'],['smoothLoad','frontMean']];
       if(margin)controls.push(['negRoom','frontNegRoom'],['nearRoom','frontGap'],['tracking','speedError']);
       if(phased)controls.push(['phaseContact','frontContact'],['stability','instability']);
       if(settled)controls.push(['authority','capacity'],['readiness','settleReady']);
+      if(effect)for(const [id,key] of [['progress','progressMM'],['holdScore','effectValue'],['gain','effectGain']]){
+        if(await page.locator('#'+id).isEnabled())controls.push([id,key]);
+      }
       for(const [id,key] of controls){
         await page.click('#'+id);
         assert.equal(await page.locator('#plot').inputValue(),key);
@@ -128,12 +133,27 @@ async function verify(page){
         if(traction){
           const events=[['firstCap','frontWheel'],['peakRate','pitchRate']];
           if(margin)events.push(['firstNeg','frontNegRoom'],['peakError','speedError']);
+          if(effect)events.push(['worstLag','progressMM'],['firstReverse','speed']);
           for(const [id,key] of events){
             const button=page.locator('#'+id);
             if(await button.isDisabled())continue;
             await button.click();
             assert.equal(await page.locator('#plot').inputValue(),key);
             assert.ok((await state()).t<=lengths[j]);
+            if(id==='worstLag'||id==='firstReverse'){
+              const [old,current]=(await state()).samples;
+              assert.ok(Number.isFinite(old.progressMM)&&Number.isFinite(current.progressMM));
+              assert.equal(old.effectValue,undefined);
+              const target=j?current:old;
+              assert.ok(target.recovering);
+              if(id==='worstLag')assert.ok(target.progressMM>0);
+              else assert.ok(target.speed<0);
+              if(j){
+                assert.ok(Number.isFinite(current.effectLag)&&Math.abs(current.effectValue)<=1);
+                assert.ok(current.effectGain>=0&&current.effectGain<=1.5);
+              }
+              await save(id+'-'+j+'-'+i);
+            }
           }
         }
         const buttons=page.locator('#stages button');
@@ -229,7 +249,8 @@ async function verify(page){
     if(joint){
       // Keep each chart fixed for a complete climb so the horizontal timing
       // of braking, actuation and measured loads can be read at a glance.
-      const axes=settled?['speed','frontMean','upwardNs','speed']:phased?['speed','speedError','pitch','speed']:
+      const axes=effect?['speed','progressMM','upwardNs','speed']:
+        settled?['speed','frontMean','upwardNs','speed']:phased?['speed','speedError','pitch','speed']:
         margin?['speed','frontWheel','frontGap','speedError']:
         traction?['frontWheel','speed','frontMean','pitchRate']:['frontLoad','frontKnee','frontWheel','speed'];
       const view=initial==='matchedNs'?initial:axes[clip++%axes.length];

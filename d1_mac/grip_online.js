@@ -581,8 +581,9 @@ export class Settle extends Phase {
     const w=this.settlePolicies[this.settleChoice];
     const trust=Math.min(cf,cr)*clip(1-2*Math.abs(this.share-this.frontShare));
     this.settleReady+=w[5]*(trust-this.settleReady);
-    const score=this.settleScore=Math.max(this.phaseRisk,clip((Math.abs(tilt)-.24)*5))+
+    const demand=Math.max(this.phaseRisk,clip((Math.abs(tilt)-.24)*5))+
       w[2]*Math.abs(err)+w[3]*Math.max(0,this.deficit)*(1-cap)+w[4]*(1-this.settleReady);
+    const score=this.settleScore=this.reassess?this.reassess(demand,obs,tilt,cf,cr):demand;
     if(this.settleActive){
       if(score<w[1]&&this.settleAblate!=='hold'){
         this.settleActive=false;
@@ -606,10 +607,64 @@ export class Settle extends Phase {
     const load=tail*w[13]*bias;
     const v=[z*front*cr*w[14],z*front*cr*w[15]*lean+cf*load,drive*f+shift,
              z*rear*cf*w[16],z*rear*cf*w[17]*lean-cr*load,drive*r-shift];
+    if(this.revise)this.revise(v,{z,front,rear,cf,cr,f,r,err,bias,lean});
     const limit=[.25,.4,5,.25,.4,5];
     this.queue=a.map((x,i)=>Math.min(limit[i],Math.max(-limit[i],x+g*this.braking*v[i])));
     this.settleChanged=this.queue.some((x,i)=>Math.abs(x-a[i])>1e-10);
     this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
     return this.queue;
+  }
+}
+
+// Judge the recent outcome of a correction instead of using elapsed time
+// as a proxy. The deployed actor only uses present and past observations.
+export class Effect extends Settle {
+  constructor(params){
+    super(params);
+    this.effectPolicy=params.effect;
+    if(this.effectPolicy?.length!==18||!this.effectPolicy.every(Number.isFinite))
+      throw Error('Invalid recovery effectiveness policy');
+  }
+  reset(){
+    super.reset();
+    this.clearEffect();
+  }
+  clearEffect(){
+    this.effectHistory=[];
+    this.effectLag=this.effectValue=this.effectGain=this.effectDrive=0;
+  }
+  step(...args){
+    const a=super.step(...args);
+    if(!this.settleWindow&&this.effectHistory.length)this.clearEffect();
+    return a;
+  }
+  reassess(score,obs,tilt,cf,cr){
+    const w=this.effectPolicy,h=this.effectHistory;
+    const angle=Math.abs(.1*obs.body[3]),error=obs.body[0]-obs.speed;
+    const change=h.length?Math.abs(this.share-h.at(-1).share):0;
+    h.push({angle,error,share:this.share,change,contact:Math.max(cf,cr)});
+    if(h.length>8)h.shift();
+    const mean=k=>h.reduce((s,c)=>s+c[k],0)/h.length;
+    const lag=this.effectLag=mean('error')*.02*h.length;
+    const trend=Math.tanh((h[0].angle-angle)*7);
+    const progress=this.effectDrive=Math.tanh(lag*42);
+    const transfer=mean('contact')-Math.tanh(3*mean('change'));
+    const value=this.effectValue=this.effectAblate==='history'?0:
+      Math.tanh(w[0]*trend-w[1]*Math.abs(progress)+w[2]*transfer+w[3]*Math.tanh(5*(Math.abs(h[0].error)-Math.abs(error))));
+    if(this.effectAblate==='history')this.effectDrive=0;
+    this.effectGain=0;
+    return score+(this.effectAblate==='timing'?0:
+      this.settleActive?w[4]+w[5]*value+w[6]*Math.abs(this.effectDrive):w[7]*value);
+  }
+  revise(v,{z,front,rear,cf,cr,f,r,err,bias,lean}){
+    const w=this.effectPolicy,value=this.effectValue,lag=this.effectDrive;
+    const gain=this.effectGain=this.effectAblate==='actions'?1:1.5*clip((w[8]+w[9]*value+w[10]*Math.abs(lag))/1.5);
+    if(this.effectAblate==='actions')return;
+    for(let j=0;j<6;j++)v[j]*=gain;
+    const request=z*(w[11]*err+w[12]*lag),shift=z*w[13]*bias*Math.min(f,r);
+    v[2]+=request*f+shift;
+    v[5]+=request*r-shift;
+    v[1]+=z*front*cr*(w[14]+w[15]*lean);
+    v[4]+=z*rear*cf*(w[16]+w[17]*lean);
   }
 }
