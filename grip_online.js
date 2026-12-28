@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=023b9916ee17';
+import {Grip} from './grip_policy.js?v=a8e55a4aeb8c';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -781,6 +781,63 @@ export class Horizon extends Conditional {
     this.values=[this.values[0],estimate[1],estimate[2]];
     // Signed preference for the selected action over the runner-up.
     // A negative number indicates disagreement with the aggregate ranking.
+    this.horizons=byTime.map(row=>row[chosen]-row[other]);
+    return 3*pose+chosen;
+  }
+}
+
+// A learned gate over 400 ms, 1.2 s and the physical episode end.
+// The traction heads predict returns from contact impulses. Only causal
+// observations reach the actor; contact-force measurements stay in the audit.
+export class Blend extends Horizon {
+  constructor(params){
+    super(params);
+    const m=params.blend,g=m?.gate;
+    const valid=(n,level=0)=>Array.isArray(n)?level<8&&n.length===4&&Number.isInteger(n[0])&&
+      n[0]>=0&&n[0]<26&&Number.isFinite(n[1])&&valid(n[2],level+1)&&valid(n[3],level+1):
+      Number.isFinite(n)&&Math.abs(n)<=1;
+    const vector=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+    if(m?.version!==1||m.heads?.length!==12||
+       !m.heads.every(h=>Array.isArray(h)&&h.length>0&&h.every(t=>valid(t)))||
+       !vector(g?.columns,14)||!g.columns.every(i=>Number.isInteger(i)&&i>=0&&i<26)||
+       !vector(g.prior,3)||!g.prior.every(v=>v>0)||!vector(g.center,14)||
+       !vector(g.scale,14)||!g.scale.every(v=>v>0)||g.matrix?.length!==14||
+       !g.matrix.every(row=>vector(row,3))||
+       ![m.force,m.margin,m.strength].every(v=>Number.isFinite(v)&&v>=0)||
+       m.force>1||m.margin>1||m.strength>5)throw Error('Invalid adaptive traction policy');
+    this.blendPolicy=m;
+  }
+  clearAllocation(){
+    super.clearAllocation();
+    this.blendWeights=this.tractionValues=null;
+  }
+  select(state){
+    const pose=Number(super.select(state)>=3),x=[...state,pose,...this.values];
+    const m=this.blendPolicy,g=m.gate;
+    const scores=g.prior.map(p=>Math.log(p));
+    for(let j=0;j<g.columns.length;j++){
+      const z=Math.max(-3,Math.min(3,(x[g.columns[j]]-g.center[j])/g.scale[j]));
+      for(let i=0;i<3;i++)scores[i]+=m.strength*z*g.matrix[j][i];
+    }
+    const max=Math.max(...scores),p=scores.map(v=>Math.exp(v-max));
+    const weights=this.blendWeights=p.map(v=>v/(p[0]+p[1]+p[2]));
+    const q=m.heads.map(trees=>{
+      let s=0;
+      for(let n of trees){
+        while(Array.isArray(n))n=x[n[0]]<=n[1]?n[2]:n[3];
+        s+=n;
+      }
+      return s/trees.length;
+    });
+    this.tractionValues=[0,1].map(k=>weights.reduce((s,w,i)=>s+w*q[6+2*i+k],0));
+    const byTime=weights.map((_,t)=>[0,...[0,1].map(k=>{
+      const j=2*t+k;
+      return (1-m.force)*q[j]+m.force*q[j+6];
+    })]);
+    const estimate=[0,1,2].map(a=>weights.reduce((s,w,i)=>s+w*byTime[i][a],0));
+    this.values=[this.values[0],estimate[1],estimate[2]];
+    estimate[0]=m.margin;
+    const [chosen,other]=[0,1,2].sort((a,b)=>estimate[b]-estimate[a]);
     this.horizons=byTime.map(row=>row[chosen]-row[other]);
     return 3*pose+chosen;
   }
