@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=a217273a6ba3';
+import {Grip} from './grip_policy.js?v=af8705ec0a9e';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -522,6 +522,93 @@ export class Phase extends Margin {
     const cap=[.25,.4,5,.25,.4,5];
     this.queue=a.map((x,i)=>Math.min(cap[i],Math.max(-cap[i],x+v[i])));
     this.phaseChanged=this.queue.some((x,i)=>Math.abs(x-a[i])>1e-10);
+    this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
+    return this.queue;
+  }
+}
+
+// Reconsider recovery while braking, including the interval between two lifts.
+// The pressure estimate uses contacts, wheel slip and available command space.
+export class Settle extends Phase {
+  constructor(params){
+    super(params);
+    this.settleTree=params.settleTree;
+    this.settlePolicies=this.settleTree?[params.settle,params.settleAlt,params.settleOther]:[params.settle];
+    for(const w of this.settlePolicies)if(w?.length!==18||!w.every(Number.isFinite)||w[0]<=w[1]||w[1]<0||w[5]<=0||w[5]>1||w[6]<0||w[6]>=1)
+      throw Error('Invalid recovery duration policy');
+  }
+  reset(){
+    super.reset();
+    this.settleEntry=null;
+    this.settleChoice=0;
+    this.settleEntries=this.settleExits=this.settleReentries=this.settleForced=0;
+    this.settleCapacity=this.settleReady=this.settleScore=this.afterRelease=0;
+    this.settleActive=this.settleWindow=this.settleChanged=this.released=false;
+  }
+  step(obs,surface,d,axle,force){
+    const a=super.step(obs,surface,d,axle,force);
+    let front=0,rear=0,g=0;
+    this.settleChanged=false;
+    if(obs.body[0]>0&&this.braking>.01)for(const e of surface.faces){
+      if(e.n<2)continue;
+      const h=clip((e.h-.072)/.006),x=e.x-surface.x;
+      g=Math.max(g,h*clip(Math.min((.68-x)/.14,(x+.43)/.12)));
+      front=Math.max(front,h*(1-Math.abs(x-.31)/.17));
+      rear=Math.max(rear,h*(1-Math.abs(x+.024)/.17));
+    }
+    this.settleWindow=g>0;
+    if(!g){
+      if(this.settleActive)this.settleForced++;
+      this.settleActive=this.released=false;
+      this.settleCapacity=this.settleReady=this.settleScore=this.afterRelease=0;
+      return a;
+    }
+    const cf=this.frontContact,cr=this.rearContact;
+    const err=Math.tanh((obs.body[0]-obs.speed)*4);
+    const tilt=.1*obs.body[3]+.35*obs.body[4];
+    const lean=Math.tanh(-3.8*(tilt+.18));
+    const f=cf*clip(1-a[2]/5)/(1+Math.abs(axle[0]-obs.speed));
+    const r=cr*clip(1-a[5]/5)/(1+Math.abs(axle[1]-obs.speed));
+    const cap=this.settleCapacity=.5*(f+r);
+    // Select a gain set once. All sets retain the same 50 Hz decision loop.
+    if(!this.settleEntry){
+      const x=this.settleEntry=[obs.body[0],err,this.deficit,tilt,lean,cf,cr,cap,this.share,
+        this.frontShare,this.handoff,this.risk,this.braking,a[2],a[5],this.phaseRisk];
+      let t=this.settleTree;
+      while(t&&t.mode==null)t=x[t.feature]<=t.cut?t.left:t.right;
+      this.settleChoice=t?.mode??0;
+    }
+    const w=this.settlePolicies[this.settleChoice];
+    const trust=Math.min(cf,cr)*clip(1-2*Math.abs(this.share-this.frontShare));
+    this.settleReady+=w[5]*(trust-this.settleReady);
+    const score=this.settleScore=Math.max(this.phaseRisk,clip((Math.abs(tilt)-.24)*5))+
+      w[2]*Math.abs(err)+w[3]*Math.max(0,this.deficit)*(1-cap)+w[4]*(1-this.settleReady);
+    if(this.settleActive){
+      if(score<w[1]&&this.settleAblate!=='hold'){
+        this.settleActive=false;
+        this.settleExits++;
+        this.afterRelease=1;
+        this.released=true;
+      }
+    }else if(score>w[0]+(this.settleAblate==='rebound'?0:this.afterRelease*w[7])){
+      this.settleEntries++;
+      if(this.released)this.settleReentries++;
+      this.settleActive=true;
+      this.afterRelease=0;
+    }
+    // A separate, fading load-transfer correction is allowed after exit.
+    const tail=this.settleAblate==='tail'?0:this.afterRelease;
+    this.afterRelease*=w[6];
+    if(!this.settleActive&&tail<.01)return a;
+    const z=this.settleActive?1:0,bias=2*(this.frontShare-this.share);
+    const drive=(w[8]*err+w[9]*this.deficit)*z+w[10]*tail*err;
+    const shift=(w[11]*lean*z+w[12]*tail*bias)*Math.min(f,r);
+    const load=tail*w[13]*bias;
+    const v=[z*front*cr*w[14],z*front*cr*w[15]*lean+cf*load,drive*f+shift,
+             z*rear*cf*w[16],z*rear*cf*w[17]*lean-cr*load,drive*r-shift];
+    const limit=[.25,.4,5,.25,.4,5];
+    this.queue=a.map((x,i)=>Math.min(limit[i],Math.max(-limit[i],x+g*this.braking*v[i])));
+    this.settleChanged=this.queue.some((x,i)=>Math.abs(x-a[i])>1e-10);
     this.wheel=Math.max(this.wheel,Math.abs(a[2]-this.queue[2]),Math.abs(a[5]-this.queue[5]));
     return this.queue;
   }

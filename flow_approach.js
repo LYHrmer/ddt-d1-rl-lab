@@ -1,5 +1,5 @@
 // Anticipate loss of diagonal support as body pitch and yaw increase together.
-import {clip} from './quad_policy.js?v=a217273a6ba3';
+import {clip} from './quad_policy.js?v=af8705ec0a9e';
 const unit=x=>Math.min(1,Math.max(0,x));
 
 export function initApproach(actor){
