@@ -298,6 +298,9 @@ class SteeringSensors(Sensors):
     def __init__(self):
         super().__init__(None,True,elevation=True)
         self.velocity = np.zeros(2)
+        from .sense_bus import Bus
+        self.bus = Bus()
+        self.travel = np.zeros(2)
         self.barriers = set()
         self.wheel_surface = None
         self.wheel_contact = False
@@ -323,6 +326,8 @@ class SteeringSensors(Sensors):
                 nav_carts.position(p.d,self.tracks,self.motion_ticks*.002)
         rot = p.d.xmat[p.b].reshape(3,3)
         self.velocity += (rot[:2]@p.d.sensordata[:3])*.002
+        self.travel += self.velocity*.002
+        self.bus.record(p)
         if self.barriers and not self.collision:
             self.check_contacts(p)
 
@@ -479,8 +484,13 @@ class Session:
         # Navigation uses the vector controller and its own jump program.
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
+        self.sense = None
+        self.sensor_policy = stair_policy=='sense' and not legacy
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy=='delta':
+            if self.sensor_policy:
+                from .grip_sense import Sense
+                self.grip = Sense()
+            elif stair_policy=='delta':
                 from .grip_delta import Delta
                 self.grip = Delta()
             elif stair_policy=='chain':
@@ -555,6 +565,8 @@ class Session:
                 self.crossing = Crossing(global_route=challenge.startswith('link'),
                                          power=challenge!='leapPrevious',recovery=challenge!='leapPower',
                                          impact=challenge!='leapRecovery')
+                if self.sensor_policy:
+                    self.crossing.odom = self.sensors.travel
                 if challenge.startswith('leap'):
                     self.crossing.capture(self.p)
                 self.rails = [(b, self.p.m.geom(f'barrier_{i}').id)
@@ -572,7 +584,8 @@ class Session:
         yaw = math.atan2(rot[3],rot[0])
         self.rear_depth = rear_ranges(p,yaw)
         self.rear_depth_time = stamp
-        self.rear_depth_pose = [float(p.d.qpos[0]),float(p.d.qpos[1]),math.degrees(yaw)]
+        loc = self.sensors.travel if self.sensor_policy else p.d.qpos[:2]
+        self.rear_depth_pose = [float(loc[0]),float(loc[1]),math.degrees(yaw)]
 
     def _capture_nav_depth(self,depth):
         # Freeze the locating pose at exposure, before the next physics step.
@@ -580,7 +593,8 @@ class Session:
         rot = p.d.xmat[p.b].reshape(3,3)
         self.nav_depth = navigation_ranges(depth,rot)
         self.nav_depth_time = round((p.tick-START)*DT,3)
-        self.nav_depth_pose = [float(p.d.qpos[0]),float(p.d.qpos[1]),
+        loc = self.sensors.travel if self.sensor_policy else p.d.qpos[:2]
+        self.nav_depth_pose = [float(loc[0]),float(loc[1]),
                                math.degrees(math.atan2(rot[1,0],rot[0,0]))]
 
     def command(self,packet,now):
@@ -670,12 +684,29 @@ class Session:
         rot = p.d.xmat[p.b].reshape(3,3)
         speed = self.sensors.forward_speed(rot)
         depth = None if self.blind else self.sensors.depth(p)[0]
+        if p.tick>=START and (self.sensor_policy or getattr(self.grip,'sensor_policy',False)):
+            if self.sense is None:
+                from .sense_policy import LocalPolicy
+                self.sense = LocalPolicy()
+            p.v,p.axle_v = self.sense.sample(self.sensors.bus.read(p),p.d.xquat[p.b],p.v)
         if self.navigation and p.tick>=START and depth is not None:
             self._capture_nav_depth(depth)
         if self.navigation and not self.blind and p.tick>=START and (p.tick-START)%5==0:
             self._capture_rear_depth()
         x,y,r = self.request
-        if self.challenge=='jump' and p.tick>=START:
+        if self.sense and not self.crossing and depth is not None and 0.<x<=.8 and not y and not r:
+            # A second, dense exposure resolves the top and the landing patch.
+            # Open a scan only within the range of the trained approach.
+            from .jump_vision import jump_vision
+            view = jump_vision(p)
+            if (view and not view['clipped'] and view['landing']=='clear'
+                    and 2.30<=view['distance']<=2.78 and abs(view['lateral'])<=.15
+                    and view['width']>=.90 and .01<=view['height']<=.12 and view['depth']<=.085):
+                from .jump_control import Crossing
+                self.crossing = Crossing()
+                self.crossing.odom = self.sensors.travel
+                self.rail_geom = None
+        if self.challenge=='jump' and p.tick>=START and not self.sense:
             x,y,r = self._jump(x,y,r,speed,rot)
         if self.crossing:
             c = self.crossing
@@ -685,7 +716,12 @@ class Session:
                 self.rail_geom = min(self.rails,key=lambda t: math.hypot(
                     t[0]['x']-x0-2.5*rot[0,0],t[0]['y']-y0-2.5*rot[1,0]))[1]
             align = c.global_route and self.skill_request=='align'
-            x,y,r = c.update(p,None if align else self.skill_request,x,y,r,speed,rot)
+            request = self.skill_request
+            if self.sense:
+                request = self.sense.command(c,request,x,y,r,speed,self.sensors.travel)
+            x,y,r = c.update(p,None if align else request,x,y,r,speed,rot)
+            if self.sense and c.phase=='aborted' and x>0. and not y and not r:
+                x = 0.
             if align or (c.global_route and c.phase in ('scan','runup','roll','step')):
                 heading = math.atan2(rot[1,0],rot[0,0])
                 # Track the signed corridor normal during the straight
@@ -702,7 +738,21 @@ class Session:
                 and max(abs(speed),abs(self.actor.vx))>1.05):
             x = y = r = 0.
         autonomous = bool(self.obstacle and self.started)
-        if self.obstacle:
+        if self.sense:
+            # Shared terrain, collision avoidance and crossing option head.
+            proposal = self.obstacle or self.sense.preview
+            plan = proposal.step(depth,rot,self.sensors.velocity,x)
+            if self.navigation or not self.obstacle:
+                # A waypoint already supplies a velocity proposal. Keep the
+                # original speed request on straight, traversable relief.
+                if self.navigation or not plan['detected'] and plan.get('stage')!='align':
+                    plan = dict(plan,vx=x,vy=y,yaw_rate=r,detected=False,stage='')
+            x,y,r = self.sense.arbitrate(self.crossing,plan,x,y,r,speed)
+            if self.fused:
+                autonomous = self.request[0]>0. and not any(self.request[1:]) and self.sense.mode!='stairs'
+            elif not self.obstacle:
+                autonomous = self.sense.mode=='avoid' and not self.navigation
+        elif self.obstacle:
             plan = self.obstacle.step(depth,rot,self.sensors.velocity,x)
             if x>0. and not y and not r:
                 x,y,r = plan['vx'],plan['vy'],plan['yaw_rate']
@@ -742,7 +792,8 @@ class Session:
         if self.quad is not None:
             if x>0. and not y and not r and not self.vector_mode:
                 from .traction_policy import observe
-                self.quad.force,self.quad.hubs = observe(p)
+                self.quad.force,self.quad.hubs = ((self.sense.loads,self.sense.hubs)
+                                                  if self.sense else observe(p))
                 legs,delta,correction = self.quad.step(depth,rot,p.d.qvel[3:6],speed,x,delta,self.sensors.velocity)
                 steer += correction
             else:
@@ -827,7 +878,8 @@ class Session:
         if self.grip is not None and not self.manual:
             if hasattr(self.grip,'sense') and cmd>0.:
                 from .traction_policy import observe
-                delta = self.grip.step(body,speed,edges,delta,p.axle_v,observe(p)[0])
+                loads = self.sense.loads if self.sense else observe(p)[0]
+                delta = self.grip.step(body,speed,edges,delta,p.axle_v,loads)
             elif hasattr(self.grip,'sense'):
                 self.grip.reset()
             else:
@@ -869,7 +921,7 @@ class Session:
                 extra['landing'] = self.sensors.landing.totals.copy()
             if self.sensors.energy is not None:
                 extra['energy'] = self.sensors.energy.snapshot()
-            if self.challenge=='jump':
+            if self.challenge=='jump' and not (self.sensor_policy and self.crossing):
                 extra['jumpPhase'] = self.jump_phase
                 extra['airborne'] = bool(self.p.d.ncon==0)
             extra['challenge'] = self.challenge if self.motion_kind else getattr(self.world,'challenge','off')
@@ -891,7 +943,8 @@ class Session:
                          rocks=[dict(pos=row[:3].tolist(),quat=row[3:].tolist())
                                 for row in p.d.qpos[23:].reshape(-1,7)],
                          quad=dict(lift=p.last_legs[:,2].tolist(),peakPitch=self.peak_pitch,
-                                   force=observe(p)[0],
+                                   force=(self.sense.loads if self.sense else
+                                          [0.]*4 if self.sensor_policy else observe(p)[0]),
                                    assist=getattr(self.quad,"assist",[0.,0.]),
                                    correction=self.quad.correction if self.quad else [0.,0.],
                                    height=self.quad.height if self.quad else [0.]*4,
@@ -920,6 +973,10 @@ class Session:
             elif hasattr(g,'effect_value'):
                 extra['recoveryControl'].update(effect=g.effect_value,gain=g.effect_gain,
                                                 lag=float(g.effect_lag))
+        if self.sensor_policy or self.sense:
+            extra['sensePose'] = self.sensors.travel.tolist()
+            if self.sense:
+                extra.update(senseMode=self.sense.mode,senseLoads=list(self.sense.loads))
         return dict(**extra,course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
                     speed=self.sensors.forward_speed(rot),target=self.target,turn=self.turn,
                     side=self.side,stepping=bool(gait.level),vy=self.vy,yaw_rate=self.yaw_rate,
@@ -1083,7 +1140,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
                                                   'split-value','balanced-value','conditional','conditional-raw',
-                                                  'horizon','horizon-active','blend','chain','delta'),default='axle',
+                                                  'horizon','horizon-active','blend','chain','delta','sense'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

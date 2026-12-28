@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> **[Sense · 模拟电流、编码器和 IMU 估计轮载](STAIR_SENSE.md)**　用 `--stair-policy sense` 启用分层运控，`--stair-policy delta` 对照上轮。新连续赛道全程只给速度，完成 46/48 趟。原生 5 m/s 巡航、183 次跳跃、100 次人流导航通过，固定地形 39/40。详见[交叉验收](SENSE_REGRESSION.md)和[网页试驾](GRIP_SENSE_WEB.md)。
+
 > **[四级 8 cm 台阶 · 同状态反事实价值、牵引不确定性和连续动作](STAIR_DELTA.md)**　原生用 `--stair-policy delta` 试验，用 `--stair-policy chain` 复测上轮。两批新行程通过率 89.58% → 92.19%，全主动 79.43% → 78.13%。附六组 3D 回放和两条单次动作替换对照。[网页试驾 AD60](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AD60&stairPolicy=delta&v=946b9f7c6bcd&build=93f75de3) · [网页实验](GRIP_DELTA_WEB.md) · [固定回归](DELTA_REGRESSION.md)
 
 > **[四级 8 cm 台阶 · 连续三步动作价值和前轴有效牵引预测](STAIR_CHAIN.md)**　用 `--stair-policy chain` 体验前后轴轮速与驱动扭矩分配，`--stair-policy blend` 复现上轮。BL56、BV38 恢复四级全主动，两批新行程通过率 94.01% → 90.89%，四级全主动率 79.69% → 76.82%。附六组原厂外观 3D 对照、同状态动作比较和四项消融。[网页试驾 AC41](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AC41&stairPolicy=chain&v=d1a6bfb08837&build=a49d66ccd) · [网页训练](GRIP_CHAIN_WEB.md) · [跨任务回归](CHAIN_REGRESSION.md)

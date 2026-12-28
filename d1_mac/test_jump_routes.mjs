@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {endianness} from 'node:os';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {policy,configure,auditDriver} from './test_sense_driver.mjs';
 
 assert.equal(endianness(),'LE');
 const specs=JSON.parse(readFileSync(0,'utf8'));
@@ -15,9 +16,12 @@ async function build(dir){
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
   const params=JSON.parse(readFileSync(resolve(dir,'controller.json'),'utf8'));
   // The browser reserves the experimental load predictor for the slow stair trial.
-  delete params.gripJoint;delete params.gripWide;
-  delete params.gripLoad;
-  delete params.gripAdaptive;
+  if(policy)Object.assign(params,configure(params));
+  else{
+    delete params.gripJoint;delete params.gripWide;
+    delete params.gripLoad;
+    delete params.gripAdaptive;
+  }
   const routes=new Map(params.courses.filter(c=>c.id!=='flat'&&c.id!=='nav'&&c.id!=='nav_hub').map(r=>[r.id,r]));
   assert.deepEqual([...routes.keys()].sort(),specs.map(s=>s.name).sort());
   return {Navigator,scheduledSpeed,Physics,makeXML,params,routes,M:await loadMuJoCo('./mujoco')};
@@ -55,13 +59,14 @@ function run(env,route,spec){
       if(terminal!=='timeout')break;
     }
     return {terminal,time_s:(xs.length-1)*.02,x:xs.at(-1),max_y_m:lateral,
-            roll_deg:roll,pitch_deg:pitch,trajectory_sha256:digest.digest('hex')};
+            roll_deg:roll,pitch_deg:pitch,trajectory_sha256:digest.digest('hex'),
+            ...(policy?auditDriver(nav):{})};
   } finally {sim.dispose()}
 }
 
 
 const env=await build(process.argv[2]);
-const [part,total]=(process.argv[3]??'0/1').split('/').map(Number);
+const [part,total]=(process.argv.slice(3).find(x=>!x.startsWith('--'))??'0/1').split('/').map(Number);
 assert.ok(Number.isInteger(part)&&Number.isInteger(total)&&part>=0&&part<total);
 const records=specs.filter((_,i)=>i%total===part).map(spec=>{
   const route=env.routes.get(spec.name);

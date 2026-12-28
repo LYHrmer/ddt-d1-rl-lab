@@ -1,0 +1,595 @@
+{
+  "weights": {
+    "feedback": "655e36fdb3d5db8621980a6895eb5fd1e4da4953fb86dedb216fa8c1026419d9",
+    "risk": "173b388985a9e117fa5c3258a7f928e2af3d8c03c30ce43e996826e17a1c1e1d",
+    "settle": "6836c75107ee558bd7d0027cb9c4d6c520ba40e44851d1a10167fc20c32324c2",
+    "balanced.json": "d50353cd895cb4971a0f0e5618cb3d6f0550d45238347b7c174da3215e9cfb0a",
+    "conditional": "80f73be6495d274d9f7d5bbc2582239af7583bf722c7d5d07f1ff59d6e4745dc",
+    "horizon": "cf996745618784ebd5a43b0538214e7c39c55c85bcb3d11cb1a090f665ee1c71",
+    "blend": "4e425d813b230e544b8b72d6acafc0b122b446dfeae9f3d91b5b96d581a7ea20",
+    "chain": "819194286cad4dbdd1fd5a8c4f13f280af84ba069524c186850fa25ebb20fe8c",
+    "delta": "6abc402e9488099116349d2a73211753aabf3177e80cbaf6ef53bfc0ebf8a15c",
+    "estimator": "3bd09b26f402d3d6836b04332339ad38b80e99f85d9eae2adde49909631962e7",
+    "policy": "3dfd11ce1106e2bc976d780ee278bdb363d739973c4ef2ab597a93a4ac302f9c",
+    "router": "9c8b57438ac86385f775e408992490f1c720d5b6cb4849b18b7af195655c790b"
+  },
+  "engine": "native",
+  "dt": 0.02,
+  "meshes": 36,
+  "wheelOrder": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "forceUnits": "N",
+  "sampling": "50 Hz pre-action, terminal frame excluded, unsmoothed",
+  "circuit": {
+    "layout": 28704,
+    "speed_mps": 0.8,
+    "goal_x_m": 16.35,
+    "hurdle_m": 0.11,
+    "rise_m": 0.08,
+    "skill_requests": []
+  },
+  "leap": {
+    "speed_mps": [
+      0.41,
+      0.8
+    ],
+    "change_s": 0.4,
+    "goal_x_m": 4.8,
+    "height_m": 0.11,
+    "delta_requests": [
+      "scan",
+      "jump"
+    ],
+    "sense_requests": []
+  },
+  "slalom": {
+    "speed_mps": 0.6,
+    "goal_x_m": 6.2,
+    "seed": 0,
+    "obstacles": "static"
+  },
+  "rows": [
+    {
+      "name": "CIRCUIT",
+      "dataset": "自主性测试",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "collision",
+          "seconds": 3.3,
+          "endX": 2.186486075170736,
+          "peakPitchDeg": 3.028005820302969,
+          "flightMs": 0,
+          "active": 0,
+          "hit": true,
+          "clearedAtS": {},
+          "stairsCleared": 0,
+          "blocksCleared": 0
+        },
+        {
+          "policy": "sense",
+          "state": "finish",
+          "seconds": 24.38,
+          "endX": 16.350467483892736,
+          "peakPitchDeg": 20.78200768888221,
+          "flightMs": 300,
+          "active": 3,
+          "hit": false,
+          "clearedAtS": {
+            "airborne": 2.16,
+            "rail": 2.44,
+            "block1": 6.62,
+            "block2": 13.38,
+            "step1": 22.36,
+            "step2": 22.72,
+            "step3": 23.06,
+            "step4": 23.5
+          },
+          "stairsCleared": 4,
+          "blocksCleared": 2,
+          "audit": {
+            "samples": 1219,
+            "modeTicks": {
+              "roll": 21,
+              "jump": 116,
+              "avoid": 710,
+              "stairs": 372
+            },
+            "maeN": 6.667480884327879,
+            "wheelMaeN": [
+              7.021979578745769,
+              5.950026421780463,
+              7.402906654607388,
+              6.295010882177881
+            ],
+            "rmseN": 14.676559988270547,
+            "maxErrorN": 196.0407505593249,
+            "maxErrorWheel": 0,
+            "maxErrorTime": 12.04
+          }
+        }
+      ],
+      "inputs": null
+    },
+    {
+      "name": "BL56",
+      "dataset": "历史难例",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "fallen",
+          "seconds": 4.6,
+          "endX": 2.3590295647129764,
+          "peakPitchDeg": 51.57353794086788,
+          "active": 2,
+          "supportNs": 202.6531910622064,
+          "rmse": 0.5284853965950214,
+          "impulsesNs": [
+            60.05780198073407,
+            72.12160961003555,
+            10.86820422017983,
+            20.626979144939824,
+            7.184618696382891
+          ]
+        },
+        {
+          "policy": "sense",
+          "state": "finish",
+          "seconds": 5.4,
+          "endX": 3.60787778418451,
+          "peakPitchDeg": 16.546597599012898,
+          "active": 4,
+          "supportNs": 88.62995781016768,
+          "rmse": 0.21251394981041732,
+          "impulsesNs": [
+            13.908036646644613,
+            69.6225617475475,
+            47.160758223651854,
+            38.397040875625855,
+            6.2499344481851296
+          ],
+          "audit": {
+            "samples": 270,
+            "modeTicks": {
+              "stop": 4,
+              "stairs": 266
+            },
+            "maeN": 0.7511932776017899,
+            "wheelMaeN": [
+              0.6902351643149001,
+              0.8063229662019645,
+              0.8246710291656715,
+              0.6835439507246232
+            ],
+            "rmseN": 2.599817192741998,
+            "maxErrorN": 62.815916822034744,
+            "maxErrorWheel": 2,
+            "maxErrorTime": 4.72
+          }
+        }
+      ],
+      "inputs": {
+        "domain": {
+          "mu": 0.4102149242372565,
+          "mass": 1.1058099153077208,
+          "inertia": 1.0602483477076332,
+          "damping": 0.8274775549365756,
+          "delay": 4
+        },
+        "start": 0.7788284369375822,
+        "end": 0.47507762384074487,
+        "onset_s": 2.1939274284558317,
+        "duration_s": 0.7245619366072333,
+        "group": "fresh"
+      }
+    },
+    {
+      "name": "CHV26",
+      "dataset": "历史难例",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "stall",
+          "seconds": 5.52,
+          "endX": 1.7513109892442094,
+          "peakPitchDeg": 12.65038984290208,
+          "active": 0,
+          "supportNs": 159.45493901693374,
+          "rmse": 0.5504916595004964,
+          "impulsesNs": [
+            174.65859391236563,
+            214.94193021861847,
+            0.9993799484327849,
+            2.1489182844474484,
+            0.0062308660158728255
+          ]
+        },
+        {
+          "policy": "sense",
+          "state": "stall",
+          "seconds": 5.52,
+          "endX": 1.7510870494676336,
+          "peakPitchDeg": 12.777844601214579,
+          "active": 0,
+          "supportNs": 157.3098931307282,
+          "rmse": 0.5505938465886682,
+          "impulsesNs": [
+            175.612589465502,
+            214.98932338585118,
+            0.9993799484327849,
+            2.1489182844474484,
+            0.0062308660158728255
+          ],
+          "audit": {
+            "samples": 276,
+            "modeTicks": {
+              "stop": 1,
+              "stairs": 275
+            },
+            "maeN": 1.1147587576512812,
+            "wheelMaeN": [
+              1.6147442021361194,
+              1.3450866776937365,
+              0.7607891367877196,
+              0.7384150139875497
+            ],
+            "rmseN": 5.019452236556397,
+            "maxErrorN": 75.04605771639513,
+            "maxErrorWheel": 0,
+            "maxErrorTime": 3.48
+          }
+        }
+      ],
+      "inputs": {
+        "domain": {
+          "mu": 0.9179093467796463,
+          "mass": 1.0546752928808727,
+          "inertia": 1.0027861508839075,
+          "damping": 1.1678664164007646,
+          "delay": 1,
+          "low": 0.42397438651462305,
+          "offset": -0.09768475438824396,
+          "mode": "smooth"
+        },
+        "start": 0.6257569610660096,
+        "end": 0.5768431974814231,
+        "onset_s": 2.922553200278627,
+        "duration_s": 0.7453297485867512,
+        "group": "moving"
+      }
+    },
+    {
+      "name": "CHL20",
+      "dataset": "历史难例",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "finish",
+          "seconds": 5.28,
+          "endX": 3.602442851087306,
+          "peakPitchDeg": 18.710944421712213,
+          "active": 4,
+          "supportNs": 149.02502757533404,
+          "rmse": 0.1421090655725693,
+          "impulsesNs": [
+            28.51610440299636,
+            56.97164426051567,
+            31.63253561334314,
+            29.556692877411763,
+            9.73147220565071
+          ]
+        },
+        {
+          "policy": "sense",
+          "state": "fallen",
+          "seconds": 5.02,
+          "endX": 2.678064343612366,
+          "peakPitchDeg": 44.9168689061193,
+          "active": 3,
+          "supportNs": 171.74927152848812,
+          "rmse": 0.49649083882346173,
+          "impulsesNs": [
+            49.08102194768832,
+            167.1687253132734,
+            21.45214190743459,
+            30.86593655234817,
+            6.925578887385159
+          ],
+          "audit": {
+            "samples": 251,
+            "modeTicks": {
+              "stop": 1,
+              "stairs": 250
+            },
+            "maeN": 3.5336824502261837,
+            "wheelMaeN": [
+              1.859947541308036,
+              2.2634217163060963,
+              4.977634754076847,
+              5.033725789213758
+            ],
+            "rmseN": 14.900137829518899,
+            "maxErrorN": 136.21586250243325,
+            "maxErrorWheel": 2,
+            "maxErrorTime": 4.46
+          }
+        }
+      ],
+      "inputs": {
+        "domain": {
+          "mu": 0.548629091479702,
+          "mass": 0.9913143198291667,
+          "inertia": 1.00036354240944,
+          "damping": 1.057345540209312,
+          "delay": 1
+        },
+        "start": 0.7845414144439391,
+        "end": 0.5513154254531957,
+        "onset_s": 2.6243243343785725,
+        "duration_s": 0.780138560907332,
+        "group": "fresh"
+      }
+    },
+    {
+      "name": "SXV4",
+      "dataset": "独立测试",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "stall",
+          "seconds": 6.52,
+          "endX": 2.761936086097479,
+          "peakPitchDeg": 29.447017273253117,
+          "active": 3,
+          "supportNs": 290.5168465633102,
+          "rmse": 0.43838950800288323,
+          "impulsesNs": [
+            77.02183579342244,
+            221.03402796464894,
+            17.25316947406144,
+            25.72349758855837,
+            6.207925405687576
+          ]
+        },
+        {
+          "policy": "sense",
+          "state": "finish",
+          "seconds": 5.38,
+          "endX": 3.609375279536232,
+          "peakPitchDeg": 19.762513669611582,
+          "active": 4,
+          "supportNs": 194.93119050990134,
+          "rmse": 0.19472438147239557,
+          "impulsesNs": [
+            25.384746575243707,
+            67.93275059212652,
+            28.0716890406103,
+            34.894027059298494,
+            5.919476222368918
+          ],
+          "audit": {
+            "samples": 269,
+            "modeTicks": {
+              "stairs": 269
+            },
+            "maeN": 0.9717038745961395,
+            "wheelMaeN": [
+              0.9714122107570907,
+              1.1104171667349272,
+              0.9178837038137714,
+              0.88710241707877
+            ],
+            "rmseN": 3.114563745109376,
+            "maxErrorN": 50.52168793903919,
+            "maxErrorWheel": 2,
+            "maxErrorTime": 4.62
+          }
+        }
+      ],
+      "inputs": {
+        "domain": {
+          "mu": 0.7522498164917295,
+          "mass": 0.9620084868440351,
+          "inertia": 0.9891125324095839,
+          "damping": 0.8082377879542871,
+          "delay": 0,
+          "low": 0.3882742150334795,
+          "offset": -0.11351727997613531,
+          "mode": "smooth"
+        },
+        "start": 0.7807476034398099,
+        "end": 0.4598138503987444,
+        "onset_s": 2.434045352983664,
+        "duration_s": 0.5884964344817033,
+        "group": "moving"
+      }
+    },
+    {
+      "name": "SXL8",
+      "dataset": "独立测试",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "finish",
+          "seconds": 5.46,
+          "endX": 3.6029557996233605,
+          "peakPitchDeg": 13.299224181379717,
+          "active": 4,
+          "supportNs": 242.9842652377452,
+          "rmse": 0.16374868159472009,
+          "impulsesNs": [
+            32.473272933046935,
+            74.35488630483833,
+            26.095417068627093,
+            17.58416157129311,
+            7.781186200324962
+          ]
+        },
+        {
+          "policy": "sense",
+          "state": "stall",
+          "seconds": 6.74,
+          "endX": 2.908550493422349,
+          "peakPitchDeg": 20.840541810210677,
+          "active": 3,
+          "supportNs": 381.48055750274074,
+          "rmse": 0.37826632110121927,
+          "impulsesNs": [
+            184.74055067397362,
+            255.75520737370002,
+            13.293378526724622,
+            9.554036728629757,
+            3.7630854809214664
+          ],
+          "audit": {
+            "samples": 337,
+            "modeTicks": {
+              "stop": 3,
+              "stairs": 334
+            },
+            "maeN": 4.278552376642606,
+            "wheelMaeN": [
+              5.144151211032135,
+              5.728878486249424,
+              3.10694029375043,
+              3.134239515538438
+            ],
+            "rmseN": 12.812816020060348,
+            "maxErrorN": 118.67180150634543,
+            "maxErrorWheel": 1,
+            "maxErrorTime": 2.9
+          }
+        }
+      ],
+      "inputs": {
+        "domain": {
+          "mu": 0.4777028679112251,
+          "mass": 0.9636185662156381,
+          "inertia": 0.9867254112353323,
+          "damping": 0.8635912516070273,
+          "delay": 3
+        },
+        "start": 0.7673069067529603,
+        "end": 0.47467704836246677,
+        "onset_s": 2.7195850480685815,
+        "duration_s": 1.0995848341956178,
+        "group": "fresh"
+      }
+    },
+    {
+      "name": "LEAP",
+      "dataset": "联调演示",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "finish",
+          "seconds": 4.88,
+          "endX": 4.815304055754683,
+          "peakPitchDeg": 5.363082824934193,
+          "flight": true,
+          "hit": false,
+          "batteryJ": 701.486852478175,
+          "peakW": 3460.217384832865,
+          "landing": {
+            "count": 1,
+            "pitchDeg": 1.0993764712964043,
+            "rollDeg": 0.0046301530586614955,
+            "tiltDeg": 1.0993855327333109,
+            "settleS": 0.17400000000000002,
+            "impactG": 4.05174397532403,
+            "bodyGapM": 0.030245285111648583
+          },
+          "explicitJump": true
+        },
+        {
+          "policy": "sense",
+          "state": "finish",
+          "seconds": 4.88,
+          "endX": 4.815304055754683,
+          "peakPitchDeg": 5.363082824934193,
+          "flight": true,
+          "hit": false,
+          "batteryJ": 701.486852478175,
+          "peakW": 3460.217384832865,
+          "landing": {
+            "count": 1,
+            "pitchDeg": 1.0993764712964043,
+            "rollDeg": 0.0046301530586614955,
+            "tiltDeg": 1.0993855327333109,
+            "settleS": 0.17400000000000002,
+            "impactG": 4.05174397532403,
+            "bodyGapM": 0.030245285111648583
+          },
+          "explicitJump": false,
+          "audit": {
+            "samples": 244,
+            "modeTicks": {
+              "roll": 123,
+              "jump": 121
+            },
+            "maeN": 1.5022473756600787,
+            "wheelMaeN": [
+              1.878101686868198,
+              1.6752693944575325,
+              1.2208165672211542,
+              1.2348018540934298
+            ],
+            "rmseN": 4.988013900337886,
+            "maxErrorN": 75.00433035020535,
+            "maxErrorWheel": 1,
+            "maxErrorTime": 2.56
+          }
+        }
+      ],
+      "inputs": null
+    },
+    {
+      "name": "SLALOM",
+      "dataset": "联调演示",
+      "tracks": [
+        {
+          "policy": "delta",
+          "state": "finish",
+          "seconds": 16.12,
+          "endX": 6.20315321414999,
+          "peakPitchDeg": 3.029746399288783,
+          "hit": false,
+          "minGapMm": 263.8841435576909,
+          "peakLateralM": 0.6985488535078334
+        },
+        {
+          "policy": "sense",
+          "state": "finish",
+          "seconds": 16.12,
+          "endX": 6.20315321414999,
+          "peakPitchDeg": 3.029746399288783,
+          "hit": false,
+          "minGapMm": 263.8841435576909,
+          "peakLateralM": 0.6985488535078334,
+          "audit": {
+            "samples": 806,
+            "modeTicks": {
+              "avoid": 806
+            },
+            "maeN": 8.874957040589937,
+            "wheelMaeN": [
+              8.230278997529043,
+              9.2611060900101,
+              8.870084063521773,
+              9.138359011298816
+            ],
+            "rmseN": 17.0645782609709,
+            "maxErrorN": 210.6958592577145,
+            "maxErrorWheel": 2,
+            "maxErrorTime": 10.06
+          }
+        }
+      ],
+      "inputs": null
+    }
+  ]
+}

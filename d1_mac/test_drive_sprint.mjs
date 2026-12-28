@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+import {policy,configure,auditDriver} from './test_sense_driver.mjs';
 const dir=resolve(process.argv[2]);
 const local=name=>import(pathToFileURL(resolve(dir,name)).href);
 const {loadMuJoCo,makeXML,Physics}=await local('drive_wasm.js');
@@ -16,7 +17,8 @@ const {courses,...weights}=JSON.parse(config);
 // Default flat driving keeps the fixed benchmark. In the extra 5 m/s trial
 // retain the full stair policy to check that its residuals stay inactive.
 const fullGrip=process.argv.includes('--full-grip');
-if(!fullGrip){
+if(!fullGrip&&policy)Object.assign(weights,configure(weights));
+else if(!fullGrip){
   delete weights.gripJoint;delete weights.gripWide;
   delete weights.gripAdaptive;
   delete weights.gripLoad;
@@ -65,6 +67,7 @@ function measure(sequence,nav=reset()){
     assert.equal(sim.wheelScale,speed<=2.2?34:80);
     assert.ok(first>=0&&first<500&&row.rmse_mps<.03);
   } else row.segments=segments;
+  if(!fullGrip&&policy)Object.assign(row,auditDriver(nav));
   return row;
 }
 function changeDirection(vy,yaw_rate){

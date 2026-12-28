@@ -6,9 +6,19 @@ import {resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 
+// Only the evaluator keeps simulator x/y. Verify the driver actually supplies
+// odometry at every sample, including the first frame after reset.
+export function odometry(packet,observation,sense){
+  if(!sense)return observation;
+  assert.equal(packet.sensePose?.length,2);
+  const [x,y]=packet.sensePose;
+  assert.ok(Number.isFinite(x)&&Number.isFinite(y));
+  return {...observation,x,y};
+}
+
 // Each simulator receives the same held commands. The native side has no
 // route or target. Reuse its process to avoid repeated Python imports.
-export async function native(dt,withPoses=false,previousJump=false){
+export async function native(dt,withPoses=false,previousJump=false,sense=false){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session, DT
@@ -23,7 +33,8 @@ for line in sys.stdin:
         if override is not None:
             s.p.m.geom_friction[:,0] = override
             override = None
-        s = Session('nav_hub', challenge=req['challenge'])
+        options = {'stair_policy':'sense'} if ${sense?'True':'False'} else {}
+        s = Session('nav_hub', challenge=req['challenge'], **options)
         if ${previousJump==='recovery'?'True':'False'}:
             from d1_mac.jump_recovery import recovery_weights
             from d1_mac.grip_online import Online
@@ -71,6 +82,9 @@ for line in sys.stdin:
             s.step(s.p.tick*DT)
     r = s.snapshot()
     fields = 'x y t yaw pitch speed lateral_speed gyro_z status navDepth navDepthTime navDepthPose challenge'
+    if ${sense?'True':'False'}:
+        r['senseCounts'] = s.sense.counts if s.sense is not None else {}
+        fields += ' senseCounts sensePose'
     if 'jumpPhase' in r:
         fields += ' jumpPhase airborne'
     if 'rail' in r:
@@ -104,7 +118,7 @@ for line in sys.stdin:
     async close(){child.stdin.end();assert.equal((await exit)[0],0)}
   };
 }
-export async function wasm(dt,site,previousJump=false){
+export async function wasm(dt,site,previousJump=false,sense=false){
   const dir=resolve(site||'.mac-cache/site');
   const {drive,config}=await import(pathToFileURL(resolve(dir,'drive_adapter.js')).href);
   const fetch=globalThis.fetch;
@@ -128,7 +142,7 @@ export async function wasm(dt,site,previousJump=false){
   const original=Object.getOwnPropertyDescriptor(performance,'now');
   Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
   return {
-    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd})},
+    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:'sense'}:{})})},
     close(){if(original)Object.defineProperty(performance,'now',original);else delete performance.now}
   };
 }

@@ -52,6 +52,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {audit} from './d1_mac/test_drive_contacts.mjs';
+import {configure,auditDriver} from './d1_mac/test_sense_driver.mjs';
 
 const site=name=>resolve(process.argv[2],name);
 const {loadMuJoCo,makeXML,Physics}=await import(pathToFileURL(site('drive_wasm.js')));
@@ -60,7 +61,8 @@ const params=JSON.parse(readFileSync(site('controller.json'),'utf8'));
 const policy=process.argv[3];
 if(policy){
   assert.ok(params['grip'+policy]);
-  if(policy!=='Effect')params[policy.toLowerCase()+'Enabled']=true;
+  if(policy==='Sense')Object.assign(params,configure(params,policy));
+  else if(policy!=='Effect')params[policy.toLowerCase()+'Enabled']=true;
 }
 const xml=readFileSync('.d1-mjcf/robot.xml','utf8');
 const M=await loadMuJoCo('./mujoco'),results=[];
@@ -80,7 +82,7 @@ for(const route of params.courses){
       sim.reset();
       // Retain all stair heads here, independently of the UI's auto preset.
       const nav=new Navigator(params);
-      if(policy)assert.equal(nav.grip?.constructor.name,policy);
+      if(policy)assert.equal(nav.grip?.constructor.name,policy==='Sense'?'Delta':policy);
       else if(params.gripEffect)assert.equal(nav.grip?.constructor.name,'Effect');
       else if(params.gripSettle)assert.equal(nav.grip?.constructor.name,'Settle');
       else if(params.gripPhase)assert.equal(nav.grip?.constructor.name,'Phase');
@@ -109,6 +111,7 @@ for(const route of params.courses){
       const actual=passed?(exit-enter)/(finish-entry):null;
       const active=events.filter(row=>row.every(e=>e.active&&e.crossed)).length;
       results.push({route:route.id,v,crossed,passed,active,
+        ...(policy==='Sense'?auditDriver(nav,policy):{}),
         actual:passed?round(actual):null,speedOK:passed&&Math.abs(actual/v-1)<=.10,
         pitchDeg:round(peak*180/Math.PI)});
     }
@@ -123,7 +126,7 @@ console.log(JSON.stringify(results));
             raise ValueError('Conflicting Navigator experiments')
         policy = 'Conditional'
     if policy:
-        if policy not in ('Effect', 'Conditional', 'Horizon', 'Blend', 'Chain', 'Delta'):
+        if policy not in ('Effect', 'Conditional', 'Horizon', 'Blend', 'Chain', 'Delta', 'Sense'):
             raise ValueError('Unknown Navigator experiment')
         cmd.append(policy)
     output = f'navigator-{policy.lower()}.json' if policy and not baseline else 'navigator.json'

@@ -1,4 +1,4 @@
-// node d1_mac/test_nav_motion.mjs SITE [--native] [--case=cross] [--seeds=42,106]
+// node d1_mac/test_nav_motion.mjs SITE [--native] [--sense] [--case=cross] [--seeds=42,106]
 // [--mode=motion|ppo|classic] [--dt=60] [--trace] [--strict]
 // One JSON row per run. Units: metres, seconds, degrees, m/s and rad/s.
 // Clearances are sampled at command times. Contacts come from MuJoCo substeps.
@@ -12,9 +12,10 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {PointNavigator} from './nav_control.js';
 import {makePlanner,floorBounds} from './nav_planner.js';
+import {odometry} from './nav_test_bridge.mjs';
 
 // The Python session knows nothing about the target or local planner.
-async function native(dt){
+async function native(dt,sense){
   const bridge=`
 import json,sys
 from d1_mac.drive_server import Session,DT
@@ -22,6 +23,8 @@ for line in sys.stdin:
     packet=json.loads(line)
     if packet.get('reset'):
         options={'people_react':packet['peopleReact']} if 'peopleReact' in packet else {}
+        if ${sense?'True':'False'}:
+            options['stair_policy']='sense'
         s=Session('nav_hub',challenge=packet['challenge'],motion_seed=packet['motionSeed'],**options)
     else:
         s.command(packet,s.p.tick*DT)
@@ -29,6 +32,9 @@ for line in sys.stdin:
             s.step(s.p.tick*DT)
     r=s.snapshot()
     fields='x y t yaw pitch roll speed lateral_speed gyro_z status navDepth navDepthTime navDepthPose motionTime movers'
+    if ${sense?'True':'False'}:
+        r['senseCounts']=s.sense.counts if s.sense is not None else {}
+        fields+=' senseCounts sensePose'
     if 'rearDepth' in r:
         fields+=' rearDepth rearDepthTime rearDepthPose'
     if packet.get('reset'):
@@ -49,7 +55,7 @@ for line in sys.stdin:
     async close(){child.stdin.end();assert.equal((await exit)[0],0)}
   };
 }
-async function wasm(dt,site){
+async function wasm(dt,site,sense){
   const dir=resolve(site||'.mac-cache/site');
   const {drive,config}=await import(pathToFileURL(resolve(dir,'drive_adapter.js')).href);
   const fetch=globalThis.fetch;
@@ -65,7 +71,7 @@ async function wasm(dt,site){
   const original=Object.getOwnPropertyDescriptor(performance,'now');
   Object.defineProperty(performance,'now',{value:()=>ms,configurable:true});
   return {
-    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd})},
+    send(cmd){ms+=dt;return drive({course:'nav_hub',...cmd,...(sense?{stairPolicy:'sense'}:{})})},
     close(){if(original)Object.defineProperty(performance,'now',original);else delete performance.now}
   };
 }
@@ -104,7 +110,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
   const planner=makePlanner(p.boxes,floorBounds(p),p.surfaces);
   const frontOnly=mode==='front',policy=frontOnly?'density':mode;
   const nav=new PointNavigator(planner,'astar',policy);
-  assert.ok(nav.select(observation(p,frontOnly),goal),'Choose a reachable, unobstructed goal');
+  assert.ok(nav.select(odometry(p,observation(p,frontOnly),opt.sense),goal),'Choose a reachable, unobstructed goal');
   if(!trackPeople)assert.equal(nav.path.length,2,'Global path must be the same unobstructed segment');
   assert.equal(!!nav.local,mode!=='classic','Wrong local policy');
   const people=trackPeople?.(nav.path,goal,dt/1000,scene.peopleReact);
@@ -145,7 +151,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
       assert.ok(r.rearDepthTime>=lastRear&&r.rearDepthTime<=r.t+1e-6&&r.t-r.rearDepthTime<=.100001);
       lastRear=r.rearDepthTime;
     }
-    const cmd=timeout?null:nav.step(r);
+    const cmd=timeout?null:nav.step(odometry(p,r,opt.sense));
     const mix=nav.local?.mix??0;
     assert.ok(mix>=0&&mix<=1);
     maxMix=Math.max(maxMix,mix);
@@ -193,6 +199,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
     sideCmd:rounded(sideCmd),yawCmd:rounded(yawCmd),approachCmd:rounded(approachCmd),
     firstSlow:rounded(firstSlow),waiting:rounded(waiting),frames,invalid,maxMix:rounded(maxMix),inferences};
   if(people)Object.assign(row,people.results());
+  if(opt.sense)Object.assign(row,{senseCounts:p.senseCounts,poseError:dist(p,odometry(p,{},true))});
   console.log(JSON.stringify(opt.trace?{...row,trace}:row));
   return success&&row.envelopeOK;
 }
@@ -202,7 +209,7 @@ async function trial({send},challenge,motionSeed,{opt,cases,dt,goal,trackPeople}
 export async function runTrials(cases,trackPeople,extraCases=[],separateCases=[]){
   const flag={type:'boolean'};
   const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
-    native:flag,trace:flag,strict:flag,mode:{type:'string',default:trackPeople?'people':'motion'},
+    native:flag,sense:flag,trace:flag,strict:flag,mode:{type:'string',default:trackPeople?'people':'motion'},
     dt:{type:'string',default:'60'},case:{type:'string'},seeds:{type:'string',default:'42'},
     ...(trackPeople?{'no-react':flag,goal:{type:'string'}}:{})
   }});
@@ -219,7 +226,7 @@ export async function runTrials(cases,trackPeople,extraCases=[],separateCases=[]
   const xy=(opt.goal??'4.8,0').split(',');
   assert.ok(xy.length===2&&xy.every(v=>v.trim()&&Number.isFinite(Number(v))),'Expected --goal=x,y');
   const goal={x:Number(xy[0]),y:Number(xy[1])};
-  const sim=await (opt.native?native(dt):wasm(dt,positionals[0]));
+  const sim=await (opt.native?native(dt,opt.sense):wasm(dt,positionals[0],opt.sense));
   let failures=0;
   try{
     for(const seed of seeds)for(const challenge of selected){

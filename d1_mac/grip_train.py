@@ -93,6 +93,7 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
     previous = p.d.geom_xpos[p.w,0].copy()
     seen = np.zeros((4,4),bool)
     history = []
+    log_decision = getattr(force_audit,'decision',None)
     risks = []
     state = 'timeout'
     for i in range(SPEC['ticks']):
@@ -104,7 +105,14 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
             targets.append(setpoint)
         if road is not None:
             road(p)
+        if log_decision:
+            # Audit labels are separate from the controller and aligned to
+            # the state at input, before any command or physics advance.
+            from .traction_policy import observe
+            reference = observe(p)[0]
         s.step(i*DT)
+        if log_decision:
+            log_decision(reference,list(s.sense.loads),s.sense.mode)
         if not train and hasattr(s.grip,'risk'):
             risks.append(s.grip.risk)
         capture()

@@ -15,7 +15,7 @@ HORIZON = 45.
 HOLDOUT = tuple(range(28701,28717))
 
 
-def course(layout=0,*,rise=.05,overlap=False):
+def course(layout=0,*,rise=.05,overlap=False,hurdle=None):
     """Two alternating barriers, short irregular panels, a ramp, then four steps."""
     rng = np.random.default_rng(layout)
 
@@ -23,6 +23,8 @@ def course(layout=0,*,rise=.05,overlap=False):
         return float(rng.uniform(-size,size)) if layout else 0.
 
     boxes = []
+    if hurdle is not None:
+        boxes.append(dict(x=2.50,y=0.,z=hurdle/2,hx=.020,hy=.82,hz=hurdle/2))
     direction = 1 if layout%2==0 else -1
     for centre in (5.50,8.65):
         h = .25+jitter(.024)

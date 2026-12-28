@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末 D1 · Delta 与 Sense 同步回放</title>
+<style>
+*{box-sizing:border-box}body{color:#f3f8ff;background:#08121c;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;margin:0}
+main{width:min(100%,1470px);margin:auto;padding:10px 15px 24px}canvas{display:block;max-width:100%;height:auto;border-radius:12px;touch-action:manipulation}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+button,select{color:inherit;padding:7px 13px;font:inherit;background:#142638;border:1px solid #34506a;border-radius:8px;cursor:pointer;max-width:100%;min-width:0}
+button:hover,select:hover{background:#254259}button:focus-visible,select:focus-visible{outline:2px solid #63e3cd}
+#case{flex:auto}#play{min-width:6em;color:#092024;background:#65e4cc;font-weight:650}#seek{flex:1 1 260px;accent-color:#65e4cc;min-width:80px;cursor:pointer}#clock{font-variant-numeric:tabular-nums}p,details{color:#bad1e1;margin:9px 0}summary{cursor:pointer;color:#e9f4ff}p b{color:#e9f4ff}
+@media(max-width:640px){main{padding:4px 7px}body{font-size:13px}nav{gap:6px}button,select{padding:6px 8px}}
+</style>
+<main>
+<nav aria-label="选择工况">
+<select id="case" aria-label="工况"></select>
+<select id="view" aria-label="视角"><option value="auto">自动视角</option><option value="side">侧视</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载视角</option></select>
+<select id="pair" aria-label="轮组"><option value="axles">前后轴合力</option><option value="front">前轴左右轮</option><option value="rear">后轴左右轮</option></select>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</nav>
+<canvas id="screen" width="1440" height="960" aria-label="两套策略的原厂模型姿态、轮地垂向力和仿真结果"></canvas>
+<nav aria-label="同步播放">
+<button id="play">播放</button><button id="start">回到起点</button>
+<input type="range" id="seek" min="0" value="0" step=".001" aria-label="时间">
+<output id="clock">载入 3D 模型…</output>
+<button id="peak">定位最大单轮误差</button>
+</nav>
+<p id="detail" aria-live="polite"></p>
+<details><summary>怎样读这组回放</summary>
+<p>两侧从相同环境起步，独立闭环运行，按同一仿真时钟回放。较早结束的一侧停在末帧。点击曲线或拖动进度条可定位，空格播放或暂停，左右方向键每次移动 20 ms。</p>
+<p>橙线表示仿真器在每个控制周期开始时测得的轮地垂向力。青线表示 Sense 用模拟电机电流、编码器和 IMU 估计的力。两条线使用同一采样时刻和纵轴，不平滑。曲线到最后一次控制输入为止，末帧保留最后一组读数。误差取每轮绝对偏差的全程平均值。选择左右轮可查看单轮数据。</p>
+<p>台阶试验采用 500 Hz 物理步审计台沿支撑冲量。四轮均越沿且各轮主动腾空指令达到 20 ms 才计为一级主动抬轮。速度误差在首级前 0.5 m 至末级后 0.5 m 区间统计。模型使用合成电流和仿真参数，未做实机标定。</p>
+</details>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id),clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const floorBounds=({profile,width})=>({xmin:profile[0][0],xmax:profile.at(-1)[0],ymin:-width/2,ymax:width/2});
+const presets=[],mixed=()=>false,quad=()=>false,isNav=c=>c==='nav_hub';
+__RENDER__
+ scene.background=scene.fog.color;
+ renderer.setSize(684,394,false);cam.aspect=684/394;
+ return (row,r,index,t,view)=>{
+   const f=r.frames[index],g=r.frames[Math.min(index+1,r.frames.length-1)];
+   prev=f;packet={...row.base,...g};lastPacket=0;dirty=true;nav=isNav(packet.course)?{}:null;
+   mode=view==='auto'?(packet.course==='slalom'?'follow':'side'):view;
+   if(view==='auto'&&row.name==='CIRCUIT')mode=f.x>3.3&&f.x<13.72?'follow':'side';
+   angle=mode==='side'?-.24:mode==='follow'?.19:0;
+   tilt=mode==='side'?.047:mode==='follow'?.125:0;
+   zoom=mode==='top'?.85:mode==='side'?(nav?.63:.77):mode==='follow'?(nav?.77:row.name==='CIRCUIT'?1.57:1.06):1;
+   render(clamp((t-f.t)*1000,0,20));
+   return world;
+ };
+}
+const screen=$('screen'),c=screen.getContext('2d',{alpha:false});
+const ink='#edf5ff',soft='#a4bccf',amber='#ffb86c',mint='#5aedcb',blue='#91c4ff',rose='#ff958f',card='#132639';
+const wheel=['左前','右前','左后','右后'];
+const finalState={finish:'通过',fallen:'翻倒',stall:'卡阶',collision:'碰撞',boundary:'越界',timeout:'超时',incomplete:'未完成'};
+const modes={roll:'滚行',stairs:'越阶',avoid:'避障',jump:'跳跃',stop:'停止'};
+const phases={scan:'扫描',runup:'助跑',crouch:'预蹲',push:'蹬伸',tuck:'收腿',land:'落地',done:'恢复行驶',aborted:'中止'};
+const groups={axles:[['前轴',0,1],['后轴',2,3]],front:[['左前',0],['右前',1]],rear:[['左后',2],['右后',3]]};
+const fixed=(v,n=2)=>v.toFixed(n);
+const color=(on)=>on?mint:blue;
+let data,renderers,row,clock=0,total=0,epoch=0,playing=false,graphs,ceiling;
+function text(x,y,value,size=18,col=ink,weight=500,align='left'){
+  c.fillStyle=col;c.font=weight+' '+size+'px -apple-system, "PingFang SC", sans-serif';
+  c.textAlign=align;c.fillText(value,x,y);
+}
+function rect(x,y,w,h,col,r=0){
+  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+}
+function title(r){
+  if(r.name==='CIRCUIT')return '综合赛道 · 跳跃、绕障与越阶';
+  if(r.inputs)return (r.inputs.group==='moving'?'变附着':'低附着')+' · 四级 8 cm 台阶';
+  return r.name==='LEAP'?'11 cm 横杆 · 起跳与落地':'双障碍 · 横移与转向';
+}
+function input(r){
+  if(r.name==='CIRCUIT')return '同一前进指令 0.80 m/s    ·    全程无技能指令';
+  if(!r.inputs)return r.name==='LEAP'?'前进指令 0.41 → 0.80 m/s    ·    目标线 4.80 m':'前进指令 0.60 m/s    ·    目标线 6.20 m';
+  const {domain:d,start,end}=r.inputs;
+  const mu='μ '+(d.low?[d.low,d.mu]:[d.mu]).map(x=>fixed(x,3)).join(' – ');
+  return mu+'     /     速度指令 '+fixed(start)+' → '+fixed(end)+' m/s';
+}
+function describe(r){
+  if(r.name==='CIRCUIT')return '综合赛道 #28704，全程只给 0.80 m/s 前进指令，考察自主选择动作的能力。先跨越 11 cm 横杆，再绕过两个障碍物，经过起伏路与斜坡，最后攀上四级 8 cm 台阶。LEAP 分项另测上轮收到跳跃指令时的表现。';
+  if(!r.inputs)return r.name==='LEAP'?
+   '两侧按相同速度指令起步，0.40 s 后加速。Delta 额外收到扫描和跳跃请求，Sense 只收到前进速度。终点为 4.8 m，电耗按仿真电机模型估算。':
+   '两侧均从静止起步，在同一条双障碍物通道上自主绕行。最近间距以 50 Hz 采样，碰撞按 500 Hz 判断。本段只演示静态避障。';
+  const v=r.inputs;
+  return r.dataset+' '+r.name+'，起步延迟 '+v.domain.delay*20+' ms，起步 '+fixed(v.onset_s)+' s 后开始变速，历时 '+fixed(v.duration_s)+' s。'+
+   (v.group==='moving'?'地面附着沿路线变化。':'地面附着保持恒定。')+'橙线为仿真对照，青线为本轮估计。';
+}
+function prepare(){
+  const pairs=groups[$('pair').value];
+  let ymax=0;
+  graphs=row.tracks.map(r=>pairs.map(([label,...ids])=>{
+    const series=(key)=>r.frames.slice(0,-1).map(f=>{
+      const v=ids.reduce((s,i)=>s+f[key][i],0);
+      ymax=Math.max(ymax,v);
+      return v;
+    });
+    return {label,actual:series('actual'),est:r.audit?series('est'):null};
+  }));
+  ceiling=Math.ceil(ymax/50)*50||50;
+}
+const plotX=127,plotW=536;
+function plot(x,y,series,index,hold){
+  const tx=i=>x+plotX+plotW*i*.02/total,ty=v=>y+68-62*v/ceiling;
+  const j=Math.min(index,series.actual.length-1);
+  const vals=series.est?[series.actual,series.est]:[series.actual];
+  text(x+20,y+18,series.label,17,soft,600);
+  vals.forEach((vs,k)=>text(x+20,y+43+23*k,Math.round(vs[j])+' N',18,k?mint:amber,600));
+  rect(x+plotX,y+4,plotW,65,'#0c1e2d',4);
+  for(let i=0;i<=2;i++)rect(x+plotX,y+6+31*i,plotW,1,'#294257');
+  text(x+plotX-7,y+13,ceiling,13,soft,500,'right');
+  text(x+plotX-7,y+69,'0',13,soft,500,'right');
+  vals.forEach((vs,k)=>{
+    c.beginPath();c.lineWidth=k?1.85:2.35;
+    for(let i=0;i<vs.length;i++)c.lineTo(tx(i),ty(vs[i]));
+    c.lineJoin='round';c.strokeStyle=k?mint:amber;c.stroke();
+  });
+  const px=tx(j);
+  rect(px-1,y+2,2,71,hold?'#d1d9e690':ink);
+  vals.forEach((vs,k)=>{
+    c.beginPath();c.arc(px,ty(vs[j]),k?3:5,0,2*Math.PI);c.fillStyle=k?mint:amber;c.fill();
+  });
+}
+function outcome(r){
+  if(row.name==='CIRCUIT')return ['腾空 '+r.flightMs+' ms','绕障 '+r.blocksCleared+'/2','越阶 '+r.stairsCleared+'/4    ·    主动 '+r.active+'/4'];
+  if(row.inputs)return ['主动抬轮 '+r.active+'/4','台沿支撑 '+fixed(r.supportNs,1)+' N·s','速度 RMSE '+fixed(r.rmse,3)+' m/s'];
+  if(row.name==='LEAP')return [r.flight?'检测到腾空':'未检测到腾空',r.landing.count?'落地倾角 '+fixed(r.landing.tiltDeg,1)+'°':'未检测到落地','电耗 '+fixed(r.batteryJ,1)+' J'];
+  return [r.hit?'发生碰撞':'未碰撞','最小间距 '+(r.minGapMm===null?'—':fixed(r.minGapMm,1)+' mm'),'最大侧移 '+fixed(r.peakLateralM)+' m'];
+}
+function panel(side){
+  const x=side?732:24,r=row.tracks[side],accent=color(side),t=Math.min(clock,r.seconds);
+  const i=Math.min(Math.floor((t+1e-8)/.02),r.frames.length-1),f=r.frames[i],done=t>=r.seconds-1e-7;
+  const canvas=renderers[side](row,r,i,t,$('view').value);
+  rect(x,111,684,769,card,16);
+  rect(x+20,128,4,24,accent,2);
+  text(x+36,148,side?'Sense   /   本轮':'Delta   /   上轮',23,ink,650);
+  const label=row.name==='CIRCUIT'?'仅给速度':row.name==='LEAP'?(side?'自主选择':'显式跳跃'):(side?(row.inputs?'估计反馈':'自主避障'):'基线策略');
+  text(x+219,146,label,17,soft);
+  const status=done?(finalState[r.state]||r.state):((modes[f.mode]||'')+(f.phase?' '+(phases[f.phase]||f.phase):'')||'行驶');
+  text(x+664,147,status.trim()+'    '+fixed(t)+' s',19,done?(r.state==='finish'?mint:rose):accent,650,'right');
+  c.drawImage(canvas,x,166);
+  if(row.name==='CIRCUIT'){
+    const stage=f.x<3.3?'11 cm 横杆':f.x<10?'双障碍':f.x<13.72?'起伏路与斜坡':'四级 8 cm 台阶';
+    rect(x+14,178,221,36,'#081522df',8);
+    text(x+25,202,'#28704    '+stage,17,ink,560);
+  }
+  rect(x+14,517,355,31,'#071622de',7);
+  text(x+25,539,'x  '+fixed(f.x)+' m     vx  '+fixed(f.vx)+' m/s     俯仰  '+fixed(f.pitch,1)+'°',16,ink,550);
+  if(done){
+    rect(x+542,178,126,36,'#081522df',8);
+    text(x+605,203,'末帧停留',17,ink,550,'center');
+  }
+  text(x+20,593,'垂向力',19,ink,620);
+  rect(x+102,584,23,3,amber,1);
+  text(x+133,592,'仿真',16,amber);
+  if(side){
+    rect(x+201,584,23,3,mint,1);
+    text(x+232,592,'估计',16,mint);
+  }
+  text(x+664,592,r.audit?'单轮平均绝对误差  '+fixed(r.audit.maeN,1)+' N':'同步采样  50 Hz',16,soft,550,'right');
+  graphs[side].forEach((series,k)=>plot(x,607+k*81,series,i,done));
+  text(x+plotX,778,'0 s',14,soft);
+  text(x+plotX+plotW,778,fixed(total)+' s',14,soft,500,'right');
+  rect(x+20,791,644,1,'#365167');
+  text(x+20,820,'全程结果',17,soft,600);
+  text(x+664,820,(finalState[r.state]||r.state)+'   /   '+fixed(r.seconds)+' s',18,r.state==='finish'?mint:rose,600,'right');
+  outcome(r).forEach((v,k)=>text(x+[20,195,664][k],856,v,18,ink,560,k===2?'right':'left'));
+}
+function draw(){
+  rect(0,0,1440,960,'#081520');
+  text(24,39,'本末科技   /   D1',20,soft,660);
+  text(24,85,row.name+'     '+title(row),31,ink,650);
+  text(1416,40,'原生仿真    /    '+row.dataset+'     ·     '+$('rate').selectedOptions[0].textContent,18,soft,550,'right');
+  text(1416,82,input(row),21,ink,550,'right');
+  panel(0);panel(1);
+  const bar=clock/total;
+  rect(24,902,1392,4,'#324b60',2);rect(24,902,1392*bar,4,mint,2);
+  text(24,939,'Sense   /   模拟电流、编码器和 IMU 估计轮地垂向力，仿真接触力仅供本轮离线比对。',17,soft);
+  text(1416,939,fixed(clock)+'   /   '+fixed(total)+' s',18,ink,600,'right');
+  $('seek').value=clock;$('clock').textContent=fixed(clock)+' / '+fixed(total)+' s';
+}
+function pause(){playing=false;$('play').textContent='播放';cancelAnimationFrame(epoch)}
+function seek(v){pause();clock=clamp(v,0,total);draw()}
+function pick(i){
+  row=data[i];$('case').value=i;
+  total=Math.max(...row.tracks.map(r=>r.seconds));$('seek').max=total;
+  $('detail').textContent=describe(row);
+  prepare();seek(0);
+}
+function toggle(){
+  if(playing){pause();return}
+  if(clock>=total)clock=0;
+  playing=true;$('play').textContent='暂停';
+  let previous=performance.now();
+  function animate(now){
+    clock=clamp(clock+(now-previous)*.001*Number($('rate').value),0,total);
+    previous=now;draw();
+    if(clock>=total)pause();else epoch=requestAnimationFrame(animate);
+  }
+  epoch=requestAnimationFrame(animate);
+}
+async function init(){
+  const packed=Uint8Array.from(atob('__TRACES__'),x=>x.charCodeAt(0));
+  data=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  renderers=await Promise.all([0,1].map(()=>run(document.createElement('canvas'))));
+  data.forEach((r,i)=>$('case').add(new Option((i+1)+'   '+r.name+'   /   '+title(r),i)));
+  $('case').onchange=()=>pick(+$('case').value);
+  $('play').onclick=toggle;$('start').onclick=()=>seek(0);
+  $('view').onchange=$('rate').onchange=draw;
+  $('pair').onchange=()=>{prepare();draw()};
+  $('seek').oninput=()=>seek(+$('seek').value);
+  $('peak').onclick=()=>{
+    const a=row.tracks[1].audit;
+    $('pair').value=a.maxErrorWheel<2?'front':'rear';prepare();seek(a.maxErrorTime);
+    $('detail').textContent=describe(row)+' 最大单轮误差为 '+wheel[a.maxErrorWheel]+'轮 '+fixed(a.maxErrorN,1)+' N。';
+  };
+  screen.onclick=e=>{
+    const r=screen.getBoundingClientRect(),x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*960/r.height;
+    const dx=x-(x>720?732:24)-plotX;
+    if(y>600&&y<780&&dx>=0&&dx<=plotW)seek(total*dx/plotW);
+  };
+  document.onkeydown=e=>{
+    if(e.target.matches('select,input,button')||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.code==='Space'){e.preventDefault();toggle()}
+    if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(clock+(e.code==='ArrowRight'?.02:-.02))}
+  };
+  pick(0);
+  window.replay={pick,seek,get time(){return clock},get total(){return total},get row(){return row},count:data.length};
+}
+init().catch(e=>{$('clock').textContent='无法加载回放，请使用支持 WebGL 2 的浏览器。';console.error(e);throw e});
+</script>
+</html>

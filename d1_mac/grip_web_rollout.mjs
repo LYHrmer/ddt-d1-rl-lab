@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {audit,tractionStep} from './stair_observer.js';
 import {Phase,Settle,Effect,Conditional,Horizon,Blend,Chain,Delta} from './grip_online.js';
 
-export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,chain=false,delta=false,traction=false,effective=false,fork=null}={}){
+export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,chain=false,delta=false,traction=false,effective=false,fork=null,inspect=null,sense=null}={}){
   const local=file=>import(pathToFileURL(resolve(dir,file)).href);
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
@@ -56,6 +56,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
     const sim=new Physics(wrapped,makeXML(xml,course));
     const deployed=['pair','smoke','ablate'].includes(mode);
     const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&(horizon||!!weights),
+      senseEnabled:!!sense,gripSense:sense===true?params.gripSense:sense,
       horizonEnabled:horizon&&deployed&&(blend||!!weights),
       deltaEnabled:delta&&deployed&&!!weights,gripDelta:delta?weights:undefined,
       chainEnabled:chain&&deployed&&(delta||!!weights),gripChain:delta?params.gripChain:chain?weights:undefined,
@@ -86,6 +87,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
           tractionStep(sim,impulse);
       };
       sim.state=()=>null;
+      inspect?.(nav,sim);
       for(let i=0;i<10;i++)nav.step(sim);
       if(typeof mu==='number'){
         for(let i=0;i<sim.m.ngeom;i++){

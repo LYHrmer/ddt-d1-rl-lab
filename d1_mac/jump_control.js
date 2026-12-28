@@ -27,7 +27,7 @@ export class Crossing {
     this.ticks=0;
   }
   odometry(sim){
-    const x=sim.d.qpos[0];
+    const x=(sim.sense?.position??sim.d.qpos)[0];
     if(!this.globalRoute)return [x,1];
     const r=sim.rot;
     // Project onto the signed corridor normal, ignoring pitch.
@@ -60,12 +60,12 @@ export class Crossing {
       if(request==='scan'&&(!this.phase||this.phase==='done'||(this.phase==='aborted'&&this.released))){
         this.reset();
         this.direction=sim.rot[0]>=0?1:-1;
-        this.startY=sim.d.qpos[1];
+        this.startY=(sim.sense?.position??sim.d.qpos)[1];
       }
       if(request&&request!=='detour'&&this.frame==null&&this.phase!=='done'&&this.phase!=='aborted'){
         if(this.direction==null||this.direction*sim.rot[0]<.98||
            (!['step','roll'].includes(this.phase)&&Math.abs(sim.rot[3])>.045)||
-           Math.abs(sim.d.qpos[1]-this.startY)>.13)return this.abort();
+           Math.abs((sim.sense?.position??sim.d.qpos)[1]-this.startY)>.13)return this.abort();
       }
     }
     if(this.phase==='scan'&&request==='detour'){
@@ -86,7 +86,7 @@ export class Crossing {
     if(this.skill!==request)return this.abort();
     const [station,alignment]=this.odometry(sim);
     this.dx=(this.centre-station)/alignment;
-    if(!this.globalRoute&&this.frame==null&&(Math.abs(sim.d.qpos[1])>.09||sim.rot[0]<.98))return this.abort();
+    if(!this.globalRoute&&this.frame==null&&(Math.abs((sim.sense?.position??sim.d.qpos)[1])>.09||sim.rot[0]<.98))return this.abort();
     if(request==='roll'||request==='step'){
       this.phase=this.dx<-.82?'done':request;
       return [.8,0,0];

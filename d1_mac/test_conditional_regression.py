@@ -76,10 +76,16 @@ def session_factory(policy, expected):
     return session
 
 
-def fixed_trial(spec, policy, expected):
+def fixed_trial(spec, policy, expected, observe=None):
     # Same evaluators as terrain.native(), distributed by route so the long
     # off-road courses can share cores with the much shorter stair trials.
-    session = session_factory(policy, expected)
+    create = session_factory(policy, expected)
+
+    def session(*args, **kwargs):
+        instance = create(*args, **kwargs)
+        if observe:
+            observe(instance)
+        return instance
     if spec is None:
         return sprint(session=session)
     if spec['name'].startswith('quad_'):
@@ -87,13 +93,15 @@ def fixed_trial(spec, policy, expected):
     return run_course(spec, True, use_range=True, session=session)
 
 
-def swept_trial(spec, policy, expected):
+def swept_trial(spec, policy, expected, observe=None):
     """Keep the installed driver and add a read-only 500 Hz contact observer."""
     monitor = None
 
     def session(*args, **kwargs):
         nonlocal monitor
         s = session_factory(policy, expected)(*args, **kwargs)
+        if observe:
+            observe(s)
         profile = s.world.profile
         edges = [(x, z) for (x0, z0), (x, z) in zip(profile, profile[1:]) if x0 == x and z > z0]
         if len(edges) != 4:

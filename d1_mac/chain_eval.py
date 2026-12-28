@@ -36,8 +36,9 @@ class Meter(ForceAudit):
             self.moved+=int(p.transferred>0.)
 
 
-def evaluate(row,disable=None,*,actor=Chain,details=None):
-    meter=Meter()
+def evaluate(row,disable=None,*,actor=Chain,details=None,meter=None):
+    if meter is None:
+        meter=Meter()
     choices=[]
     marks=[]
     class Logged(actor):

@@ -11,6 +11,7 @@ from .jump_impact import impact_weights,blend,soften
 class Crossing:
     def __init__(self, global_route=False, power=True, recovery=True, impact=True):
         self.global_route = global_route
+        self.odom = None
         self.weights = (recovery_weights() if recovery else power_weights()) if power else motor_weights()
         if power and recovery and impact:
             self.weights = impact_weights()
@@ -29,11 +30,14 @@ class Crossing:
         self.stamp = -1
         self.dx = 0.
 
+    def _xy(self, plant):
+        return self.odom if self.odom is not None else plant.d.qpos[:2]
+
     def _odometry(self, plant):
         # Each corridor is transverse to X. Project the camera's forward
         # distance onto its signed normal, including heading error but not
         # pitch. Subtract odometry on that same axis even when going west.
-        x = float(plant.d.qpos[0])
+        x = float(self._xy(plant)[0])
         if not self.global_route:
             return x,1.
         r = plant.d.xmat[plant.b]
@@ -79,12 +83,12 @@ class Crossing:
                                     self.phase=='aborted' and self.released):
                 self._reset()
                 self.direction = 1. if rot[0,0]>=0 else -1.
-                self.start_y = float(plant.d.qpos[1])
+                self.start_y = float(self._xy(plant)[1])
             if (request and request!='detour' and self.frame is None and
                     self.phase not in ('done','aborted')):
                 if (self.direction is None or self.direction*rot[0,0]<.98 or
                         (self.phase not in ('step','roll') and abs(rot[1,0])>.045) or
-                        abs(plant.d.qpos[1]-self.start_y)>.13):
+                        abs(self._xy(plant)[1]-self.start_y)>.13):
                     return self.abort()
         if self.phase=='scan' and request=='detour':
             self.phase,self.skill = 'done','detour'
@@ -109,7 +113,7 @@ class Crossing:
             return self.abort()
         station,alignment = self._odometry(plant)
         self.dx = (self.centre-station)/alignment
-        if not self.global_route and self.frame is None and (abs(plant.d.qpos[1])>.09 or rot[0,0]<.98):
+        if not self.global_route and self.frame is None and (abs(self._xy(plant)[1])>.09 or rot[0,0]<.98):
             return self.abort()
         if request in ('roll','step'):
             self.phase = 'done' if self.dx<-.82 else request

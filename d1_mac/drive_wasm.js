@@ -480,6 +480,7 @@ export class Physics {
            clamp(450*(rest[k]+u-q[7+j])-12*v[6+j],80);
       }
       for(let i=0;i<2;i++){
+        if(this.sense&&s===4&&i===1)this.sense.lag={dq:d.qvel.slice(6,22),gyro:d.qvel.slice(3,6)};
         M.mj_step(m,d);
         this.stairs?.sample();
         if(this.landing)this.landing.record(this);
@@ -505,6 +506,10 @@ export class Physics {
         const acc=mul(d.xmat.subarray(9*this.base),d.sensordata);
         this.ax+=acc[0]*.002;
         this.ay+=acc[1]*.002;
+        if(this.sense){
+          this.sense.position[0]+=this.ax*.002;
+          this.sense.position[1]+=this.ay*.002;
+        }
       }
     }
     M.mj_forward(m,d);

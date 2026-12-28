@@ -80,6 +80,10 @@ def stair_trials():
     for row in chain['rows'][:128]:
         if not row['chain']['passed']:
             trials[f"AD{row['i']}"] = {k:row[k] for k in fields}
+    delta = json.loads((HERE/'results/grip_delta_web/paired.json').read_text())
+    for row in delta['rows']:
+        if not row['delta']['passed']:
+            trials[f"AE{row['i']}"] = {k:row[k] for k in fields}
     return trials
 
 
@@ -95,12 +99,13 @@ def build(out,archive=None):
             'jumpPower':power_weights(),'jumpPrevious':motor_weights()}
     modules += ('grip_policy.js',)
     data['grip'] = json.loads((HERE/'results/grip_stairs/policy.json').read_text())
-    modules += ('grip_online.js','stair_observer.js')
+    modules += ('grip_online.js','grip_sense.js','stair_observer.js')
     data['gripOnline'] = json.loads((HERE/'results/grip_online/policy.json').read_text())
     data['gripLoad'] = json.loads((HERE/'results/grip_web/policy.json').read_text())
     data['gripAdaptive'] = json.loads((HERE/'results/grip_adaptive_web/policy.json').read_text())
     data['gripWide'] = json.loads((HERE/'results/grip_wide_web/policy.json').read_text())
     data['gripDelta'] = json.loads((HERE/'results/grip_delta_web/policy.json').read_text())
+    data['gripSense'] = json.loads((HERE/'results/grip_sense_web/policy.json').read_text())
     data['gripChain'] = json.loads((HERE/'results/grip_chain_web/policy.json').read_text())
     data['gripBlend'] = json.loads((HERE/'results/grip_blend_web/policy.json').read_text())
     data['gripHorizon'] = json.loads((HERE/'results/grip_horizon_web/policy.json').read_text())
