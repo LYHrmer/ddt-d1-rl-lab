@@ -480,7 +480,10 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy=='effect':
+            if stair_policy in ('split-value','balanced-value'):
+                from .grip_split_value import SplitValue,BalancedValue
+                self.grip = (BalancedValue if stair_policy=='balanced-value' else SplitValue)()
+            elif stair_policy=='effect':
                 from .grip_effect import Effect
                 self.grip = Effect()
             elif stair_policy=='settle':
@@ -882,7 +885,10 @@ class Session:
                 risk=float(g.instability),capacity=float(g.capacity),
                 landing=bool(getattr(g,'settle_release',False)),ready=getattr(g,'settle_ready',None),
                 entries=g.entries,exits=g.exits,reentries=g.reentries)
-            if hasattr(g,'effect_value'):
+            if hasattr(g,'advantages'):
+                extra['recoveryControl'].update(values=g.advantages,choice=g.mix,
+                    deciding=bool(g.in_recovery and g.settle_age>1),lag=float(g.effect_lag))
+            elif hasattr(g,'effect_value'):
                 extra['recoveryControl'].update(effect=g.effect_value,gain=g.effect_gain,
                                                 lag=float(g.effect_lag))
         return dict(**extra,course=self.name,t=round((p.tick-START)*DT,3),x=x,y=y,z=z,
@@ -1046,7 +1052,8 @@ if __name__=='__main__':
     parser.add_argument('--weights',type=Path,default=WEIGHTS)
     parser.add_argument('--max-sessions',type=int,default=6)
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
-    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect'),default='axle',
+    parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
+                                                  'split-value','balanced-value'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()

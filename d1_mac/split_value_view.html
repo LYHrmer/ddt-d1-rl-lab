@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D1 · 恢复动作对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:36px 22px;max-width:1050px;background:#f3f5f2;color:#172d30;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-top:4px solid #1e615b;padding-top:14px}small,footer,p{color:#486263}small{font-size:13px;font-weight:600}
+h1{font-size:clamp(23px,4vw,32px);margin:4px 0}h2{font-size:20px;margin:24px 0 10px}p{margin:4px 0 17px}
+nav,section{display:flex;gap:10px;flex-wrap:wrap}select,button{font:inherit;padding:8px 12px;max-width:100%;border:1px solid #bdd0ca;background:white;color:inherit;border-radius:6px}
+button{cursor:pointer}button:hover{background:#e0efec}#sample{flex:auto;min-width:0}
+article{flex:1 1 305px;background:white;border:1px solid #dbe5e1;border-radius:9px;padding:16px 20px}
+strong{font-size:24px;display:block;color:#105f58}article:nth-child(2) strong{color:#315897}
+div.scroll{overflow:auto;background:white;border-radius:9px}table{border-collapse:collapse;min-width:760px;width:100%;text-align:right}
+th,td{padding:12px;border-bottom:1px solid #e3e9e6;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:#476364}tr.pick{background:#dfefeb}b{color:#a43e13}footer{font-size:13px;margin-top:18px}
+#explain{padding-top:12px}#case{overflow-wrap:anywhere}
+@media(max-width:650px){body{padding:18px 14px}#group{width:100%}#sample{flex-basis:50%}}
+</style>
+<header><small>本末科技 D1　 /　MuJoCo　 /　四级 8 cm 台阶</small>
+<h1>同一时刻，四种恢复动作</h1>
+<p>从完全相同的仿真状态出发，独立改变髋膝修正和轮速补偿。动作最多维持 200 ms，观察随后共 400 ms 内的变化。</p></header>
+<nav><select id="group" aria-label="样本分组"></select><select id="sample" aria-label="决策点"></select>
+<button id="prev">上一例</button><button id="next">下一例</button></nav>
+<main aria-live="polite">
+<h2 id="case"></h2>
+<section id="heads"></section>
+<h2>四条仿真分支</h2>
+<div class="scroll"><table>
+<thead><tr><th>动作组合</th><th>俯仰 RMS</th><th>速度 RMSE</th><th>前进距离</th><th>姿态回报</th><th>推进回报</th><th>观测窗口</th></tr></thead>
+<tbody id="arms"></tbody></table></div>
+<p id="explain"></p>
+<section id="condition"></section>
+</main>
+<footer>浅绿色行表示平衡版在该快照选出的组合。保留指沿用 Settle，减弱指撤去额外的髋膝修正，补偿指切换到按速度与进度差分配轮速的方案。预测值为归一化分数，超过本通道阈值才切换。各回报越高越好，实测优势为固定另一通道时两次回报差的均值。<br>
+确认集包含任一通道绝对优势至少为 0.10 的所有决策点。训练集仅展示四条分支出现不同终止结果的点。多个决策点可以来自同一行程。短窗未终止只表示当时仍在运行，无法据此判断能否完成四级台阶。</footer>
+<script>
+const data=/* DATA */null;
+const get=id=>document.getElementById(id), group=get('group'), sample=get('sample');
+const options=['保留两项','减弱髋膝','切换轮速','减弱髋膝 + 切换轮速'];
+const names=['姿态恢复','水平推进'], sign=v=>(v>=0?'+':'')+v.toFixed(3);
+const test=data.rows.filter(r=>r.source==='confirmation');
+const sets=[['确认集 · 全部大差异点',test],['确认集 · 短时终止不同',test.filter(r=>r.terminal)],
+  ...names.map((h,j)=>['确认集 · '+h,test.filter(r=>Math.abs(r.delta[j])>=data.gap)]),
+  ['训练集 · 短时终止不同',data.rows.filter(r=>r.source!=='confirmation')]];
+sets.forEach(([name,rows],i)=>group.add(new Option(name+'  ('+rows.length+')',i)));
+function load(){
+  sample.replaceChildren();
+  sets[group.value][1].forEach((r,i)=>sample.add(new Option((i+1)+'　'+r.name+' · 第 '+r.tick+' 拍',i)));
+  show();
+}
+function show(){
+  const r=sets[group.value][1][sample.value], a=r.arms;
+  const choice=r.values.map((s,i)=>s>data.threshold[i]), idx=Number(choice[0])+2*Number(choice[1]);
+  get('case').textContent=r.name+' · '+(r.tick*.02).toFixed(2)+' s　减速指令 '+r.start.toFixed(2)+' → '+r.end.toFixed(2)+' m/s';
+  get('heads').innerHTML=names.map((h,i)=>'<article><small>'+h+'　/　模型判断</small><strong>'+
+    sign(r.values[i])+'　'+(choice[i]?(i?'补偿':'减弱'):'保留')+'</strong>切换阈值 '+data.threshold[i].toFixed(2)+'　·　实测优势 '+sign(r.delta[i])+'</article>').join('');
+  get('arms').innerHTML=a.map((m,i)=>'<tr class="'+(idx===i?'pick':'')+'"><td>'+options[i]+'</td><td>'+
+    (m.tilt*180/Math.PI).toFixed(2)+'°</td><td>'+m.rmse.toFixed(3)+' m/s</td><td>'+(100*m.distance).toFixed(2)+' cm</td><td>'+
+    m.scores[0].toFixed(3)+'</td><td>'+m.scores[1].toFixed(3)+'</td><td>'+(m.failed?'<b>'+m.ticks*20+' ms 失稳</b>':'完整')+'</td></tr>').join('');
+  get('explain').textContent=r.terminal?'此处动作组合改变了短时终止结果。提前终止的分支按实际时长统计，并在两项回报中各扣 6 分。':'四条分支的终止状态一致。请同时观察姿态与推进两项回报。';
+  get('condition').innerHTML=names.map((name,j)=>{
+    const k=j+1, other=3-k, v=a[k].scores[j]-a[0].scores[j], w=a[3].scores[j]-a[other].scores[j];
+    return '<article><small>'+(j?'切换轮速的推进收益':'减弱髋膝的姿态收益')+'</small><br>另一项保留时 '+sign(v)+
+      '　·　另一项切换时 '+sign(w)+(v*w<0?'<br><b>另一项的选择改变了收益方向</b>':'')+'</article>';
+  }).join('');
+}
+group.onchange=load;sample.onchange=show;
+function move(j){sample.selectedIndex=(sample.selectedIndex+j+sample.length)%sample.length;show()}
+get('prev').onclick=()=>move(-1);get('next').onclick=()=>move(1);load();
+</script>
+</html>

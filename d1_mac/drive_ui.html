@@ -1538,7 +1538,9 @@ function readout(r){
    const scores=gait.valid?' · 风险 '+gait.risk.toFixed(2)+' · 推进余量 '+Math.round(gait.capacity*100)+'%':'';
    const support=gait.valid&&Number.isFinite(gait.ready)?' · 承重稳定度 '+Math.round(gait.ready*100)+'%':'';
    const effect=gait.valid&&Number.isFinite(gait.effect)?' · 维持分数 '+gait.effect.toFixed(2)+' · 修正系数 '+gait.gain.toFixed(2)+' · 进度差 '+Math.round(gait.lag*1000)+' mm':'';
-   recovery.textContent=state+scores+support+effect+' · 介入 '+gait.entries+' / 主动退出 '+gait.exits+' / 再介入 '+gait.reentries;
+   const values=gait.deciding&&gait.values?' · 姿态 '+gait.values[0].toFixed(2)+(gait.choice[0]?' 减弱':' 保留')+
+      ' · 推进 '+gait.values[1].toFixed(2)+(gait.choice[1]?' 补偿':' 保留')+' · 进度差 '+Math.round(gait.lag*1000)+' mm':'';
+   recovery.textContent=state+scores+support+effect+values+' · 介入 '+gait.entries+' / 主动退出 '+gait.exits+' / 再介入 '+gait.reentries;
  }
  const slip=$('slipTelemetry');
  slip.hidden=r.course!=='stairs_80'||!meta.wasm;
