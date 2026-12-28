@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=a8e55a4aeb8c';
+import {Grip} from './grip_policy.js?v=d1a6bfb08837';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
@@ -840,5 +840,73 @@ export class Blend extends Horizon {
     const [chosen,other]=[0,1,2].sort((a,b)=>estimate[b]-estimate[a]);
     this.horizons=byTime.map(row=>row[chosen]-row[other]);
     return 3*pose+chosen;
+  }
+}
+
+// A finite action library, three consecutive 200 ms axle commands per action.
+// The Blend posture and nominal traction loops keep reacting every 20 ms.
+// Motor offsets are applied only while the same recovery is active.
+export class Chain extends Blend {
+  constructor(params){
+    super(params);
+    const m=params.chain;
+    const valid=(n,depth=0)=>Array.isArray(n)?depth<8&&n.length===4&&
+      Number.isInteger(n[0])&&n[0]>=0&&n[0]<31&&Number.isFinite(n[1])&&
+      valid(n[2],depth+1)&&valid(n[3],depth+1):Number.isFinite(n)&&Math.abs(n)<=1;
+    const heads=(name,count)=>m[name]?.length===count&&m[name].every(
+      trees=>Array.isArray(trees)&&trees.length>0&&trees.every(t=>valid(t)));
+    if(m?.version!==1||!heads('sequence',4)||!heads('instant',3)||!heads('front',4)||!heads('usable',5)||
+      ![m.frontScale,m.usableScale].every(v=>Number.isFinite(v)&&v>0)||
+      ![m.margin,m.gain].every(v=>Number.isFinite(v)&&v>=0&&v<=2)||
+      m.plans?.length!==5||!m.plans.every(p=>p.length===3&&p.every(slot=>slot.length===4&&
+        slot.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i<2?1:.35))))||
+      !m.plans[0].flat().every(v=>v===0))throw Error('Invalid multi-step drive model');
+    this.chainPolicy=m;
+  }
+  clearAllocation(){
+    super.clearAllocation();
+    this.direct=this.chainAction=this.chainValue=this.frontPrediction=this.forecast=null;
+    this.chainStarted=false;
+    this.slot=0;
+  }
+  score(x){
+    const m=this.chainPolicy;
+    const predict=group=>group.map(trees=>{
+      let s=0;
+      for(let n of trees){
+        while(Array.isArray(n))n=x[n[0]]<=n[1]?n[2]:n[3];
+        s+=n;
+      }
+      return s/trees.length;
+    });
+    const values=[0,...predict(m.single?m.instant:m.sequence)];
+    const immediate=predict(m.front).map(v=>v*m.frontScale);
+    immediate.splice(2,0,immediate[1]);
+    if(m.single)values.splice(2,0,values[1]);
+    const usable=predict(m.usable).map(v=>v*m.usableScale);
+    const target=m.single?immediate:usable;
+    const q=values.map((v,i)=>v+m.gain*Math.tanh((target[i]-target[0])/(m.single?.45:1.2)));
+    let best=0;
+    for(let i=1;i<q.length;i++)if(q[i]>(best?q[best]:m.margin))best=i;
+    this.chainAction=best;
+    this.chainValue=q[best];
+    this.frontPrediction=immediate[best];
+    this.forecast=usable[best];
+  }
+  step(...args){
+    const action=super.step(...args);
+    this.chainStarted=false;
+    if(!this.settleActive||this.conditionalAge<2)return action;
+    const m=this.chainPolicy;
+    const tick=(this.conditionalAge-2)%(m.single?10:30);
+    if(tick===0&&this.conditionalX){
+      this.score([...this.conditionalX,Number(this.allocation>=3),...this.values,
+                  ...this.blendWeights,...this.tractionValues]);
+      this.chainStarted=true;
+    }
+    this.slot=Math.floor(tick/10);
+    this.direct=this.chainAction?m.plans[this.chainAction][this.slot].slice():null;
+    if(m.noTorque&&this.direct)this.direct[2]=this.direct[3]=0;
+    return action;
   }
 }

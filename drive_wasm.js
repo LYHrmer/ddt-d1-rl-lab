@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=a8e55a4aeb8c';
+import {moversAt} from './nav_carts.js?v=d1a6bfb08837';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -430,6 +430,7 @@ export class Physics {
     this.wheelContact=false;
     this.wheelScale=this.initialWheelScale;
     this.applied=this.last=new Float64Array(16);
+    this.driveTorque=null;
     this.tick=this.speed=this.v=this.ax=this.ay=0;
     return this.state();
   }
@@ -442,7 +443,7 @@ export class Physics {
     this.wheelScale=80;
   }
 
-  step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null,jumpFrame=null}={}) {
+  step({base=0,delta=[0,0,0,0,0,0],steer=0,legs=null,jumpFrame=null,driveBias=null}={}) {
     if(Number.isInteger(jumpFrame)&&jumpFrame>=0&&jumpFrame<50){
       base=(13.79*1.20+.40)/20;
       steer=0;
@@ -452,7 +453,13 @@ export class Physics {
     if (delta.length!==6 || ![base,steer,...delta].every(Number.isFinite))
       throw Error('Expected finite axle commands');
     if(legs && (legs.length!==12 || !legs.every(Number.isFinite)))throw Error('Invalid lateral gait');
-    const {M,m,d}=this, prev=this.last;
+    // Keep both commands on the same one-cycle actuator queue. An
+    // optional stair policy requests rad/s offsets and N m feedforward
+    // per wheel. Wheel-speed and motor torque hard limits still apply.
+    if(driveBias&&(driveBias.length!==4||!driveBias.every(Number.isFinite)))
+      throw Error('Invalid axle drive request');
+    const {M,m,d}=this, prev=this.last,previousTorque=this.driveTorque;
+    this.driveTorque=driveBias?driveBias.slice(2):null;
     this.applied=prev;
     const next=this.last=new Float64Array(16);
     for(let j=0;j<4;j++){
@@ -461,14 +468,15 @@ export class Physics {
       next[k+2]=clamp(delta[a+1]/.4,1);
       if(legs)for(let i=0;i<3;i++)next[k+i]=clamp(legs[3*j+i]/scales[i],1);
       // Flat and mixed high-speed sessions retain the original 20 rad/s command unit.
-      const wheel=base+delta[a+2]/20+(j%2?steer:-steer)/20;
+      const residual=driveBias?clamp(delta[a+2]+driveBias[j<2?0:1],5):delta[a+2];
+      const wheel=base+residual/20+(j%2?steer:-steer)/20;
       next[k+3]=clamp(wheel*(20/this.wheelScale),1);
     }
     for(let s=0;s<5;s++){
       const q=d.qpos,v=d.qvel,ctrl=d.ctrl;
       for(let j=0;j<16;j++){
         const k=j%4, u=prev[j]*(k===3?this.wheelScale:scales[k]);
-        ctrl[j]=k===3 ? clamp(.5*(u-v[6+j]),this.wheelScale===80?8:4) :
+        ctrl[j]=k===3 ? clamp(.5*(u-v[6+j])+(previousTorque?.[j<8?0:1]??0),this.wheelScale===80?8:4) :
            clamp(450*(rest[k]+u-q[7+j])-12*v[6+j],80);
       }
       for(let i=0;i<2;i++){

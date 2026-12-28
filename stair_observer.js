@@ -146,4 +146,6 @@ export function tractionStep(sim,impulse){
   if(front*rear<0)impulse[4]+=.002*Math.min(Math.abs(front),Math.abs(rear));
   impulse[5]+=.002*front*front;
   impulse[6]+=.002*rear*rear;
+  // Positive front traction left after cancelling simultaneous rear braking.
+  if(impulse.length>7)impulse[7]+=.002*Math.max(0,front+Math.min(0,rear));
 }
