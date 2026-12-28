@@ -39,6 +39,7 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <div id="horizon" hidden>
 <select id="decision" aria-label="按本轮恢复决策定位"></select>
 <button id="spread">最大分差</button>
+<button id="shift" hidden>权重偏移最大</button>
 <span>曲线上方标出了决策时刻。选择一次决策，再查看后续状态。</span>
 <div id="pin" hidden>
 <strong id="anchor"></strong>
@@ -50,7 +51,12 @@ td,th{text-align:right;padding:6px;border-bottom:1px solid #273e4e}th:first-chil
 <p>按左右方向键逐帧查看，或点击曲线定位。两侧共享同一时钟，先结束的一侧保持末帧。所有结果均来自 MuJoCo 仿真。</p>
 <details><summary>查看本组数据及读图说明</summary>
 <div style="overflow:auto"><table><thead><tr><th>轨迹</th><th>结果</th><th>时长</th><th>跟速 RMSE</th><th>俯仰峰值</th><th id="last"></th><th id="estimate">推进估值</th></tr></thead><tbody id="table"></tbody></table></div>
+<div id="forceReport" hidden>
+<div style="overflow:auto"><table><thead><tr><th>牵引冲量</th><th>前轴推进</th><th>后轴推进</th><th>后轴推进占比</th><th>前轴制动</th><th>后轴制动</th><th>相互抵消</th></tr></thead><tbody id="impulses"></tbody></table></div>
+<p>从第一级前 0.5 m 到第四级后 0.5 m，按 500 Hz 累计两轴的推进与制动冲量。两轴方向相反时，取较小的力计算相互抵消的冲量。中途失败会缩短统计区间。后轴推进占比取决于实际接触，与偏后轴补偿指令的次数分别统计。</p>
+</div>
 <p id="aboutValue">推进估值用于比较同一髋膝动作下的四种轮速方案。分数越高越有利。模型会根据进度、姿态和换载等因素校正选择，最终方案可能与原始分数最高的一项不同。分数不代表成功概率。</p>
+<p id="aboutBlend" hidden>每条横柱的满格为 100%，蓝色刻度指示上轮固定权重。三项权重相加为 100%，显示时有舍入。点击「权重偏移最大」可定位本轮三项权重相对上轮固定值的绝对差之和最大的一次决策。切换至「三段权重」可查看整程变化，色带厚度表示占比，空白表示未介入。估值表示所选动作相对其他组合的偏好，取值从 −1 到 1。牵引估值单独比较 400 ms 和整程的牵引表现，均无量纲。下方曲线显示的牵引力单位为牛顿。</p>
 <p>牵引力取仿真中每根轴两轮与地面接触的切向力沿赛道前进方向的分量之和，正值为向前，不含正撞台阶的法向力。除首帧为瞬时值外，按过去 20 ms 的 10 个物理步取均值。轮速补偿是控制器下发的附加轮速指令。轮载是每根轴两轮的垂直接触力之和。</p>
 <p>整程中，绿格表示该级四轮均主动抬轮，橙格表示已经过沿但未达到四轮主动标准。台沿冲量与速度误差按各侧实际运行至停止统计。训练例与独立例分开标示，单条回放不能反映整体通过率。</p>
 </details>
@@ -93,8 +99,10 @@ const signals={
  pitch:{keys:['pitch'],legend:['俯仰角'],unit:'°',digits:2},
  edge:{keys:['impulse'],legend:['台沿向上冲量'],unit:'N·s',digits:1}
 };
-const colors=[mint,orange];
+const colors=[mint,orange,sky];
 const seconds=n=>n.toFixed(2)+' s';
+const signScore=v=>v==null?'—':(v>0?'+':'')+v.toFixed(3);
+const percent=v=>v==null?'—':(v*100).toFixed(1)+'%';
 function condition(d){
  if(!d.mode)return '固定低附着    μ '+d.mu.toFixed(2);
  const a=d.mu.toFixed(2),b=d.low.toFixed(2);
@@ -108,6 +116,13 @@ async function main(){
  const pick=$('case'),at=$('at'),rate=$('rate'),plot=$('plot');
  const recording=new URLSearchParams(location.search).has('record');
  if(cases.some(c=>c.multi))document.title='本末科技 D1 · 三段动作估值与前后轴推进';
+ const extra=cases.some(c=>c.adaptiveWeights)?100:0;
+ if(extra){
+   screen.height+=extra;
+   document.title='本末科技 D1 · 动态时域权重与前后轴牵引力';
+   signals.weights={keys:[],legend:['400 ms','1.2 s','整程'],limits:[0,1]};
+   plot.add(new Option('三段权重','weights'));
+ }
  let data,pair,duration,clock=0,auto=false,last=performance.now(),samples=[],selectionMode='',pinned=null;
  function play(on){auto=on;last=performance.now();$('play').textContent=auto?'暂停':clock>=duration?'重播':'播放'}
  function chart(x,row,f,sig,lo,hi){
@@ -117,6 +132,19 @@ async function main(){
    for(const y of [top,v(0),top+height])line(start,y,start+width,y,'#355265');
    if(data.short)line(u(.2),top,u(.2),top+height,'#bad1e4');
    if(data.multi)for(const q of row.frames)if(q.chosen)line(u(q.t),top-9,u(q.t),top-2,sky,2);
+   if(sig===signals.weights){
+     for(const [j,label] of sig.legend.entries())
+       text(start+j*218,644,label+'   '+percent(f.blend?.[j]),20,colors[j],600);
+     for(const q of row.frames){
+       if(!q.blend)continue;
+       const a=Math.round(u(q.t-dt)),b=Math.round(u(q.t));
+       let y=top;
+       for(const [j,w] of q.blend.entries()){
+         g.fillStyle=colors[j];g.fillRect(a,y,b-a,height*w);
+         y+=height*w;
+       }
+     }
+   }
    if(pinned)line(u(pinned.decisionTime),top,u(pinned.decisionTime),top+height,sky,1.5);
    for(const [j,key] of sig.keys.entries()){
      const val=f[key].toFixed(sig.digits)+' '+sig.unit;
@@ -132,7 +160,7 @@ async function main(){
  }
  function card(i,f,row,sig,lo,hi){
    const x=24+706*i,accent=i?mint:sky,done=clock>=row.seconds-1e-7;
-   rect(x,78,686,749,slate,12);
+   rect(x,78,686,749+extra,slate,12);
    rect(x+20,99,6,24,accent,3);
    const prefix=selectionMode==='chosen'?(i?'本轮 · ':'上轮 · '):'';
    text(x+40,120,prefix+row.label,25,accent,650,'left',462);
@@ -151,35 +179,64 @@ async function main(){
    text(x+30,186,'车速  '+f.speed.toFixed(2)+'   /   '+f.setpoint.toFixed(2)+'  m/s',19,paper,550);
    rect(x+493,158,177,42,'#0b2130e8',7);
    text(x+654,186,'俯仰  '+f.pitch.toFixed(1)+'°',19,paper,550,'right');
+   if(data.adaptiveWeights&&clock>row.seconds+.001){
+     rect(x+16,476,164,36,'#0b2130e8',7);
+     text(x+30,501,'末帧   ·   '+seconds(row.seconds),19,paper,550);
+   }
    const action=f.mode==null?'基础控制':poses[f.pose]+'   ·   '+labels[f.mode];
    const actionY=data.multi?559:569;
-   text(x+24,actionY,(data.short?'当前  ':'')+action,22,paper,600);
+   text(x+24,actionY,(data.short?'当前  ':data.adaptiveWeights&&f.mode!=null?'所选  ':'')+action,22,paper,600);
    const indicator=data.short?'前进 '+((f.x-row.frames[0].x)*100).toFixed(2)+' cm':
      '主动 '+f.states.filter(k=>k===2).length+'/4  ·  台沿 '+f.impulse.toFixed(1)+' N·s';
    text(x+662,actionY,indicator,20,soft,500,'right');
-   if(data.multi){
+   if(data.adaptiveWeights){
+     const weights=i?f.blend:data.fixedWeights;
+     for(const [j,title] of ['400 ms','1.2 s','整程'].entries()){
+       const left=x+24+j*223,w=weights?.[j],score=f.horizons?.[j];
+       text(left,595,title,20,soft);
+       text(left+192,595,percent(w),22,w==null?soft:accent,650,'right');
+       rect(left,605,192,8,'#375266',4);
+       if(w)rect(left,605,192*w,8,accent,4);
+       const ref=left+192*data.fixedWeights[j];
+       line(ref,602,ref,616,sky,2.5);
+       text(left,643,'估值',18,soft);
+       text(left+192,643,signScore(score),20,score==null?soft:paper,550,'right');
+     }
+     if(i){
+       text(x+24,686,'牵引估值',19,soft);
+       for(const [j,title] of ['400 ms','整程'].entries()){
+         const left=x+166+j*258;
+         text(left,686,title,19,soft);
+         text(left+237,686,signScore(f.tractionValues?.[j]),21,f.tractionValues?paper:soft,600,'right');
+       }
+     }else{
+       text(x+24,686,'蓝色刻度为上轮权重　 /　 上轮未单独预测牵引表现',19,soft);
+     }
+   }else if(data.multi){
      if(i){
        const values=f.horizons||[null,null,null];
        for(const [j,title] of ['400 ms','1.2 s','整程'].entries()){
          const v=values[j],left=x+24+j*215;
          text(left,596,title,19,soft);
-         text(left+185,596,v==null?'—':(v>0?'+':'')+v.toFixed(3),21,v==null?soft:v<0?orange:mint,650,'right');
+         text(left+185,596,signScore(v),21,v==null?soft:v<0?orange:mint,650,'right');
        }
      }else{
        text(x+24,596,'上轮只使用短期估值',19,soft);
        text(x+662,596,'本轮所选动作的相对偏好   →',19,soft,500,'right');
      }
    }
+   g.save();g.translate(0,extra);
    line(x+24,data.multi?610:598,x+662,data.multi?610:598,'#365464');
    chart(x,row,f,sig,lo,hi);
    const summary=data.short?row.result:row.result+'  ·  主动 '+row.active+'/4';
    text(x+24,797,summary+'   '+seconds(row.seconds),21,row.success?mint:orange,650);
    text(x+662,797,'跟速 RMSE  '+row.rmse.toFixed(3)+' m/s',20,soft,500,'right');
+   g.restore();
  }
  function draw(t,pace){
    clock=clamp(t,0,duration);at.value=clock;
-   rect(0,0,1440,900,bg);
-   text(24,48,'D1   /   '+data.name,28,paper,700);
+   rect(0,0,1440,screen.height,bg);
+   text(24,48,'D1   /   '+data.name,28,paper,700,'left',278);
    const tag=selectionMode==='chosen'?'两版选择':selectionMode==='byPose'?'指定髋膝后重选推进':'单次干预';
    text(320,46,data.short?'第 239 拍  ·  '+tag+'  /  Settle 轨迹 4.78 s':
     '四级 8 cm   /   '+condition(data.base.roadDomain)+'   /   '+data.start.toFixed(2)+' → '+data.end.toFixed(2)+' m/s',
@@ -193,9 +250,11 @@ async function main(){
      const f=r.frames[Math.min(samplesIndex,r.frames.length-1)];
      card(i,f,r,sig,lo,hi);
      return {t:f.t,x:f.x,pitch:f.pitch,speed:f.speed,mode:f.mode,pose:f.pose,states:f.states,
-        horizons:f.horizons,decisionNumber:f.decisionNumber};
+        horizons:f.horizons,decisionNumber:f.decisionNumber,blend:f.blend,tractionValues:f.tractionValues,
+        frontTraction:f.frontTraction,rearTraction:f.rearTraction};
    });
    if(data.multi)$('decision').selectedIndex=samples[1].decisionNumber||0;
+   g.save();g.translate(0,extra);
    rect(24,847,1392,4,'#304655',2);
    if(clock>0)rect(24,847,1392*clock/duration,4,mint,2);
    const share=i=>pair.map(row=>row.allocations[i]+'/'+row.decisions).join(' → ');
@@ -203,6 +262,7 @@ async function main(){
      data.short?'同一快照下单次动作干预，最长 200 ms。观测至 400 ms 或失稳。':
      '同一指令从静止出发   /   绿格为四轮主动抬轮   /   先结束的一侧保持末帧',18,soft);
    text(1416,883,'本末科技 D1    ·    MuJoCo 仿真    /    '+(data.dataset||(data.name==='CV64'?'训练工况':'独立工况')),18,soft,500,'right');
+   g.restore();
  }
  function seek(t){draw(t);play(false)}
  function pin(r){
@@ -210,7 +270,9 @@ async function main(){
    if(!r){seek(0);return}
    $('anchor').textContent='本轮决策　'+seconds(r.decisionTime);
    $('selectedScores').textContent=poses[r.pose]+' · '+labels[r.mode]+'　所选动作在 400 ms、1.2 s 和整程的估值分别为 '+
-     r.horizons.map(v=>v.toFixed(3)).join('、')+'。后续策略仍会继续决策。若先终止，该侧停在末帧。';
+     r.horizons.map(v=>v.toFixed(3)).join('、')+
+     (data.adaptiveWeights?'，权重分别为 '+r.blend.map(percent).join('、')+'。牵引估值为 '+r.tractionValues.map(signScore).join('、'):'')+
+     '。后续策略仍会继续决策。若先终止，该侧停在末帧。';
    $('atChoice').onclick=()=>seek(r.t);
    $('atShort').onclick=()=>seek(r.decisionTime+.4);
    $('atMiddle').onclick=()=>seek(r.decisionTime+1.2);
@@ -220,6 +282,17 @@ async function main(){
  function summary(){
    $('last').textContent=data.short?'向前位移':'台沿冲量';
    $('aboutValue').hidden=!data.short;
+   $('aboutBlend').hidden=!data.adaptiveWeights;
+   $('forceReport').hidden=!data.adaptiveWeights;
+   if(data.adaptiveWeights){
+     const rows=$('impulses');rows.replaceChildren();
+     const impulse=v=>v.toFixed(2)+' N·s';
+     for(const r of pair){
+       const [a,b,...rest]=r.tractionImpulses,tr=rows.insertRow();
+       for(const v of [r.label,impulse(a),impulse(b),percent(b/(a+b)),...rest.map(impulse)])
+         tr.insertCell().textContent=v;
+     }
+   }
    $('estimate').hidden=!data.short&&!data.multi;
    $('estimate').textContent=data.multi?'原修正 / 双轴 / 偏前 / 偏后':'推进估值';
    const rows=data.short?data.tracks:pair;
@@ -242,7 +315,9 @@ async function main(){
        '」，本轮选「'+data.tracks[data.selection[1]].label+'」。短窗结果与两套策略从静止出发的整程结果分别统计。';
    }else{
      $('note').textContent='从静止开始同步回放。上方车速按实际纵向速度与指令显示。下方一行是本次完整试验的结果，失败侧统计到终止时刻。';
-     if(data.multi)$('note').textContent+=' 右侧的分数比较本轮所选动作与其余七种组合在各时段内的相对表现，范围 −1 到 1，不能当作成功概率。决策后显示该拍末帧，动作维持期间沿用该次估值。';
+     if(data.adaptiveWeights)$('note').textContent+=' 本轮每次决策都会重新分配三段权重，未介入时留空。估值表示相对偏好，不能当作成功概率。所选补偿仍受接触状态约束。牵引曲线取自仿真轮地接触力。';
+     else if(data.multi)$('note').textContent+=' 右侧的分数比较本轮所选动作与其余七种组合在各时段内的相对表现，范围 −1 到 1，不能当作成功概率。';
+     if(data.multi)$('note').textContent+=' 决策后显示该拍末帧，动作维持期间沿用该次估值。';
    }
    summary();seek(0);
  }
@@ -259,8 +334,13 @@ async function main(){
      menu.onchange=()=>pin(data.decisions[menu.selectedIndex-1]);
      const gap=r=>Math.max(...r.horizons)-Math.min(...r.horizons);
      $('spread').onclick=()=>pin(data.decisions.reduce((a,b)=>gap(a)>=gap(b)?a:b));
+     $('shift').hidden=!data.adaptiveWeights;
+     $('shift').disabled=menu.disabled;
+     const distance=r=>r.blend.reduce((s,v,j)=>s+Math.abs(v-data.fixedWeights[j]),0);
+     $('shift').onclick=()=>pin(data.decisions.reduce((a,b)=>distance(a)>=distance(b)?a:b));
    }
    plot.querySelector('[value=edge]').disabled=data.short;
+   if(extra)plot.querySelector('[value=weights]').disabled=!data.adaptiveWeights;
    if(data.short){
      for(const key of ['left','right']){
        const menu=$(key);menu.replaceChildren();
@@ -284,7 +364,7 @@ async function main(){
  at.oninput=()=>seek(+at.value);
  $('view').onchange=plot.onchange=()=>draw(clock);
  screen.onclick=e=>{
-   const box=screen.getBoundingClientRect(),x=(e.clientX-box.left)*1440/box.width,y=(e.clientY-box.top)*900/box.height;
+   const box=screen.getBoundingClientRect(),x=(e.clientX-box.left)*1440/box.width,y=(e.clientY-box.top)*screen.height/box.height-extra;
    if(y>=642&&y<=761)seek(Math.round(clamp((x-(x<720?48:754))/638,0,1)*duration/dt)*dt);
  };
  document.addEventListener('keydown',e=>{
@@ -301,7 +381,7 @@ async function main(){
  set(0);$('message').hidden=true;$('panel').hidden=false;
  window.replay={set,draw,get seconds(){return duration},get sample(){return samples},get time(){return clock},
    get active(){return auto},get selected(){return data.name},get short(){return data.short},get focus(){return data.focus},
-   get lengths(){return pair.map(r=>r.seconds)}};
+   get fixedWeights(){return data.fixedWeights},get lengths(){return pair.map(r=>r.seconds)}};
  if(!recording)play(true);
  requestAnimationFrame(tick);
 }

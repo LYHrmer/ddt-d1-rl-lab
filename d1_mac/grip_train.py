@@ -28,10 +28,12 @@ def samples(rng,n):
 
 
 def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeline=False,
-        schedule=None,stage_detail=False,tracking_detail=False):
+        schedule=None,stage_detail=False,tracking_detail=False,force_audit=None):
     domain,cmd,w,train = job
     if stage_detail and not audit:
         raise ValueError('Stage contact detail requires audit=True')
+    if force_audit is not None and not audit:
+        raise ValueError('Force recorder requires audit=True')
     # Drive the actuator command at 50 Hz, never expose the schedule to the policy.
     setpoint = 0.
     targets = []
@@ -83,6 +85,8 @@ def run(job,trace=None,*,controller=Grip,road=None,index=None,audit=False,timeli
             record(plant, action)
             if plant.d.qpos[0] > edges[0][0]-.70:
                 monitor.record(plant, action)
+            if force_audit is not None:
+                force_audit(plant,edges)
         s.sensors.record = tracked
     capture()
     edge_x = np.array([x for x,z in edges])[:,None]

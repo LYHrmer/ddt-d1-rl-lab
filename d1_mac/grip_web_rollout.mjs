@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {audit} from './test_drive_contacts.mjs';
-import {Phase,Settle,Effect,Conditional,Horizon} from './grip_online.js';
+import {audit,tractionStep} from './stair_observer.js';
+import {Phase,Settle,Effect,Conditional,Horizon,Blend} from './grip_online.js';
 
-export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,fork=null}={}){
+export async function stairRunner(dir,mode,{settle=false,effect=false,conditional=false,horizon=false,blend=false,traction=false,fork=null}={}){
   const local=file=>import(pathToFileURL(resolve(dir,file)).href);
   const {Navigator}=await local('drive_adapter.js');
   const {loadMuJoCo,Physics,makeXML}=await local('drive_wasm.js');
@@ -24,7 +24,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
   const dynamic=['qpos','qvel','ctrl','qacc_warmstart','efc_force'];
   function checkpoint(sim,nav,events,aux){
     const {p,...terrain}=nav.terrain;
-    const {horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
+    const {blendPolicy,horizonPolicy,conditionalPolicy,effectPolicy,settlePolicies,settleTree,phasePolicy,phaseTree,phaseAlt,marginPolicy,marginAlt,marginTree,...grip}=nav.grip;
     return structuredClone({terrain,grip,events,aux,
       body:Object.fromEntries(keys.map(k=>[k,sim[k]])),
       data:Object.fromEntries(dynamic.map(k=>[k,sim.d[k].slice()]))});
@@ -56,27 +56,32 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
     const sim=new Physics(wrapped,makeXML(xml,course));
     const deployed=['pair','smoke','ablate'].includes(mode);
     const nav=new Navigator({...params,conditionalEnabled:conditional&&deployed&&(horizon||!!weights),
-      horizonEnabled:horizon&&deployed&&!!weights,gripHorizon:horizon?weights:undefined,
+      horizonEnabled:horizon&&deployed&&(blend||!!weights),
+      blendEnabled:blend&&deployed&&!!weights,gripBlend:blend?weights:undefined,
+      gripHorizon:blend?params.gripHorizon:horizon?weights:undefined,
       gripConditional:horizon?params.gripConditional:conditional?weights:undefined,
       gripEffect:conditional?params.gripEffect:effect&&deployed?weights:undefined,
       gripSettle:effect?params.gripSettle:settle&&deployed?weights:undefined,
       gripPhase:effect||settle?params.gripPhase:deployed?weights:undefined});
     if(weights&&!deployed){
-      const Actor=horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
+      const Actor=blend?Blend:horizon?Horizon:conditional?Conditional:effect?Effect:settle?Settle:Phase;
       nav.grip=new Actor({...params.gripOnline,...params.gripLoad,...params.gripAdaptive,...params.gripWide,
         ...params.gripJoint,...params.gripReserve,...params.gripAxle,...params.gripMargin,
-        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...weights});
+        ...(effect||settle?params.gripPhase:{}),...(effect?params.gripSettle:{}),...(conditional?params.gripEffect:{}),...(horizon?params.gripConditional:{}),...(blend?params.gripHorizon:{}),...weights});
     }
     if(ablate)nav.grip[effect?'effectAblate':settle?'settleAblate':'phaseAblate']=ablate;
     const report=effect||settle&&weights;
     let window=0,on=0,changes=0,exitTicks=-1,postLoad=0,postN=0,last=null,rebound=0,exits=0;
     try {
       const {events,track,setDelta}=audit(M,sim,edges,force);
+      const impulse=Array(7).fill(0);
       wrapped.mj_step=(m,d)=>{
         M.mj_step(m,d);
         const u=sim.applied;
         setDelta([0,.4*u[2],0,0,.4*u[10],0]);
         track(m,d);
+        if(traction&&(traction!=='region'||(d.qpos[0]>=enter&&d.qpos[0]<=exit-.1)))
+          tractionStep(sim,impulse);
       };
       sim.state=()=>null;
       for(let i=0;i<10;i++)nav.step(sim);
@@ -93,20 +98,23 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
       const stop=Math.floor(start/.02);
       if(key&&cache.has(key)){
         if(typeof mu==='string')applyRoad(sim,mu,low,high,offset);
-        ({peak,ticks,entry,finish,gain,sumCmd,countCmd,sumErr,prevLoad,variation,frontCapMs,rearCapMs,frontNegMs,rearNegMs,reserveCost,errors}=resume(sim,nav,events,cache.get(key)));
+        const prior=resume(sim,nav,events,cache.get(key));
+        ({peak,ticks,entry,finish,gain,sumCmd,countCmd,sumErr,prevLoad,variation,frontCapMs,rearCapMs,frontNegMs,rearNegMs,reserveCost,errors}=prior);
+        if(traction)impulse.splice(0,7,...prior.impulse);
       }
       while(ticks<(deployed?2250:650)){
         if(typeof mu==='string')applyRoad(sim,mu,low,high,offset);
         if(key&&ticks===stop&&!cache.has(key))
-          cache.set(key,checkpoint(sim,nav,events,{peak,ticks,entry,finish,gain,sumCmd,countCmd,sumErr,prevLoad,variation,frontCapMs,rearCapMs,frontNegMs,rearNegMs,reserveCost,errors}));
+          cache.set(key,checkpoint(sim,nav,events,{impulse,peak,ticks,entry,finish,gain,sumCmd,countCmd,sumErr,prevLoad,variation,frontCapMs,rearCapMs,frontNegMs,rearNegMs,reserveCost,errors}));
         if(fork&&nav.grip.conditionalAge%10===1){
           const point=checkpoint(sim,nav,events,null);
-          const friction=sim.m.geom_friction.slice();
+          const friction=sim.m.geom_friction.slice(),entryImpulse=impulse.slice();
           function restore(){
+            impulse.splice(0,7,...entryImpulse);
             sim.m.geom_friction.set(friction);
             resume(sim,nav,events,point);
           }
-          fork({ticks,sim,nav,events,edges,exit,course,restore,advance:j=>{
+          fork({ticks,sim,nav,events,edges,exit,course,restore,impulse,advance:j=>{
             if(j&&typeof mu==='string')applyRoad(sim,mu,low,high,offset);
             const command=speed+(end-speed)*Math.min(1,Math.max(0,((ticks+j)*.02-start)/duration));
             nav.step(sim,{speed:command});
@@ -161,7 +169,7 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
         sim.d.geom_xpos[w*3]-sim.m.geom_size[w*3]>=edge&&sim.d.geom_xpos[w*3+2]>top);
       const actual=passed?(exit-enter)/(finish-entry):null;
       const active=events.filter(row=>row.every(e=>e.active&&e.crossed)).length;
-      const impulse=sum(events.flat().map(e=>e.upward));
+      const edgeImpulse=sum(events.flat().map(e=>e.upward));
       const activeImpulse=sum(events.filter(row=>row.every(e=>e.active&&e.crossed)).flat().map(e=>e.upward));
       const stages=events.map(row=>({active:row.every(e=>e.active&&e.crossed),upwardNs:round(sum(row.map(e=>e.upward)))}));
       errors.sort((a,b)=>a-b);
@@ -170,14 +178,14 @@ export async function stairRunner(dir,mode,{settle=false,effect=false,conditiona
       const u=nav.grip;
       const recovery=report?{window,on,changes,exits,entries:u.settleEntries,forced:u.settleForced,
         reentries:u.settleReentries,rebound,postLoad:round(postLoad),postN}:null;
-      return {...(report?{recovery}:{}),...(mode==='screen'?{entryFeatures:settle?u.settleEntry:u.phaseEntry}:{}),stages,frontCapMs,rearCapMs,frontNegMs,rearNegMs,p95,reserveCost:round(reserveCost),
+      return {...(traction?{traction:impulse}:{}),...(report?{recovery}:{}),...(mode==='screen'?{entryFeatures:settle?u.settleEntry:u.phaseEntry}:{}),stages,frontCapMs,rearCapMs,frontNegMs,rearNegMs,p95,reserveCost:round(reserveCost),
         rmse:countCmd?round(Math.sqrt(sumErr/countCmd)):null,loadTV:round(variation),
         shift:nav.grip.shift||0,gain:round(gain),
         air:events.map(row=>[row[0].maxAir,row[2].maxAir]),
         edgeNs:events.map(row=>[round(row[0].upward),round(row[2].upward)]),
         passed,state,ticks,active,activeNs:round(activeImpulse),peak:round(peak),
         speedOK:passed&&Math.abs(actual/(end===speed?speed:sumCmd/countCmd)-1)<=.1,
-        actual:passed?round(actual):null,upwardNs:round(impulse),adjust:nav.grip.active};
+        actual:passed?round(actual):null,upwardNs:round(edgeImpulse),adjust:nav.grip.active};
     }finally{sim.dispose();force.delete()}
   }
 

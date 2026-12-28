@@ -55,6 +55,15 @@ def controls(g):
         if len(values) != 3 or not all(-1. <= v <= 1. for v in values):
             raise ValueError('Expected three bounded horizon scores')
         selected.update(horizons=values)
+    if hasattr(g, 'blend_weights'):
+        weights = tuple(map(float, g.blend_weights))
+        if (len(weights) != 3 or not all(0. <= v <= 1. for v in weights)
+                or not math.isclose(sum(weights), 1., abs_tol=1.e-7)):
+            raise ValueError('Expected three normalized horizon weights')
+        predicted = tuple(map(float, g.traction_values))
+        if len(predicted) != 2 or not all(-1. <= v <= 1. for v in predicted):
+            raise ValueError('Expected two bounded traction scores')
+        selected.update(blend=weights, tractionValues=predicted)
     return selected
 
 
@@ -129,7 +138,8 @@ def full_trial(case, version, actor, parts):
     terrain(report['base'])
     frames = []
     for src, f in zip(row['frames'], report['frames'], strict=True):
-        selection = {k: src[k] for k in ('pose', 'mode', 'chosen', 'horizons') if k in src}
+        selection = {k: src[k] for k in ('pose', 'mode', 'chosen', 'horizons', 'blend', 'tractionValues')
+                     if k in src}
         current = compact_frame(f, src['forwardSpeed'], src['setpoint'], src['request'], selection)
         frames.append(dict(current, states=f['stepStates'], impulse=f['upwardNs']))
     info = case[version]
@@ -281,6 +291,8 @@ def export(cases, source, license_text, out, filename='D1-Conditional.html'):
                             byPose=c.get('byPose'), focus=c['focus'], tracks=rows))
         if c.get('multi'):
             summary[-1].update(dataset=c['dataset'], decisions=c['decisions'])
+        if c.get('adaptiveWeights'):
+            summary[-1].update(fixedWeights=c['fixedWeights'], previousDecisions=c['previousDecisions'])
     (out/'replay_metrics.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
 
 

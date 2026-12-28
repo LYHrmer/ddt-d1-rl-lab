@@ -143,10 +143,10 @@ def initial(c):
     return s
 
 
-def branch(c,tick,surface,action):
+def branch(c,tick,surface,action,*,start_session=initial,extra=None):
     # Replay the prefix from rest so the model, contacts, and filtered
     # sensor states all refer to the same live simulator.
-    s = initial(c)
+    s = start_session(c)
     p = s.p
     m = s.sensors.record
     for j in range(tick):
@@ -154,6 +154,7 @@ def branch(c,tick,surface,action):
         if m.stop(s,j):
             raise ValueError('Prefix terminated before decision')
     s.grip.force = action
+    additional = extra(m) if extra else None
     trace, measures = [], []
     start, edge = float(p.d.qpos[0]),m.support()
     for i in range(tick,SPEC['ticks']):
@@ -172,6 +173,8 @@ def branch(c,tick,surface,action):
                        rmse=float(np.sqrt(np.mean((v-command)**2))),distance=dx,
                        debt=float(command.sum()*DT-dx),reverse=float(np.maximum(-v,0).sum()*DT),
                        edge=m.support()-edge,active=m.active())
+            if additional:
+                row.update(additional())
             measures.append(row)
             if state:
                 # Absorbing terminal, never simulate motion after a fall or pad
@@ -192,8 +195,8 @@ def choose_indices(c,n):
     return sorted(rng.choice(n,min(n,count),replace=False).tolist())
 
 
-def collect(c):
-    s = initial(c)
+def collect(c,*,start_session=initial,schedule=choose_indices,extra=None):
+    s = start_session(c)
     surface = road(c['domain'])
     meter = s.sensors.record
     candidates = []
@@ -206,9 +209,9 @@ def collect(c):
         if state:
             break
     rows = []
-    for idx in choose_indices(c,len(candidates)):
+    for idx in schedule(c,len(candidates)):
         support,tick,obs,original = candidates[idx]
-        arms = [branch(c,tick,surface,a) for a in ARMS]
+        arms = [branch(c,tick,surface,a,start_session=start_session,extra=extra) for a in ARMS]
         for (pose,k),(features,u,_) in zip(ARMS,arms,strict=True):
             if (obs!=features or not np.array_equal(u[POSE],arms[4*pose][1][POSE])
                     or not np.array_equal(u[DRIVE],arms[k][1][DRIVE])):

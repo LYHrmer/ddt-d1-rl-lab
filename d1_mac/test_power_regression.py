@@ -123,7 +123,7 @@ console.log(JSON.stringify(results));
             raise ValueError('Conflicting Navigator experiments')
         policy = 'Conditional'
     if policy:
-        if policy not in ('Effect', 'Conditional', 'Horizon'):
+        if policy not in ('Effect', 'Conditional', 'Horizon', 'Blend'):
             raise ValueError('Unknown Navigator experiment')
         cmd.append(policy)
     output = f'navigator-{policy.lower()}.json' if policy and not baseline else 'navigator.json'

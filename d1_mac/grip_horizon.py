@@ -25,23 +25,25 @@ def signatures():
     return dict(prior_signatures(), horizon=sha256((ROOT/'policy.json').read_bytes()).hexdigest())
 
 
+def valid_tree(t,level=0):
+    if not isinstance(t,list):
+        return False
+    if len(t)==8:
+        return all(type(v) in (float,int) and -1.<=v<=1. for v in t)
+    if level>=9 or len(t)!=4:
+        return False
+    i,c,l,r = t
+    return (type(i) is int and 0<=i<len(INPUTS) and type(c) in (float,int) and math.isfinite(c)
+            and valid_tree(l,level+1) and valid_tree(r,level+1))
+
+
 def validate(d):
-    def tree(t,level=0):
-        if not isinstance(t,list):
-            return False
-        if len(t)==8:
-            return all(type(v) in (float,int) and -1.<=v<=1. for v in t)
-        if level>=9 or len(t)!=4:
-            return False
-        i,c,l,r = t
-        return (type(i) is int and 0<=i<len(INPUTS) and math.isfinite(c)
-                and tree(l,level+1) and tree(r,level+1))
     w = np.asarray(d['params'])
     if (d['version']!=VERSION or d['inputs']!=list(INPUTS) or d['period']!=PERIOD
             or d['names']!=list(PARAMS) or d['actions']!=list(map(list,GAINS))
             or d['base']!=prior_signatures() or set(d['heads'])!=set(WINDOWS)
             or w.shape!=LOW.shape or not ((LOW<=w)&(w<=HIGH)).all()
-            or not all(head and all(tree(t) for t in head) for head in d['heads'].values())):
+            or not all(head and all(valid_tree(t) for t in head) for head in d['heads'].values())):
         raise ValueError('Invalid horizon policy or incompatible parent')
     return d
 

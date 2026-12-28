@@ -1,5 +1,7 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> **[四级 8 cm 台阶 · 自适应时间尺度与牵引价值](STAIR_BLEND.md)**　使用 `--stair-policy blend` 试驾，`--stair-policy horizon` 对比上轮。含 HL0、HV36 和四条独立行程的原厂外观 3D 回放生成命令。原生两批新工况通过率 94.53% → 93.49%，四级全主动率 80.47% → 82.29%。[网页试驾 AB93](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=AB93&stairPolicy=blend&v=a8e55a4aeb8c&build=c44896d) · [网页实验](GRIP_BLEND_WEB.md) · [巡航、地形、人流与跳跃](BLEND_REGRESSION.md)
+
 > **[四级 8 cm 台阶 · 多时间尺度动作价值学习](STAIR_HORIZON.md)**　用 `--stair-policy horizon` 查看 400 ms、1.2 s 和整程的动作估值。`conditional` 复现上一轮，`horizon-active` 比较优先全主动的候选。附 CV64、L33 和四组新工况的同步 3D 回放生成命令。两批原生新工况合计通过 353/384，低于上轮的 356/384。[网页试驾 HZ5](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=HZ5&stairPolicy=horizon&v=023b9916ee17) · [网页结果](GRIP_HORIZON_WEB.md) · [巡航、地形、人流和跳跃回归](HORIZON_REGRESSION.md)
 
 > **[四级 8 cm 台阶 · 条件动作价值学习](STAIR_CONDITIONAL.md)**　用 `--stair-policy conditional` 让原生推进模型根据髋膝动作选择前后轴分配，`conditional-raw` 去掉整程参数校准，`balanced-value` 复现上轮。附 CV64 八种动作及三条独立工况的原厂 3D 对照。[网页试驾 CQ55](https://lyhrmer.github.io/ddt-d1-rl-lab/index.html?route=stairs_80&stairRamp=CQ55&stairPolicy=conditional&v=63de5e34f447) · [网页结果](GRIP_CONDITIONAL_WEB.md) · [直行、地形、人流和跳跃回归](CONDITIONAL_REGRESSION.md)

@@ -5,7 +5,7 @@ import {generateMotion,movingModes,moversAt} from './nav_carts.js';
 import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js';
 import {Pilot} from './drive_policy.js';
 import {Grip} from './grip_policy.js';
-import {Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
+import {Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js';
 import {stairObserver} from './stair_observer.js';
 import {VectorPolicy} from './vector_policy.js';
 import {Obstacle} from './vector_obstacle.js';
@@ -84,12 +84,13 @@ export function navigationRanges(points,rot,yaw){
 export class Navigator {
   constructor({courses,navChallenges,vector,fusion,recovery,summit,quad,traction,relay,stride,tempo,support,range,flow,...weights},assist=false,{recover=true,balance=true,feedback=true}={}){
     this.terrain=new Pilot(weights);
-    const recoveryActor=weights.horizonEnabled?Horizon:weights.conditionalEnabled?Conditional:Effect;
+    const recoveryActor=weights.blendEnabled?Blend:weights.horizonEnabled?Horizon:weights.conditionalEnabled?Conditional:Effect;
     this.grip=assist==='nav'||!weights.grip?null:!weights.gripOnline?new Grip(weights.grip):
       weights.gripPhase&&weights.gripMargin&&weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new (weights.gripSettle?(weights.gripEffect?recoveryActor:Settle):Phase)({...weights.gripOnline,
         ...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve,...weights.gripAxle,...weights.gripMargin,...weights.gripPhase,...weights.gripSettle,...weights.gripEffect,
-        ...(weights.conditionalEnabled||weights.horizonEnabled?weights.gripConditional:{}),
-        ...(weights.horizonEnabled?weights.gripHorizon:{})}):
+        ...(weights.conditionalEnabled||weights.horizonEnabled||weights.blendEnabled?weights.gripConditional:{}),
+        ...(weights.horizonEnabled||weights.blendEnabled?weights.gripHorizon:{}),
+        ...(weights.blendEnabled?weights.gripBlend:{})}):
       weights.gripMargin&&weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new Margin({...weights.gripOnline,
         ...weights.gripLoad,...weights.gripAdaptive,...weights.gripWide,...weights.gripJoint,...weights.gripReserve,...weights.gripAxle,...weights.gripMargin}):
       weights.gripAxle&&weights.gripReserve&&weights.gripJoint?new Axle({...weights.gripOnline,...weights.gripLoad,
@@ -355,7 +356,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(stairPolicy!=='auto'&&(course!=='stairs_80'||!['blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -380,7 +381,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
       stairRamp!=='steady'||stairGrip==='slow'?'margin':'online';
-    const weights=mode==='horizon'?{...params,horizonEnabled:true}:mode==='conditional'?{...params,conditionalEnabled:true}:mode==='effect'?params:mode==='settle'?{...params,gripEffect:undefined}:mode==='phase'?{...params,gripSettle:undefined}:mode==='margin'?{...params,gripPhase:undefined}:mode==='axle'?{...params,gripMargin:undefined}:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
+    const weights=mode==='blend'?{...params,blendEnabled:true}:mode==='horizon'?{...params,horizonEnabled:true}:mode==='conditional'?{...params,conditionalEnabled:true}:mode==='effect'?params:mode==='settle'?{...params,gripEffect:undefined}:mode==='phase'?{...params,gripSettle:undefined}:mode==='margin'?{...params,gripPhase:undefined}:mode==='axle'?{...params,gripMargin:undefined}:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
@@ -389,7 +390,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(mode==='initial')actor.grip=new Grip(params.grip);
     for(let i=0;i<10;i++)state=actor.step(sim);
     if(course==='stairs_80'){
-      sim.stairs=stairObserver(sim,spec.profile);
+      sim.stairs=stairObserver(sim,spec.profile,actor.grip instanceof Horizon);
       const rises=spec.profile.filter(([x,z],i,a)=>i&&a[i-1][0]===x&&a[i-1][1]<z);
       route.measure={enter:rises[0][0]-.5,exit:rises.at(-1)[0]+.6,n:0,error:0,change:0};
     }
@@ -510,6 +511,8 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     if(g instanceof Conditional){
       const direction=g.allocation%3;
       if(g instanceof Horizon)extra.recoveryControl.horizons=g.horizons;
+      if(g instanceof Blend)Object.assign(extra.recoveryControl,
+        {blendWeights:g.blendWeights,tractionValues:g.tractionValues});
       Object.assign(extra.recoveryControl,{deciding:!!g.values,values:g.values,lag:g.effectLag,
         choice:[Number(g.allocation>=3),direction],allocation:['原分配','偏前轴','偏后轴'][direction]});
     }else if(g instanceof Effect)Object.assign(extra.recoveryControl,{effect:g.effectValue,gain:g.effectGain,lag:g.effectLag});

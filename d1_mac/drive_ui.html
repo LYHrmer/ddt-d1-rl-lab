@@ -595,8 +595,9 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
- <option value="horizon">本轮轻量实验 · 多时间尺度推进</option>
- <option value="conditional">上轮轻量实验 · 按姿态分配推进</option>
+ <option value="blend">本轮轻量实验 · 自适应融合与牵引</option>
+ <option value="horizon">上轮轻量实验 · 多时间尺度推进</option>
+ <option value="conditional">早期轻量实验 · 按姿态分配推进</option>
  <option value="effect">早期实验 · 恢复效果与推进反馈</option>
  <option value="settle">早期实验 · 恢复时长与退出承重</option>
  <option value="phase">早期实验 · 接触相位与失稳预测</option>
@@ -1550,6 +1551,12 @@ function readout(r){
        (gait.allocation||(gait.choice[1]?'补偿':'保留'))+' · 进度差 '+Math.round(gait.lag*1000)+' mm';
      if(gait.horizons)values+=' · 0.4 秒 / 1.2 秒 / 全程 '+
        gait.horizons.map(x=>(x>0?'+':'')+x.toFixed(2)).join(' / ');
+     if(gait.blendWeights)values+=' · 权重 '+gait.blendWeights.map(x=>Math.round(100*x)+'%').join(' / ');
+   }
+   if(r.stairs?.tractionN){
+     const [f,b]=r.stairs.positiveNs;
+     values+=' · 仿真切向力 前 '+Math.round(r.stairs.tractionN[0])+' / 后 '+Math.round(r.stairs.tractionN[1])+' N';
+     if(f+b>0)values+=' · 后轴正向冲量占比 '+(100*b/(f+b)).toFixed(1)+'%';
    }
    recovery.textContent=state+scores+support+effect+values+' · 介入 '+gait.entries+' / 主动退出 '+gait.exits+' / 再介入 '+gait.reentries;
  }
@@ -2048,6 +2055,8 @@ async function run(){
    const restored=document.createElement('optgroup'),other=document.createElement('optgroup');
    const last=document.createElement('optgroup');
    last.label='牵引分配翻倒 · 3 组';
+   const blendGroup=document.createElement('optgroup');
+   blendGroup.label='融合与牵引 · 上轮网页翻倒';
    const horizonGroup=document.createElement('optgroup');
    horizonGroup.label='多时间尺度推进 · 上轮翻倒';
    const conditionalGroup=document.createElement('optgroup');
@@ -2066,10 +2075,10 @@ async function run(){
      const option=new Option(id+' · '+road+' · '+c.speed.toFixed(3)+' → '+c.end.toFixed(3)+' m/s',id);
      option.dataset.start=c.speed;
      option.dataset.onset=c.start.toFixed(2)+'–'+(c.start+c.duration).toFixed(2);
-     const bucket=id.startsWith('HZ')?horizonGroup:id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
+     const bucket=id.startsWith('AB')?blendGroup:id.startsWith('HZ')?horizonGroup:id.startsWith('CQ')?conditionalGroup:id.startsWith('RE')?effectGroup:id.startsWith('RS')?settleGroup:id.startsWith('RH')?phaseGroup:['RC81','RF39','RF77'].includes(id)?last:id.startsWith('RF')?other:id.startsWith('R')?restored:/^[JF]/.test(id)?recent:group;
      bucket.append(option);
    }
-   $('stairRamp').append(horizonGroup,conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
+   $('stairRamp').append(blendGroup,horizonGroup,conditionalGroup,effectGroup,settleGroup,phaseGroup,last,restored,other,recent,group);
  }
  for(const id of ['challenge','localMode','preference','costMode','stairGrip','stairRamp']){
    if(id==='localMode'&&hasTraffic())$('localMode').value=defaultPilot();

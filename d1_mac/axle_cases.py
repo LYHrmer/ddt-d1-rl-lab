@@ -25,7 +25,7 @@ def independent():
     for c in fresh(SEED):
         yield dict(c,batch='independent')
 
-def measure(c,controller,**kwargs):
+def measure(c,controller,*,force_audit=None,**kwargs):
     stream=[]
     class Meter(controller):
         def step(self,body,speed,edges,delta,axle,force):
@@ -37,7 +37,7 @@ def measure(c,controller,**kwargs):
     agent=Meter(**kwargs)
     d=c['domain']
     data=run((d,c['start'],True,False),controller=lambda _:agent,schedule=partial(ramp,c),
-             road=road(d),audit=True,stage_detail=True,tracking_detail=True)
+             road=road(d),audit=True,stage_detail=True,tracking_detail=True,force_audit=force_audit)
     diff=[abs(a[0]-b[0]) for a,b in zip(stream,stream[1:]) if a[0] is not None and b[0] is not None]
     data.update(load_tv=float(sum(diff)),load_transitions=len(diff),load_jump=float(np.mean(diff)) if diff else 0.,
                 frames=len(stream),wheel_cap_ms=20*sum(int(max(f,r)>=4.99) for _,f,r in stream),

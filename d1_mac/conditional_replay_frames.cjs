@@ -22,9 +22,9 @@ async function verify(page){
       if(!caption)return source.toDataURL('image/png').split(',')[1];
       const canvas=source.cloneNode(),ctx=canvas.getContext('2d');
       ctx.drawImage(source,0,0);
-      ctx.fillStyle='#0a151e';ctx.fillRect(0,853,1440,47);
+      ctx.fillStyle='#0a151e';ctx.fillRect(0,source.height-47,1440,47);
       ctx.fillStyle='#70f2cf';ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
-      ctx.fillText(caption,24,883,1392);
+      ctx.fillText(caption,24,source.height-17,1392);
       return canvas.toDataURL('image/png').split(',')[1];
     },[t,rate,note]);
     assert.ok(png.length>50000);
@@ -42,18 +42,35 @@ async function verify(page){
     assert.equal((await state()).t,focus);
     await save(label);
     const multi=await page.locator('#horizon').isVisible();
+    const blend=await page.locator('#shift').isVisible();
+    if(blend){
+      assert.equal(await page.locator('#impulses tr').count(),2);
+      assert.equal(await page.locator('#impulses td').count(),14);
+      assert.equal(await page.locator('#impulses').evaluate(e=>/NaN|undefined/.test(e.textContent)),false);
+    }
     let highlight=null;
     if(multi&&await page.locator('#decision').isEnabled()){
       const menu=page.locator('#decision');
       const options=await menu.evaluate(s=>Array.from(s.options,o=>o.value).slice(1));
-      const gaps=[];
+      const gaps=[],shifts=[];
+      const fixed=await page.evaluate(()=>replay.fixedWeights);
       for(const [k,t] of options.entries()){
         await menu.selectOption(t);
         const r=await state(),left=r.frames[0],right=r.frames[1];
         assert.equal(r.t,+t);
         assert.equal(right.t,+t);
         assert.equal(right.decisionNumber,k+1);
-        assert.equal(left.horizons,undefined);
+        if(blend){
+          if(left.mode!=null)assert.deepEqual(left.blend,fixed);
+          assert.equal(left.tractionValues,undefined);
+          assert.equal(right.blend.length,3);
+          assert.ok(right.blend.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+          assert.ok(Math.abs(right.blend.reduce((a,v)=>a+v,0)-1)<1e-7);
+          assert.equal(right.tractionValues.length,2);
+          assert.ok(right.tractionValues.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+          for(const f of [left,right])assert.ok(Number.isFinite(f.frontTraction)&&Number.isFinite(f.rearTraction));
+          shifts.push(right.blend.reduce((s,v,j)=>s+Math.abs(v-fixed[j]),0));
+        }else assert.equal(left.horizons,undefined);
         assert.equal(right.horizons.length,3);
         assert.ok(right.horizons.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
         gaps.push(Math.max(...right.horizons)-Math.min(...right.horizons));
@@ -66,6 +83,17 @@ async function verify(page){
       for(const [key,target] of [['atShort',where-.02+.4],['atMiddle',where-.02+1.2],['atEnd',seconds],['atChoice',where]]){
         await page.click('#'+key);
         assert.ok(Math.abs((await state()).t-Math.min(seconds,target))<1e-6);
+      }
+      if(blend){
+        await page.click('#shift');
+        const at=+options[shifts.indexOf(Math.max(...shifts))];
+        assert.equal((await state()).t,at);
+        assert.match(await page.textContent('#selectedScores'),/牵引估值/);
+        await save(label+'-weights');
+        await page.selectOption('#plot','weights');
+        await save(label+'-bands');
+        await page.selectOption('#plot','traction');
+        if(i<2)highlight=at;
       }
     }
     if(short){
@@ -107,15 +135,17 @@ async function verify(page){
       function pace(t){return short?.125:Math.abs(t-focus)<.7?.5:1.25}
       for(const mode of short?['compare','chosen','byPose']:['']){
         if(mode)await page.click('#'+mode);
-        const key=multi?['traction','speed','wheel','edge'][i%4]:
+        const key=blend?'traction':multi?['traction','speed','wheel','edge'][i%4]:
           mode==='compare'?'pitch':mode==='chosen'?'wheel':short||i===0?'traction':i===2?'speed':i===3?'wheel':'edge';
         await page.selectOption('#plot',key);
         const end=(await state()).seconds;
         for(let t=0;t<end;t+=pace(t)/fps){
           if(highlight!==null&&t>=highlight){
-            console.log('Maximum horizon spread at frame',frame);
+            console.log(blend?'Maximum weight shift at frame':'Maximum horizon spread at frame',frame);
             const still=next(),at=(highlight-.02).toFixed(2);
-            await save(still,highlight,null,'本轮估值分差最大的一次决策    /    '+at+' s 做出选择，画面为该拍末帧    /    估值表示相对偏好，不能当作成功概率');
+            await save(still,highlight,null,blend?
+              '本轮权重与上轮固定值差异最大的一次决策    /    '+at+' s    /    牵引估值表示相对偏好，下方曲线为接触力的前向切向分量':
+              '本轮估值分差最大的一次决策    /    '+at+' s 做出选择，画面为该拍末帧    /    估值表示相对偏好，不能当作成功概率');
             for(let k=1;k<fps*2.5;k++)fs.copyFileSync(path.join(dir,still+'.png'),path.join(dir,next()+'.png'));
             highlight=null;
           }

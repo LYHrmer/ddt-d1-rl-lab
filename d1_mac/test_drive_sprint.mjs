@@ -1,4 +1,4 @@
-// node d1_mac/test_drive_sprint.mjs SITE [--full-grip [--policy=Effect|--policy=Conditional|--policy=Horizon]]
+// node d1_mac/test_drive_sprint.mjs SITE [--full-grip [--policy=Effect|Conditional|Horizon|Blend]]
 // Use actual world vx, not the target or the policy's inertial estimate.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -99,7 +99,7 @@ function run(){
   if(fullGrip){
     const requested=process.argv.find(arg=>arg.startsWith('--policy='))?.slice(9);
     let selected=weights;
-    if(requested==='Conditional'||requested==='Horizon'){
+    if(['Conditional','Horizon','Blend'].includes(requested)){
       assert.ok(weights['grip'+requested]);
       selected={...weights,[requested.toLowerCase()+'Enabled']:true};
     }

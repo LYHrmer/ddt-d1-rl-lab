@@ -480,7 +480,10 @@ class Session:
         # Do not initialize the stair estimator with an unrelated history.
         self.grip = None
         if not legacy and name not in nav_world.COURSES:
-            if stair_policy in ('horizon','horizon-active'):
+            if stair_policy=='blend':
+                from .grip_blend import Blend
+                self.grip = Blend()
+            elif stair_policy in ('horizon','horizon-active'):
                 from .grip_horizon import Horizon, active_choice
                 self.grip = Horizon(params=active_choice()[1] if stair_policy=='horizon-active' else None)
             elif stair_policy in ('conditional','conditional-raw'):
@@ -898,6 +901,9 @@ class Session:
                     extra['recoveryControl']['allocation']=g.allocation
                 if hasattr(g,'horizons'):
                     extra['recoveryControl']['horizons']=g.horizons
+                if hasattr(g,'blend_weights'):
+                    extra['recoveryControl'].update(blendWeights=g.blend_weights,
+                                                    tractionValues=g.traction_values)
             elif hasattr(g,'effect_value'):
                 extra['recoveryControl'].update(effect=g.effect_value,gain=g.effect_gain,
                                                 lag=float(g.effect_lag))
@@ -1064,7 +1070,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=COURSES,help='Initial course for the browser')
     parser.add_argument('--stair-policy',choices=('axle','margin','margin-wheel','phase','feedback','settle','effect',
                                                   'split-value','balanced-value','conditional','conditional-raw',
-                                                  'horizon','horizon-active'),default='axle',
+                                                  'horizon','horizon-active','blend'),default='axle',
                         help='Stair controller for the native interactive driver')
     parser.add_argument('--open',action='store_true',help='Open the local viewer after loading assets')
     args = parser.parse_args()
