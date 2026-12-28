@@ -1,33 +1,33 @@
-import {Tack} from './tack_policy.js?v=7c4079452e8c';
-import {Reef} from './reef_policy.js?v=7c4079452e8c';
-import {Sail} from './sail_policy.js?v=7c4079452e8c';
-import {flankCloud} from './jump_vision.js?v=7c4079452e8c';
+import {Tack} from './tack_policy.js?v=3f8a44117552';
+import {Reef} from './reef_policy.js?v=3f8a44117552';
+import {Sail} from './sail_policy.js?v=3f8a44117552';
+import {flankCloud} from './jump_vision.js?v=3f8a44117552';
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=7c4079452e8c';
-import {balanceAction} from './jump_balance.js?v=7c4079452e8c';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=7c4079452e8c';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=7c4079452e8c';
-import {Pilot} from './drive_policy.js?v=7c4079452e8c';
-import {Grip} from './grip_policy.js?v=7c4079452e8c';
-import {Sense,readSensors} from './grip_sense.js?v=7c4079452e8c';
-import {Arc} from './arc_policy.js?v=7c4079452e8c';
-import {Orbit} from './orbit_policy.js?v=7c4079452e8c';
-import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=7c4079452e8c';
-import {stairObserver} from './stair_observer.js?v=7c4079452e8c';
-import {VectorPolicy} from './vector_policy.js?v=7c4079452e8c';
-import {Obstacle} from './vector_obstacle.js?v=7c4079452e8c';
-import {Fusion} from './fusion_policy.js?v=7c4079452e8c';
-import {Recovery} from './recovery_policy.js?v=7c4079452e8c';
-import {Summit} from './summit_policy.js?v=7c4079452e8c';
-import {Quad} from './quad_policy.js?v=7c4079452e8c';
-import {Traction} from './traction_policy.js?v=7c4079452e8c';
-import {Relay} from './relay_policy.js?v=7c4079452e8c';
-import {Stride} from './stride_policy.js?v=7c4079452e8c';
-import {Tempo} from './tempo_policy.js?v=7c4079452e8c';
-import {Support} from './support_policy.js?v=7c4079452e8c';
-import {Flow} from './flow_policy.js?v=7c4079452e8c';
-import {Range} from './range_policy.js?v=7c4079452e8c';
-import {Crossing} from './jump_control.js?v=7c4079452e8c';
+import {generatePeople,peopleModes} from './nav_people.js?v=3f8a44117552';
+import {balanceAction} from './jump_balance.js?v=3f8a44117552';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=3f8a44117552';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=3f8a44117552';
+import {Pilot} from './drive_policy.js?v=3f8a44117552';
+import {Grip} from './grip_policy.js?v=3f8a44117552';
+import {Sense,readSensors} from './grip_sense.js?v=3f8a44117552';
+import {Arc} from './arc_policy.js?v=3f8a44117552';
+import {Orbit} from './orbit_policy.js?v=3f8a44117552';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=3f8a44117552';
+import {stairObserver} from './stair_observer.js?v=3f8a44117552';
+import {VectorPolicy} from './vector_policy.js?v=3f8a44117552';
+import {Obstacle} from './vector_obstacle.js?v=3f8a44117552';
+import {Fusion} from './fusion_policy.js?v=3f8a44117552';
+import {Recovery} from './recovery_policy.js?v=3f8a44117552';
+import {Summit} from './summit_policy.js?v=3f8a44117552';
+import {Quad} from './quad_policy.js?v=3f8a44117552';
+import {Traction} from './traction_policy.js?v=3f8a44117552';
+import {Relay} from './relay_policy.js?v=3f8a44117552';
+import {Stride} from './stride_policy.js?v=3f8a44117552';
+import {Tempo} from './tempo_policy.js?v=3f8a44117552';
+import {Support} from './support_policy.js?v=3f8a44117552';
+import {Flow} from './flow_policy.js?v=3f8a44117552';
+import {Range} from './range_policy.js?v=3f8a44117552';
+import {Crossing} from './jump_control.js?v=3f8a44117552';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -340,7 +340,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=7c4079452e8c',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=3f8a44117552',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){

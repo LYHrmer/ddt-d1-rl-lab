@@ -1,5 +1,6 @@
+import {selectTrim} from './tack_trim.js?v=3f8a44117552';
 // Browser twin of tack_policy.py. Inputs are camera rays and on-board state.
-import {Sail} from './sail_policy.js?v=7c4079452e8c';
+import {Sail} from './sail_policy.js?v=3f8a44117552';
 
 export function perceive(points,dx,dy){
   const m=[1.26,2.72,2.54,2.72,2.54];
@@ -64,6 +65,7 @@ export class Tack extends Sail{
     super(w,cloud);
     if(w.tack?.version!=='tack-1')throw Error('Invalid Tack controller');
     this.netT=w.tack;
+    this.trim=w.tackTrim;
   }
   request(c,x,y,r,sim,s){
     const n=this.events.length,skill=super.request(c,x,y,r,sim,s);
@@ -86,6 +88,7 @@ export class Tack extends Sail{
       const now=perceive(this.cloud(sim),d,cy-y);
       const z=state(o,pre,now,side,d,y-cy,sim.speed,sim.ay,sim.yaw);
       const k=option(z,this.netT),[a,g,brake,cruise,lead]=this.netT.actions[k];
+      p.z=z;
       this.profile=p.plan={side,k,a,gate:z[0]+g,brake,v:cruise,lead};
     }
     if(!p.plan){
@@ -100,8 +103,13 @@ export class Tack extends Sail{
       return [Math.min(x,brake+2.6*Math.max(0,left-.125)),Math.abs(gap)>.012?limit(gap*1.72):0,0];
     }
     if(Math.abs(y)<.032){this.bypass=null;return [v,vy,r]}
-    p.start??=Math.abs(y);
+    if(p.start==null){
+      p.start=Math.abs(y);
+      p.plan.trim=selectTrim(this.trim,p.z,p.plan,y,sim.ay,sim.speed,sim.yaw);
+      p.plan.cap=this.trim.caps[p.plan.trim];
+    }
     const vx=Math.abs(y)>Math.max(.32,p.start-.53)?brake:cruise;
-    return [Math.min(v,vx,Math.max(.078,.078+(2.08+d)*.84)),limit(-y*1.55),0];
+    const extra=p.plan.cap&&Math.abs(y)>Math.max(.15,p.z[2]-.36)?p.plan.cap:v;
+    return [Math.min(v,extra,vx,Math.max(.078,.078+(2.08+d)*.84)),limit(-y*1.55),0];
   }
 }
