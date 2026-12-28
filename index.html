@@ -3587,6 +3587,10 @@ function pilotGuide(){
    document.querySelector('footer span').textContent='封闭仿真 · 已知固定横条 · 跳越助跑 1.20 m/s · 其他路线绕行';
    return;
  }
+ if(course==='nav_hub'&&$('challenge').value==='pulse'){
+   document.querySelector('footer span').textContent='Pulse 高速试验 · 目标 2.10 m/s · 50 Hz 轮腿控制 · 空格制动';
+   return;
+ }
  const cap=$('localMode').value==='people'?'0.36':'0.80';
  document.querySelector('footer span').textContent=isNav(course)?
    '已知地图 · 仿真定位 · 导航前进上限 '+cap+' m/s · WASD 手动接管':defaultGuide;
@@ -3763,7 +3767,7 @@ function pilotReadout(r){
  }
  const near=scan?Math.min(...scan):null;
  $('nearRange').textContent=near===null?'无帧':near>=4?'≥4 m':near.toFixed(2)+' m';
- $('pilotV').textContent=r.target.toFixed(2);
+ $('pilotV').textContent=r.pulse?pulseTarget(r):r.target.toFixed(2);
  $('pilotY').textContent=r.vy.toFixed(2);
  $('pilotW').textContent=r.yaw_rate.toFixed(2);
  const local=nav.local;
@@ -3916,6 +3920,7 @@ function navReadout(r){
    const jp=r.reefPlan;
    $('plannerNote').textContent=jp?.cap?'回切修正　制动至 '+jp.cap.toFixed(3)+' m/s　横移后恢复 '+jp.v.toFixed(3)+' m/s':jp?.brake!=null?'二次观测　外移 '+(100*jp.a).toFixed(1)+' cm　制动至 '+jp.brake.toFixed(3)+' m/s　回切 +'+jp.gate.toFixed(2)+' m　回程 '+jp.v.toFixed(3)+' m/s':jp?'联合决策　横障外移 '+(jp.a*100).toFixed(1)+' cm　回切点 +'+jp.gate.toFixed(2)+' m　回程纵速 '+jp.v.toFixed(3)+' m/s':'深度相机、IMU、估计轮载与速度输入　·　不指定越障动作';
    if(r.pulse){
+     pilotGuide();
      const p=r.pulse,active=p.phase>=0;
      $('pilotState').textContent='Pulse · '+(active?'轮腿控制 '+(p.phase+1)+'/50':'巡航测距')+' · '+seq.length+' 次起跳';
      $('plannerNote').textContent=active?'前后轮目标 '+p.rates[0].toFixed(1)+' / '+p.rates[1].toFixed(1)+' rad/s　估计重心偏移 '+(p.com[0]*100).toFixed(1)+' cm':
@@ -4296,14 +4301,17 @@ function legReadout(q){
    joints[i].style.setProperty('--bend',100*clamp(-q.lift[i]/.40,0,1)+'%');
  }
 }
+function pulseTarget(r){
+ return r.status==='driving'?'2.10':'0.00';
+}
 function readout(r){
  const button=$('senseMode');
  button.hidden=!meta.wasm;
  button.setAttribute('aria-pressed',String(!!r.estimatedLoads));
- const action=({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
+ const action=r.pulse?(r.status!=='driving'?(names[r.status]||'待命'):r.pulse.phase>=0?'跳越':'接近'):({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
  button.firstElementChild.textContent=r.estimatedLoads?(r.orbitActions?optionTitle()+' · ':'Sense · ')+action:'启用 Sense';
  button.disabled=!!orbitCourse();
- button.title=orbitCourse()?optionTitle()+' 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
+ button.title=r.pulse?'深度相机、惯导和编码器控制轮腿，估计轮载仅用于显示':orbitCourse()?optionTitle()+' 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
  button.lastElementChild.textContent=r.estimatedLoads?'估计轮载 N　'+r.estimatedLoads.map(Math.round).join(' / '):'';
  legReadout(r.quad);
  const recovery=$('recoveryControl'),gait=r.recoveryControl;
@@ -4391,7 +4399,7 @@ function readout(r){
  if(isNav(r.course))navReadout(r);
  const numbers={velocity:r.speed.toFixed(2),pitch:r.pitch.toFixed(1)+'°',roll:r.roll.toFixed(1)+'°',
    latVel:(r.lateral_speed||0).toFixed(2),yawVel:(r.gyro_z||0).toFixed(2),
-   cmd:speedText(r.target),latCmd:(r.vy||0).toFixed(2),yawCmd:(r.yaw_rate||0).toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
+   cmd:r.pulse?pulseTarget(r):speedText(r.target),latCmd:(r.vy||0).toFixed(2),yawCmd:(r.yaw_rate||0).toFixed(2),position:r.x.toFixed(2)+' m',clock:r.t.toFixed(2)+' s'};
  for(const [k,v] of Object.entries(numbers))$(k).textContent=v;
  for(const [id,axle] of [['front','前轮'],['rear','后轮']]){
    $(id).classList.toggle('on',!!r[id]);$(id).textContent=axle+(r[id]?'收腿':'');
@@ -4409,7 +4417,7 @@ function readout(r){
              scheduled()&&r.target>0&&!r.stepping?'变速 · '+numbers.cmd+' m/s':
              r.quad&&r.target>0&&!r.stepping?'四腿独立控制':'行驶中';
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
- if(['fallen','finish','collision'].includes(r.status)){
+ if(ended(r)){
    const done=(r.goal>0||r.course==='slalom')&&r.status==='finish'&&r.x>=(r.goal??6.2)&&Math.abs(r.y)<r.width/2-.32;
    const outcome=['veto','offset','stall'].includes(r.status)?names[r.status]:r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(orbitCourse()?'已通过四段越障':r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
