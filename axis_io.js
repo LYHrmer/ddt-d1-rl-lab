@@ -1,7 +1,7 @@
 // Axis: sensor and actuator boundary. The controller has no Physics handle.
-import {Axis} from './axis_policy.js?v=782215519601';
-import {AxisEstimator} from './axis_sensor.js?v=782215519601';
-import {detect} from './axis_vision.js?v=782215519601';
+import {Axis} from './axis_policy.js?v=824bb051ab4b';
+import {AxisEstimator} from './axis_sensor.js?v=824bb051ab4b';
+import {detect} from './axis_vision.js?v=824bb051ab4b';
 
 export class AxisController {
   constructor(weights){

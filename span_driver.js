@@ -1,7 +1,7 @@
 // The plant and scorer are shared. The controller receives sensor packets only.
-import {KeelSession} from './keel_driver.js?v=782215519601';
-import {SpanController} from './span_io.js?v=782215519601';
-import {options} from './span_policy.js?v=782215519601';
+import {KeelSession} from './keel_driver.js?v=824bb051ab4b';
+import {SpanController} from './span_io.js?v=824bb051ab4b';
+import {options} from './span_policy.js?v=824bb051ab4b';
 
 export class SpanSession extends KeelSession {
   constructor(M,robot,terrain,weights,now){

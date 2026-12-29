@@ -1,7 +1,7 @@
 // Reuse Axis physics. Telemetry below is strictly read-only, never observed
 // by the estimator or the policy. Full stop is still a failed traversal.
-import {AxisSession} from './axis_driver.js?v=782215519601';
-import {KeelController} from './keel_io.js?v=782215519601';
+import {AxisSession} from './axis_driver.js?v=824bb051ab4b';
+import {KeelController} from './keel_io.js?v=824bb051ab4b';
 
 export class KeelSession extends AxisSession {
   constructor(M,robot,terrain,weights,now,Controller=KeelController){
