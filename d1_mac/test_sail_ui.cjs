@@ -2,10 +2,10 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const flags=['pivot','lever','span','prism','vault','keel','axis','flux','pulse','reef','tack'];
+const flags=['cedar','pivot','lever','span','prism','vault','keel','axis','flux','pulse','reef','tack'];
 const [site,out,offline]=process.argv.slice(2).filter(x=>!flags.some(k=>x==='--'+k));
 const policy=flags.find(k=>process.argv.includes('--'+k))||'sail';
-const advanced=['keel','vault','prism','span','lever','pivot'].includes(policy);
+const advanced=['keel','vault','prism','span','lever','pivot','cedar'].includes(policy);
 const railsMode=policy==='flux'||policy==='axis'||advanced;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
@@ -27,9 +27,9 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
       }
       const headers={'Access-Control-Allow-Origin':'*'};
       const range=route.request().headers().range;
-      // Exhaust the first transfer of a mesh on both transports. On Pivot
+      // Interrupt transfers on both transports for Pivot and Cedar.
       // the cockpit must visibly wait, then remount without user intervention.
-      if(policy==='pivot'&&file==='R_hip.STL'&&interrupted<7){
+      if((policy==='pivot'||policy==='cedar')&&file==='R_hip.STL'&&interrupted<7){
         interrupted++;
         return route.abort();
       }
@@ -51,14 +51,14 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
     const ready=()=>p.waitForFunction(()=>typeof packet!=='undefined'&&packet?.status==='ready'&&
       document.querySelector('#modelDetail')?.dataset.model==='oem',null,{timeout:70000});
     await p.goto(url,{timeout:120000});
-    if(!offline&&policy==='pivot'){
+    if(!offline&&(policy==='pivot'||policy==='cedar')){
       await p.waitForFunction(()=>document.querySelector('#modelDetail')?.dataset.model==='failed',null,{timeout:70000});
       assert.equal(interrupted,7);
       assert.equal(await p.evaluate(()=>packet?.t),0);
       assert.equal(await p.getAttribute('#modelDetail','data-mounts'),null);
     }
     await ready();
-    if(!offline&&policy==='pivot'){
+    if(!offline&&(policy==='pivot'||policy==='cedar')){
       await p.waitForFunction(()=>!document.querySelector('#runLocal').disabled);
       console.log('OEM recovered automatically, interrupted requests',interrupted);
     }
@@ -84,7 +84,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1),lever:r.lever?.effects.at(-1),pivot:r.pivot?.effects.at(-1)});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1),lever:r.lever?.effects.at(-1),pivot:r.pivot?.effects.at(-1),cedar:r.cedar?.effects.at(-1)});
           }
           requestAnimationFrame(sample);
         };
@@ -135,6 +135,98 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
         assert.ok((await p.textContent('#senseMode')).includes(policy[0].toUpperCase()+policy.slice(1)));
         if(advanced)assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
+        if(policy==='cedar'){
+          const {effects,feedback}=await p.evaluate(()=>packet.cedar);
+          assert.equal(feedback.length,effects.length-1);
+          assert.equal(effects.length,Math.round(r[1]*50));
+          assert.equal(await p.locator('#spanEpoch option[value^=c]').count(),effects.length);
+          for(const stage of ['cruise','load','push','tuck','extend','recover'])assert.ok(effects.some(e=>e.stage===stage));
+          assert.ok(effects.every((e,j)=>e.tick===j+1&&e.gate>=0&&e.gate<=1&&e.u.length===8&&e.raw.length===8&&
+            e.limited===e.raw.filter((v,k)=>Math.abs(v-e.u[k])>1e-5).length));
+          const flips=effects.filter((e,i)=>i&&!!e.gate!==!!effects[i-1].gate).length;
+          assert.ok(flips>0);
+          const poses=await p.evaluate(()=>packet.cedarPoses.map(({x,z,t,railX})=>[x,z,t,...railX]));
+          assert.equal(poses.length,effects.length);
+          assert.ok(poses.every((row,i)=>row[2]===i*.02&&row.every(Number.isFinite)));
+          const a=effects.reduce((i,e,j)=>e.stage==='tuck'&&Math.abs(e.raw[3]-e.u[3])>.0001&&
+            (i<0||poses[j][1]>poses[i][1])?j:i,-1);
+          assert.ok(a>0);
+          console.log('Cedar commands, switches, limited',effects.length,flips,effects.filter(e=>e.limited).length);
+          const atEnd=await p.evaluate(()=>[packet.x,packet.t,packet.axis.samples,packet.status]);
+          await p.selectOption('#spanEpoch','c'+a);
+          await p.waitForSelector('#cedarReplay');
+          assert.ok((await p.textContent('#spanLabel')).includes('收腿'));
+          assert.ok((await p.textContent('#reviewTime')).includes(poses[a][2].toFixed(2)));
+          await p.click('#reviewPrev');
+          assert.equal(await p.inputValue('#spanEpoch'),'c'+(a-1));
+          await p.click('#reviewNext');
+          assert.equal(await p.inputValue('#spanEpoch'),'c'+a);
+          assert.deepEqual(await p.evaluate(()=>[packet.x,packet.t,packet.axis.samples,packet.status]),atEnd);
+          for(const signal of ['frontThigh','rearThigh','frontKnee','frontWheel','rearWheel','gate',
+            'wheels','knees','posture','timing','brake','kneeTorque','wheelTorque','thighTorque','rearKnee']){
+            await p.selectOption('#spanSignal',signal);
+            assert.ok((await p.getAttribute('#spanPath','data-key')).includes('|'+signal+'|'+a+'|'));
+            assert.ok(!(await p.getAttribute('#spanPath','aria-label')).includes('NaN'));
+          }
+          const deg=v=>(180*v/Math.PI).toFixed(2);
+          const row={
+            actuator:e=>[(100*e.gate).toFixed(1)+'%',deg(e.raw[3]),deg(e.u[3]),String(e.limited),(1000*e.lead).toFixed(1)],
+            torque:e=>{
+              const {first,peak}=feedback[e.tick-1],counts=[0,0,0,0,0];
+              for(let j=0;j<16;j++)if(Math.abs(e.issued[j]-e.base[j])>1e-6){
+                counts[0]++;
+                counts[1]+=first[j]>1e-6;
+                counts[2]+=peak[j]>1e-6;
+                counts[3]+=peak[j]>=(j%4===3 ? .04 : .8);
+                counts[4]+=peak[j]>=(j%4===3 ? .2 : 4);
+              }
+              return counts.map(String);
+            },
+            legs:e=>[...e.u.slice(0,4),e.u[7]].map(deg),
+            drive:e=>[e.raw[4],e.u[4],e.raw[5],e.u[5],e.u[6]].map(v=>v.toFixed(2)),
+            approach:e=>[e.visible?'有':'无',(1000*e.lead).toFixed(1),...e.q.map(v=>v.toFixed(2)),['继续','减速','制动'][e.index]]
+          };
+          for(const [width,n] of [[390,15],[980,6],[1440,1]]){
+            await p.setViewportSize({width,height:1020});
+            assert.ok(await p.evaluate(()=>document.querySelector('#cedarReplay').getBoundingClientRect().right<=
+              document.querySelector('#scene').getBoundingClientRect().right));
+            if(width===390)await p.screenshot({path:path.join(out,offline?'offline-phone.png':'cold-phone.png'),fullPage:true});
+            await p.selectOption('#spanOther',String(n));
+            for(const [mode,fmt] of Object.entries(row)){
+              await p.selectOption('#spanMetric',mode);
+              for(const [sel,e] of [['#spanBest',effects[a]],['#spanCompare',effects[a-n]]])
+                assert.deepEqual(await p.locator(sel+' td').allTextContents(),fmt(e));
+              const overflow=await p.evaluate(()=>{
+                const t=document.querySelector('#spanTable'),legend=document.querySelector('#spanLegends');
+                return Math.max(t.scrollWidth-t.clientWidth,t.getBoundingClientRect().right-innerWidth,
+                  legend.scrollWidth-legend.clientWidth,...[...t.querySelectorAll('td,th')].map(cell=>cell.scrollWidth-cell.clientWidth));
+              });
+              console.log('Cedar table overflow',width,mode,overflow);
+              assert.ok(overflow<=1);
+            }
+          }
+          await p.selectOption('#spanSignal','kneeTorque');
+          await p.selectOption('#spanMetric','torque');
+          await p.selectOption('#spanEpoch','c'+(effects.length-1));
+          assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('下一拍'));
+          await p.selectOption('#spanEpoch','');
+          assert.deepEqual(await p.locator('#spanBest td').allTextContents(),row.torque(effects.at(-2)));
+          await p.selectOption('#spanEpoch','c'+a);
+          await p.screenshot({path:path.join(out,offline?'offline-torque.png':'cold-torque.png')});
+          await p.selectOption('#spanSignal','rearKnee');
+          await p.selectOption('#spanMetric','actuator');
+          await p.screenshot({path:path.join(out,offline?'offline-revised.png':'cold-revised.png')});
+          await p.locator('#spanPath').click({position:{x:32,y:12}});
+          assert.equal(await p.inputValue('#spanEpoch'),'c0');
+          // Selection changes synchronously, controls follow in requestAnimationFrame.
+          await p.waitForFunction(()=>document.querySelector('#reviewPrev').disabled&&
+            document.querySelector('#reviewTime').textContent.includes('0.00 s'),null,{timeout:5000});
+          assert.ok(await p.isDisabled('#reviewPrev'));
+          await p.click('#reviewExit');
+          assert.equal(await p.inputValue('#spanEpoch'),'');
+          await p.waitForSelector('#cedarReplay',{state:'hidden'});
+          assert.deepEqual(await p.evaluate(()=>packet.cedar.effects),effects);
+        }
         if(policy==='pivot'){
           const {effects,cut,decisions}=await p.evaluate(()=>packet.pivot);
           const corrections=effects.filter(e=>e.stage!=='brake');
@@ -369,7 +461,10 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         console.log('autonomous stop',result);
         assert.equal(result[0],'veto');
         assert.equal(result[1].braking,100);
-        if((policy==='span'||policy==='lever'||policy==='pivot')&&result[1].reason==='forecast'){
+        if(policy==='cedar'&&result[1].reason==='forecast'){
+          const decision=await p.evaluate(()=>packet.cedar.effects.find(e=>e.index===2));
+          assert.ok(decision.visible&&decision.stage==='brake'&&decision.q[1]>0);
+        }else if((policy==='span'||policy==='lever'||policy==='pivot')&&result[1].reason==='forecast'){
           const plan=await p.evaluate(()=>packet.span.plans.at(-1));
           assert.ok(plan.x[26]>=2&&plan.x[19]<=.14);
           if(policy==='lever'||policy==='pivot'){
@@ -383,8 +478,9 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(result[1].rest>=.4&&result[2].gap>0);
         assert.deepEqual(result[3],[]);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
-        if(policy==='pivot'){
-          const trace=await p.evaluate(()=>packet.pivot.stopTrace);
+        if(policy==='pivot'||policy==='cedar'){
+          const trace=await p.evaluate(id=>packet[id].stopTrace,policy);
+          if(policy==='cedar')assert.equal(trace.length,await p.evaluate(()=>packet.axis.reason==='forecast'?100:0));
           if(trace.length){
             assert.equal(trace.length,100);
             assert.ok(trace.every(([tick,decel,lean,u],i)=>tick===trace[0][0]+i&&decel>0&&Math.abs(lean)<=.17&&u>=0));
@@ -392,7 +488,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
             assert.equal(await p.textContent('#spanBest td:nth-of-type(2)'),trace.at(-1)[1].toFixed(3));
             assert.equal(await p.textContent('#spanCompare td:nth-of-type(4)'),trace.at(-2)[3].toFixed(2));
             assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('制动中的轮速指令'));
-            console.log('Pivot brake updates',trace.length,trace[0],trace.at(-1));
+            console.log(policy,'brake updates',trace.length,trace[0],trace.at(-1));
           }
         }
         await p.screenshot({path:path.join(out,offline?'offline-brake.png':'cold-brake.png')});
@@ -400,18 +496,20 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready'&&!packet.axis.braking,policy);
         assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
       }
-      if(policy==='span'||policy==='lever'||policy==='pivot'){
+      if(policy==='span'||policy==='lever'||policy==='pivot'||policy==='cedar'){
         await p.selectOption('#challenge',policy+'_pair_stop');
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',policy+'_pair_stop');
         await p.click('#runLocal');
         await p.waitForFunction(()=>packet?.axis?.braking>=100||['collision','fallen','finish'].includes(packet?.status),null,{timeout:120000});
-        const [status,axis,keel,actions,last]=await p.evaluate(()=>[packet.status,packet.axis,packet.keel,packet.orbitActions,packet.span.plans.at(-1)]);
+        const [status,axis,keel,actions,last]=await p.evaluate(()=>[packet.status,packet.axis,packet.keel,packet.orbitActions,packet.cedar?.effects.find(e=>e.index===2)??packet.span?.plans.at(-1)]);
         console.log('stop after first jump',status,axis,keel,actions,last?.index);
         assert.equal(status,'veto');
         assert.equal(axis.braking,100);
         assert.ok(axis.rest>=.4&&keel.gap>0);
         assert.deepEqual(actions,['jump']);
-        if(axis.reason==='forecast'){
+        if(policy==='cedar'&&axis.reason==='forecast'){
+          assert.ok(last.visible&&last.stage==='brake'&&last.q[1]>0);
+        }else if(axis.reason==='forecast'){
           assert.ok(last.x[26]>=2&&last.x[19]<=.14);
           if(policy==='lever'||policy==='pivot'){
             const e=await p.evaluate(id=>packet[id].effects.at(-1),policy);
@@ -420,8 +518,9 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         }
         else assert.ok(axis.reason==='envelope'&&keel.bound>0);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
-        if(policy==='pivot'){
-          const trace=await p.evaluate(()=>packet.pivot.stopTrace);
+        if(policy==='pivot'||policy==='cedar'){
+          const trace=await p.evaluate(id=>packet[id].stopTrace,policy);
+          if(policy==='cedar')assert.equal(trace.length,await p.evaluate(()=>packet.axis.reason==='forecast'?100:0));
           if(trace.length){
             assert.equal(trace.length,100);
             assert.ok(trace.every(([tick,decel,lean,u],i)=>tick===trace[0][0]+i&&decel>0&&Math.abs(lean)<=.17&&u>=0));
@@ -429,18 +528,18 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
             assert.equal(await p.textContent('#spanBest td:nth-of-type(2)'),trace.at(-1)[1].toFixed(3));
             assert.equal(await p.textContent('#spanCompare td:nth-of-type(4)'),trace.at(-2)[3].toFixed(2));
             assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('制动中的轮速指令'));
-            console.log('Pivot brake updates',trace.length,trace[0],trace.at(-1));
+            console.log(policy,'brake updates',trace.length,trace[0],trace.at(-1));
           }
         }
         await p.screenshot({path:path.join(out,offline?'offline-pair.png':'cold-pair.png')});
-        for(const id of ['prism','span','lever','pivot'].slice(0,policy==='pivot'?4:policy==='lever'?3:2)){
+        for(const id of ['prism','span','lever','pivot','cedar'].slice(0,policy==='cedar'?5:policy==='pivot'?4:policy==='lever'?3:2)){
           await p.selectOption('#challenge',id);
           await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',id);
           assert.equal(await p.isVisible('#prismTable'),id==='prism');
-          assert.equal(await p.isVisible('#spanTable'),['span','lever','pivot'].includes(id));
+          assert.equal(await p.isVisible('#spanTable'),['span','lever','pivot','cedar'].includes(id));
           assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
         }
-        assert.equal(await p.evaluate(()=>packet.span.plans.length),0);
+        assert.equal(await p.evaluate(()=>packet.cedar?.effects.length??packet.span.plans.length),0);
       }
       if(policy==='prism'){
         for(const id of ['vault','prism']){

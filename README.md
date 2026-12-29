@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Cedar · 原厂模型逐拍轮腿控制](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar&stairPolicy=cedar&build=e7d0c75)** · [单障制动](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar_stop&stairPolicy=cedar&build=e7d0c75) · [越一停二](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar_pair_stop&stairPolicy=cedar&build=e7d0c75) · [报告](d1_mac/CEDAR.md) · [数据](d1_mac/results/cedar/README.md) · [交接](d1_mac/CEDAR_NEXT.md)
+>
+> 研究版本，保留原稳定技能。循环 PPO 每 20 ms 重算前后轮腿修正，按指令延迟后的预计力矩余量分配动作。新独立路线 164/224，固定反馈 167、Pivot 174、直接预测 180。相对 Pivot 的净损失集中于起伏四连障，13 次预测停车将窄侧坡当成障碍，另有 16 次漏跳前足碰撞。共同完成路线比 Pivot 多耗 0.91%。原 18 cm 场景停稳，但相机覆盖检查未通过。
+
 > **[D1 Pivot · 原厂模型保持与干预实验](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot&stairPolicy=pivot&build=d49fa0c)** · [主动制动](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot_stop&stairPolicy=pivot&build=d49fa0c) · [越一停二](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot_pair_stop&stairPolicy=pivot&build=d49fa0c) · [实验与回放](d1_mac/PIVOT.md) · [逐条结果](d1_mac/results/pivot/README.md) · [交接](d1_mac/PIVOT_NEXT.md)
 >
 > Pivot 用带记忆的策略逐拍修正轮腿，独立高速完成 179/224，调优规则 175，Lever 181，直接预测 179，固定动作 180。只有相对初值的提升通过多重比较校正。共同完成路线比调优规则多耗 0.87%。旧集新增 14 条失败。区间内部 884 次决策均未改变开关状态。作为研究入口保留，沿用原稳定技能。

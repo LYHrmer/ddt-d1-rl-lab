@@ -1,0 +1,747 @@
+{
+  "scope": "Local Chrome with verified OEM responses and the file:// offline archive. Browser displays 2 s snapshots. Node WASM also scored another 4 s of continuously monitored hold.",
+  "deployment_sha256": {
+    "cedar-start.html": "d56a503a43f417ecf4215b6b84d8c6ab192cbcf8a5bf964bd1f6dda6a9d3d765",
+    "cedar_io.js": "6f3e6af8f8df0c1e469e18acdae9d9fc1de84564a6d19b965a84eb5696439293",
+    "cedar_driver.js": "5b90c7756a9dcdc993fc06cd74d476bea78b264cba4d83a77fa17d64ad6bc638",
+    "cedar_value.js": "26fdfe64f40a07ebd6aaed0df123721187280745bff523ae4fa93b53c411ccaa",
+    "cedar_policy.js": "116a7c8b54b123da938ca656924c0b270645031d0e8d57a371099f95ce6a8f5e"
+  },
+  "lock_sha256": "f31943a7c72461bece991d3082ed3c6c9294d2bf7c9104a7d32557413bef43aa",
+  "native_sensor_history_python_vs_js": {
+    "inputs": 1190,
+    "sizes": {
+      "moving": 398,
+      "blocked": 342,
+      "pair": 450
+    },
+    "first": null,
+    "max_cmd": 1.4210854715202004e-14,
+    "max_phase": 2.1316282072803006e-14,
+    "max_latent": 1.27675647831893e-15,
+    "max_effect": 1.4210854715202004e-14,
+    "max_brake": 6.938893903907228e-18
+  },
+  "synthetic_vectors_python_vs_js": {
+    "recurrent_steps": 256,
+    "values": 29184,
+    "max_delta": 7.105427357601002e-15,
+    "checks": [
+      "latent",
+      "readout",
+      "neutral",
+      "projected_cmd",
+      "base",
+      "issued",
+      "request",
+      "applied"
+    ]
+  },
+  "native_demo_vs_wasm": {
+    "moving": {
+      "discrete_mismatches": 0,
+      "first_mismatches_tick_python_wasm": [],
+      "native_discrete_sha256": "da57059e45fd3964332b14cd67f73432ded4bd288f0acc05145b05f476d60fcb",
+      "native_state": "finish",
+      "native_fast": true,
+      "native_usage": {
+        "stages": {
+          "cruise": [
+            243,
+            164,
+            79,
+            77
+          ],
+          "load": [
+            39,
+            0,
+            39,
+            3
+          ],
+          "push": [
+            18,
+            3,
+            15,
+            0
+          ],
+          "tuck": [
+            36,
+            3,
+            33,
+            0
+          ],
+          "extend": [
+            12,
+            0,
+            12,
+            0
+          ],
+          "recover": [
+            50,
+            6,
+            44,
+            1
+          ]
+        },
+        "n": 398,
+        "flips": 16,
+        "active": 222,
+        "visibleActive": 81,
+        "limited": 120,
+        "split": [
+          209,
+          199,
+          201,
+          187
+        ],
+        "slow": 9,
+        "leads": 77
+      },
+      "native_distance": 15.774097555741557,
+      "native_battery_joules": 2848.9758589770036,
+      "native_stop_feedback": 0,
+      "native_time": 7.96,
+      "native_reason": null,
+      "native_hold": null,
+      "match": {
+        "discrete_trace": true,
+        "state": true,
+        "usage": false,
+        "end_tick": 0,
+        "stop_reason": true,
+        "stop_feedback_count": true
+      }
+    },
+    "blocked": {
+      "discrete_mismatches": 0,
+      "first_mismatches_tick_python_wasm": [],
+      "native_discrete_sha256": "c9cec2e1269f011774cb034fc1282e468c3d7d6c268966b2600f6c92946a558b",
+      "native_state": "veto",
+      "native_fast": false,
+      "native_usage": {
+        "stages": {
+          "cruise": [
+            42,
+            42,
+            0,
+            0
+          ],
+          "brake": [
+            300,
+            300,
+            0,
+            0
+          ]
+        },
+        "n": 342,
+        "flips": 0,
+        "active": 0,
+        "visibleActive": 0,
+        "limited": 0,
+        "split": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "slow": 0,
+        "leads": 0
+      },
+      "native_distance": 1.263004305258675,
+      "native_battery_joules": 213.1670788791763,
+      "native_stop_feedback": 300,
+      "native_time": 2.84,
+      "native_reason": "forecast",
+      "native_hold": {
+        "held": true,
+        "seconds": 6.0,
+        "state": "held",
+        "minGap": 2.049172590552106,
+        "extraTravel": 6.184213868776212e-06
+      },
+      "match": {
+        "discrete_trace": true,
+        "state": true,
+        "usage": true,
+        "end_tick": 0,
+        "stop_reason": true,
+        "stop_feedback_count": true
+      }
+    },
+    "pair": {
+      "discrete_mismatches": 0,
+      "first_mismatches_tick_python_wasm": [],
+      "native_discrete_sha256": "a6f53e78c4a51a541b29eb6677dd4d5b66628f7a46c4337e7fb3b2173cf48d73",
+      "native_state": "veto",
+      "native_fast": false,
+      "native_usage": {
+        "stages": {
+          "cruise": [
+            94,
+            66,
+            28,
+            28
+          ],
+          "load": [
+            15,
+            0,
+            15,
+            1
+          ],
+          "push": [
+            6,
+            1,
+            5,
+            0
+          ],
+          "tuck": [
+            12,
+            1,
+            11,
+            0
+          ],
+          "extend": [
+            4,
+            0,
+            4,
+            0
+          ],
+          "recover": [
+            19,
+            3,
+            16,
+            1
+          ],
+          "brake": [
+            300,
+            300,
+            0,
+            0
+          ]
+        },
+        "n": 450,
+        "flips": 6,
+        "active": 79,
+        "visibleActive": 30,
+        "limited": 42,
+        "split": [
+          76,
+          71,
+          72,
+          62
+        ],
+        "slow": 0,
+        "leads": 28
+      },
+      "native_distance": 6.193536287785306,
+      "native_battery_joules": 1073.9879100956043,
+      "native_stop_feedback": 300,
+      "native_time": 5.0,
+      "native_reason": "forecast",
+      "native_hold": {
+        "held": true,
+        "seconds": 6.0,
+        "state": "held",
+        "minGap": 0.7424398323366621,
+        "extraTravel": -0.000217750213066914
+      },
+      "match": {
+        "discrete_trace": true,
+        "state": true,
+        "usage": true,
+        "end_tick": 0,
+        "stop_reason": true,
+        "stop_feedback_count": true
+      }
+    }
+  },
+  "actor_sha256": "0115f556ff601df416f834cc0f2b944831b65b088c006e3563b0daf124ff0f49",
+  "controller_sha256": "f23587f0d2f0feaeeaf0bd7bd1bff9e81e8194e787ae45de4e21fa053f0558b2",
+  "offline_sha256": "9f9775e0b0dcba2a30a290a3b3e1493b3ebd59ac6985446a294e164f104a7df6",
+  "oem_mounts": 22,
+  "oem_assets": 12,
+  "interrupted_mesh_requests_before_auto_retry": 7,
+  "verified_range_requests": 91,
+  "corrupt_range_retried": 1,
+  "common_render_times": 338,
+  "equal_common_times": 338,
+  "tested_widths": [
+    390,
+    980,
+    1440
+  ],
+  "readouts": "Independent Node process. Read-only deployment modules, policy parameters without training history, 38-channel packets, depth rows, encoder-only PD feedback and stop commands. No plant, route, labels or expected outputs were passed to the controller.",
+  "counts": {
+    "steps": 1335,
+    "samples": 13750,
+    "scans": 324,
+    "torques": 6875
+  },
+  "discrete_sha256_fields": [
+    "tick",
+    "stage",
+    "index",
+    "gate open",
+    "visible",
+    "limited"
+  ],
+  "usage_fields": [
+    "ticks",
+    "gate closed",
+    "changed",
+    "visible and changed"
+  ],
+  "split_fields": [
+    "front vs rear thigh",
+    "front vs rear knee",
+    "front vs rear wheel",
+    "right vs left knee"
+  ],
+  "split_threshold": 1e-05,
+  "closed_loop_note": "Matching discrete traces do not imply identical continuous closed-loop trajectories. On the triple jump the right-left knee term exceeded 1e-5 rad on 187 native ticks and 186 WASM ticks.",
+  "browser_review": "Completed runs only. The 3D body transforms and rail positions are shown at the start of the chosen 20 ms interval. Tests stepped forward, stepped back, scrubbed and restored the final image without changing time, controller, or state.",
+  "comparison_fields": [
+    "tick",
+    "native",
+    "wasm"
+  ],
+  "physical_note": "Compared full versus uncorrected torque commands on identical encoder packets over five PD pulses. Absolute deltas above epsilon, excluding brake stages and last queued command. The 1% and 5% thresholds use per-motor ratings of 80 or 4 Nm.",
+  "physical_fields": [
+    "changed target",
+    "first pulse changed",
+    "any pulse changed",
+    "at least 1%",
+    "at least 5%"
+  ],
+  "stopFeedback": 600,
+  "decisions": 1335,
+  "matched_prefix": {
+    "prefixCommands": 81,
+    "prefixTorques": 455,
+    "firstChange": "depth"
+  },
+  "lanes": [
+    {
+      "mode": "moving",
+      "status": "finish",
+      "t": 7.96,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 115,
+      "rolls": 131,
+      "gap": null,
+      "steps": 398,
+      "crossings": [
+        {
+          "gap": 0.07328032444291165,
+          "air": 155,
+          "streak": 0,
+          "speed": 2.441033746822643,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.0935946626412688,
+          "air": 161,
+          "streak": 0,
+          "speed": 2.43379419009853,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.06202123272707734,
+          "air": 153,
+          "streak": 0,
+          "speed": 2.4465932024162473,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "physical": [
+        {
+          "epsilon": 1e-06,
+          "channels": [
+            2320,
+            2302,
+            2304,
+            551,
+            252
+          ],
+          "ticks": [
+            222,
+            222,
+            222,
+            101,
+            51
+          ]
+        },
+        {
+          "epsilon": 1e-09,
+          "channels": [
+            2350,
+            2332,
+            2334,
+            551,
+            252
+          ],
+          "ticks": [
+            222,
+            222,
+            222,
+            101,
+            51
+          ]
+        }
+      ],
+      "discrete_sha256": "da57059e45fd3964332b14cd67f73432ded4bd288f0acc05145b05f476d60fcb",
+      "stopFeedback": 0,
+      "usage": {
+        "cruise": [
+          243,
+          164,
+          79,
+          77
+        ],
+        "load": [
+          39,
+          0,
+          39,
+          3
+        ],
+        "push": [
+          18,
+          3,
+          15,
+          0
+        ],
+        "tuck": [
+          36,
+          3,
+          33,
+          0
+        ],
+        "extend": [
+          12,
+          0,
+          12,
+          0
+        ],
+        "recover": [
+          50,
+          6,
+          44,
+          1
+        ]
+      },
+      "split": [
+        209,
+        199,
+        201,
+        186
+      ],
+      "limited": 120,
+      "active": 222,
+      "visibleActive": 81,
+      "flips": 16,
+      "slow": 9,
+      "leads": 77,
+      "scans": 203,
+      "samples": 4080,
+      "torques": 2040,
+      "rest": 0,
+      "reason": null
+    },
+    {
+      "mode": "manual",
+      "status": "veto",
+      "t": 2.9,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 16,
+      "rolls": 52,
+      "gap": 2.028416159984188,
+      "steps": 145,
+      "crossings": [],
+      "physical": [
+        {
+          "epsilon": 1e-06,
+          "channels": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ticks": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "epsilon": 1e-09,
+          "channels": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ticks": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "discrete_sha256": "2b44afc31c92f82614bb2058117c8641e7a9cccbd05498032d7c94d33ee0710e",
+      "stopFeedback": 0,
+      "usage": {
+        "cruise": [
+          45,
+          45,
+          0,
+          0
+        ],
+        "brake": [
+          100,
+          100,
+          0,
+          0
+        ]
+      },
+      "split": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "limited": 0,
+      "active": 0,
+      "visibleActive": 0,
+      "flips": 0,
+      "slow": 0,
+      "leads": 0,
+      "scans": 23,
+      "samples": 1550,
+      "torques": 775,
+      "rest": 1.1440000000000001,
+      "reason": "manual"
+    },
+    {
+      "mode": "blocked",
+      "status": "veto",
+      "t": 6.84,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 15,
+      "rolls": 253,
+      "gap": 2.049172590509379,
+      "steps": 342,
+      "crossings": [],
+      "hold": {
+        "rest2": 1.1480000000000001,
+        "gap2": 2.049172590509379,
+        "extraTravel": 6.184219366822674e-06
+      },
+      "physical": [
+        {
+          "epsilon": 1e-06,
+          "channels": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ticks": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "epsilon": 1e-09,
+          "channels": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ticks": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "discrete_sha256": "c9cec2e1269f011774cb034fc1282e468c3d7d6c268966b2600f6c92946a558b",
+      "stopFeedback": 300,
+      "usage": {
+        "cruise": [
+          42,
+          42,
+          0,
+          0
+        ],
+        "brake": [
+          300,
+          300,
+          0,
+          0
+        ]
+      },
+      "split": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "limited": 0,
+      "active": 0,
+      "visibleActive": 0,
+      "flips": 0,
+      "slow": 0,
+      "leads": 0,
+      "scans": 18,
+      "samples": 3520,
+      "torques": 1760,
+      "rest": 5.148,
+      "reason": "forecast"
+    },
+    {
+      "mode": "pair",
+      "status": "veto",
+      "t": 9,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 45,
+      "rolls": 266,
+      "gap": 0.7424398326073143,
+      "steps": 450,
+      "crossings": [
+        {
+          "gap": 0.07328032444291165,
+          "air": 155,
+          "streak": 0,
+          "speed": 2.441033746822643,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "hold": {
+        "rest2": 0.986,
+        "gap2": 0.7424398326073143,
+        "extraTravel": -0.00021699246188600085
+      },
+      "physical": [
+        {
+          "epsilon": 1e-06,
+          "channels": [
+            846,
+            840,
+            840,
+            200,
+            102
+          ],
+          "ticks": [
+            79,
+            79,
+            79,
+            33,
+            18
+          ]
+        },
+        {
+          "epsilon": 1e-09,
+          "channels": [
+            850,
+            844,
+            844,
+            200,
+            102
+          ],
+          "ticks": [
+            79,
+            79,
+            79,
+            33,
+            18
+          ]
+        }
+      ],
+      "discrete_sha256": "a6f53e78c4a51a541b29eb6677dd4d5b66628f7a46c4337e7fb3b2173cf48d73",
+      "stopFeedback": 300,
+      "usage": {
+        "cruise": [
+          94,
+          66,
+          28,
+          28
+        ],
+        "load": [
+          15,
+          0,
+          15,
+          1
+        ],
+        "push": [
+          6,
+          1,
+          5,
+          0
+        ],
+        "tuck": [
+          12,
+          1,
+          11,
+          0
+        ],
+        "extend": [
+          4,
+          0,
+          4,
+          0
+        ],
+        "recover": [
+          19,
+          3,
+          16,
+          1
+        ],
+        "brake": [
+          300,
+          300,
+          0,
+          0
+        ]
+      },
+      "split": [
+        76,
+        71,
+        72,
+        62
+      ],
+      "limited": 42,
+      "active": 79,
+      "visibleActive": 30,
+      "flips": 6,
+      "slow": 0,
+      "leads": 28,
+      "scans": 80,
+      "samples": 4600,
+      "torques": 2300,
+      "rest": 4.986,
+      "reason": "forecast"
+    }
+  ]
+}

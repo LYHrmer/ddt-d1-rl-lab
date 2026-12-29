@@ -46,6 +46,16 @@ def assets():
     ui = (HERE / 'drive_ui.html').read_text()
     start = ui.index('async function run(){')
     view = ui[start:ui.index(' new ResizeObserver(', start)]
+    # The paired viewer selects both poses from its common clock. Exclude
+    # the drive-only scrubber and its DOM reads, including for older viewers.
+    begin = view.index('   if(!packet)return;', view.index(' function render(now){'))
+    end = view.index('   dirty=u<1;build(r);', begin)
+    if 'packet.cedarPoses' not in view[begin:end]:
+        raise ValueError('Check the live viewer time selection before exporting')
+    view = view[:begin] + '''   const r=packet;if(!r)return;
+   const a=prev||r,u=prev?clamp((now-lastPacket)/clamp((r.t-a.t)*1000,16,80),0,1):1;
+   if(!dirty&&u===1)return;
+''' + view[end:]
     for before, after in [
         ('async function run(){', 'async function run(world){\n let packet,prev,lastPacket,dirty,nav,mode,zoom,angle,tilt;'),
         ('requestAnimationFrame(render);', ''),
