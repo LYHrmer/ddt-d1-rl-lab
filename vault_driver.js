@@ -1,6 +1,6 @@
 // Same physical simulator, score-only contact audit and latched stop as Keel.
-import {KeelSession} from './keel_driver.js?v=e4db45e6615e';
-import {VaultController} from './vault_io.js?v=e4db45e6615e';
+import {KeelSession} from './keel_driver.js?v=782215519601';
+import {VaultController} from './vault_io.js?v=782215519601';
 
 export class VaultSession extends KeelSession {
   constructor(M,robot,terrain,weights,now){
