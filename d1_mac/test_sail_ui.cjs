@@ -2,8 +2,9 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--flux'&&x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
-const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
+const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--axis'&&x!=='--flux'&&x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
+const policy=process.argv.includes('--axis')?'axis':process.argv.includes('--flux')?'flux':process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
+const railsMode=policy==='flux'||policy==='axis';
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--enable-unsafe-swiftshader','--disable-background-networking']});
@@ -58,14 +59,14 @@ const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pul
     }
     await p.click('#side');
     await p.screenshot({path:path.join(out,offline?'offline.png':'cold.png')});
-    if(policy==='flux'){
+    if(railsMode){
       await p.evaluate(()=>{
         window.trajectory=[];
         const sample=()=>{
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis});
           }
           requestAnimationFrame(sample);
         };
@@ -74,14 +75,14 @@ const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pul
     }
     await p.click('#runLocal');
     await p.waitForFunction(()=>packet?.orbitActions?.length>=1);
-    if(policy==='flux'){
+    if(railsMode){
       await p.waitForFunction(()=>packet?.flux?.stage==='tuck'&&packet.flux.phase>=24&&packet.flux.updates>0&&
         document.querySelector('#pilotV').textContent==='2.10'&&
         document.querySelector('#senseMode').textContent.includes('收腿')&&
         document.querySelector('#fluxSpeed').textContent.includes('m/s'));
       const a=await p.evaluate(()=>packet.flux);
       assert.ok(a.rates.every(Number.isFinite)&&a.com.every(Number.isFinite)&&a.tracked);
-      console.log('Flux',a);
+      console.log(policy,a);
       await p.screenshot({path:path.join(out,offline?'offline-action.png':'cold-action.png')});
     }
     if(policy==='pulse'){
@@ -105,11 +106,17 @@ const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pul
     const r=await p.evaluate(()=>[packet.status,packet.t,packet.orbitActions,packet.y]);
     console.log(r);
     assert.equal(r[0],'finish');
-    assert.equal(r[2].length,policy==='flux'?3:4);
-    if(policy==='flux'){
+    assert.equal(r[2].length,railsMode?3:4);
+    if(railsMode){
       const data=await p.evaluate(()=>window.trajectory);
-      const {rails}=JSON.parse(fs.readFileSync(path.join(site,'controller.json'),'utf8')).fluxTerrain;
+      const {rails}=JSON.parse(fs.readFileSync(path.join(site,'controller.json'),'utf8'))[policy+'Terrain'];
       assert.equal(rails.length,3);
+      if(policy==='axis'){
+        assert.ok(data.every(a=>a.axis?.samples===Math.round(500*a.t)+100));
+        assert.ok(data.some(a=>Math.abs(a.axis.axles[0]-a.axis.axles[1])>1e-5));
+        assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
+        assert.ok((await p.textContent('#senseMode')).includes('Axis'));
+      }
       assert.ok(data.length>50);
       for(const sample of data){
         assert.equal(sample.rail.length,3);
@@ -130,7 +137,24 @@ const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pul
     }
     await p.click('#reset');await ready();
     assert.deepEqual(await p.evaluate(()=>packet.orbitActions),[]);
-    if(policy==='flux')assert.deepEqual(await p.evaluate(()=>packet.flux.cycles),[]);
+    if(railsMode)assert.deepEqual(await p.evaluate(()=>packet.flux.cycles),[]);
+    if(policy==='axis'){
+      await p.click('#runLocal');
+      await p.waitForFunction(()=>packet?.t>=.75&&packet.status==='driving');
+      await p.keyboard.press('Space');
+      await p.waitForFunction(()=>packet?.axis?.braking>=100||['collision','fallen'].includes(packet.status),null,{timeout:65000});
+      const stop=await p.evaluate(()=>[packet.status,packet.axis]);
+      console.log('manual stop',stop);
+      assert.equal(stop[0],'veto');
+      assert.equal(stop[1].braking,100);
+      assert.equal(stop[1].reason,'manual');
+      assert.ok(stop[1].rest>=.4);
+      await p.click('#reset');await ready();
+      assert.equal(await p.evaluate(()=>packet.axis.samples),100);
+      await p.selectOption('#route','flat');
+      await p.waitForFunction(()=>packet?.course==='flat'&&packet.status==='ready'&&!packet.axis);
+      console.log('legacy route restored');
+    }
     assert.deepEqual(errors,[]);
     console.log('reset OK');
   }finally{await browser.close()}
