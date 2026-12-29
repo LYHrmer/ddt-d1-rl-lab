@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Pivot · 原厂模型保持与干预实验](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot&stairPolicy=pivot&build=d49fa0c)** · [主动制动](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot_stop&stairPolicy=pivot&build=d49fa0c) · [越一停二](https://lyhrmer.github.io/ddt-d1-rl-lab/pivot-start.html?route=nav_hub&challenge=pivot_pair_stop&stairPolicy=pivot&build=d49fa0c) · [实验与回放](d1_mac/PIVOT.md) · [逐条结果](d1_mac/results/pivot/README.md) · [交接](d1_mac/PIVOT_NEXT.md)
+>
+> Pivot 用带记忆的策略逐拍修正轮腿，独立高速完成 179/224，调优规则 175，Lever 181，直接预测 179，固定动作 180。只有相对初值的提升通过多重比较校正。共同完成路线比调优规则多耗 0.87%。旧集新增 14 条失败。区间内部 884 次决策均未改变开关状态。作为研究入口保留，沿用原稳定技能。
+
 > **[D1 Lever · 原厂轮腿动作比较](https://lyhrmer.github.io/ddt-d1-rl-lab/lever-start.html?route=nav_hub&challenge=lever&stairPolicy=lever&build=51c2d93)** · [主动制动](https://lyhrmer.github.io/ddt-d1-rl-lab/lever-start.html?route=nav_hub&challenge=lever_stop&stairPolicy=lever&build=51c2d93) · [越首障再停](https://lyhrmer.github.io/ddt-d1-rl-lab/lever-start.html?route=nav_hub&challenge=lever_pair_stop&stairPolicy=lever&build=51c2d93) · [实验报告](d1_mac/LEVER.md) · [交接](d1_mac/LEVER_NEXT.md) · [权重和失败案例](d1_mac/results/lever/README.md)　新独立集 Lever 171/224、Span 169、调优规则 173、直接预测和固定动作各 177。后足碰撞减少，前足碰撞增加。共同成功路线比 Span 少耗 0.75%，未全面胜出。原稳定版本保留，仅仿真。
 
 > **[D1 Span · 原厂轮腿跨障与落地决策](https://lyhrmer.github.io/ddt-d1-rl-lab/span-start.html?route=nav_hub&challenge=span&stairPolicy=span&build=80c368c)** · [主动制动](https://lyhrmer.github.io/ddt-d1-rl-lab/span-start.html?route=nav_hub&challenge=span_stop&stairPolicy=span&build=80c368c) · [越首障再停](https://lyhrmer.github.io/ddt-d1-rl-lab/span-start.html?route=nav_hub&challenge=span_pair_stop&stairPolicy=span&build=80c368c) · [报告](d1_mac/SPAN.md) · [交接](d1_mac/SPAN_NEXT.md) · [权重与失败记录](d1_mac/results/span/README.md)　新独立集 174/224，Prism 166，调优固定规则 179，最高消融 180。相比 Prism 未起跳碰撞 19 → 5，共同通过路线平均节能 1.09%，未证明全面领先。保留原稳定版本。仅仿真。

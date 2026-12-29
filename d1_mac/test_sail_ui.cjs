@@ -2,10 +2,10 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const flags=['lever','span','prism','vault','keel','axis','flux','pulse','reef','tack'];
+const flags=['pivot','lever','span','prism','vault','keel','axis','flux','pulse','reef','tack'];
 const [site,out,offline]=process.argv.slice(2).filter(x=>!flags.some(k=>x==='--'+k));
 const policy=flags.find(k=>process.argv.includes('--'+k))||'sail';
-const advanced=['keel','vault','prism','span','lever'].includes(policy);
+const advanced=['keel','vault','prism','span','lever','pivot'].includes(policy);
 const railsMode=policy==='flux'||policy==='axis'||advanced;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
@@ -15,7 +15,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
     const errors=[],requests=[];
     const url=offline?pathToFileURL(offline).href:'https://localhost/'+policy+'.html';
     p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,140))});
-    let warm=false,segments=0,corrupt=0;
+    let warm=false,segments=0,corrupt=0,interrupted=0;
     await p.route(/^https?:/,async route=>{
       const href=route.request().url();
       if(!offline&&href===url)return route.fulfill({path:path.join(site,policy+'.html'),contentType:'text/html'});
@@ -27,6 +27,12 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
       }
       const headers={'Access-Control-Allow-Origin':'*'};
       const range=route.request().headers().range;
+      // Exhaust the first transfer of a mesh on both transports. On Pivot
+      // the cockpit must visibly wait, then remount without user intervention.
+      if(policy==='pivot'&&file==='R_hip.STL'&&interrupted<7){
+        interrupted++;
+        return route.abort();
+      }
       if(range&&file!=='docking_Link.STL'){
         const [,lo,hi]=range.match(/^bytes=(\d+)-(\d+)$/);
         const mesh=fs.readFileSync(path.join('.d1-mjcf','meshes',file));
@@ -45,7 +51,17 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
     const ready=()=>p.waitForFunction(()=>typeof packet!=='undefined'&&packet?.status==='ready'&&
       document.querySelector('#modelDetail')?.dataset.model==='oem',null,{timeout:70000});
     await p.goto(url,{timeout:120000});
+    if(!offline&&policy==='pivot'){
+      await p.waitForFunction(()=>document.querySelector('#modelDetail')?.dataset.model==='failed',null,{timeout:70000});
+      assert.equal(interrupted,7);
+      assert.equal(await p.evaluate(()=>packet?.t),0);
+      assert.equal(await p.getAttribute('#modelDetail','data-mounts'),null);
+    }
     await ready();
+    if(!offline&&policy==='pivot'){
+      await p.waitForFunction(()=>!document.querySelector('#runLocal').disabled);
+      console.log('OEM recovered automatically, interrupted requests',interrupted);
+    }
     assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
     assert.equal(await p.inputValue('#challenge'),policy);
     console.log('OEM',await p.getAttribute('#modelDetail','data-mounts'),requests);
@@ -68,7 +84,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1),lever:r.lever?.effects.at(-1)});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1),lever:r.lever?.effects.at(-1),pivot:r.pivot?.effects.at(-1)});
           }
           requestAnimationFrame(sample);
         };
@@ -119,6 +135,60 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
         assert.ok((await p.textContent('#senseMode')).includes(policy[0].toUpperCase()+policy.slice(1)));
         if(advanced)assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
+        if(policy==='pivot'){
+          const {effects,cut,decisions}=await p.evaluate(()=>packet.pivot);
+          const corrections=effects.filter(e=>e.stage!=='brake');
+          console.log('Pivot hold, applied, visible',corrections.filter(e=>e.gate===0).length,
+            corrections.filter(e=>e.u.some(Boolean)).length,corrections.filter(e=>e.visible).length);
+          assert.equal(await p.locator('#spanEpoch option[value^=p]').count(),effects.length);
+          for(const stage of ['load','flight','recover','approach','brake'])assert.ok(effects.some(e=>e.stage===stage));
+          for(const e of corrections){
+            assert.ok(e.x.length===36&&e.x.every(Number.isFinite));
+            assert.ok(e.u.length===8&&e.u.every(Number.isFinite));
+            assert.ok(decisions.some(d=>d.tick===e.anchor&&d.adv===e.adv));
+            const factor=e.adv===null?1:Math.min(1,Math.max(0,(e.adv-cut)*8));
+            assert.equal(e.gate,Math.min(1,Math.max(0,e.margin)*2)*factor);
+            if(!e.gate)assert.ok(e.u.every(v=>!v));
+          }
+          const a=effects.findIndex(e=>e.stage==='recover'&&corrections.some(d=>d.tick===e.tick-1));
+          const choice=effects[a],other=corrections.find(e=>e.tick===choice.tick-1);
+          await p.selectOption('#spanEpoch','p'+a);
+          assert.ok((await p.textContent('#spanLabel')).includes('恢复'));
+          await p.selectOption('#spanOther','1');
+          for(const signal of ['hips','knees','wheels','gate']){
+            await p.selectOption('#spanSignal',signal);
+            assert.ok((await p.getAttribute('#spanPath','data-key')).includes('|'+signal+'|'+a+'|'));
+            assert.ok(!(await p.getAttribute('#spanPath','aria-label')).includes('NaN'));
+          }
+          for(const width of [390,980,1440]){
+            await p.setViewportSize({width,height:1020});
+            for(const [mode,i,k] of [['legs',4,180/Math.PI],['drive',7,1],['benefit',null,1],['feedback',6,1]]){
+              await p.selectOption('#spanMetric',mode);
+              for(const [sel,e] of [['#spanBest',choice],['#spanCompare',other]]){
+                assert.equal(await p.textContent(sel+' td:first-of-type'),(100*e.gate).toFixed(1)+'%');
+                assert.equal(await p.textContent(sel+' td:last-child'),(i===null?e.margin:e.u[i]*k).toFixed(2));
+                if(i===null)assert.equal(await p.textContent(sel+' td:nth-of-type(3)'),e.adv?.toFixed(3)??'—');
+              }
+              const overflow=await p.evaluate(()=>{
+                const t=document.querySelector('#spanTable'),legend=document.querySelector('#spanLegends');
+                return Math.max(t.scrollWidth-t.clientWidth,t.getBoundingClientRect().right-innerWidth,
+                  legend.scrollWidth-legend.clientWidth,...[...t.querySelectorAll('td,th')].map(cell=>cell.scrollWidth-cell.clientWidth));
+              });
+              console.log('Pivot table overflow',width,mode,overflow);
+              assert.ok(overflow<=1);
+            }
+          }
+          await p.locator('#spanPath').click({position:{x:32,y:12}});
+          assert.equal(await p.inputValue('#spanEpoch'),'p'+effects.indexOf(corrections[0]));
+          const b=effects.findIndex(e=>e.stage==='brake');
+          await p.selectOption('#spanEpoch','p'+b);
+          assert.equal(await p.inputValue('#spanMetric'),'brake');
+          assert.equal(await p.textContent('#spanBest td:last-child'),['继续','减速','制动'][effects[b].index]);
+          assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('进近方案评分'));
+          await p.selectOption('#spanEpoch','');
+          assert.equal(await p.inputValue('#spanMetric'),'feedback');
+          assert.deepEqual(await p.evaluate(()=>packet.pivot.effects),effects);
+        }
         if(policy==='lever'){
           const {effects,options}=await p.evaluate(()=>packet.lever);
           console.log('Lever selected',effects.map(e=>[e.tick,e.stage,e.index,e.option]));
@@ -169,7 +239,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
             (effects[b].pred[effects[b].index][0]*100).toFixed(1)+'%');
           assert.deepEqual(await p.evaluate(()=>packet.lever.effects),effects);
         }
-        if(policy==='span'||policy==='lever'){
+        if(policy==='span'||policy==='lever'||policy==='pivot'){
           const plans=await p.evaluate(()=>packet.span.plans);
           console.log('Span selected',plans.map(d=>[d.tick,d.stage,d.index]));
           for(const stage of ['air','land'])assert.equal(plans.filter(d=>d.stage===stage).length,3);
@@ -179,7 +249,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           assert.ok(await p.isVisible('#spanTable'));
           assert.ok(await p.isVisible('#spanPath'));
           const target=plans.findIndex(r=>r.stage==='air');
-          await p.selectOption('#spanEpoch',(policy==='lever'?'s':'')+target);
+          await p.selectOption('#spanEpoch',(policy==='span'?'':'s')+target);
           assert.ok((await p.textContent('#spanLabel')).includes('腾空'));
           const choice=plans[target],other=choice.index===0?1:0;
           if(choice.index!==6)await p.selectOption('#spanOther','6');
@@ -206,7 +276,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
             console.log('Span table overflow',width,Math.max(...layout));
             assert.ok(Math.max(...layout)<=1);
           }
-          if(policy==='lever'){
+          if(policy!=='span'){
             assert.ok((await p.textContent('#spanLabel')).includes('Span · '));
             await p.selectOption('#spanEpoch','');
             assert.equal(await p.isVisible('#spanBest td:last-child'),true);
@@ -299,11 +369,11 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         console.log('autonomous stop',result);
         assert.equal(result[0],'veto');
         assert.equal(result[1].braking,100);
-        if((policy==='span'||policy==='lever')&&result[1].reason==='forecast'){
+        if((policy==='span'||policy==='lever'||policy==='pivot')&&result[1].reason==='forecast'){
           const plan=await p.evaluate(()=>packet.span.plans.at(-1));
           assert.ok(plan.x[26]>=2&&plan.x[19]<=.14);
-          if(policy==='lever'){
-            const e=await p.evaluate(()=>packet.lever.effects.at(-1));
+          if(policy==='lever'||policy==='pivot'){
+            const e=await p.evaluate(id=>packet[id].effects.at(-1),policy);
             assert.ok(e.tick===plan.tick&&e.stage==='brake'&&e.index===2&&e.option===6);
           }else assert.equal(plan.index,6);
         }else{
@@ -313,12 +383,24 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(result[1].rest>=.4&&result[2].gap>0);
         assert.deepEqual(result[3],[]);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
+        if(policy==='pivot'){
+          const trace=await p.evaluate(()=>packet.pivot.stopTrace);
+          if(trace.length){
+            assert.equal(trace.length,100);
+            assert.ok(trace.every(([tick,decel,lean,u],i)=>tick===trace[0][0]+i&&decel>0&&Math.abs(lean)<=.17&&u>=0));
+            assert.equal(await p.inputValue('#spanSignal'),'stopping');
+            assert.equal(await p.textContent('#spanBest td:nth-of-type(2)'),trace.at(-1)[1].toFixed(3));
+            assert.equal(await p.textContent('#spanCompare td:nth-of-type(4)'),trace.at(-2)[3].toFixed(2));
+            assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('制动中的轮速指令'));
+            console.log('Pivot brake updates',trace.length,trace[0],trace.at(-1));
+          }
+        }
         await p.screenshot({path:path.join(out,offline?'offline-brake.png':'cold-brake.png')});
         await p.selectOption('#challenge',policy);
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready'&&!packet.axis.braking,policy);
         assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
       }
-      if(policy==='span'||policy==='lever'){
+      if(policy==='span'||policy==='lever'||policy==='pivot'){
         await p.selectOption('#challenge',policy+'_pair_stop');
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',policy+'_pair_stop');
         await p.click('#runLocal');
@@ -331,19 +413,31 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.deepEqual(actions,['jump']);
         if(axis.reason==='forecast'){
           assert.ok(last.x[26]>=2&&last.x[19]<=.14);
-          if(policy==='lever'){
-            const e=await p.evaluate(()=>packet.lever.effects.at(-1));
+          if(policy==='lever'||policy==='pivot'){
+            const e=await p.evaluate(id=>packet[id].effects.at(-1),policy);
             assert.ok(e.tick===last.tick&&e.stage==='brake'&&e.index===2&&e.option===6);
           }else assert.equal(last.index,6);
         }
         else assert.ok(axis.reason==='envelope'&&keel.bound>0);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
+        if(policy==='pivot'){
+          const trace=await p.evaluate(()=>packet.pivot.stopTrace);
+          if(trace.length){
+            assert.equal(trace.length,100);
+            assert.ok(trace.every(([tick,decel,lean,u],i)=>tick===trace[0][0]+i&&decel>0&&Math.abs(lean)<=.17&&u>=0));
+            assert.equal(await p.inputValue('#spanSignal'),'stopping');
+            assert.equal(await p.textContent('#spanBest td:nth-of-type(2)'),trace.at(-1)[1].toFixed(3));
+            assert.equal(await p.textContent('#spanCompare td:nth-of-type(4)'),trace.at(-2)[3].toFixed(2));
+            assert.ok((await p.getAttribute('#spanPath','aria-label')).includes('制动中的轮速指令'));
+            console.log('Pivot brake updates',trace.length,trace[0],trace.at(-1));
+          }
+        }
         await p.screenshot({path:path.join(out,offline?'offline-pair.png':'cold-pair.png')});
-        for(const id of policy==='lever'?['prism','span','lever']:['prism','span']){
+        for(const id of ['prism','span','lever','pivot'].slice(0,policy==='pivot'?4:policy==='lever'?3:2)){
           await p.selectOption('#challenge',id);
           await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',id);
           assert.equal(await p.isVisible('#prismTable'),id==='prism');
-          assert.equal(await p.isVisible('#spanTable'),['span','lever'].includes(id));
+          assert.equal(await p.isVisible('#spanTable'),['span','lever','pivot'].includes(id));
           assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
         }
         assert.equal(await p.evaluate(()=>packet.span.plans.length),0);

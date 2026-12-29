@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末 D1 · Pivot · 保持与干预</title>
+<style>
+*{box-sizing:border-box}
+body{background:#081520;color:#eef7ff;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;margin:0}
+main{width:min(100%,1470px);margin:auto;padding:10px 15px 24px}
+canvas{display:block;max-width:100%;height:auto;border-radius:12px;touch-action:manipulation}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+button,select{color:inherit;padding:7px 13px;font:inherit;background:#142638;border:1px solid #34506a;border-radius:8px;cursor:pointer;max-width:100%;min-width:0}
+button:disabled{cursor:default;opacity:.46}button:hover:not(:disabled),select:hover{background:#254259}
+button:focus-visible,select:focus-visible{outline:2px solid #63e3cd}
+#case{flex:auto}#play{min-width:6em;color:#092024;background:#65e4cc;font-weight:650}
+#seek{flex:1 1 260px;accent-color:#65e4cc;min-width:80px;cursor:pointer}
+#clock{font-variant-numeric:tabular-nums}
+p,details{color:#bad1e1;margin:9px 0}
+#historic{color:#ffc88f}#historic:empty{display:none}
+section{background:#102232;border-radius:12px;padding:12px 16px;margin-top:14px}
+section h2{font-size:17px;margin:0 0 5px}#options{margin:8px 0 16px}:is(#options,#effectTable,#contrast,#stopping,#incident) tr>*:first-child{position:sticky;left:0;background:#142f45}:is(#options,#effectTable,#contrast,#stopping,#incident) th:first-child{z-index:1}
+#choices,#path,#options,#effectTable,#contrast,#incident{overflow:auto;max-height:470px}
+table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 11px;border-bottom:1px solid #294054}th{background:#193146;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}tbody tr:first-child{color:#b6d7ff}
+tbody tr.active{font-weight:600;color:#69efd6;background:#143f42}tbody tr:hover{background:#224358}
+summary{cursor:pointer;color:#e9f4ff}
+@media(max-width:640px){main{padding:4px 7px}body{font-size:13px}nav{gap:6px}button,select{padding:6px 8px}}
+</style>
+<main>
+<nav aria-label="选择工况">
+<select id="group" aria-label="回放分组"><option value="all">全部工况</option><option value="probe">同状态动作对照</option><option value="test">独立常规</option><option value="stress">独立压力</option><option value="pair_stop">越障后刹停</option><option value="archive">历史全部失败</option><option value="missed">历史未起跳</option><option value="fall">历史翻倒</option><option value="front">历史前足碰撞</option><option value="rear">历史后足碰撞</option><option value="calf">历史小腿碰撞</option><option value="stop">历史制动</option></select>
+<select id="case" aria-label="工况"></select>
+<select id="view" aria-label="视角"><option value="side">侧视</option><option value="rear">后轮近景</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载视角</option></select>
+<select id="pair" aria-label="曲线"><option value="clearance">轮与小腿间隙 · 全程</option><option value="effect">保持与干预 · 在线选择</option><option value="forecast">Span 预测与反馈</option><option value="detail">轮与小腿间隙 · 近一秒</option><option value="feet">左轮与右轮</option><option value="calves">左右小腿</option><option value="energy">电耗与功率</option><option value="knees">前后轮腿指令与编码器</option><option value="imu">速度与俯仰估计</option><option value="travel">纵向与侧向里程</option></select>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</nav>
+<nav id="channels" aria-label="预测通道" style="display:none">
+<label>上图 <select id="firstChannel"></select></label>
+<label>下图 <select id="secondChannel"></select></label>
+<span>点线显示事后获得的传感器反馈。预测每 120 ms 一点，最多 2.88 s。</span>
+</nav>
+<canvas id="screen" width="1440" height="960" aria-label="原厂 D1 模型、前后轴指令、四足与小腿间隙、能耗和估计读数"></canvas>
+<nav aria-label="同步播放">
+<button id="play">播放</button><button id="start">回到起点</button>
+<input type="range" id="seek" min="0" value="0" step=".001" aria-label="时间">
+<output id="clock">载入 3D 模型…</output>
+<button id="effect">下次预压</button><button id="braking">下次制动评估</button><button id="keep">下一段保持</button><button id="act">下一段干预</button><button id="recovery">下一段恢复</button><button id="priorCue">历史问题时刻</button>
+<button id="transition">下一段连续越障</button><button id="plan">下次 Span 预测</button><button id="brake">定位制动</button>
+<button id="decision">下次底层起跳决策</button><button id="landing">下一次着地</button><button id="jump">下一次收腿</button><button id="peak">最大相位差</button><button id="closest">后轮最小净空</button><button id="calf">小腿最小净空</button><button id="contact">定位碰撞</button>
+</nav>
+<p id="detail" aria-live="polite"></p>
+<p id="historic"></p>
+<section id="historyPanel" hidden>
+<h2>上一轮 Lever · 终止前的传感器历史</h2>
+<div id="incident" style="overflow:auto;max-height:350px"></div>
+<p>选择时刻定位到左右同一拍。原阶段为本拍更新前的相位，巡航中单列触发距离，一旦启动预压，该列不再适用。测距为本拍深度观测，估计距离来自有效轨迹外推。已见帧与预览帧属于不同的控制器记录，不能直接相加。表中角度用弧度。主画面的俯仰、倾角用度。</p>
+</section>
+<section id="comparison" hidden>
+<h2 id="contrastTitle">同一状态下改变决策</h2>
+<div id="contrast"></div>
+<p id="contrastText"></p>
+<p>仅在双侧都高速通过时比较能耗。间隙统计限于当前障碍中心前后 0.88 m，测距上限 400 mm。提前终止的轨迹只计至末帧，尚未测得的数据记为“—”。这些片段用于解释保持与干预的差异，不计入整程胜负。</p>
+</section>
+<section id="effectPanel">
+<h2 id="effectSummary">Pivot · 选择保持或修正</h2>
+<div id="effectTable"></div>
+<p id="effectHint"></p>
+<details><summary>如何读图</summary>
+<p>传感器估计、候选和实际采用的动作都按决策时刻记录。下方仿真曲线来自各自的实测轨迹。当前动作引起的变化也会改变后续感知与选择，不能直接把整段结果归因于某一次动作。</p>
+<p>“保持”表示门控为零，原有底层控制照常执行。门控开启但修正量全为零时单独计数。表中显示发给底层的修正请求，保留五位小数。计数使用舍入前的数值。轮速等指令仍受限幅和延迟约束，不等于实际运动。轨迹指控制器保留的光学记录，可能来自先前的深度帧。制动评估与连续轮腿修正可同时出现，制动候选得分列在最右侧。橙点标记制动评估。安全保护也可独立要求制动。区间起点标记价值门控的决策时刻，干预优势是当时根据传感器历史和记忆估计的相对收益。它不代表成功概率。</p>
+</details>
+</section>
+
+<section id="stopPanel" hidden>
+<h2>Pivot · 制动与停稳</h2>
+<div id="stopping" style="overflow:auto;max-height:350px"></div>
+<p>速度目标和估计前速按 20 ms 对齐。前后轮速指令已限幅，尚未经过执行延迟。右侧三列只显示主动制动分支的输出。减量是每拍对目标速度的削减请求，目标速度还受当前估速和下限约束。固定制动分支为“—”。制动段紫线标出 2 秒验收边界，后续数据来自原控制器的连续停稳复核。</p>
+</section>
+<section id="planning">
+<h2 id="planSummary">Span 底层参考预测</h2>
+<div id="options"></div>
+<p>Span 底层参考预测针对 Span 的当前建议，不含同拍及后续 Pivot 额外修正，建议编号可能与实际采用的不同。0 号保留原 Prism 轮腿控制，1 至 5 号调整轮腿、落地和接近速度，6 号选择主动制动。上表显示决策当时的预测。低净空指后小腿间隙小于 20 mm。风险可以重叠。首障过中心未触障要求中心速度不低于 1.8 m/s，不能保证后续全身通过。制动候选未用完整越障分支的电耗监督，能耗留空。</p>
+<div id="path"></div>
+<p>预测源自该次决策的日志。每步对应后续第 6 拍，最多 24 步。上、下图可分别切换到 24 个通道中的任何一个。两侧控制器各用本车的估计量。虚线和表格中的反馈均在事后补入，终止后留空。后续重选动作也会影响实际反馈，因此这些误差不能直接归因于预测模型。</p>
+</section>
+<section id="decisions">
+<h2 id="chosen">底层起跳动作评估</h2>
+<div id="choices"></div>
+<p>0 号候选沿用 Vault。前后轮与小腿栏依次给出间隙点估计、第 15 百分位估计（毫米）和低于 20 mm 的估计概率。恢复代价、电耗和失败概率均为模型预测。单障能耗预测与上方实际执行的整段路径模拟电耗口径不同。未执行动作没有本次实测结果。预测中的“失败”指未达到单障高速通过要求。接触在训练标签中计零间隙，离线曲线保留几何原值。</p>
+</section>
+<details><summary>读图说明与测量口径</summary>
+<p>本末 D1 原厂网格、D435 官方外壳网格和示意安装件按照 MuJoCo 记录的姿态同步回放。两侧从相同初态出发，横障轨迹相同。控制器分别接收各自的模拟 IMU、编码器和深度数据。车载视角仅用于观看，控制器看不到渲染画面、物理真值、碰撞记录和离线能耗。</p>
+<p>默认橙线是同轴两轮与最近横障的最小几何间隙，青线是对应的小腿间隙。每 2 ms 采一次，曲线上限 300 mm。粉线标记首次横障接触。碰撞体有 1 mm 接触余量，因此尚有正间隙也可能判为碰撞。间隙和渲染插值均不改变正式判定。原厂网格每 20 ms 采样一次，两帧之间做插值。</p>
+<p>蓝紫色竖线标记连续离地超过 200 ms 后的首次地面接触。着地速度取接触前一刻机身竖直向下的分量。着地后倾角取随后 240 ms 内的峰值，提前结束则标出实际时长。全程状态由原评估程序给出，停车仍计为未通过。制动专项要求高速越过第一障，在第二障前刹停，连续复核至制动后 6 秒。2 秒终点位置加上随后 4 秒的正向净位移，仍需小于第二障中心最靠近车辆的位置。主越障测试中刹停仍算未完成。较早结束的一侧停在末帧。模拟电耗逐步累计，功率按 20 ms 平均，只有双方均高速通过时才适合对比节能效果。</p>
+<p>每轴颜色带代表 20 ms 一拍的动作指令，指令限幅后延迟一拍执行。膝角为同轴左右平均。估计量采于每拍结束时，早于下一次深度曝光和姿态修正。底层会在开始预压 160 ms 时复查。候选预测只显示对应时刻的日志。图中着地后峰值属于离线观察指标，底层 Prism 的恢复代价是过障后机身倾角和竖向速度的加权均值。预测中的“空中”和“落地”分别指控制器的阶段。实际离地和着地依据物理接触离线核对。历史复核覆盖上一轮 Lever 全部 53 条失败路线，包括 10 次前足碰撞、12 次后足碰撞、4 次后小腿碰撞、12 次翻倒和 15 次保护停车。7 次未触发起跳碰撞均属于前足。</p>
+<p>在曲线模式点击曲线或拖动进度条定位，空格播放或暂停，方向键移动 20 ms。独立集按代表性结果选段，历史回归另列。不能按这些片段估算通过率。</p>
+</details>
+</main>
+__TRACES__
+<!-- __THREE_LICENSE__ -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id),clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const floorBounds=({profile,width})=>({xmin:profile[0][0],xmax:profile.at(-1)[0],ymin:-width/2,ymax:width/2});
+const presets=[],mixed=()=>false,quad=()=>false,isNav=c=>c==='nav_hub';
+__RENDER__
+ scene.background=scene.fog.color;
+ renderer.setSize(684,394,false);cam.aspect=684/394;
+ if(meta.wasm||objects.length!==36)throw Error('Expected full offline D1 + D435 model');
+ let displayed;
+ return (row,r,index,t,view)=>{
+   if(displayed!==row){seen='';displayed=row}
+   const f=r.frames[index],g=r.frames[Math.min(index+1,r.frames.length-1)];
+   const sample=h=>({...h,flux:true,boxes:row.base.boxes.map((b,i)=>({...b,x:h.railX[i]}))});
+   prev=sample(f);packet={...row.base,...sample(g)};lastPacket=0;dirty=true;nav={};mode=view==='rear'?'side':view;
+   angle=view==='rear'?-.39:mode==='side'?.22:mode==='follow'?.19:0;
+   tilt=view==='rear'?.014:mode==='side'?.041:mode==='follow'?.125:0;
+   zoom=mode==='top'?.85:mode==='side'?(view==='rear'?.54:.64):mode==='follow'?.78:1;
+   render(clamp((t-f.t)*1000,0,20));
+   if(rails.length!==f.railX.length)throw Error('Missing obstacle');
+   rails.forEach((bar,i)=>{
+     const expected=f.railX[i]+clamp((t-f.t)/.02,0,1)*(g.railX[i]-f.railX[i]);
+     if(Math.abs(bar.position.x-expected)>1.e-8)throw Error('Barrier pose mismatch');
+   });
+   return world;
+ };
+}
+const screen=$('screen'),c=screen.getContext('2d',{alpha:false});
+const ink='#edf5ff',soft='#a4bccf',amber='#ffb86c',mint='#5aedcb',blue='#91c4ff',rose='#ff958f',card='#132639';
+const stages={cruise:['巡航','#536d83'],load:['预压','#ffb969'],push:['蹬伸','#ff866b'],
+              tuck:['收腿','#4ce8c2'],extend:['伸展','#86b8ff'],recover:['恢复','#c7a6ff'],brake:['制动','#ff6693']};
+const finalState={finish:'到达',fallen:'翻倒',unstopped:'未停稳',veto:'保护中止',offset:'终点偏移',lateral:'横向越界',stall:'卡停',
+                  collision:'碰撞',boundary:'越界',timeout:'超时',incomplete:'未完成'};
+const names={lever:'Lever · 冻结基线',pivot:'Pivot · 本轮策略',span:'Span · 冻结基线',
+  probe0:'同状态 · 强制保持',probe1:'同状态 · 仅逐拍反馈',probeAction:'同状态 · 自主决策',
+  rule:'调优固定规则',old_rule:'Lever 固定规则',constant:'固定动作',direct:'直接预测',
+  hold:'保持原动作',no_gate:'去门控',no_brake:'去主动制动',no_preview:'去预览',
+  no_memory:'去记忆',no_recovery:'去恢复修正',open_loop:'开环动作',initial:'强化学习前',
+  other_critic:'另一收益预测头',prior_motor:'手写轮腿反馈',offset_motor:'手写反馈 + 学习偏置',
+  no_critic:'去价值门控',no_trim:'去初段空中轮速修正',no_load:'去预压和空中修正',fixed_ramp:'固定制动斜率',template:'动作差模板',no_stop:'去预测制动'};
+
+const policies=new Proxy(names,{get:(obj,key)=>obj[key]||String(key)});
+const reasons={forecast:'预测制动',envelope:'尺寸保护',inconsistent:'深度位置不一致',landing:'落区或尺寸异常',speed:'速度偏差',heading:'航向偏差',
+               unverified:'未复核',late:'时机过晚',tilt:'姿态偏差'};
+const fixed=(v,n=2)=>(Math.abs(v)<.5*10**(-n)?0:v).toFixed(n);
+const menu=__MENU__;
+let currentIndex=-1,request=0,renderers,row,clock=0,total=0,epoch=0,playing=false,graphs;
+function text(x,y,value,size=18,col=ink,weight=500,align='left'){
+  c.fillStyle=col;c.font=weight+' '+size+'px -apple-system, "PingFang SC", sans-serif';
+  c.textAlign=align;c.fillText(value,x,y);
+}
+function rect(x,y,w,h,col,r=0){
+  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+}
+function title(r){
+  return r.scene.sequence.map(b=>fixed(100*b.h,1)).join('  /  ')+' cm';
+}
+function input(r){
+  return '速度指令  '+fixed(r.scene.speed,3)+' m/s     ·     '+r.base.boxes.length+' 道'+(r.moving?'移动':'固定')+'横障';
+}
+function describe(r){
+  const test=r.dataset+'。';
+  const note=['prior_motor','offset_motor'].includes(r.tracks[0].policy)?
+    '这组对照只改变轮腿反馈输出。两侧都保留训练后的门控、记忆和制动，并分别闭环执行。':'';
+  return test+note+'左侧 '+policies[r.tracks[0].policy]+'，右侧 '+policies[r.tracks[1].policy]+'。横障高度 × 进深（厘米）依次为 '+
+    r.base.boxes.map(b=>fixed(b.hz*200,1)+' × '+fixed(b.hx*200,1)).join('、')+'。';
+}
+function clearance(){
+  return ['clearance','detail','feet','calves','effect'].includes($('pair').value);
+}
+function windowTime(){
+  if($('pair').value==='forecast')return [Math.max(0,clock-.72),3.72];
+  const span=$('pair').value==='detail'?Math.min(1,total):total;
+  return [clamp(clock-span/2,0,total-span),span];
+}
+function stamp(v){
+  return v>=300?'≥300':fixed(v,1);
+}
+function contactTimes(){
+  return row.tracks.map(r=>r.audit.wheels.firstContact).filter(Boolean).map(h=>h.step*.002).sort((a,b)=>a-b);
+}
+function landingTimes(){
+  return [...new Set(row.tracks.flatMap(r=>r.audit.wheels.landings.map(e=>e.step*.002)))].sort((a,b)=>a-b);
+}
+function currentChoice(r,t){
+  const e=r.audit.choices.findLast(v=>v.t<=t+1e-8);
+  return e?{...e,...r.actions[e.index][e.key],bar:e.index}:null;
+}
+let shown;
+function probability(v){
+  return v<.001?'<0.1%':v>.999?'>99.9%':fixed(100*v,1)+'%';
+}
+function choices(){
+  const d=currentChoice(row.tracks[1],clock);
+  if(shown===d?.pred)return;
+  shown=d?.pred;
+  const title=$('chosen'),place=$('choices');
+  if(!d?.pred){
+    title.textContent='底层起跳动作评估';
+    place.textContent=row.probe?'同状态比较只记录底层动作编号。':row.tracks[1].audit.choices.length?'尚未开始预压，可点击“下次底层起跳决策”查看预测。':'这一段没有产生候选决策。';
+    return;
+  }
+  const late=d.key==='decision';
+  title.textContent='底层起跳动作    /   第 '+(d.bar+1)+' 障   ·   '+fixed(d.t)+' s   ·   '+(late?'160 ms 复核，选中 ':'预压初评，建议 ')+d.index+' 号';
+  const table=document.createElement('table'),head=table.createTHead().insertRow();
+  for(const k of ['动作','前轮 mm','后轮 mm','前小腿 mm','后小腿 mm','恢复代价','单障 J','失败概率','评分']){
+    const h=document.createElement('th');h.textContent=k;head.append(h);
+  }
+  const body=table.createTBody();
+  const percent=probability;
+  d.pred.forEach((p,j)=>{
+    const tr=body.insertRow();
+    if(j===d.index)tr.className='active';
+    const label=j+(j===0?' · Vault':'')+(j===d.index?(late?'  选中':'  建议'):'');
+    const gaps=p.slice(0,4).map((x,k)=>fixed(1000*x,1)+' / '+fixed(1000*p[12+k],1)+' · '+percent(p[6+k]));
+    for(const v of [label,...gaps,fixed(p[4],3),fixed(p[5],1),percent(p[10]),fixed(p[11],3)])tr.insertCell().textContent=v;
+  });
+  place.replaceChildren(table);
+}
+const bank=__BANK__;
+const signals=r=>r.actuator||r.effects||[];
+const phases={load:'预压',flight:'空中',recover:'恢复',approach:'接近',brake:'制动评估'};
+const fields=bank.map(v=>v[0]+' '+v[2]),short=bank.map(v=>v[1]),scale=bank.map(v=>v[3]);
+const brakingNames=['继续','减速','刹停'];
+const moving=e=>e.u.some(v=>v!==0);
+const engaged=e=>e.stage!=='brake'&&e.gate>0&&moving(e);
+function effectAt(r,t){
+  return signals(r)?.findLast(e=>stampAction(e)<=t+1e-8);
+}
+function eventTimes(r,key) {
+  const rows=(signals(r)||[]).filter(e=>key==='brake'?e.stage==='brake':e.stage!=='brake');
+  const yes=e=>key==='keep'?e.gate===0:key==='act'?engaged(e):e.stage===key;
+  return rows.filter((e,i)=>{
+    if(!yes(e))return false;
+    const last=rows[i-1];
+    return !last||!yes(last)||e.tick!==last.tick+1||e.stage!==last.stage;
+  }).map(stampAction);
+}
+const effectTimes=key=>eventTimes(row.tracks[1],key);
+const modeLabel=e=>e.stage==='brake'?brakingNames[e.index]:e.gate===0?'保持':moving(e)?'干预':'零修正';
+function effectLabel(r,e) {
+  if(e.gate===undefined)return e.stage==='load'?'轮腿动作 '+e.index+' 号':brakingNames[e.index];
+  return phases[e.stage]+'    '+modeLabel(e)+(e.stage==='brake'?'':'    '+(e.gate>0&&e.gate<.01?'<0.01':fixed(e.gate,2)));
+}
+
+const signed=(v,n=1)=>(v>=.5*10**(-n)?'+':'')+fixed(v,n);
+const millimetres=x=>fixed(x*1e3,1);
+const stampAction=e=>(e.tick-1)*.02;
+let lastEffect;
+function tableBody(host,labels){
+  const table=document.createElement('table'),head=table.createTHead().insertRow();
+  for(const s of labels){
+    const h=document.createElement('th');h.textContent=s;head.append(h);
+  }
+  host.replaceChildren(table);
+  return table.createTBody();
+}
+function insertRow(body,values,active){
+  const r=body.insertRow();
+  if(active)r.className='active';
+  for(const v of values)r.insertCell().textContent=v;
+}
+function pairedTable(){
+  const host=$('contrast'),panel=$('comparison');
+  host.replaceChildren();panel.hidden=!row.probe;
+  if(panel.hidden)return;
+  const {event,left,comparison}=row.probe,anchor=row.probe.which==='first'?'首跳预压':'下一障进入跟踪';
+  const forced=left?'仅逐拍反馈':'强制保持';
+  const adv=Number.isFinite(event.adv)?'    ·    预估干预优势 '+signed(event.adv,4):'';
+  $('contrastTitle').textContent=anchor+'    /    '+fixed(stampAction(event))+' s 分支'+adv;
+  $('contrastText').textContent=(left?
+    '左侧只撤去当前区间的价值门控，逐拍反馈仍可以选择保持。':
+    '左侧在当前区间内将连续修正固定为零。')+
+    '右侧使用封存策略自行决定。两侧的初始环境、分支前的传感器读数和指令相同。制动评估和底层保护始终生效。区间在转入下一障跟踪、下次预压或本段终止时结束。';
+  const body=tableBody(host,['实测量',forced,'自主决策','右减左']);
+  const [a,b]=row.tracks;
+  const r=(tag,x,y,n,m=1)=>{
+    const f=v=>Number.isFinite(v)?fixed(m*v,n):'—';
+    insertRow(body,[tag,f(x),f(y),[x,y].every(Number.isFinite)?signed((y-x)*m,n):'—'],false);
+  };
+  insertRow(body,['全程结果',result(a),result(b),'—'],false);
+  r('首拍门控',comparison[0].onset,comparison[1].onset,4);
+  r('区间连续决策拍数',comparison[0].steps,comparison[1].steps,0);
+  r('区间非零修正拍数',comparison[0].active,comparison[1].active,0);
+  r('起跳次数',a.actions.length,b.actions.length,0);
+  r('峰值倾角 °',a.peak,b.peak,1,180/Math.PI);
+  for(const [j,h] of a.rails.entries()){
+    r('第 '+(j+1)+' 障中心速度 m/s',h.speed,b.rails[j].speed,3);
+    for(const [key,col] of [['前轮',0],['后轮',1],['前小腿',2],['后小腿',3]]){
+      const cap=t=>{
+        const gap=t.bodyMin[j][col];
+        if(gap<.4)return gap;
+      };
+      r('第 '+(j+1)+' 障'+key+' mm',cap(a),cap(b),1,1000);
+    }
+  }
+  if(a.fast&&b.fast)r('模拟电耗 J',a.end.joules,b.end.joules,1);
+}
+function pairedPlot(x,side,t){
+  const r=row.tracks[side],p=row.probe,part=p.comparison[side];
+  const col=side?mint:blue;
+  text(x+20,593,'相同决策前缀',17,col,600);
+  text(x+664,593,'分支时刻  '+fixed(stampAction(p.event))+' s',16,soft,500,'right');
+  const left=row.tracks[0],right=row.tracks[1],both=left.fast&&right.fast;
+  const measures=[['区间修正拍数',part.active+'   /   '+part.steps],['首拍门控',fixed(part.onset,4)],
+    ['峰值倾角',fixed(r.peak*180/Math.PI,1)+'°'],['完成能耗',both?fixed(r.end.joules,1)+' J':'—']];
+  for(let i=0;i<measures.length;i++){
+    text(x+20,630+i*39,measures[i][0],18,soft);
+    text(x+664,630+i*39,measures[i][1],20,i===0?col:ink,600,'right');
+  }
+}
+
+function buildTimeline(){
+  const host=$('effectTable'),events=signals(row.tracks[1])||[];
+  host.replaceChildren();
+  if(!events.length)return;
+  const body=tableBody(host,['时刻 s','阶段','轨迹','决策','门控','区间起点 s','干预优势',...fields,'继续 / 减速 / 刹停']);
+  for(const e of events){
+    const brake=e.stage==='brake',q=e.q?.map(v=>signed(v,3)).join('  /  ')||'—';
+    insertRow(body,['',phases[e.stage],e.visible?'有':'无',modeLabel(e),brake?'—':fixed(e.gate,5),brake?'—':fixed((e.anchor-1)*.02),Number.isFinite(e.adv)?signed(e.adv,5):'—',
+                    ...e.u.map(v=>brake?'—':signed(v,5)),q],false);
+    const b=document.createElement('button');b.textContent=fixed(stampAction(e));
+    b.onclick=()=>{$('pair').value='effect';prepare();seek(stampAction(e));};
+    body.rows[body.rows.length-1].cells[0].append(b);
+  }
+}
+function effectDetails(){
+  const r=row.tracks[1],e=effectAt(r,clock);
+  if(lastEffect===e)return;
+  lastEffect=e;
+  const title=$('effectSummary'),hint=$('effectHint'),host=$('effectTable');
+  for(const a of host.querySelectorAll('.active'))a.classList.remove('active');
+  if(!e){
+    title.textContent='Pivot · 保持与干预';
+    hint.textContent=signals(r)?.length?'选择“下一段干预”或“下一段保持”定位到对应阶段。':'本段没有进入决策阶段。';
+    return;
+  }
+  const events=signals(r).filter(v=>v.tick===e.tick);
+  title.textContent='最近一拍   /   '+fixed(stampAction(e))+' s   ·   '+events.map(z=>effectLabel(r,z)).join('   /   ');
+  const group=signals(r).filter(v=>v.stage!=='brake'&&v.tick<=e.tick);
+  const n=group.filter(engaged).length,k=group.filter(v=>v.gate===0).length;
+  hint.textContent='截至这一拍，连续策略保持 '+k+' 次，非零修正 '+n+' 次，门控开启但零修正 '+(group.length-k-n)+' 次。点击行首按钮复核该拍。';
+  for(const z of events){
+    const tr=host.querySelector('tbody').rows[signals(r).indexOf(z)];
+    tr.classList.add('active');
+    if(!host.matches(':hover'))host.scrollTop=Math.max(0,tr.offsetTop-host.offsetTop-140);
+  }
+}
+function effectPlot(x,r,t,e){
+  const list=signals(r)||[],base=x+23,w=638,X=v=>base+v*w/total;
+  const target=Boolean(e&&stampAction(e)<=t+1e-9&&t<stampAction(e)+.02-1e-9);
+  const count=list.filter(v=>v.tick-1<=(t+1e-9)*50&&engaged(v)).length;
+  const brake=list.findLast(v=>v.stage==='brake'&&v.tick-1<=(t+1e-9)*50);
+  const advantage=target&&Number.isFinite(e.adv)?'优势  '+signed(e.adv,3)+'    /    ':'';
+  text(x+22,594,'门控轨迹',18,ink,620);
+  text(x+132,594,'保持',16,blue,620);text(x+196,594,'修正',16,mint,620);
+  text(x+264,594,'零修正',16,soft,620);
+  text(x+663,594,(advantage||(brake?'制动评估  '+modeLabel(brake)+'    /    ':''))+'非零修正 '+count+' 拍',16,soft,550,'right');
+  rect(base,609,w,63,'#091b29',4);
+  for(const a of list){
+    if(a.stage==='brake'){
+      rect(X(stampAction(a)),609,2,8,amber);continue;
+    }
+    const h0=6+a.gate*48;
+    rect(X(stampAction(a)),669-h0,w*.02/total+.2,h0,a.gate===0?blue:moving(a)?mint:soft);
+  }
+  for(const v of r.audit.wheels.landings)rect(X(v.step*.002)-1,609,2,63,'#b193ff');
+  const hit=r.audit.wheels.firstContact;if(hit)rect(X(hit.step*.002)-1,609,2,63,rose);
+  rect(X(t)-1,606,2,68,ink);
+  if(!target||e.stage==='brake'){
+    if(brake?.q&&t-stampAction(brake)<.8){
+      text(base,706,'最近一次制动评估    /    '+fixed(stampAction(brake))+' s',16,soft);
+      brake.q.forEach((v,i)=>text(base+i*215,748,brakingNames[i]+'    '+signed(v,3),18,i===brake.index?amber:ink,600));
+    }else if(!e){
+      const n=list.filter(a=>a.stage!=='brake').length;
+      text(base,712,'本段连续决策 '+n+' 拍，非零修正 '+list.filter(engaged).length+' 拍。',17,soft);
+      text(base,745,'横轴为整段时间，柱高表示门控强度。',16,soft);
+    }else text(base,732,'本拍没有新增轮腿修正',17,soft);
+    return;
+  }
+  const step=w/e.u.length;
+  for(const [i,v] of e.u.entries()){
+    const m=base+(i+.5)*step,val=clamp(v/scale[i],-1,1),a=step*.44;
+    text(m,698,short[i],15,soft,580,'center');
+    rect(m-a,711,2*a,5,'#294258',2);
+    rect(m+Math.min(0,a*val),711,a*Math.abs(val),5,val<0?amber:mint,2);
+    rect(m-1,708,2,11,ink);
+    text(m,739,signed(v,3),16,Math.abs(v)<.0005?soft:val<0?amber:mint,600,'center');
+    text(m,760,bank[i][2],14,soft,500,'center');
+  }
+}
+
+function stopSeries(r){
+  const rows=r.frames.filter(f=>f.stopSpeed!==undefined);
+  if(!rows.length)return null;
+  const first=rows[0].t,elapsed=r.seconds-first;
+  return {rows,first,elapsed,lo:Math.min(-.07,...rows.map(f=>f.sensor[6])),
+    hi:Math.max(.1,...rows.flatMap(f=>[f.sensor[6],f.stopSpeed]))};
+}
+function stopPlot(x,r,t,frame,s) {
+  const {rows,first,elapsed,hi,lo}=s,base=x+24,w=636;
+  const X=v=>base+(v-first)*w/elapsed,Y=v=>688-74*(v-lo)/(hi-lo);
+  const active=frame.brakeOutput;
+  text(x+22,594,active?'主动制动':'制动跟踪',18,ink,620);
+  text(x+132,594,'速度目标',16,amber,620);
+  text(x+237,594,'估计前速',16,mint,620);
+  text(x+663,594,fixed(first)+' – '+fixed(r.seconds)+' s',16,soft,550,'right');
+  rect(base,606,w,89,'#091b29',4);
+  rect(base,Y(0),w,1,'#425e75');
+  for(const [value,colour] of [[f=>f.stopSpeed,amber],[f=>f.sensor[6],mint]]){
+    c.beginPath();c.lineWidth=2;
+    for(const f of rows)c.lineTo(X(f.t),Y(value(f)));
+    c.strokeStyle=colour;c.stroke();
+  }
+  if(elapsed>2.01)rect(X(first+2),606,2,89,'#b193ff');
+  rect(X(t)-1,605,2,92,ink);
+  const stats=[['目标 m/s',frame.stopSpeed,amber],['估速 m/s',frame.sensor[6],mint],
+    ['轮速指令 rad/s',frame.rates[0],ink],['减量 m/s/拍',active?.[0],ink],['大腿 rad',active?.[1],ink]];
+  stats.forEach(([label,v,col],j)=>{
+    const m=base+(j+.5)*w/stats.length;
+    text(m,721,label,15,soft,520,'center');
+    text(m,752,v===undefined?'—':fixed(v,3),18,col,640,'center');
+  });
+}
+function stopTable(){
+  const host=$('stopping'),panel=$('stopPanel'),s=brakeSeries[1];
+  host.replaceChildren();panel.hidden=!s;
+  if(!s)return;
+  const body=tableBody(host,['时刻 s','制动 s','估速 m/s','目标 m/s','前轮 rad/s','后轮 rad/s','减量 m/s/拍','大腿 rad','原轮速请求 rad/s']);
+  for(const f of s.rows){
+    const a=f.brakeOutput;
+    insertRow(body,['',fixed(f.t-s.first),fixed(f.sensor[6],4),fixed(f.stopSpeed,4),
+      ...f.rates.map(v=>fixed(v,3)),...[0,1,2].map(k=>a?fixed(a[k],5):'—')],false);
+    const b=document.createElement('button');b.textContent=fixed(f.t);
+    b.onclick=()=>{$('pair').value='effect';prepare();seek(f.t);};
+    body.rows[body.rows.length-1].cells[0].append(b);
+  }
+}
+let brakeSeries;
+const phaseName={air:'空中',land:'落地',approach:'接近'};
+const channels=[['横滚','°'],['俯仰','°'],['航向','°'],['横滚率','rad/s'],['俯仰率','rad/s'],['航向率','rad/s'],['前速','m/s'],['横速','m/s'],
+  ...['左前','右前','左后','右后'].flatMap(p=>[['髋','°'],['大腿','°'],['膝','°'],['轮','rad/s']].map(([k,u])=>[p+k,u]))];
+function convert(v,k){return channels[k][1]==='°'?v*180/Math.PI:v}
+const selected=()=>[+$('firstChannel').value,+$('secondChannel').value];
+function latest(r,t){
+  const i=r.plans?.findLastIndex(d=>(d.tick-1)*.02<=t+1.e-8)??-1;
+  if(i<0)return null;
+  const p=r.plans[i];
+  return {...p,path:r.paths[i],t:(p.tick-1)*.02};
+}
+const timesFor=r=>(r.plans||[]).map(d=>(d.tick-1)*.02);
+const transitions=r=>r.audit.transitions.map(e=>e.lift*.002);
+const stops=()=>row.tracks.map(r=>r.audit.brakeStart).filter(v=>v!==null).sort((a,b)=>a-b);
+let lastPath;
+function planDetails(){
+  const r=row.tracks[1],p=latest(r,clock),place=$('path');
+  if(lastPath===p?.path)return;
+  lastPath=p?.path;
+  const title=$('planSummary');
+  $('options').replaceChildren();
+  if(!p?.path){
+    title.textContent='Span 底层参考预测';
+    place.textContent=timesFor(r).length?'可点击“下次 Span 预测”查看状态变化。':'该场景中没有产生状态预测。';
+    return;
+  }
+  title.textContent='Span 参考预测   /   '+phaseName[p.stage]+'阶段    ·    '+fixed(p.t)+' s    ·    建议 '+p.index+' 号';
+  if(p.pred){
+    const options=document.createElement('table'),h=options.createTHead().insertRow(),body=options.createTBody();
+    for(const label of ['动作','两障通过','安全停稳','碰撞','翻倒','未起跳触障','小腿低净空','两障 J','倾角峰值 °','后小腿 mm','首障过中心未触障','进入第二跳','最大俯仰 °','最大俯仰率 rad/s','末速 m/s','得分']){
+      const cell=document.createElement('th');cell.textContent=label;h.append(cell);
+    }
+    p.pred.forEach((a,j)=>{
+      const tr=body.insertRow();
+      if(j===p.index)tr.className='active';
+      const label=j+(j===0?' · 原动作':j===6?(a[14]===-100?' · 禁用':' · 刹停'):'')+(j===p.index?' 建议':'');
+      for(const v of [label,...a.slice(0,6).map(probability),j===6?'—':fixed(a[6],1),fixed(a[7]*180/Math.PI,1),fixed(a[8]*1000,1),
+          probability(a[9]),probability(a[10]),fixed(a[11]*180/Math.PI,1),fixed(a[12]),fixed(a[13]),fixed(a[14],3)])tr.insertCell().textContent=v;
+    });
+    $('options').replaceChildren(options);
+  }
+  const ids=selected(),table=document.createElement('table'),head=table.createTHead().insertRow();
+  for(const k of ['间隔','时刻',...ids.flatMap(k=>['预测','后续反馈','绝对误差'].map(a=>channels[k][0]+a+' '+channels[k][1]))]){
+    const cell=document.createElement('th');cell.textContent=k;head.append(cell);
+  }
+  const body=table.createTBody();
+  p.path.forEach((sample,i)=>{
+    const step=(i+1)*6,ref=r.frames[p.tick-1+step]?.sensor;
+    const tr=body.insertRow();
+    const vals=ids.flatMap(k=>{
+      const x=convert(sample[k],k);
+      if(!ref)return [fixed(x),'—','—'];
+      const y=convert(ref[k],k);
+      return [fixed(x),fixed(y),fixed(Math.abs(x-y))];
+    });
+    for(const v of ['+'+fixed(step*.02)+' s',fixed(p.t+step*.02)+' s',...vals])tr.insertCell().textContent=v;
+  });
+  place.replaceChildren(table);
+}
+function prepare(){
+  const mode=$('pair').value;
+  $('channels').style.display=mode==='forecast'?'flex':'none';
+  if(mode==='forecast'){
+    graphs=selected().map(k=>{
+      const values=row.tracks.map(r=>r.frames.slice(0,-1).map(f=>convert(f.sensor[k],k)));
+      return {label:channels[k][0],unit:channels[k][1],channel:k,values};
+    });
+    return;
+  }
+  if(clearance()){
+    const same=mode==='feet'||mode==='calves';
+    graphs=[0,1].map(k=>({
+      label:k?'后轴':'前轴',unit:'mm',lo:-20,hi:310,dt:.002,
+      values:row.tracks.map(r=>[0,1].map(side=>r.wheels.map(w=>{
+        if(same)return w[2*k+side+(mode==='calves'?4:0)]/10;
+        const i=2*k+side*4;
+        return Math.min(w[i],w[i+1])/10;
+      }))),
+    }));
+    return;
+  }
+  const fields=mode==='energy'?[['模拟电耗','J',f=>f.energy],['平均功率','W',f=>f.power]]:
+    mode==='knees'?[0,1].map(i=>[i?'后膝':'前膝','rad',f=>f.targets[i],f=>f.knees[i]]) :
+    mode==='imu'?[['前进速度','m/s',f=>f.speed,f=>f.estSpeed],['俯仰','°',f=>f.pitch,f=>f.estPitch]]:
+    [['纵向','m',f=>f.x,f=>f.estX],['侧向','cm',f=>100*f.y,f=>100*f.estY]];
+  graphs=fields.map(([label,unit,first,second])=>{
+    const values=row.tracks.map(r=>[first,second].filter(Boolean).map(f=>(mode==='knees'?r.frames.slice(0,-1):r.frames).map(f)));
+    const all=values.flat(2),low=Math.min(...all),high=Math.max(...all),gap=Math.max(.01,(high-low)*.09);
+    return {label,unit,values,lo:low-gap,hi:high+gap,dt:.02};
+  });
+  if(mode==='knees'){
+    const lo=Math.min(...graphs.map(g=>g.lo)),hi=Math.max(...graphs.map(g=>g.hi));
+    for(const g of graphs)Object.assign(g,{lo,hi});
+  }
+}
+const plotX=136,plotW=527;
+function forecast(x,y,side,k,t,r){
+  const [start,span]=windowTime(),{label,unit,channel,values}=graphs[k];
+  const a=values[side],p=latest(r,t);
+  const visible=row.tracks.flatMap((track,j)=>{
+    const b=latest(track,Math.min(clock,track.seconds));
+    return [...values[j].slice(Math.max(0,Math.floor(start*50)),Math.ceil((start+span)*50)+1),
+            ...(b?.path||[]).map(v=>convert(v[channel],channel))];
+  });
+  const lo=Math.min(...visible),hi=Math.max(...visible),pad=Math.max(.08,(hi-lo)*.10);
+  const X=v=>x+plotX+(v-start)*plotW/span,Y=v=>y+57-55*(v-lo+pad)/(hi-lo+2*pad);
+  const j=clamp(Math.floor(t*50+1e-7),0,a.length-1);
+  text(x+20,y+16,label+'  '+unit,14,soft,600);
+  text(x+20,y+38,fixed(a[j]),17,amber,630);
+  text(x+20,y+60,p?.path?fixed(convert(p.path[0][channel],channel)):'—',17,mint,630);
+  rect(x+plotX,y+1,plotW,57,'#0c1e2d',4);
+  c.save();c.beginPath();c.rect(x+plotX-1,y-3,plotW+2,78);c.clip();
+  for(let i=0;i<=2;i++)rect(x+plotX,y+2+27*i,plotW,1,'#294257');
+  for(let i=0;i<7;i++)rect(X(start+i*.6),y+2,1,55,'#294257');
+  const first=Math.max(0,Math.floor(start*50)),last=Math.min(a.length-1,Math.ceil((start+span)*50));
+  for(const [u,v,col,dash] of [[first,j,amber,[]],[Math.max(first,j),last,'#a6b5c8',[4,4]]]){
+    c.beginPath();c.strokeStyle=col;c.lineWidth=2;c.setLineDash(dash);
+    for(let i=u;i<=v;i++)c.lineTo(X(i*.02),Y(a[i]));
+    c.stroke();
+  }
+  c.setLineDash([]);
+  if(p?.path){
+    const xy=(v,i)=>[X(p.t+(i+1)*.12),Y(convert(v[channel],channel))];
+    c.beginPath();c.strokeStyle=mint;c.lineWidth=2;
+    p.path.forEach((v,i)=>c.lineTo(...xy(v,i)));
+    c.stroke();
+    for(const [i,v] of p.path.entries()){
+      c.beginPath();c.arc(...xy(v,i),2.5,0,Math.PI*2);c.fillStyle=mint;c.fill();
+    }
+    rect(X(p.t)-1,y+1,2,56,mint);
+  }
+  for(let i=first;i<Math.min(last+1,r.frames.length-1);i++){
+    rect(X(i*.02),y+63,plotW*.02/span+.25,8,stages[r.frames[i].stages[k]][1]);
+  }
+  for(const e of r.audit.wheels.landings)rect(X(e.step*.002)-1,y+1,2,71,'#b193ff');
+  const hit=r.audit.wheels.firstContact;
+  if(hit)rect(X(hit.step*.002)-1.5,y+1,3,71,rose);
+  rect(X(t)-1,y,2,73,ink);c.restore();
+  text(x+126,y+71,k?'后':'前',14,soft,600,'right');
+}
+function plot(x,y,side,k,t,r){
+  if($('pair').value==='forecast')return forecast(x,y,side,k,t,r);
+  const {lo,hi,values,label,unit,dt}=graphs[k],lines=values[side];
+  const j=clamp(Math.floor((t+1e-8)/dt),0,lines[0].length-1),[start,span]=windowTime();
+  const tx=s=>x+plotX+plotW*(s-start)/span,ty=v=>y+57-55*(clamp(v,lo,hi)-lo)/(hi-lo);
+  text(x+20,y+16,label+'  '+unit,15,soft,600);
+  lines.forEach((v,l)=>text(x+20,y+38+22*l,clearance()?stamp(v[j]):fixed(v[j]),17,l?mint:amber,630));
+  rect(x+plotX,y+1,plotW,57,'#0c1e2d',4);
+  for(let i=0;i<=2;i++)rect(x+plotX,y+2+27*i,plotW,1,'#294257');
+  c.save();c.beginPath();c.rect(x+plotX-1,y-3,plotW+2,78);c.clip();
+  if(clearance()){
+    rect(x+plotX,ty(0),plotW,1.5,'#788996');
+    if(span<=1)for(let i=1;i<10;i++)rect(x+plotX+i*plotW/10,y+2,1,55,'#294257');
+  }
+  lines.forEach((v,l)=>{
+    c.beginPath();c.lineWidth=l?1.8:2.4;
+    for(let i=Math.floor(start/dt);i<v.length&&i*dt<=start+span+dt;i++)c.lineTo(tx(i*dt),ty(v[i]));
+    c.lineJoin='round';c.strokeStyle=l?mint:amber;c.stroke();
+  });
+  for(let i=0,n;i<r.frames.length-1;i=n){
+    const id=r.frames[i].stages[k];
+    n=i+1;
+    while(n<r.frames.length-1&&r.frames[n].stages[k]===id)n++;
+    rect(tx(i*.02),y+63,tx(n*.02)-tx(i*.02)+.2,8,stages[id][1]);
+  }
+  const hit=r.audit.wheels.firstContact;
+  for(const event of r.audit.wheels.landings)rect(tx(event.step*.002)-1,y+1,2,71,'#b193ff');
+  if(hit)rect(tx(hit.step*.002)-1.5,y+1,3,71,rose);
+  rect(tx(t)-1,y,2,73,ink);
+  lines.forEach((v,l)=>{
+    c.beginPath();c.arc(tx(j*dt),ty(v[j]),l?3.2:4.5,0,2*Math.PI);c.fillStyle=l?mint:amber;c.fill();
+  });
+  c.restore();
+  text(x+126,y+71,k?'后':'前',14,soft,600,'right');
+}
+function result(r){
+  if(r.audit.stop?.hold?.state==='collision')return '续测碰撞 · 未通过';
+  if(r.audit.stop?.hold?.state==='fallen')return '续测翻倒 · 未通过';
+  if(r.audit.stop?.hold?.state==='moved')return '续测移动 · 未通过';
+  if(r.audit.stop?.strict)return '越障后刹停 · 6 s 合格';
+  if(r.audit.stop&&r.brake?.safe)return '已刹停 · 专项未通过';
+  if(r.audit.stop&&r.state!=='collision')return '专项未通过 · '+(finalState[r.state]||r.state);
+  if(r.brake?.safe)return '刹停 · 未通过';
+  if(r.state==='finish'&&!r.fast)return '到达 · 未达标';
+  if(r.state==='collision'&&r.contacts.length){
+    const [i,part]=r.contacts[0],[leg,link]=part.split('_');
+    const id={FL:'左前',FR:'右前',RL:'左后',RR:'右后'}[leg];
+    const joint={foot:'轮',calf:'小腿',thigh:'大腿',hip:'髋'}[link];
+    return '第 '+(i+1)+' 障  '+(id&&joint?id+joint:part)+'碰撞';
+  }
+  return r.fast?'高速通过':(finalState[r.state]||r.state);
+}
+function outcome(r){
+  const w=r.audit.wheels,hit=w.firstContact;
+  if(r.audit.stop?.continued)return ['制动后 '+fixed(r.audit.stop.hold.seconds)+' s','最小间隙 '+stamp(r.audit.stop.hold.minGap*1000)+' mm','额外位移 '+fixed(r.audit.stop.hold.extraTravel*1000,2)+' mm'];
+  const rear=stamp(Math.min(...w.minMm.slice(2,4))),calf=stamp(Math.min(...w.minMm.slice(4)));
+  const timing=hit?'首触间隙 '+fixed(hit.distanceMm,2)+' mm':'最小间隙  后轮 '+rear+' / 小腿 '+calf+' mm';
+  return [r.fast?'电耗 '+fixed(r.end.joules,0)+' J':'未高速通过',timing,'峰值倾角 '+fixed(r.peak*180/Math.PI,1)+'°'];
+}
+function panel(side){
+  const x=side?732:24,r=row.tracks[side],accent=side?mint:blue,t=Math.min(clock,r.seconds);
+  const i=Math.min(Math.floor((t+1e-8)/.02),r.frames.length-1),f=r.frames[i],done=t>=r.seconds-1e-7;
+  const canvas=renderers[side](row,r,i,t,$('view').value);
+  rect(x,111,684,769,card,16);
+  rect(x+20,128,4,24,accent,2);
+  const a=r.frames[Math.min(i,r.frames.length-2)],e=effectAt(r,t);
+  text(x+36,148,policies[r.policy],23,ink,650);
+  const ok=r.audit.stop?r.audit.stop.strict:r.fast;
+  const status=done?result(r):a.stages.map((v,k)=>(k?'后  ':'前  ')+stages[v][0]).join('    ');
+  text(x+664,147,status+'      '+fixed(t)+' s',19,done?(ok?mint:rose):accent,650,'right');
+  c.drawImage(canvas,x,166);
+  const badge=(left,top,w,label,col=ink)=>{
+    rect(x+left,top,w,33,'#081522ed',7);
+    text(x+left+12,top+23,label,16,col,570);
+  };
+  if(done){
+    badge(14,178,114,'末帧停留');
+    const hit=r.audit.wheels.firstContact;
+    if(hit)badge(366,178,304,'首次接触    '+fixed(hit.step*.002,3)+' s',rose);
+  }else{
+    const plan=latest(r,t),scan=r.frames.slice(Math.max(0,i-2),i+1).findLast(h=>h.image)?.image;
+    if(a.mode==='brake'){
+      badge(14,178,308,(reasons[r.reason]||'启动制动')+'    '+fixed(t-r.audit.brakeStart)+' s',rose);
+    }else if(e&&t-stampAction(e)<(e.gate===undefined ? .76 : .02)){
+      const label=effectLabel(r,e);
+      badge(14,178,308,label+'    ·    '+fixed(stampAction(e))+' s',accent);
+    }else if(plan&&t-plan.t<.88){
+      const hint=plan.pred?'预计碰撞 '+probability(plan.pred[plan.index][2]):'决策于 '+fixed(plan.t)+' s';
+      badge(14,178,308,'Span '+phaseName[plan.stage]+'建议 '+plan.index+' 号   '+hint,accent);
+    }else if(a.mode!=='cruise'){
+      badge(14,178,308,'前后相位    '+a.phases.map(v=>fixed(v,1)).join(' / '),accent);
+    }else badge(14,178,308,'前后轮目标    '+a.rates.map(v=>fixed(v,1)).join(' / ')+' rad/s');
+    const depth=scan?.ok?fixed(scan.distance)+' m':scan?'未检出':'无新帧';
+    badge(330,178,340,'深度    '+depth+'      核验记录    '+a.seen+' 帧',accent);
+  }
+  const land=r.audit.wheels.landings.findLast(e=>e.step*.002<=t+1e-8);
+  if(land&&(done||t-land.step*.002<.54)){
+    badge(14,514,430,'最近着地   ↓ '+fixed(land.downMps)+' m/s    后 '+land.postMs+' ms 内倾角峰值 '+fixed(land.peakTiltDeg,1)+'°','#d8caff');
+  }else{
+    badge(14,514,317,'估速   '+fixed(f.estSpeed)+' m/s      俯仰   '+fixed(f.estPitch,1)+'°');
+  }
+  badge(453,514,217,'累计电耗    '+fixed(f.energy,1)+' J');
+  const mode=$('pair').value,clear=clearance();
+  if(mode==='effect'&&row.probe&&done)pairedPlot(x,side,t);
+  else if(mode==='effect'&&a.mode==='brake'&&brakeSeries[side])stopPlot(x,r,t,a,brakeSeries[side]);
+  else if(mode==='effect'&&signals(r)?.some(a=>a.gate!==undefined))effectPlot(x,r,t,e);
+  else{
+    const [type,one,two]=({forecast:['Span 参考','当前值','首步预测'],knees:['轮腿控制','目标','编码器'],feet:['轮障间隙','左轮','右轮'],calves:['腿障间隙','左腿','右腿'],
+        energy:['模拟电耗','电池侧','']})[mode]||(clear?['最小间隙','车轮','小腿']:['状态估计','仿真','估计']);
+    text(x+20,591,type,18,ink,620);
+    rect(x+116,583,19,3,amber,1);text(x+142,591,one,16,amber);
+    if(two){rect(x+201,583,19,3,mint,1);text(x+226,591,two,16,mint)}
+    const [start,span]=windowTime();
+    const note=mode==='forecast'?'后验虚线   '+fixed(start)+' – '+fixed(start+span)+' s':clear?'离线 500 Hz      '+fixed(start)+' – '+fixed(start+span)+' s':
+      mode==='energy'?'20 ms 平均   /   物理仿真估算':'估速 RMSE   '+fixed(r.audit.speedRmse*1000,2)+' mm/s';
+    text(x+664,591,note,16,soft,550,'right');
+    graphs.forEach((_,k)=>plot(x,606+k*86,side,k,t,r));
+  }
+  rect(x+20,784,644,1,'#365167');
+  text(x+20,815,'全程结果',17,soft,600);
+  if(r.brake){
+    text(x+114,815,reasons[r.reason]||r.reason,16,soft,500);
+  }else if(r.audit.differentStageTicks){
+    text(x+114,815,'前后异步  '+r.audit.differentStageTicks*20+' ms',16,soft,500);
+  }
+  text(x+664,815,result(r)+'   /   '+fixed(r.seconds)+' s',18,ok?mint:rose,600,'right');
+  outcome(r).forEach((v,k)=>text(x+[20,209,664][k],854,v,18,ink,560,k===2?'right':'left'));
+}
+function draw(){
+  rect(0,0,1440,960,'#081520');
+  choices();planDetails();effectDetails();
+  text(24,39,'本末科技   /   D1      ·      Pivot  保持与干预      /      选段回放',20,soft,660);
+  text(24,85,row.name+'     '+title(row),30,ink,650);
+  text(1416,40,'原生仿真    /    '+row.dataset+'     ·     '+$('rate').selectedOptions[0].textContent,18,soft,550,'right');
+  text(1416,82,input(row),21,ink,550,'right');
+  panel(0);panel(1);
+  rect(24,902,1392,4,'#324b60',2);rect(24,902,1392*clock/total,4,mint,2);
+  Object.values(stages).forEach(([label,col],i)=>{
+    rect(24+i*93,926,15,12,col,3);
+    text(47+i*93,939,label,17,ink,550);
+  });
+  const old=row.prior;
+  const paired=Boolean(row.probe);
+  const hint=old?'Lever 历史复核   ·   '+hazardLabel(old):row.probe?
+    '同一传感器历史，'+fixed(stampAction(row.probe.event))+' s 起左侧'+(row.probe.left?'仅逐拍反馈':'强制保持')+'，右侧自主决策。':$('pair').value==='effect'?
+    '决策只读估计量，实际间隙和障碍位置只用于复盘。':$('pair').value==='forecast'?
+    'Span 参考不含后续修正。虚线表示事后反馈。':
+    '紫线标记着地，粉线标记首次触障。间隙曲线按 500 Hz 离线核对。';
+  text(686,939,hint,17,paired?mint:old?amber:soft);
+  text(1416,939,fixed(clock)+'   /   '+fixed(total)+' s',18,ink,600,'right');
+  $('seek').value=clock;$('clock').textContent=fixed(clock)+' / '+fixed(total)+' s';
+}
+function pause(){playing=false;$('play').textContent='播放';cancelAnimationFrame(epoch)}
+function seek(v){pause();clock=clamp(v,0,total);draw()}
+function hazardLabel(p){
+  const d=p.diagnosis,h=d.hit;
+  if(p.missed)return '第 '+(h.bar+1)+' 障未发起预压'+(p.reason?'  /  '+reasons[p.reason]:'  /  起跳前帧数不足');
+  if(p.fall)return (d.peak.stage==='brake'?'制动':'恢复')+'阶段翻倒  /  峰值俯仰 '+signed(d.peak.pitch*180/Math.PI,1)+'°';
+  if(h)return '第 '+(h.bar+1)+' 障'+({RL_foot:'左后轮',RR_foot:'右后轮',FL_foot:'左前轮',FR_foot:'右前轮',RL_calf:'左后小腿',RR_calf:'右后小腿'})[h.part]+'碰撞  /  '+fixed(h.t,3)+' s';
+  return (reasons[p.reason]||p.reason)+'  /  保护停车';
+}
+function historyDetail(p){
+  const d=p.diagnosis,h=d.hit,end=d.recent.at(-1),used=d.loads.map(x=>x.index);
+  const pieces=[hazardLabel(p)+'。'];
+  if(used.length)pieces.push('原版按跳次选择 '+used.join('、')+' 号动作。');
+  if(p.missed){
+    const t=d.releases.at(-1),scan=d.recent.find(z=>z.t>t&&z.distance!==null);
+    if(t!==undefined)pieces.push('上一跳在 '+fixed(t)+' s 解除恢复阶段。');
+    if(scan)pieces.push('随后首次有效测距 '+fixed(scan.distance,3)+' m。');
+    if(p.reason){
+      pieces.push('触发检查时速度偏差 '+signed(end.error,3)+' m/s，航向 '+signed(end.yaw,4)+' rad。');
+      if(end.trigger!==null&&end.expected!==null)
+        pieces.push('估计障距 '+fixed(end.expected,3)+' m，触发距离 '+fixed(end.trigger,3)+' m。');
+      pieces.push('制动指令后 '+fixed((h.t-d.brake.t)*1000,0)+' ms 首次触障。');
+    }else pieces.push('本次仅积累 '+end.seen+' 次有效观测，未达到 5 次。');
+  }else if(h){
+    const rim=h.nearMm<3?'近缘':h.farMm<3?'远缘':'顶面';
+    pieces.push('首次接触位于横障'+rim+'，接触前竖直速度 '+signed(h.vz,2)+' m/s。');
+  }
+  if(p.stop)pieces.push('去除预测停车后'+(p.noStopFast?'通过':'仍未通过')+'。');
+  if(p.fall)pieces.push('最大倾角出现在 '+fixed(d.peak.t,3)+' s。');
+  pieces.push('这些是 Lever 的原结果，右侧采用相同时钟单独复跑。');
+  return pieces.join('');
+}
+function priorTime(){
+  const p=row.prior;
+  if(!p)return null;
+  if(p.diagnosis.hit)return p.diagnosis.hit.t;
+  if(p.fall)return p.diagnosis.peak.t;
+  return row.tracks[0].audit.brakeStart;
+}
+function priorTable(){
+  const panel=$('historyPanel'),host=$('incident'),p=row.prior;
+  panel.hidden=!p;host.replaceChildren();if(!p)return;
+  const records=p.diagnosis.recent;
+  const body=tableBody(host,['时刻 s','原阶段','测距 m','已见帧','预览帧','核验','估计距离 m','触发距离 m','速度偏差 m/s','航向 rad','原动作']);
+  for(const z of records.filter((z,i)=>i===records.length-1||z.release||z.reason||z.distance!=null||z.launch)){
+    const dash=v=>v===null?'—':fixed(v,3);
+    const cue=z.reason?(reasons[z.reason]||z.reason):z.release?'结束恢复':z.launch?'预压启动':'—';
+    insertRow(body,['',z.phase<0?'巡航':fixed(z.phase,1),dash(z.distance),z.seen,z.preview,z.verified?'是':'否',
+      z.phase<0?dash(z.expected):'—',dash(z.trigger),signed(z.error,3),signed(z.yaw,4),cue],false);
+    const b=document.createElement('button');b.textContent=fixed(z.t);
+    b.onclick=()=>{$('pair').value='imu';prepare();seek(z.t)};
+    body.rows[body.rows.length-1].cells[0].append(b);
+  }
+}
+
+async function pick(i){
+  const token=++request;
+  pause();
+  currentIndex=-1;
+  $('case').value=i;
+  $('clock').textContent='正在加载…';
+  const packed=Uint8Array.from(atob($('clip'+i).textContent),x=>x.charCodeAt(0));
+  const next=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  if(token!==request)return;
+  if(next.name!==menu[i].name)throw Error('Clip index mismatch');
+  row=next;
+  total=Math.max(...row.tracks.map(r=>r.seconds));$('seek').max=total;
+  $('detail').textContent=describe(row);
+  $('historic').textContent=row.prior?'Lever 历史复核 · '+historyDetail(row.prior):'';
+  shown=null;lastPath=null;lastEffect=null;
+  brakeSeries=row.tracks.map(stopSeries);stopTable();
+  pairedTable();priorTable();buildTimeline();
+  $('effect').disabled=!effectTimes('load').length;
+  $('braking').disabled=!effectTimes('brake').length;
+  for(const [id,key] of [['keep','keep'],['act','act'],['recovery','recover']])$(id).disabled=!effectTimes(key).length;
+  $('priorCue').disabled=priorTime()===null;
+  $('plan').disabled=!timesFor(row.tracks[1]).length;
+  $('transition').disabled=!transitions(row.tracks[1]).length;
+  $('brake').disabled=!stops().length;
+  $('decision').disabled=!row.tracks[1].audit.choices.length;
+  $('landing').disabled=!landingTimes().length;
+  $('pair').value=signals(row.tracks[1]).length?'effect':'clearance';
+  $('peak').disabled=!row.tracks[1].audit.phaseGap;
+  $('contact').disabled=!contactTimes().length;
+  $('jump').disabled=!row.tracks[1].frames.some(f=>f.stages?.includes('tuck'));
+  prepare();seek(0);currentIndex=i;
+}
+function toggle(){
+  if(playing){pause();return}
+  if(clock>=total)clock=0;
+  playing=true;$('play').textContent='暂停';
+  let previous=performance.now();
+  function animate(now){
+    clock=clamp(clock+(now-previous)*.001*Number($('rate').value),0,total);
+    previous=now;draw();
+    if(clock>=total)pause();else epoch=requestAnimationFrame(animate);
+  }
+  epoch=requestAnimationFrame(animate);
+}
+async function init(){
+  renderers=await Promise.all([0,1].map(()=>run(document.createElement('canvas'))));
+  const belongs=(r,key)=>key==='all'||key===r.split||r.prior?.[key];
+  $('group').onchange=()=>{
+    const group=$('group').value,items=$('case');
+    items.replaceChildren();
+    menu.forEach((r,i)=>{
+      if(!belongs(r,group))return;
+      const label=(i+1)+'   '+r.dataset+'   '+r.name+'   /   '+policies[r.policies[0]]+'   ·   '+r.outcomes.map(result).join(' / ');
+      items.add(new Option(label,i));
+    });
+    if(items.length)return pick(+items.value);
+  };
+  for(const o of $('group').options){
+    const key=o.value;
+    const n=menu.filter(r=>belongs(r,key)).length;
+    o.disabled=!n;
+    o.textContent+='  '+n;
+  }
+  $('case').onchange=()=>pick(+$('case').value);
+  $('play').onclick=toggle;$('start').onclick=()=>seek(0);
+  $('view').onchange=$('rate').onchange=draw;
+  $('pair').onchange=()=>{prepare();draw()};
+  $('seek').oninput=()=>seek(+$('seek').value);
+  for(const [id,sel] of [['firstChannel',6],['secondChannel',1]]){
+    channels.forEach(([label,unit],idx)=>$(id).add(new Option(label+'   '+unit,idx)));
+    $(id).value=sel;
+    $(id).onchange=()=>{lastPath=null;prepare();draw()};
+  }
+  function advance(points,mode){
+    $('pair').value=mode;prepare();
+    seek(points.find(t=>t>clock+.001)??points[0]);
+  }
+  $('effect').onclick=()=>advance(effectTimes('load'),'effect');
+  $('braking').onclick=()=>advance(effectTimes('brake'),'effect');
+  for(const [id,key] of [['keep','keep'],['act','act'],['recovery','recover']])$(id).onclick=()=>advance(effectTimes(key),'effect');
+  $('priorCue').onclick=()=>closeUp(priorTime());
+  $('plan').onclick=()=>advance(timesFor(row.tracks[1]),'forecast');
+  $('transition').onclick=()=>advance(transitions(row.tracks[1]),'forecast');
+  $('brake').onclick=()=>advance(stops(),'effect');
+  $('decision').onclick=()=>{
+    const points=row.tracks[1].audit.choices.map(v=>v.t);
+    seek(points.find(t=>t>clock+.001)??points[0]);
+  };
+  $('landing').onclick=()=>{
+    const points=landingTimes();
+    closeUp(points.find(t=>t>clock+.001)??points[0]);
+  };
+  $('jump').onclick=()=>{
+    const f=row.tracks[1].frames;
+    const points=f.filter((x,i)=>x.stages?.includes('tuck')&&!f[i-1]?.stages?.includes('tuck')).map(x=>x.t);
+    seek(points.find(t=>t>clock+.001)??points[0]??0);
+  };
+  $('peak').onclick=()=>{
+    const r=row.tracks[1],f=r.frames.find(a=>Math.abs(a.phases[0]-a.phases[1])===r.audit.phaseGap);
+    seek(f.t);
+  };
+  function closeUp(t){
+    $('pair').value='detail';$('view').value='rear';prepare();seek(t);
+  }
+  $('closest').onclick=()=>{
+    const [a,b]=row.tracks.map(r=>r.audit.wheels);
+    const w=Math.min(...a.minMm.slice(2,4))<=Math.min(...b.minMm.slice(2,4))?a:b;
+    closeUp(w.rearStep*.002);
+  };
+  $('calf').onclick=()=>{
+    const [a,b]=row.tracks.map(r=>r.audit.wheels);
+    const w=Math.min(...a.minMm.slice(4))<=Math.min(...b.minMm.slice(4))?a:b;
+    closeUp(w.calfStep*.002);
+  };
+  $('contact').onclick=()=>{
+    const times=contactTimes();
+    closeUp(times.find(t=>t>clock+.001)??times[0]);
+  };
+  screen.onclick=e=>{
+    if($('pair').value==='effect'){
+    const rect=screen.getBoundingClientRect(),x=(e.clientX-rect.left)*1440/rect.width,y=(e.clientY-rect.top)*960/rect.height;
+    const side=x>=732?1:0,r=row.tracks[side],s=brakeSeries[side],offset=side?756:48;
+    if(x<offset||x>offset+636)return;
+    const fraction=(x-offset)/636;
+    if(s&&clock>=s.first&&y>=605&&y<=695)seek(s.first+s.elapsed*fraction);
+    else if(r.actuator&&y>=607&&y<=675)seek(total*fraction);
+    return;
+  }
+    const r=screen.getBoundingClientRect(),x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*960/r.height;
+    const dx=x-(x>720?732:24)-plotX;
+    const [start,span]=windowTime();
+    if(y>600&&y<780&&dx>=0&&dx<=plotW)seek(start+span*dx/plotW);
+  };
+  document.onkeydown=e=>{
+    if(e.target.matches('select,input,button')||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.code==='Space'){e.preventDefault();toggle()}
+    if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(clock+(e.code==='ArrowRight'?.02:-.02))}
+  };
+  await $('group').onchange();
+  window.replay={pick,seek,get index(){return currentIndex},get time(){return clock},get total(){return total},get row(){return row},count:menu.length};
+}
+init().catch(e=>{$('clock').textContent='无法加载回放，请使用支持 WebGL 2 的浏览器。';console.error(e);throw e});
+</script>
+</html>
