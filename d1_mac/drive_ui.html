@@ -258,6 +258,23 @@ body.nav #navPanel{gap:9px}
 #fluxPhases span.active{color:var(--cyan);border-color:currentColor;font-weight:700}
 #fluxHUD output{font-variant-numeric:tabular-nums;font-size:16px}
 #navPanel.flux #pilotChoice{border:0;padding-top:0}
+#prismTable,#prismAction{display:none}
+#navPanel.prism #prismAction{display:block;color:var(--cyan);font-size:12px;line-height:1.4}
+#navPanel.prismMap #navMap{aspect-ratio:5/2}
+#navPanel.prism #pilotRow{gap:4px;flex-wrap:wrap}
+#navPanel.prism #fluxHUD{gap:7px;padding:7px 0}
+#navPanel.prism #prismTable{display:table;table-layout:fixed;width:100%;border-collapse:collapse;
+ font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+#prismTable th{font-size:12px;font-weight:450;color:var(--muted)}
+#prismTable th:first-child{width:18%;text-align:left}
+#prismTable td,#prismTable th{padding:3px 2px;white-space:nowrap}
+#prismBest,#prismBest th{color:var(--cyan);font-weight:650;background:#17343e}
+#prismTable select{width:100%;min-width:0;min-height:23px;padding:0 2px;font-size:12px;border-radius:5px}
+@media(max-width:460px),(min-width:921px) and (max-width:1130px){
+ #prismTable th,#prismTable td{font-size:11px;padding:2px 1px}
+ #prismTable select{font-size:11px}
+ #navPanel.prism #fluxHUD output{font-size:14px}
+}
 #planDialog{width:min(1240px,96vw);max-width:none;max-height:95svh;padding:20px;background:#0f202e;color:var(--ink);border:1px solid #436076;border-radius:20px;box-shadow:0 20px 100px #020c16ba;overflow:auto;scroll-padding-bottom:56px}
 #planDialog::backdrop{background:#020c16bb;backdrop-filter:blur(5px)}
 #planDialog h2{font-size:19px}
@@ -527,6 +544,8 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="prism">Prism · 多方案三连跳</option>
+   <option value="prism_stop">Prism · 主动制动试验</option>
    <option value="vault">Vault · 后轴净空三连跳</option>
    <option value="vault_stop">Vault · 主动制动试验</option>
    <option value="keel">Keel · 连续移动横障</option>
@@ -592,6 +611,17 @@ body.nav #densityHUD:not([hidden]){
   <div><small>预压后复测</small><output id="fluxUpdates">—</output></div>
   <div><small id="fluxPeriod">动作时长</small><output id="fluxTime">—</output></div>
  </div>
+ <small id="prismAction"></small>
+ <table id="prismTable" aria-label="同一观测下的候选动作预测，前后足和小腿净空单位为厘米">
+  <thead><tr><th scope="col"><select id="prismMode" aria-label="切换四部位的净空或风险预测">
+    <option value="0">预测 cm</option><option value="12">P15 cm</option><option value="6">风险 %</option></select></th><th scope="col">前足</th><th scope="col">后足</th>
+   <th scope="col">前小腿</th><th scope="col">后小腿</th><th scope="col" title="通过横障中心后 0.68 至 1.50 m 内，倾角与 0.24 倍垂直速率之和的均值">恢复代价</th><th scope="col" title="单障整程预测电池能耗，包含助跑">能耗 J</th></tr></thead>
+  <tbody>
+   <tr id="prismBest"><th scope="row">选中</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+   <tr id="prismCompare"><th scope="row"><select id="prismOther" aria-label="查看另一方案的预测，仅供对照"><option>对照</option></select></th>
+    <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+  </tbody>
+ </table>
 </div>
 <div id="linkEnergy" hidden>
  <output aria-label="仿真累计量"><span id="electricEstimate"></span><span id="slipDistance" title="四轮平均累计滑移距离"></span><span id="slipWork"></span></output>
@@ -634,6 +664,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="prism" hidden>Prism · 多方案选择</option>
  <option value="vault" hidden>Vault · 后轴净空</option>
  <option value="keel" hidden>Keel · 感知与制动</option>
  <option value="axis" hidden>Axis · 传感器闭环</option>
@@ -743,9 +774,18 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail','reef','tack','pulse','flux','axis','keel','vault'].includes($('stairPolicy').value);
-const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail','reef','tack','pulse','flux','axis','keel','keel_stop','vault','vault_stop'].includes($('challenge').value);
-const optionTitle=()=>$('stairPolicy').value==='vault'?'Vault':$('stairPolicy').value==='keel'?'Keel':$('stairPolicy').value==='axis'?'Axis':$('stairPolicy').value==='flux'?'Flux':$('stairPolicy').value==='pulse'?'Pulse':$('stairPolicy').value==='tack'?'Tack Trim':$('stairPolicy').value==='reef'?'Reef':$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
+const dualPolicies=['keel','vault','prism'];
+const stopLanes=dualPolicies.map(id=>id+'_stop');
+const dualLanes=[...dualPolicies,...stopLanes];
+const estimatedPolicies=['axis',...dualPolicies];
+const phaseLanes=['flux','axis',...dualLanes];
+const orbitLanes=['orbit','arc','sail','reef','tack','pulse',...phaseLanes];
+const sensePolicies=['sense',...orbitLanes.filter(id=>!stopLanes.includes(id))];
+const senseMode=()=>meta.wasm&&sensePolicies.includes($('stairPolicy').value);
+const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&orbitLanes.includes($('challenge').value);
+const policyTitles={prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
+                    tack:'Tack Trim',reef:'Reef',sail:'Sail',arc:'Arc'};
+const optionTitle=()=>policyTitles[$('stairPolicy').value]||'Orbit';
 let orbitDrive=false;
 const speedText=v=>v.toFixed(stairMode()?3:fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
@@ -818,7 +858,10 @@ function showMap(){
  if(!nav||!isNav(packet?.course))return;
  const {path,trace,goal,invalid,planner,trip}=nav;
  const other=trip?.selected&&(trip.selected.edges.length?trip.ground:trip.alternative);
- drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:packet.flux?packet.boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
+ // The Prism HUD shows a 20 m by 8 m crop at equal scale on both axes.
+ const bounds=floorBounds(packet);
+ if(packet.prism)Object.assign(bounds,{xmin:-2,xmax:18});
+ drawNavMap(navCanvas,{course,bounds,boxes:packet.flux?packet.boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
    alternatives:other?[{path:other.path,color:'#d3b8ff'}]:[],linkEdges:trip?.selected?.edges,
    goal,path,trace,invalid,radius:planner.radius,stops:destinations()});
 }
@@ -916,7 +959,7 @@ function pilotGuide(){
    document.querySelector('footer span').textContent='封闭仿真 · 已知固定横条 · 跳越助跑 1.20 m/s · 其他路线绕行';
    return;
  }
- if(course==='nav_hub'&&['keel','keel_stop','vault','vault_stop'].includes($('challenge').value)){
+ if(course==='nav_hub'&&dualLanes.includes($('challenge').value)){
    document.querySelector('footer span').textContent=optionTitle()+' · 目标 2.10 m/s · 深度与轮速校正 · 空格制动';
    return;
  }
@@ -939,7 +982,9 @@ function pilotGuide(){
 function showMotion(){
  const linked=isLink();
  $('navPanel').classList.toggle('linked',linked);
- $('navPanel').classList.toggle('flux',orbitCourse()&&['flux','axis','keel','keel_stop','vault','vault_stop'].includes($('challenge').value));
+ $('navPanel').classList.toggle('flux',orbitCourse()&&phaseLanes.includes($('challenge').value));
+ $('navPanel').classList.toggle('prism',orbitCourse()&&$('challenge').value==='prism');
+ $('navPanel').classList.toggle('prismMap',orbitCourse()&&$('stairPolicy').value==='prism');
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
@@ -973,7 +1018,7 @@ $('peopleReact').onchange=()=>{$('peopleReact').blur();restart()};
 $('challenge').onchange=()=>{
  $('challenge').blur();
  if(orbitCourse())$('stairPolicy').value=$('challenge').value.replace(/_stop$/,'');
- else if(['axis','keel','vault'].includes($('stairPolicy').value))$('stairPolicy').value=stairDefault();
+ else if(estimatedPolicies.includes($('stairPolicy').value))$('stairPolicy').value=stairDefault();
  $('localMode').value=defaultPilot();
  showMotion();
  restart();
@@ -1182,6 +1227,66 @@ $('algorithm').onchange=()=>{
  else if(nav)navReadout(packet);
  $('algorithm').blur();
 };
+// Compare predictions from one observation. Changing the comparison row
+// only redraws the table, never the policy inputs, trajectory or controls.
+function prismReadout(r){
+ const panel=$('navPanel'),active=r.challenge==='prism'&&!r.axis.braking;
+ $('mapTitle').textContent=r.challenge==='prism'?'三连跳 · 仿真地图':'主动制动 · 仿真地图';
+ const [x,y]=r.axis.travel;
+ $('navHere').textContent='估计位置 '+meter({x,y});
+ $('distName').textContent='估计余程';
+ $('navDist').textContent=Math.max(0,r.goal-x).toFixed(1)+' m';
+ panel.classList.toggle('prism',active);
+ if(!active)return;
+ const n=r.prism.forecasts.length,pass=r.prism.forecasts.at(-1);
+ const view=pass?.revised??pass?.initial,selected=view?.index,rows=view?.pred;
+ const select=$('prismOther'),key=[pass?.start,selected,rows?.length].join('/');
+ if(select.dataset.key!==key){
+   select.dataset.key=key;
+   select.replaceChildren();
+   if(rows){
+     for(let i=0;i<rows.length;i++)if(i!==selected)select.add(new Option('#'+i,''+i));
+   }else select.add(new Option('对照',''));
+   select.disabled=!rows;
+ }
+ const changes=pass?.revised?'复测 #'+pass.initial.index+' → #'+selected:'预压';
+ $('pilotExtra').textContent=view?'第 '+n+' 跳 · '+rows.length+' 组预测 · '+changes:'等待相机确认横障';
+ const z=r.prism.options[selected],summary=[];
+ if(z){
+   if(z[0])summary.push(z[0]<0?'缩短预压':'延长预压');
+   if(z[1])summary.push(z[1]<0?'前腿屈膝':'加强蹬伸');
+   if(z.slice(2,10).some(Boolean))summary.push('调整收放');
+   if(z[10])summary.push('空中轮速 '+(z[10]>0?'+':'')+z[10]+' rad/s');
+ }
+ $('prismAction').textContent=view?(pass.revised?'选定动作　':'初步建议　')+
+   (summary.join(' · ')||'沿用 Vault 动作'):'预压开始时初选，160 ms 后根据新观测确定动作。';
+ $('prismBest').cells[0].textContent=view?(pass.revised?'选 #':'荐 #')+selected:'选中';
+ const offset=Number($('prismMode').value);
+ function draw(id,row){
+   const cells=$(id).cells;
+   $(id).title=row?'评分 '+row[11].toFixed(3):'';
+   for(let i=0;i<6;i++){
+     const x=row?.[i<4?i+offset:i],digits=i===5?0:i===4?2:1;
+     cells[i+1].textContent=Number.isFinite(x)?(x*(i<4?100:1)).toFixed(digits):'—';
+   }
+ }
+ const chosen=rows?.[selected];
+ draw('prismBest',chosen);
+ draw('prismCompare',rows?.[Number(select.value)]);
+ $('fluxUpdates').previousElementSibling.textContent='最低净空预测';
+ $('fluxUpdates').textContent=chosen?(100*Math.min(...chosen.slice(0,4))).toFixed(1)+' cm':'—';
+ $('fluxPeriod').textContent='高速未达标风险';
+ $('fluxTime').textContent=chosen?(100*chosen[10]).toFixed(1)+'%':'—';
+ $('navHelp').textContent=ended(r)&&r.status!=='finish'?names[r.status]+'，本次未通过。点「重新试跑」复位。':
+   !view?'点「试跑」观察预压与复测时的动作选择，空格制动。':
+   offset===6?'风险为净空低于 2 cm 或接触的估计概率。#0 为 Vault。':
+   offset===12?'P15 为净空的第 15 百分位预测。#0 为 Vault，可切换对照。':
+   '表中为单障预测，能耗含助跑。#0 为 Vault，可切换对照。';
+}
+$('prismMode').onchange=$('prismOther').onchange=event=>{
+ event.currentTarget.blur();
+ if(packet?.prism)prismReadout(packet);
+};
 function navReadout(r){
  if(!nav){
    const boxes=isCross()?crossingPlan(r.boxes,navSensors(r)):r.boxes.filter(b=>b.kind!=='temporary');
@@ -1251,7 +1356,7 @@ function navReadout(r){
    b.disabled=paused||ended(r)||linkBusy()||orbitCourse();
    b.setAttribute('aria-pressed',String(!!target&&!!goal&&navDistance(goal,target)<.05));
  }
- $('mapTitle').textContent=['keel_stop','vault_stop'].includes(r.challenge)?'移动横障主动制动':r.flux?'移动横障三连跳':orbitCourse()?'四段越障试验道':course==='nav_hub'?'换乘枢纽':'站厅地图';
+ $('mapTitle').textContent=stopLanes.includes(r.challenge)?'移动横障主动制动':r.flux?'移动横障三连跳':orbitCourse()?'四段越障试验道':course==='nav_hub'?'换乘枢纽':'站厅地图';
  if(orbitCourse()){
    const finished=r.status==='finish',seq=r.orbitActions||[];
    $('navState').textContent=finished?'完成全程':names[r.status];
@@ -1267,7 +1372,7 @@ function navReadout(r){
    if(r.flux){
      pilotGuide();
      const f=r.flux,active=f.phase>=0;
-     const stopping=['keel_stop','vault_stop'].includes(r.challenge);
+     const stopping=stopLanes.includes(r.challenge);
      const phases=stopping?['进近','测距','估速','制动','静止','复核']:Object.values(fluxStages);
      const phase=stopping?(r.axis.braking?(r.axis.rest>=.4?5:r.axis.rest>0?4:3):r.keel.bound>0?2:f.range?1:0):
        Object.keys(fluxStages).indexOf(f.stage);
@@ -1275,7 +1380,7 @@ function navReadout(r){
        if(el.textContent!==phases[i])el.textContent=phases[i];
        el.classList.toggle('active',i===phase&&!ended(r));
      });
-     $('pilotState').textContent=(r.vault?'Vault · ':r.keel?'Keel · ':r.axis?'Axis · ':'Flux · ')+(finished?'完成全程':ended(r)?names[r.status]:fluxStages[f.stage]);
+     $('pilotState').textContent=optionTitle()+' · '+(finished?'完成全程':ended(r)?names[r.status]:fluxStages[f.stage]);
      $('pilotExtra').textContent='已起跳 '+seq.length+' / 3';
      $('fluxSpeedLabel').textContent=active&&f.phase>=15?'最后估速':'横障估速';
      $('fluxSpeed').textContent=f.tracked?(f.velocity>0?'+':'')+f.velocity.toFixed(2)+' m/s':'—';
@@ -1299,7 +1404,7 @@ function navReadout(r){
      else if(!orbitDrive&&!ended(r))$('navHelp').textContent='点「试跑」观察前后轴动作，空格可触发制动。';
    }
    if(r.keel){
-     const k=r.keel,a=r.axis,brakeCourse=['keel_stop','vault_stop'].includes(r.challenge);
+     const k=r.keel,a=r.axis,brakeCourse=stopLanes.includes(r.challenge);
      const fmt=n=>Number.isFinite(n)?n.toFixed(2)+' m':'—';
      $('pilotExtra').textContent='视觉校正 '+k.fixes+' 次　轮速校正 '+k.rolls+' 次';
      if(brakeCourse||a.braking){
@@ -1330,6 +1435,7 @@ function navReadout(r){
      if(!ended(r))$('navHelp').textContent=orbitDrive?
        '预测基于已见深度与机身反馈，实际净空随动作调整。':'点「试跑」观察足端净空预测，或在上方切换制动试验。';
    }
+   if(r.prism)prismReadout(r);
    if(r.pulse){
      pilotGuide();
      const p=r.pulse,active=p.phase>=0;
@@ -1527,7 +1633,7 @@ function limits(){
  $('challenge').hidden=$('runLocal').hidden=course!=='nav_hub';
  if(course!=='nav_hub'){
    $('challenge').value='off';
-   if(['axis','keel','vault'].includes($('stairPolicy').value))$('stairPolicy').value=stairDefault();
+   if(estimatedPolicies.includes($('stairPolicy').value))$('stairPolicy').value=stairDefault();
    if(['motion','people','density'].includes($('localMode').value))$('localMode').value='ppo';
  }
  showMotion();
@@ -1569,7 +1675,7 @@ function limits(){
 const stairDefault=()=>$('stairGrip').value==='normal'&&$('stairRamp').value==='steady'?'online':'margin';
 $('stairGrip').onchange=$('stairRamp').onchange=event=>{
  event.target.blur();
- if(!senseMode()||(['axis','keel','vault'].includes($('stairPolicy').value)&&!orbitCourse()))$('stairPolicy').value=stairDefault();
+ if(!senseMode()||(estimatedPolicies.includes($('stairPolicy').value)&&!orbitCourse()))$('stairPolicy').value=stairDefault();
  limits();restart();
 };
 $('stairPolicy').onchange=()=>{$('stairPolicy').blur();restart()};
@@ -1876,7 +1982,7 @@ async function send(){
  if(senseMode())command.stairPolicy=$('stairPolicy').value;
  if(orbitCourse()){
    command.stairPolicy=command.challenge.replace(/_stop$/,'');
-   if(orbitDrive)command.speed=['pulse','flux','axis','keel','keel_stop','vault','vault_stop'].includes(command.challenge)?2.1:.6;
+   if(orbitDrive)command.speed=['pulse',...phaseLanes].includes(command.challenge)?2.1:.6;
  }
  if(stairMode()){
    command.stairGrip=$('stairGrip').value;
@@ -2355,8 +2461,8 @@ async function run(){
    patchPrevious:['patch','initial'],previous:['low','initial'],classic:['low','classic']};
  const legacy=saved[query.get('stairGrip')];
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
- const policy=meta.wasm&&['keel','keel_stop','vault','vault_stop'].includes($('challenge').value)?$('challenge').value.replace(/_stop$/,''):query.get('stairPolicy');
- if(!meta.wasm)for(const k of ['orbit','arc','sail','reef','tack','pulse','flux','axis','keel','keel_stop','vault','vault_stop'])$('challenge').querySelector('[value='+k+']').disabled=true;
+ const policy=meta.wasm&&dualLanes.includes($('challenge').value)?$('challenge').value.replace(/_stop$/,''):query.get('stairPolicy');
+ if(!meta.wasm)for(const k of orbitLanes)$('challenge').querySelector('[value='+k+']').disabled=true;
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
    Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');

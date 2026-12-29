@@ -1,0 +1,104 @@
+2026-12-29T07:52:49.007Z 404 prism-start.html?route=nav_hub&challenge=prism&stairPolicy=prism&build=6477403
+2026-12-29T07:53:14.716Z 404 prism-start.html?route=nav_hub&challenge=prism&stairPolicy=prism&build=6477403&try=1
+2026-12-29T07:53:33.935Z 404 prism-start.html?route=nav_hub&challenge=prism&stairPolicy=prism&build=6477403&try=2
+2026-12-29T07:53:52.627Z 200 prism-start.html?route=nav_hub&challenge=prism&stairPolicy=prism&build=6477403&try=3
+identical HTML
+2026-12-29T07:54:16.956Z 200 robot.xml
+READY [ 'ready', 'nav_hub', 'prism' ]
+fail base_link.STL net::ERR_ABORTED
+fail L_foot.STL net::ERR_ABORTED
+mounts 22
+first action [
+  [ 'jump' ],
+  {
+    stage: 'tuck',
+    phase: 29.349246876141414,
+    velocity: 0.17041310948502322,
+    tracked: true,
+    range: null,
+    updates: 5,
+    rates: [ 14.648210485584144, 15.011009792006078 ],
+    com: [
+      -0.021920223433429562,
+      0.00015878843433529973,
+      0.2449831681747851
+    ],
+    cycles: [ [Object] ]
+  },
+  {
+    options: [
+      [Array], [Array],
+      [Array], [Array],
+      [Array], [Array],
+      [Array], [Array],
+      [Array], [Array]
+    ],
+    forecasts: [ [Object] ]
+  }
+]
+public result [
+  'finish',
+  7.96,
+  [ 'jump', 'jump', 'jump' ],
+  -0.0005064678904955744,
+  [
+    { start: 93, stages: [Array], duration: 1.12, updates: 5 },
+    { start: 198, stages: [Array], duration: 0.88, updates: 3 },
+    { start: 296, stages: [Array], duration: 1.1, updates: 4 }
+  ]
+]
+public forecasts [
+  {
+    start: 93,
+    initial: { index: 4, pred: [Array] },
+    revised: { index: 4, pred: [Array] }
+  },
+  {
+    start: 198,
+    initial: { index: 2, pred: [Array] },
+    revised: { index: 2, pred: [Array] }
+  },
+  {
+    start: 296,
+    initial: { index: 3, pred: [Array] },
+    revised: { index: 4, pred: [Array] }
+  }
+]
+public choices [ [ 4, 4 ], [ 2, 2 ], [ 3, 4 ] ]
+public reset OK
+public brake [
+  'veto',
+  2.7600000000000002,
+  {
+    braking: 100,
+    reason: 'manual',
+    axles: [ -1, -1 ],
+    rest: 1.174,
+    offsets: [ 0, 0 ],
+    samples: 1480,
+    travel: [ 1.061588154251492, 0.002590048204992496 ]
+  }
+]
+public manual brake/reset OK
+public autonomous brake [
+  'veto',
+  3.38,
+  {
+    braking: 100,
+    reason: 'envelope',
+    axles: [ -1, -1 ],
+    rest: 1.124,
+    offsets: [ 0, 0 ],
+    samples: 1790,
+    travel: [ 2.5355226185247792, 0.00341614560594967 ]
+  },
+  {
+    bound: 2.3402547688141535,
+    closing: 0.3303421544362707,
+    fixes: 24,
+    rolls: 52,
+    gap: 0.804241325063752
+  },
+  []
+]
+public autonomous brake/reset OK

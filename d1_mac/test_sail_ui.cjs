@@ -2,10 +2,10 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const flags=['vault','keel','axis','flux','pulse','reef','tack'];
+const flags=['prism','vault','keel','axis','flux','pulse','reef','tack'];
 const [site,out,offline]=process.argv.slice(2).filter(x=>!flags.some(k=>x==='--'+k));
 const policy=flags.find(k=>process.argv.includes('--'+k))||'sail';
-const advanced=policy==='keel'||policy==='vault';
+const advanced=['keel','vault','prism'].includes(policy);
 const railsMode=policy==='flux'||policy==='axis'||advanced;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
@@ -68,7 +68,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism});
           }
           requestAnimationFrame(sample);
         };
@@ -119,6 +119,42 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
         assert.ok((await p.textContent('#senseMode')).includes(policy[0].toUpperCase()+policy.slice(1)));
         if(advanced)assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
+        if(policy==='prism'){
+          const forecasts=await p.evaluate(()=>packet.prism.forecasts);
+          assert.equal(forecasts.length,3);
+          for(const {initial,revised} of forecasts){
+            for(const {index,pred} of [initial,revised]){
+              assert.ok(pred.length>1&&pred[index]);
+              assert.ok(pred.every(r=>r.length===16&&r.every(Number.isFinite)));
+            }
+          }
+          const best=forecasts.at(-1).revised;
+          const other=await p.locator('#prismOther option').evaluateAll(els=>els.map(el=>el.value));
+          assert.equal(other.length,best.pred.length-1);
+          assert.ok(!other.includes(String(best.index)));
+          assert.ok((await p.textContent('#pilotExtra')).includes('组预测'));
+          assert.ok(await p.isVisible('#prismTable'));
+          await p.selectOption('#prismOther',other.at(-1));
+          assert.equal(await p.textContent('#prismCompare td:first-of-type'),
+            (100*best.pred[Number(other.at(-1))][0]).toFixed(1));
+          for(const offset of [12,6,0]){
+            await p.selectOption('#prismMode',String(offset));
+            const values=await p.locator('#prismBest td').allTextContents();
+            assert.deepEqual(values.slice(0,4),best.pred[best.index].slice(offset,offset+4).map(x=>(100*x).toFixed(1)));
+          }
+          assert.deepEqual(await p.evaluate(()=>packet.prism.forecasts),forecasts);
+          console.log('selected',forecasts.map(f=>[f.initial.index,f.revised.index]));
+          for(const width of [390,980,1440]){
+            await p.setViewportSize({width,height:1020});
+            const layout=await p.evaluate(()=>{
+              const t=document.querySelector('#prismTable');
+              return [t.scrollWidth-t.clientWidth,t.getBoundingClientRect().right-innerWidth,
+                ...[...t.querySelectorAll('td,th')].map(cell=>cell.scrollWidth-cell.clientWidth)];
+            });
+            console.log('prediction table overflow',width,Math.max(...layout));
+            assert.ok(Math.max(...layout)<=1);
+          }
+        }
         if(policy==='vault'){
           assert.equal(await p.evaluate(()=>packet.vault.forecasts.length),3);
           assert.ok((await p.textContent('#pilotExtra')).includes('净空预测'));
@@ -179,6 +215,15 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         await p.selectOption('#challenge',policy);
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready'&&!packet.axis.braking,policy);
         assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
+      }
+      if(policy==='prism'){
+        for(const id of ['vault','prism']){
+          await p.selectOption('#challenge',id);
+          await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',id);
+          assert.equal(await p.isVisible('#prismTable'),id==='prism');
+          assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
+        }
+        assert.equal(await p.evaluate(()=>packet.prism.forecasts.length),0);
       }
       await p.selectOption('#route','flat');
       await p.waitForFunction(()=>packet?.course==='flat'&&packet.status==='ready'&&!packet.axis);
