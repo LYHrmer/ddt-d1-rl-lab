@@ -2,10 +2,10 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const flags=['span','prism','vault','keel','axis','flux','pulse','reef','tack'];
+const flags=['lever','span','prism','vault','keel','axis','flux','pulse','reef','tack'];
 const [site,out,offline]=process.argv.slice(2).filter(x=>!flags.some(k=>x==='--'+k));
 const policy=flags.find(k=>process.argv.includes('--'+k))||'sail';
-const advanced=['keel','vault','prism','span'].includes(policy);
+const advanced=['keel','vault','prism','span','lever'].includes(policy);
 const railsMode=policy==='flux'||policy==='axis'||advanced;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
@@ -68,7 +68,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1)});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault,prism:r.prism,span:r.span?.plans.at(-1),lever:r.lever?.effects.at(-1)});
           }
           requestAnimationFrame(sample);
         };
@@ -119,7 +119,57 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
         assert.ok((await p.textContent('#senseMode')).includes(policy[0].toUpperCase()+policy.slice(1)));
         if(advanced)assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
-        if(policy==='span'){
+        if(policy==='lever'){
+          const {effects,options}=await p.evaluate(()=>packet.lever);
+          console.log('Lever selected',effects.map(e=>[e.tick,e.stage,e.index,e.option]));
+          assert.equal(effects.filter(e=>e.stage==='load').length,3);
+          assert.equal(options.length,7);
+          for(const {stage,index,x,pred} of effects){
+            const load=stage==='load';
+            assert.ok(load||stage==='brake');
+            assert.ok(x.length===(load?72:20)&&x.every(Number.isFinite));
+            assert.ok(pred[index]&&pred.length===(load?7:3)&&pred.every(r=>r.length===(load?17:4)&&r.every(Number.isFinite)));
+          }
+          const a=effects.findIndex(e=>e.stage==='load'),b=effects.findIndex(e=>e.stage==='brake');
+          const choice=effects[a],other=(choice.index+1)%options.length;
+          await p.selectOption('#spanEpoch','e'+a);
+          assert.ok((await p.textContent('#spanLabel')).includes('预压'));
+          const trim=options[choice.index][5];
+          if(trim)assert.ok((await p.textContent('#navHelp')).includes(trim+' rad/s'));
+          await p.selectOption('#spanOther',String(other));
+          for(const signal of ['e2','e16','e7']){
+            await p.selectOption('#spanSignal',signal);
+            assert.ok((await p.getAttribute('#spanPath','data-key')).includes('|'+signal+'|'+other+'|'));
+            assert.ok(!(await p.getAttribute('#spanPath','aria-label')).includes('NaN'));
+          }
+          await p.selectOption('#spanSignal','e1');
+          for(const width of [390,980,1440]){
+            await p.setViewportSize({width,height:1020});
+            for(const [mode,i,k] of [['contact',1,1000],['risks',8,100],['lower',0,1000],['next',4,100]]){
+              await p.selectOption('#spanMetric',mode);
+              for(const [sel,n] of [['#spanBest',choice.index],['#spanCompare',other]])
+                assert.equal(await p.textContent(sel+' td:first-of-type'),
+                  (choice.pred[n][i]*k).toFixed(1)+(k===100?'%':''));
+              if(mode==='next')assert.equal(await p.textContent('#spanBest td:last-child'),(100*choice.pred[choice.index][16]).toFixed(1)+'%');
+              const layout=await p.evaluate(()=>{
+                const t=document.querySelector('#spanTable');
+                return [t.scrollWidth-t.clientWidth,t.getBoundingClientRect().right-innerWidth,
+                  ...[...t.querySelectorAll('td,th')].map(cell=>cell.scrollWidth-cell.clientWidth)];
+              });
+              console.log('Lever table overflow',width,mode,Math.max(...layout));
+              assert.ok(Math.max(...layout)<=1);
+            }
+          }
+          assert.ok(b>=0);
+          await p.selectOption('#spanEpoch','e'+b);
+          assert.ok((await p.textContent('#spanLabel')).includes('执行 #'+effects[b].option));
+          assert.equal(await p.inputValue('#spanMetric'),'stop');
+          assert.equal(await p.isVisible('#spanBest td:last-child'),false);
+          assert.equal(await p.textContent('#spanBest td:first-of-type'),
+            (effects[b].pred[effects[b].index][0]*100).toFixed(1)+'%');
+          assert.deepEqual(await p.evaluate(()=>packet.lever.effects),effects);
+        }
+        if(policy==='span'||policy==='lever'){
           const plans=await p.evaluate(()=>packet.span.plans);
           console.log('Span selected',plans.map(d=>[d.tick,d.stage,d.index]));
           for(const stage of ['air','land'])assert.equal(plans.filter(d=>d.stage===stage).length,3);
@@ -129,7 +179,7 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
           assert.ok(await p.isVisible('#spanTable'));
           assert.ok(await p.isVisible('#spanPath'));
           const target=plans.findIndex(r=>r.stage==='air');
-          await p.selectOption('#spanEpoch',String(target));
+          await p.selectOption('#spanEpoch',(policy==='lever'?'s':'')+target);
           assert.ok((await p.textContent('#spanLabel')).includes('腾空'));
           const choice=plans[target],other=choice.index===0?1:0;
           if(choice.index!==6)await p.selectOption('#spanOther','6');
@@ -155,6 +205,11 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
             });
             console.log('Span table overflow',width,Math.max(...layout));
             assert.ok(Math.max(...layout)<=1);
+          }
+          if(policy==='lever'){
+            assert.ok((await p.textContent('#spanLabel')).includes('Span · '));
+            await p.selectOption('#spanEpoch','');
+            assert.equal(await p.isVisible('#spanBest td:last-child'),true);
           }
         }
         if(policy==='prism'){
@@ -244,9 +299,13 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         console.log('autonomous stop',result);
         assert.equal(result[0],'veto');
         assert.equal(result[1].braking,100);
-        if(policy==='span'&&result[1].reason==='forecast'){
+        if((policy==='span'||policy==='lever')&&result[1].reason==='forecast'){
           const plan=await p.evaluate(()=>packet.span.plans.at(-1));
-          assert.ok(plan.index===6&&plan.x[26]>=2&&plan.x[19]<=.14);
+          assert.ok(plan.x[26]>=2&&plan.x[19]<=.14);
+          if(policy==='lever'){
+            const e=await p.evaluate(()=>packet.lever.effects.at(-1));
+            assert.ok(e.tick===plan.tick&&e.stage==='brake'&&e.index===2&&e.option===6);
+          }else assert.equal(plan.index,6);
         }else{
           assert.equal(result[1].reason,'envelope');
           assert.ok(result[2].bound>0&&result[2].closing>0);
@@ -259,9 +318,9 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready'&&!packet.axis.braking,policy);
         assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
       }
-      if(policy==='span'){
-        await p.selectOption('#challenge','span_pair_stop');
-        await p.waitForFunction(()=>packet?.challenge==='span_pair_stop'&&packet.status==='ready');
+      if(policy==='span'||policy==='lever'){
+        await p.selectOption('#challenge',policy+'_pair_stop');
+        await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',policy+'_pair_stop');
         await p.click('#runLocal');
         await p.waitForFunction(()=>packet?.axis?.braking>=100||['collision','fallen','finish'].includes(packet?.status),null,{timeout:120000});
         const [status,axis,keel,actions,last]=await p.evaluate(()=>[packet.status,packet.axis,packet.keel,packet.orbitActions,packet.span.plans.at(-1)]);
@@ -270,15 +329,21 @@ const railsMode=policy==='flux'||policy==='axis'||advanced;
         assert.equal(axis.braking,100);
         assert.ok(axis.rest>=.4&&keel.gap>0);
         assert.deepEqual(actions,['jump']);
-        if(axis.reason==='forecast')assert.ok(last.index===6&&last.x[26]>=2&&last.x[19]<=.14);
+        if(axis.reason==='forecast'){
+          assert.ok(last.x[26]>=2&&last.x[19]<=.14);
+          if(policy==='lever'){
+            const e=await p.evaluate(()=>packet.lever.effects.at(-1));
+            assert.ok(e.tick===last.tick&&e.stage==='brake'&&e.index===2&&e.option===6);
+          }else assert.equal(last.index,6);
+        }
         else assert.ok(axis.reason==='envelope'&&keel.bound>0);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
         await p.screenshot({path:path.join(out,offline?'offline-pair.png':'cold-pair.png')});
-        for(const id of ['prism','span']){
+        for(const id of policy==='lever'?['prism','span','lever']:['prism','span']){
           await p.selectOption('#challenge',id);
           await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',id);
           assert.equal(await p.isVisible('#prismTable'),id==='prism');
-          assert.equal(await p.isVisible('#spanTable'),id==='span');
+          assert.equal(await p.isVisible('#spanTable'),['span','lever'].includes(id));
           assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
         }
         assert.equal(await p.evaluate(()=>packet.span.plans.length),0);

@@ -1,0 +1,790 @@
+{
+  "scope": "Local Chrome with verified OEM responses and the file:// offline archive. Browser displays 2 s snapshots. Node WASM also scored another 4 s of continuously monitored hold.",
+  "synthetic_vectors_python_vs_js": {
+    "vectors": 256,
+    "values": 16768,
+    "max_delta": 0.0,
+    "choices_changed": 0
+  },
+  "native_demo_vs_wasm": {
+    "moving": {
+      "native_effects": [
+        [
+          49,
+          "brake",
+          0,
+          5
+        ],
+        [
+          58,
+          "brake",
+          0,
+          5
+        ],
+        [
+          67,
+          "brake",
+          0,
+          5
+        ],
+        [
+          76,
+          "brake",
+          0,
+          5
+        ],
+        [
+          102,
+          "load",
+          1,
+          null
+        ],
+        [
+          160,
+          "brake",
+          0,
+          1
+        ],
+        [
+          169,
+          "brake",
+          0,
+          1
+        ],
+        [
+          178,
+          "brake",
+          0,
+          1
+        ],
+        [
+          187,
+          "brake",
+          0,
+          1
+        ],
+        [
+          207,
+          "load",
+          2,
+          null
+        ],
+        [
+          259,
+          "brake",
+          0,
+          1
+        ],
+        [
+          268,
+          "brake",
+          0,
+          1
+        ],
+        [
+          277,
+          "brake",
+          0,
+          3
+        ],
+        [
+          286,
+          "brake",
+          0,
+          3
+        ],
+        [
+          306,
+          "load",
+          4,
+          null
+        ]
+      ],
+      "native_plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ],
+        [
+          169,
+          "approach",
+          1
+        ],
+        [
+          178,
+          "approach",
+          1
+        ],
+        [
+          187,
+          "approach",
+          1
+        ],
+        [
+          218,
+          "air",
+          3
+        ],
+        [
+          232,
+          "land",
+          5
+        ],
+        [
+          259,
+          "approach",
+          1
+        ],
+        [
+          268,
+          "approach",
+          1
+        ],
+        [
+          277,
+          "approach",
+          3
+        ],
+        [
+          286,
+          "approach",
+          3
+        ],
+        [
+          321,
+          "air",
+          3
+        ],
+        [
+          335,
+          "land",
+          5
+        ]
+      ],
+      "native_state": "finish",
+      "native_fast": true,
+      "native_time": 8.0,
+      "native_reason": null,
+      "native_hold": null,
+      "match": {
+        "plans": true,
+        "effects": true,
+        "state": true,
+        "end_tick": 0,
+        "stop_reason": true
+      }
+    },
+    "blocked": {
+      "native_effects": [
+        [
+          55,
+          "brake",
+          2,
+          6
+        ]
+      ],
+      "native_plans": [
+        [
+          55,
+          "approach",
+          6
+        ]
+      ],
+      "native_state": "veto",
+      "native_fast": false,
+      "native_time": 3.08,
+      "native_reason": "forecast",
+      "native_hold": {
+        "held": true,
+        "seconds": 6.0,
+        "state": "held",
+        "minGap": 1.4345661237628262,
+        "extraTravel": -0.00019387325794006927
+      },
+      "match": {
+        "plans": true,
+        "effects": true,
+        "state": true,
+        "end_tick": 0,
+        "stop_reason": true
+      }
+    },
+    "pair": {
+      "native_effects": [
+        [
+          49,
+          "brake",
+          0,
+          5
+        ],
+        [
+          58,
+          "brake",
+          0,
+          5
+        ],
+        [
+          67,
+          "brake",
+          0,
+          5
+        ],
+        [
+          76,
+          "brake",
+          0,
+          5
+        ],
+        [
+          102,
+          "load",
+          1,
+          null
+        ],
+        [
+          160,
+          "brake",
+          2,
+          6
+        ]
+      ],
+      "native_plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ]
+      ],
+      "native_state": "veto",
+      "native_fast": false,
+      "native_time": 5.18,
+      "native_reason": "forecast",
+      "native_hold": {
+        "held": true,
+        "seconds": 6.0,
+        "state": "held",
+        "minGap": 1.0660243270491407,
+        "extraTravel": -7.950507104581561e-05
+      },
+      "match": {
+        "plans": true,
+        "effects": true,
+        "state": true,
+        "end_tick": 0,
+        "stop_reason": true
+      }
+    }
+  },
+  "actor_sha256": "53c60ea1cb256840d3cb82f2ade2430a9fc6ce626310c8913fdab812b48e75d6",
+  "controller_sha256": "c7e4752f41af47b2b4839c7c8b384e4516d9a187ae6f5c87a2f4a44c3952e8aa",
+  "offline_sha256": "a984de7c444ebe9e90d80e9c7518a2898d1b7a9be2e0ed720659744133691e8f",
+  "oem_mounts": 22,
+  "oem_assets": 12,
+  "verified_range_requests": 91,
+  "corrupt_range_retried": 1,
+  "common_render_times": 367,
+  "equal_common_times": 367,
+  "tested_widths": [
+    390,
+    980,
+    1440
+  ],
+  "readouts": "Independent Node process. Read-only deployment modules, policy parameters without training history, 38-channel packets, depth rows, encoder-only PD feedback and stop commands. No plant, route, labels or expected outputs were passed to the controller.",
+  "counts": {
+    "steps": 1358,
+    "samples": 13980,
+    "scans": 344,
+    "torques": 6990
+  },
+  "spanPlans": 26,
+  "decisions": 22,
+  "matched_prefix": {
+    "prefixCommands": 84,
+    "prefixTorques": 470,
+    "firstChange": "depth"
+  },
+  "lanes": [
+    {
+      "mode": "moving",
+      "status": "finish",
+      "t": 8,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 118,
+      "rolls": 96,
+      "gap": null,
+      "steps": 400,
+      "crossings": [
+        {
+          "gap": 0.06611538528738996,
+          "air": 155,
+          "streak": 0,
+          "speed": 2.4403978768468586,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.07961524007233713,
+          "air": 162,
+          "streak": 0,
+          "speed": 2.4388197363584494,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.06489356040622933,
+          "air": 156,
+          "streak": 0,
+          "speed": 2.4455805051447306,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "effects": [
+        [
+          49,
+          "brake",
+          0,
+          5
+        ],
+        [
+          58,
+          "brake",
+          0,
+          5
+        ],
+        [
+          67,
+          "brake",
+          0,
+          5
+        ],
+        [
+          76,
+          "brake",
+          0,
+          5
+        ],
+        [
+          102,
+          "load",
+          1,
+          null
+        ],
+        [
+          160,
+          "brake",
+          0,
+          1
+        ],
+        [
+          169,
+          "brake",
+          0,
+          1
+        ],
+        [
+          178,
+          "brake",
+          0,
+          1
+        ],
+        [
+          187,
+          "brake",
+          0,
+          1
+        ],
+        [
+          207,
+          "load",
+          2,
+          null
+        ],
+        [
+          259,
+          "brake",
+          0,
+          1
+        ],
+        [
+          268,
+          "brake",
+          0,
+          1
+        ],
+        [
+          277,
+          "brake",
+          0,
+          3
+        ],
+        [
+          286,
+          "brake",
+          0,
+          3
+        ],
+        [
+          306,
+          "load",
+          4,
+          null
+        ]
+      ],
+      "executed": [
+        5,
+        5,
+        5,
+        5,
+        3,
+        5,
+        1,
+        1,
+        1,
+        1,
+        3,
+        5,
+        1,
+        1,
+        3,
+        3,
+        3,
+        5
+      ],
+      "scans": 207,
+      "samples": 4100,
+      "torques": 2050,
+      "plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ],
+        [
+          169,
+          "approach",
+          1
+        ],
+        [
+          178,
+          "approach",
+          1
+        ],
+        [
+          187,
+          "approach",
+          1
+        ],
+        [
+          218,
+          "air",
+          3
+        ],
+        [
+          232,
+          "land",
+          5
+        ],
+        [
+          259,
+          "approach",
+          1
+        ],
+        [
+          268,
+          "approach",
+          1
+        ],
+        [
+          277,
+          "approach",
+          3
+        ],
+        [
+          286,
+          "approach",
+          3
+        ],
+        [
+          321,
+          "air",
+          3
+        ],
+        [
+          335,
+          "land",
+          5
+        ]
+      ],
+      "rest": 0,
+      "reason": null
+    },
+    {
+      "mode": "manual",
+      "status": "veto",
+      "t": 2.9,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 16,
+      "rolls": 52,
+      "gap": 2.028416159984188,
+      "steps": 145,
+      "crossings": [],
+      "effects": [],
+      "executed": [],
+      "scans": 23,
+      "samples": 1550,
+      "torques": 775,
+      "plans": [],
+      "rest": 1.1440000000000001,
+      "reason": "manual"
+    },
+    {
+      "mode": "blocked",
+      "status": "veto",
+      "t": 7.08,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 19,
+      "rolls": 249,
+      "gap": 1.4345661269833287,
+      "steps": 354,
+      "crossings": [],
+      "hold": {
+        "rest2": 1.094,
+        "gap2": 1.4347221068124083,
+        "extraTravel": -0.00019403395384642863
+      },
+      "effects": [
+        [
+          55,
+          "brake",
+          2,
+          6
+        ]
+      ],
+      "executed": [
+        6
+      ],
+      "scans": 26,
+      "samples": 3640,
+      "torques": 1820,
+      "plans": [
+        [
+          55,
+          "approach",
+          6
+        ]
+      ],
+      "rest": 5.094,
+      "reason": "forecast"
+    },
+    {
+      "mode": "pair",
+      "status": "veto",
+      "t": 9.18,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 48,
+      "rolls": 266,
+      "gap": 1.066025168613086,
+      "steps": 459,
+      "crossings": [
+        {
+          "gap": 0.06611538528738996,
+          "air": 155,
+          "streak": 0,
+          "speed": 2.4403978768468586,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "hold": {
+        "rest2": 1.098,
+        "gap2": 1.066025168613086,
+        "extraTravel": -7.410037759925103e-05
+      },
+      "effects": [
+        [
+          49,
+          "brake",
+          0,
+          5
+        ],
+        [
+          58,
+          "brake",
+          0,
+          5
+        ],
+        [
+          67,
+          "brake",
+          0,
+          5
+        ],
+        [
+          76,
+          "brake",
+          0,
+          5
+        ],
+        [
+          102,
+          "load",
+          1,
+          null
+        ],
+        [
+          160,
+          "brake",
+          2,
+          6
+        ]
+      ],
+      "executed": [
+        5,
+        5,
+        5,
+        5,
+        3,
+        5,
+        6
+      ],
+      "scans": 88,
+      "samples": 4690,
+      "torques": 2345,
+      "plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ]
+      ],
+      "rest": 5.098,
+      "reason": "forecast"
+    }
+  ]
+}
