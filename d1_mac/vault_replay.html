@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末 D1 · Vault 前后轮净空与动作时序</title>
+<style>
+*{box-sizing:border-box}
+body{background:#081520;color:#eef7ff;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;margin:0}
+main{width:min(100%,1470px);margin:auto;padding:10px 15px 24px}
+canvas{display:block;max-width:100%;height:auto;border-radius:12px;touch-action:manipulation}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+button,select{color:inherit;padding:7px 13px;font:inherit;background:#142638;border:1px solid #34506a;border-radius:8px;cursor:pointer;max-width:100%;min-width:0}
+button:disabled{cursor:default;opacity:.46}button:hover:not(:disabled),select:hover{background:#254259}
+button:focus-visible,select:focus-visible{outline:2px solid #63e3cd}
+#case{flex:auto}#play{min-width:6em;color:#092024;background:#65e4cc;font-weight:650}
+#seek{flex:1 1 260px;accent-color:#65e4cc;min-width:80px;cursor:pointer}
+#clock{font-variant-numeric:tabular-nums}
+p,details{color:#bad1e1;margin:9px 0}
+summary{cursor:pointer;color:#e9f4ff}
+@media(max-width:640px){main{padding:4px 7px}body{font-size:13px}nav{gap:6px}button,select{padding:6px 8px}}
+</style>
+<main>
+<nav aria-label="选择工况">
+<select id="case" aria-label="工况"></select>
+<select id="view" aria-label="视角"><option value="side">侧视</option><option value="rear">后轮近景</option><option value="follow">跟随</option><option value="top">俯视</option><option value="cockpit">车载视角</option></select>
+<select id="pair" aria-label="曲线"><option value="clearance">四轮净空 · 全程</option><option value="detail">四轮净空 · 近一秒</option><option value="knees">前后轮腿指令与编码器</option><option value="imu">速度与俯仰估计</option><option value="travel">纵向与侧向里程</option></select>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</nav>
+<canvas id="screen" width="1440" height="960" aria-label="原厂 D1 模型、前后轴指令、后轮间隙和传感器读数"></canvas>
+<nav aria-label="同步播放">
+<button id="play">播放</button><button id="start">回到起点</button>
+<input type="range" id="seek" min="0" value="0" step=".001" aria-label="时间">
+<output id="clock">载入 3D 模型…</output>
+<button id="jump">下一次收腿</button><button id="peak">最大相位差</button><button id="closest">后轮最小净空</button><button id="contact">定位碰撞</button>
+</nav>
+<p id="detail" aria-live="polite"></p>
+<details><summary>怎样读这组回放</summary>
+<p>本末 D1 原厂网格和 D435 装配随物理仿真轨迹回放。两侧从相同初态出发，同一时刻的障碍物位置一致。控制器各自接收本车的模拟 IMU、关节编码器、测速及深度图数据。真值用于离线核对、评分和绘图。画面中的车载视角用于观察环境，和策略使用的深度采样不同。</p>
+<p>橙线和青线分别为同一轴的左轮、右轮与最近横障的表面间隙。每 2 ms 测量一次，纵轴上限 300 mm。点击“后轮最小净空”切换到局部视角，查看一秒内的收放与过障。粉线是首次实体接触。原厂网格姿态按 20 ms 采样并在两帧之间插值，接触判定以物理记录为准。</p>
+<p>“参考净空”预测沿用 Keel 动作时，前后轮各自最小的几何间隙。策略会据此修正动作。曲线记录最终执行结果，不能直接用两者的差值评估预测误差。“训练均值”消融将预测输入替换为训练集均值。图中的物理间隙仅用于离线核对。</p>
+<p>每轴指令的颜色带按 20 ms 计，动作限幅后延迟一拍执行。前后异步时长按两轴处于不同指令阶段的拍数累加。前后膝角曲线为各轴左右平均值。估计读数采于每拍积分完成时，早于下一次深度曝光和姿态修正。</p>
+<p>较早结束的一侧停在末帧。点击曲线或拖动进度条定位，空格播放或暂停，方向键每次移动 20 ms。停车仍计为越障失败。仅在双方均高速通过时比较仿真电耗。独立集按代表性结果选段，历史回归另列，不能按这些选段计算通过率。</p>
+</details>
+</main>
+<!-- __THREE_LICENSE__ -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id),clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const floorBounds=({profile,width})=>({xmin:profile[0][0],xmax:profile.at(-1)[0],ymin:-width/2,ymax:width/2});
+const presets=[],mixed=()=>false,quad=()=>false,isNav=c=>c==='nav_hub';
+__RENDER__
+ scene.background=scene.fog.color;
+ renderer.setSize(684,394,false);cam.aspect=684/394;
+ if(meta.wasm||objects.length!==36)throw Error('Expected full offline D1 + D435 model');
+ let displayed;
+ return (row,r,index,t,view)=>{
+   if(displayed!==row){seen='';displayed=row}
+   const f=r.frames[index],g=r.frames[Math.min(index+1,r.frames.length-1)];
+   const sample=h=>({...h,flux:true,boxes:row.base.boxes.map((b,i)=>({...b,x:h.railX[i]}))});
+   prev=sample(f);packet={...row.base,...sample(g)};lastPacket=0;dirty=true;nav={};mode=view==='rear'?'side':view;
+   angle=view==='rear'?-.39:mode==='side'?.22:mode==='follow'?.19:0;
+   tilt=view==='rear'?.014:mode==='side'?.041:mode==='follow'?.125:0;
+   zoom=mode==='top'?.85:mode==='side'?(view==='rear'?.54:.64):mode==='follow'?.78:1;
+   render(clamp((t-f.t)*1000,0,20));
+   if(rails.length!==f.railX.length)throw Error('Missing obstacle');
+   rails.forEach((bar,i)=>{
+     const expected=f.railX[i]+clamp((t-f.t)/.02,0,1)*(g.railX[i]-f.railX[i]);
+     if(Math.abs(bar.position.x-expected)>1.e-8)throw Error('Barrier pose mismatch');
+   });
+   return world;
+ };
+}
+const screen=$('screen'),c=screen.getContext('2d',{alpha:false});
+const ink='#edf5ff',soft='#a4bccf',amber='#ffb86c',mint='#5aedcb',blue='#91c4ff',rose='#ff958f',card='#132639';
+const stages={cruise:['巡航','#536d83'],load:['预压','#ffb969'],push:['蹬伸','#ff866b'],
+              tuck:['收腿','#4ce8c2'],extend:['伸展','#86b8ff'],recover:['恢复','#c7a6ff'],brake:['制动','#ff6693']};
+const finalState={finish:'到达',fallen:'翻倒',unstopped:'未停稳',veto:'保护中止',offset:'终点偏移',lateral:'横向越界',stall:'卡停',
+                  collision:'碰撞',boundary:'越界',timeout:'超时',incomplete:'未完成'};
+const policies={keel:'Keel · 冻结基线',rule:'调优固定规则',shared:'前后共享 · 重训',no_gap:'训练均值消融',no_timing:'关闭起跳预压修正',no_delay:'关闭伸展恢复修正',no_preview:'关闭跨障记忆',initial:'训练前初值',vault:'Vault · 本轮策略'};
+const reasons={envelope:'主动制动',inconsistent:'深度位置不一致',landing:'落区或尺寸异常',speed:'速度偏差',heading:'航向偏差',
+               unverified:'未复核',late:'时机过晚',tilt:'姿态偏差'};
+const fixed=(v,n=2)=>(Math.abs(v)<.5*10**(-n)?0:v).toFixed(n);
+let data,renderers,row,clock=0,total=0,epoch=0,playing=false,graphs;
+function text(x,y,value,size=18,col=ink,weight=500,align='left'){
+  c.fillStyle=col;c.font=weight+' '+size+'px -apple-system, "PingFang SC", sans-serif';
+  c.textAlign=align;c.fillText(value,x,y);
+}
+function rect(x,y,w,h,col,r=0){
+  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+}
+function title(r){
+  return r.scene.sequence.map(b=>fixed(100*b.h,1)).join('  /  ')+' cm';
+}
+function input(r){
+  return '速度指令  '+fixed(r.scene.speed,3)+' m/s     ·     '+r.base.boxes.length+' 道'+(r.moving?'移动':'固定')+'横障';
+}
+function describe(r){
+  const test=r.split==='archive'?'Keel 历史回归。':'独立越障测试。';
+  return test+'左侧 '+policies[r.tracks[0].policy]+'，右侧 '+policies.vault+'。横障高度 × 进深（厘米）依次为 '+
+    r.base.boxes.map(b=>fixed(b.hz*200,1)+' × '+fixed(b.hx*200,1)).join('、')+'。';
+}
+function clearance(){
+  return ['clearance','detail'].includes($('pair').value);
+}
+function windowTime(){
+  const span=$('pair').value==='detail'?Math.min(1,total):total;
+  return [clamp(clock-span/2,0,total-span),span];
+}
+function stamp(v){
+  return v>=300?'≥300':fixed(v,1);
+}
+function contactTimes(){
+  return row.tracks.map(r=>r.audit.wheels.firstContact).filter(Boolean).map(h=>h.step*.002).sort((a,b)=>a-b);
+}
+function prepare(){
+  const mode=$('pair').value;
+  if(clearance()){
+    graphs=[0,1].map(k=>({
+      label:k?'后轮':'前轮',unit:'mm',lo:-20,hi:310,dt:.002,
+      values:row.tracks.map(r=>[0,1].map(side=>r.wheels.map(w=>w[2*k+side]/10))),
+    }));
+    return;
+  }
+  const fields=mode==='knees'?[0,1].map(i=>[i?'后膝':'前膝','rad',f=>f.targets[i],f=>f.knees[i]]) :
+    mode==='imu'?[['前进速度','m/s',f=>f.speed,f=>f.estSpeed],['俯仰','°',f=>f.pitch,f=>f.estPitch]]:
+    [['纵向','m',f=>f.x,f=>f.estX],['侧向','cm',f=>100*f.y,f=>100*f.estY]];
+  graphs=fields.map(([label,unit,first,second])=>{
+    const values=row.tracks.map(r=>[first,second].map(f=>r.frames.slice(0,-1).map(f)));
+    const all=values.flat(2),low=Math.min(...all),high=Math.max(...all),gap=Math.max(.01,(high-low)*.09);
+    return {label,unit,values,lo:low-gap,hi:high+gap,dt:.02};
+  });
+  if(mode==='knees'){
+    const lo=Math.min(...graphs.map(g=>g.lo)),hi=Math.max(...graphs.map(g=>g.hi));
+    for(const g of graphs)Object.assign(g,{lo,hi});
+  }
+}
+const plotX=136,plotW=527;
+function plot(x,y,side,k,t,r){
+  const {lo,hi,values,label,unit,dt}=graphs[k],lines=values[side];
+  const j=clamp(Math.floor((t+1e-8)/dt),0,lines[0].length-1),[start,span]=windowTime();
+  const tx=s=>x+plotX+plotW*(s-start)/span,ty=v=>y+57-55*(clamp(v,lo,hi)-lo)/(hi-lo);
+  text(x+20,y+16,label+'  '+unit,15,soft,600);
+  lines.forEach((v,l)=>text(x+20,y+38+22*l,clearance()?stamp(v[j]):fixed(v[j]),17,l?mint:amber,630));
+  rect(x+plotX,y+1,plotW,57,'#0c1e2d',4);
+  for(let i=0;i<=2;i++)rect(x+plotX,y+2+27*i,plotW,1,'#294257');
+  c.save();c.beginPath();c.rect(x+plotX-1,y-3,plotW+2,78);c.clip();
+  if(clearance()){
+    rect(x+plotX,ty(0),plotW,1.5,'#788996');
+    if(span<=1)for(let i=1;i<10;i++)rect(x+plotX+i*plotW/10,y+2,1,55,'#294257');
+  }
+  lines.forEach((v,l)=>{
+    c.beginPath();c.lineWidth=l?1.8:2.4;
+    for(let i=Math.floor(start/dt);i<v.length&&i*dt<=start+span+dt;i++)c.lineTo(tx(i*dt),ty(v[i]));
+    c.lineJoin='round';c.strokeStyle=l?mint:amber;c.stroke();
+  });
+  for(let i=0,n;i<r.frames.length-1;i=n){
+    const id=r.frames[i].stages[k];
+    n=i+1;
+    while(n<r.frames.length-1&&r.frames[n].stages[k]===id)n++;
+    rect(tx(i*.02),y+63,tx(n*.02)-tx(i*.02)+.2,8,stages[id][1]);
+  }
+  const hit=r.audit.wheels.firstContact;
+  if(hit)rect(tx(hit.step*.002)-1.5,y+1,3,71,rose);
+  rect(tx(t)-1,y,2,73,ink);
+  lines.forEach((v,l)=>{
+    c.beginPath();c.arc(tx(j*dt),ty(v[j]),l?3.2:4.5,0,2*Math.PI);c.fillStyle=l?mint:amber;c.fill();
+  });
+  c.restore();
+  text(x+126,y+71,k?'后':'前',14,soft,600,'right');
+}
+function result(r){
+  if(r.brake?.safe)return '刹停 · 未通过';
+  if(r.state==='finish'&&!r.fast)return '到达 · 未达标';
+  if(r.state==='collision'&&r.contacts.length){
+    const [i,part]=r.contacts[0],[leg,link]=part.split('_');
+    const id={FL:'左前',FR:'右前',RL:'左后',RR:'右后'}[leg];
+    const joint={foot:'轮',calf:'小腿',thigh:'大腿',hip:'髋'}[link];
+    return '第 '+(i+1)+' 障  '+(id&&joint?id+joint:part)+'碰撞';
+  }
+  return r.fast?'高速通过':(finalState[r.state]||r.state);
+}
+function outcome(r){
+  const w=r.audit.wheels,hit=w.firstContact;
+  const minRear=stamp(Math.min(...w.minMm.slice(2)));
+  const timing=hit&&hit.centreStep!==null?'过中心后 '+(hit.step-hit.centreStep)*2+' ms':'后轮最小净空 '+minRear+' mm';
+  return [r.fast?'电耗 '+fixed(r.end.joules,0)+' J':'未高速通过',timing,'峰值倾角 '+fixed(r.peak*180/Math.PI,1)+'°'];
+}
+function panel(side){
+  const x=side?732:24,r=row.tracks[side],accent=side?mint:blue,t=Math.min(clock,r.seconds);
+  const i=Math.min(Math.floor((t+1e-8)/.02),r.frames.length-1),f=r.frames[i],done=t>=r.seconds-1e-7;
+  const canvas=renderers[side](row,r,i,t,$('view').value);
+  rect(x,111,684,769,card,16);
+  rect(x+20,128,4,24,accent,2);
+  const a=r.frames[Math.min(i,r.frames.length-2)];
+  text(x+36,148,policies[r.policy],23,ink,650);
+  const ok=r.fast;
+  const status=done?result(r):a.stages.map((v,k)=>(k?'后  ':'前  ')+stages[v][0]).join('    ');
+  text(x+664,147,status+'      '+fixed(t)+' s',19,done?(ok?mint:rose):accent,650,'right');
+  c.drawImage(canvas,x,166);
+  const badge=(left,top,w,label,col=ink)=>{
+    rect(x+left,top,w,33,'#081522ed',7);
+    text(x+left+12,top+23,label,16,col,570);
+  };
+  if(done){
+    badge(14,178,114,'末帧停留');
+    const hit=r.audit.wheels.firstContact;
+    if(hit)badge(366,178,304,'首次接触    '+fixed(hit.step*.002,3)+' s',rose);
+  }else{
+    if(a.mode==='brake'){
+      badge(14,178,285,'制动触发后    '+fixed(t-r.audit.brakeStart)+' s',rose);
+    }else if(a.mode!=='cruise'){
+      badge(14,178,284,'前后相位    '+a.phases.map(v=>fixed(v,1)).join(' / '),accent);
+      if(a.prediction){
+        const source=r.policy==='no_gap'?'训练均值':'参考净空';
+        badge(308,178,362,source+'   前 '+fixed(a.prediction[0],1)+' / 后 '+fixed(a.prediction[1],1)+' mm',accent);
+      }
+    }else badge(14,178,300,'前后轮目标    '+a.rates.map(v=>fixed(v,1)).join(' / ')+' rad/s');
+  }
+  badge(14,514,304,'估速   '+fixed(f.estSpeed)+' m/s     俯仰   '+fixed(f.estPitch,1)+'°');
+  const samples=r.wheels[Math.min(r.wheels.length-1,Math.floor((t+1e-8)/.002))];
+  const rear=Math.min(...samples.slice(2))/10;
+  badge(373,514,297,'后轮净空    '+stamp(rear)+' mm',rear<1?rose:ink);
+  const knee=$('pair').value==='knees',clear=clearance();
+  text(x+20,591,clear?'轮障净空':knee?'轮腿控制':'状态估计',18,ink,620);
+  rect(x+116,583,19,3,amber,1);text(x+142,591,clear?'左轮':knee?'目标':'仿真',16,amber);
+  rect(x+201,583,19,3,mint,1);text(x+226,591,clear?'右轮':knee?'编码器':'估计',16,mint);
+  const [start,span]=windowTime();
+  const note=clear?'离线 500 Hz      '+fixed(start)+' – '+fixed(start+span)+' s':'估速 RMSE   '+fixed(r.audit.speedRmse*1000,2)+' mm/s';
+  text(x+664,591,note,16,soft,550,'right');
+  graphs.forEach((_,k)=>plot(x,606+k*86,side,k,t,r));
+  rect(x+20,784,644,1,'#365167');
+  text(x+20,815,'全程结果',17,soft,600);
+  if(r.brake){
+    text(x+114,815,reasons[r.reason]||r.reason,16,soft,500);
+  }else if(r.audit.differentStageTicks){
+    text(x+114,815,'前后异步  '+r.audit.differentStageTicks*20+' ms',16,soft,500);
+  }
+  text(x+664,815,result(r)+'   /   '+fixed(r.seconds)+' s',18,ok?mint:rose,600,'right');
+  outcome(r).forEach((v,k)=>text(x+[20,209,664][k],854,v,18,ink,560,k===2?'right':'left'));
+}
+function draw(){
+  rect(0,0,1440,960,'#081520');
+  text(24,39,'本末科技   /   D1      ·      Vault  前后轴净空与时序',20,soft,660);
+  text(24,85,row.name+'     '+title(row),30,ink,650);
+  text(1416,40,'原生仿真    /    '+row.dataset+'     ·     '+$('rate').selectedOptions[0].textContent,18,soft,550,'right');
+  text(1416,82,input(row),21,ink,550,'right');
+  panel(0);panel(1);
+  rect(24,902,1392,4,'#324b60',2);rect(24,902,1392*clock/total,4,mint,2);
+  Object.values(stages).forEach(([label,col],i)=>{
+    rect(24+i*93,926,15,12,col,3);
+    text(47+i*93,939,label,17,ink,550);
+  });
+  text(694,939,'粉线标记首次接触。轮障净空仅供离线核对。',17,soft);
+  text(1416,939,fixed(clock)+'   /   '+fixed(total)+' s',18,ink,600,'right');
+  $('seek').value=clock;$('clock').textContent=fixed(clock)+' / '+fixed(total)+' s';
+}
+function pause(){playing=false;$('play').textContent='播放';cancelAnimationFrame(epoch)}
+function seek(v){pause();clock=clamp(v,0,total);draw()}
+function pick(i){
+  row=data[i];$('case').value=i;
+  total=Math.max(...row.tracks.map(r=>r.seconds));$('seek').max=total;
+  $('detail').textContent=describe(row);
+  $('pair').value='clearance';
+  $('peak').disabled=!row.tracks[1].audit.phaseGap;
+  $('contact').disabled=!contactTimes().length;
+  $('jump').disabled=!row.tracks[1].frames.some(f=>f.stages?.includes('tuck'));
+  prepare();seek(0);
+}
+function toggle(){
+  if(playing){pause();return}
+  if(clock>=total)clock=0;
+  playing=true;$('play').textContent='暂停';
+  let previous=performance.now();
+  function animate(now){
+    clock=clamp(clock+(now-previous)*.001*Number($('rate').value),0,total);
+    previous=now;draw();
+    if(clock>=total)pause();else epoch=requestAnimationFrame(animate);
+  }
+  epoch=requestAnimationFrame(animate);
+}
+async function init(){
+  const packed=Uint8Array.from(atob('__TRACES__'),x=>x.charCodeAt(0));
+  data=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  renderers=await Promise.all([0,1].map(()=>run(document.createElement('canvas'))));
+  data.forEach((r,i)=>$('case').add(new Option((i+1)+'   '+r.dataset+'   '+r.name+'   /   '+title(r)+'   ·   '+r.tracks.map(result).join(' / '),i)));
+  $('case').onchange=()=>pick(+$('case').value);
+  $('play').onclick=toggle;$('start').onclick=()=>seek(0);
+  $('view').onchange=$('rate').onchange=draw;
+  $('pair').onchange=()=>{prepare();draw()};
+  $('seek').oninput=()=>seek(+$('seek').value);
+  $('jump').onclick=()=>{
+    const f=row.tracks[1].frames;
+    const points=f.filter((x,i)=>x.stages?.includes('tuck')&&!f[i-1]?.stages?.includes('tuck')).map(x=>x.t);
+    seek(points.find(t=>t>clock+.001)??points[0]??0);
+  };
+  $('peak').onclick=()=>{
+    const r=row.tracks[1],f=r.frames.find(a=>Math.abs(a.phases[0]-a.phases[1])===r.audit.phaseGap);
+    seek(f.t);
+  };
+  function closeUp(t){
+    $('pair').value='detail';$('view').value='rear';prepare();seek(t);
+  }
+  $('closest').onclick=()=>{
+    const [a,b]=row.tracks.map(r=>r.audit.wheels);
+    const w=Math.min(...a.minMm.slice(2))<=Math.min(...b.minMm.slice(2))?a:b;
+    closeUp(w.rearStep*.002);
+  };
+  $('contact').onclick=()=>{
+    const times=contactTimes();
+    closeUp(times.find(t=>t>clock+.001)??times[0]);
+  };
+  screen.onclick=e=>{
+    const r=screen.getBoundingClientRect(),x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*960/r.height;
+    const dx=x-(x>720?732:24)-plotX;
+    const [start,span]=windowTime();
+    if(y>600&&y<780&&dx>=0&&dx<=plotW)seek(start+span*dx/plotW);
+  };
+  document.onkeydown=e=>{
+    if(e.target.matches('select,input,button')||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.code==='Space'){e.preventDefault();toggle()}
+    if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(clock+(e.code==='ArrowRight'?.02:-.02))}
+  };
+  pick(0);
+  window.replay={pick,seek,get time(){return clock},get total(){return total},get row(){return row},count:data.length};
+}
+init().catch(e=>{$('clock').textContent='无法加载回放，请使用支持 WebGL 2 的浏览器。';console.error(e);throw e});
+</script>
+</html>

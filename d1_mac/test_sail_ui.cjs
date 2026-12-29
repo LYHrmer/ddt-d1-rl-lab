@@ -2,9 +2,11 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--keel'&&x!=='--axis'&&x!=='--flux'&&x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
-const policy=process.argv.includes('--keel')?'keel':process.argv.includes('--axis')?'axis':process.argv.includes('--flux')?'flux':process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
-const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
+const flags=['vault','keel','axis','flux','pulse','reef','tack'];
+const [site,out,offline]=process.argv.slice(2).filter(x=>!flags.some(k=>x==='--'+k));
+const policy=flags.find(k=>process.argv.includes('--'+k))||'sail';
+const advanced=policy==='keel'||policy==='vault';
+const railsMode=policy==='flux'||policy==='axis'||advanced;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--enable-unsafe-swiftshader','--disable-background-networking']});
@@ -66,7 +68,7 @@ const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
           const r=typeof packet==='undefined'?null:packet;
           if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
             trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
-              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel});
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range,axis:r.axis,keel:r.keel,vault:r.vault});
           }
           requestAnimationFrame(sample);
         };
@@ -111,12 +113,19 @@ const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
       const data=await p.evaluate(()=>window.trajectory);
       const {rails}=JSON.parse(fs.readFileSync(path.join(site,'controller.json'),'utf8'))[policy+'Terrain'];
       assert.equal(rails.length,3);
-      if(policy==='axis'||policy==='keel'){
+      if(policy==='axis'||advanced){
         assert.ok(data.every(a=>a.axis?.samples===Math.round(500*a.t)+100));
         assert.ok(data.some(a=>Math.abs(a.axis.axles[0]-a.axis.axles[1])>1e-5));
         assert.ok(data.every(a=>a.axis.travel.every(Number.isFinite)));
-        assert.ok((await p.textContent('#senseMode')).includes(policy==='keel'?'Keel':'Axis'));
-        if(policy==='keel')assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
+        assert.ok((await p.textContent('#senseMode')).includes(policy[0].toUpperCase()+policy.slice(1)));
+        if(advanced)assert.ok(data.some(a=>a.keel.fixes>0&&a.keel.rolls>0));
+        if(policy==='vault'){
+          assert.equal(await p.evaluate(()=>packet.vault.forecasts.length),3);
+          assert.ok((await p.textContent('#pilotExtra')).includes('净空预测'));
+          for(const n of [1,2,3]){
+            assert.ok(data.some(a=>a.n===n&&a.vault?.gaps?.length===2&&a.vault.gaps.every(Number.isFinite)));
+          }
+        }
       }
       assert.ok(data.length>50);
       for(const sample of data){
@@ -139,7 +148,7 @@ const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
     await p.click('#reset');await ready();
     assert.deepEqual(await p.evaluate(()=>packet.orbitActions),[]);
     if(railsMode)assert.deepEqual(await p.evaluate(()=>packet.flux.cycles),[]);
-    if(policy==='axis'||policy==='keel'){
+    if(policy==='axis'||advanced){
       await p.click('#runLocal');
       await p.waitForFunction(()=>packet?.t>=.75&&packet.status==='driving');
       await p.keyboard.press('Space');
@@ -152,9 +161,9 @@ const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
       assert.ok(stop[1].rest>=.4);
       await p.click('#reset');await ready();
       assert.equal(await p.evaluate(()=>packet.axis.samples),100);
-      if(policy==='keel'){
-        await p.selectOption('#challenge','keel_stop');
-        await p.waitForFunction(()=>packet?.challenge==='keel_stop'&&packet.status==='ready');
+      if(advanced){
+        await p.selectOption('#challenge',policy+'_stop');
+        await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready',policy+'_stop');
         await p.click('#runLocal');
         await p.waitForFunction(()=>packet?.axis?.braking>=100||['collision','fallen'].includes(packet?.status),null,{timeout:80000});
         const result=await p.evaluate(()=>[packet.status,packet.axis,packet.keel,packet.orbitActions]);
@@ -167,8 +176,8 @@ const railsMode=policy==='flux'||policy==='axis'||policy==='keel';
         assert.deepEqual(result[3],[]);
         assert.ok((await p.textContent('#navHelp')).includes('不计通关'));
         await p.screenshot({path:path.join(out,offline?'offline-brake.png':'cold-brake.png')});
-        await p.selectOption('#challenge','keel');
-        await p.waitForFunction(()=>packet?.challenge==='keel'&&packet.status==='ready'&&!packet.axis.braking);
+        await p.selectOption('#challenge',policy);
+        await p.waitForFunction(id=>packet?.challenge===id&&packet.status==='ready'&&!packet.axis.braking,policy);
         assert.equal(await p.getAttribute('#modelDetail','data-mounts'),'22');
       }
       await p.selectOption('#route','flat');
