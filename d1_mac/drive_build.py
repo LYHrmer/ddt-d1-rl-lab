@@ -177,12 +177,14 @@ def build(out,archive=None):
         if getattr(world,'surfaces',None):
             spec['surfaces'] = world.surfaces
         data['courses'].append(spec)
-    from . import pulse_build,flux_build,axis_build
+    from . import pulse_build,flux_build,axis_build,keel_build
     modules+=('pulse_policy.js','flux_policy.js')
     pulse_build.add(data)
     flux_build.add(data)
     modules+=axis_build.MODULES
     axis_build.add(data)
+    modules+=keel_build.MODULES
+    keel_build.add(data)
     payload = json.dumps(data,allow_nan=False,separators=(',',':'))
     (out/'controller.json').write_text(payload)
     runtime = out/'mujoco'
@@ -222,6 +224,7 @@ def build(out,archive=None):
     pulse_build.extend(sources)
     flux_build.extend(sources)
     axis_build.extend(sources)
+    keel_build.extend(sources)
     token = hashlib.sha256((payload+''.join(sources.values())).encode()).hexdigest()[:12]
     for name,source in sources.items():
         source = source.replace('./controller.json',f'./controller.json?v={token}')

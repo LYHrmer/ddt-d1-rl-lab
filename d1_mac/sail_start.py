@@ -29,11 +29,13 @@ def build(root,policy='sail'):
         template=template.replace('Sail','Tack').replace('SAIL','TACK').replace('双侧错位越障试验道','反馈制动越障试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','D435 在绕行中再次测量侧墙与挡块，策略据此选择制动速度和回切点。')
     if policy=='pulse':
         template=template.replace('Sail','Pulse').replace('SAIL','PULSE').replace('双侧错位越障试验道','高速轮腿试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','指令 2.10 m/s，连续四道横障与单侧起伏。轮腿策略以 50 Hz 调整姿态和支撑。')
+    if policy=='keel':
+        template=template.replace('Sail','Keel').replace('SAIL','KEEL').replace('双侧错位越障试验道','移动横障与主动制动').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','D1 从模拟 IMU、编码器和深度图估计姿态。试跑三连跳，或切换到主动制动试验道。')
     if policy=='axis':
         template=template.replace('Sail','Axis').replace('SAIL','AXIS').replace('双侧错位越障试验道','前后轮腿独立控制').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','在三道移动横障前，D1 根据模拟 IMU、关节编码器和 D435 深度数据估计运动，控制前后轮腿。')
     if policy=='flux':
         template=template.replace('Sail','Flux').replace('SAIL','FLUX').replace('双侧错位越障试验道','连续移动横障试验道').replace('右绕、踏越、跳跃和左绕由相机与机载传感器自主决策。','三道横障往复移动。D435 连续测距，轮腿策略根据观测调整收腿、伸展与恢复。')
-    (root/(policy+'-start.html' if policy in ('reef','tack','pulse','flux','axis') else 'start.html')).write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
+    (root/(policy+'-start.html' if policy in ('reef','tack','pulse','flux','axis','keel') else 'start.html')).write_text(template.replace('__INDEX__',json.dumps(dict(parts=parts,assets=hashes))))
 
 
 if __name__=='__main__':

@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Keel · 移动横障三连跳](https://lyhrmer.github.io/ddt-d1-rl-lab/keel-start.html?route=nav_hub&challenge=keel&stairPolicy=keel&build=3398665)** · **[自主制动试验](https://lyhrmer.github.io/ddt-d1-rl-lab/keel-start.html?route=nav_hub&challenge=keel_stop&stairPolicy=keel&build=3398665)**　等待原厂模型加载后点「试跑」。Keel 只从模拟 IMU、编码器和深度扫描估计状态。旧停车 32/32，新停车 48/48，原有 6 次制动碰撞全部消除。新独立越障 Keel 77/112，调优规则 78/112，Flux 75/112，未确认胜出。保留原稳定版本。仅仿真，历史控制器另计。[报告](d1_mac/KEEL.md) · [权重](d1_mac/results/keel/actor.json) · [失败记录](d1_mac/results/keel/failures.json) · [回放指标](d1_mac/results/keel/replay.json) · [交接](d1_mac/KEEL_NEXT.md)
+
 > **[D1 Axis · 原厂轮腿独立控制与制动](https://lyhrmer.github.io/ddt-d1-rl-lab/axis-start.html?route=nav_hub&challenge=axis&stairPolicy=axis&build=4b4ac4a)**　点「试跑」，空格制动。新策略、状态估计和电机伺服只接收传感器数据与指令，可脱离仿真器重放。独立越障 78/96，调优固定增量规则 80/96，主动制动停稳 26/32。保留通用控制器和 Flux。仅仿真，历史版本仍含理想化真值输入。[实验报告](d1_mac/AXIS.md) · [权重](d1_mac/results/axis/actor.json) · [失败记录](d1_mac/results/axis/failures.json) · [回放指标](d1_mac/results/axis/replay.json) · [交接](d1_mac/AXIS_NEXT.md)
 
 > **[D1 Flux · 原厂模型移动横障三连跳](https://lyhrmer.github.io/ddt-d1-rl-lab/flux-start.html?route=nav_hub&challenge=flux&stairPolicy=flux&build=08f11c6)**　点「试跑」。带记忆的轮腿反馈在预压后复测，动作持续 0.86–1.38 秒。独立测试 84/96，原 Pulse 64/96，强制固定时长 72/96。加压移动三连障仍仅 2/8。仿真专用。[报告与复现](d1_mac/FLUX.md) · [权重](d1_mac/results/flux/actor.json) · [失败案例](d1_mac/results/flux/failures.json) · [交接](d1_mac/FLUX_NEXT.md)
