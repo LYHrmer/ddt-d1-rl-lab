@@ -117,3 +117,5 @@ export function detect(readDepth,rot,hud){
           width:mm(width),lateral:mm((high+low)/2),clipped:left===0||right===W-1,
           landing:landing(points,floor,back)};
 }
+
+export {roi};

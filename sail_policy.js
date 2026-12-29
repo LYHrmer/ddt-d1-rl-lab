@@ -1,4 +1,4 @@
-import {Arc,infer} from './arc_policy.js?v=03e9e76626d2';
+import {Arc,infer} from './arc_policy.js?v=a390e954f038';
 
 export function sweep(p,v){
   const bins=[[-.6,.48],[.48,1.12],[1.12,1.56],[1.56,2.03],[2.03,2.62]];
