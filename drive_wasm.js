@@ -1,6 +1,6 @@
 // D1 simulator for static sites. Single-thread MuJoCo requires no COOP/COEP.
 // Robot inertias, collisions and motors come from the same verified source as fetch_assets.py.
-import {moversAt} from './nav_carts.js?v=b561141883f9';
+import {moversAt} from './nav_carts.js?v=0d692876ff80';
 const REV = "e7b32d9746df900680641ff2845ffb0b5ffe99ed";
 const SHA = "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757";
 const MODEL = "https://raw.githubusercontent.com/DDTRobot/ddt_ros2_control/" + REV +
@@ -495,7 +495,10 @@ export class Physics {
         }
         if(this.motion){
           this.motionTicks++;
-          if(this.motion.people){
+          if(this.motion.rails){
+            const t=this.motionTicks*.002;
+            this.motion.rails.forEach(([x,a,w,phi],i)=>d.mocap_pos[i*3]=x+a*Math.sin(w*t+phi));
+          }else if(this.motion.people){
             const people=this.motion.people,pos=d.mocap_pos;
             for(let k=0;k<people.length;k++){
               people[k].advance(this.motionTicks,d.qpos,d.qvel);

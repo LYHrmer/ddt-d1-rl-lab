@@ -1,35 +1,36 @@
-import {Pulse} from './pulse_policy.js?v=b561141883f9';
-import {jumpVision as pulseVision} from './jump_vision.js?v=b561141883f9';
-import {Tack} from './tack_policy.js?v=b561141883f9';
-import {Reef} from './reef_policy.js?v=b561141883f9';
-import {Sail} from './sail_policy.js?v=b561141883f9';
-import {flankCloud} from './jump_vision.js?v=b561141883f9';
+import {Flux} from './flux_policy.js?v=0d692876ff80';
+import {Pulse} from './pulse_policy.js?v=0d692876ff80';
+import {jumpVision as pulseVision} from './jump_vision.js?v=0d692876ff80';
+import {Tack} from './tack_policy.js?v=0d692876ff80';
+import {Reef} from './reef_policy.js?v=0d692876ff80';
+import {Sail} from './sail_policy.js?v=0d692876ff80';
+import {flankCloud} from './jump_vision.js?v=0d692876ff80';
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=b561141883f9';
-import {balanceAction} from './jump_balance.js?v=b561141883f9';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=b561141883f9';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=b561141883f9';
-import {Pilot} from './drive_policy.js?v=b561141883f9';
-import {Grip} from './grip_policy.js?v=b561141883f9';
-import {Sense,readSensors} from './grip_sense.js?v=b561141883f9';
-import {Arc} from './arc_policy.js?v=b561141883f9';
-import {Orbit} from './orbit_policy.js?v=b561141883f9';
-import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=b561141883f9';
-import {stairObserver} from './stair_observer.js?v=b561141883f9';
-import {VectorPolicy} from './vector_policy.js?v=b561141883f9';
-import {Obstacle} from './vector_obstacle.js?v=b561141883f9';
-import {Fusion} from './fusion_policy.js?v=b561141883f9';
-import {Recovery} from './recovery_policy.js?v=b561141883f9';
-import {Summit} from './summit_policy.js?v=b561141883f9';
-import {Quad} from './quad_policy.js?v=b561141883f9';
-import {Traction} from './traction_policy.js?v=b561141883f9';
-import {Relay} from './relay_policy.js?v=b561141883f9';
-import {Stride} from './stride_policy.js?v=b561141883f9';
-import {Tempo} from './tempo_policy.js?v=b561141883f9';
-import {Support} from './support_policy.js?v=b561141883f9';
-import {Flow} from './flow_policy.js?v=b561141883f9';
-import {Range} from './range_policy.js?v=b561141883f9';
-import {Crossing} from './jump_control.js?v=b561141883f9';
+import {generatePeople,peopleModes} from './nav_people.js?v=0d692876ff80';
+import {balanceAction} from './jump_balance.js?v=0d692876ff80';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=0d692876ff80';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=0d692876ff80';
+import {Pilot} from './drive_policy.js?v=0d692876ff80';
+import {Grip} from './grip_policy.js?v=0d692876ff80';
+import {Sense,readSensors} from './grip_sense.js?v=0d692876ff80';
+import {Arc} from './arc_policy.js?v=0d692876ff80';
+import {Orbit} from './orbit_policy.js?v=0d692876ff80';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=0d692876ff80';
+import {stairObserver} from './stair_observer.js?v=0d692876ff80';
+import {VectorPolicy} from './vector_policy.js?v=0d692876ff80';
+import {Obstacle} from './vector_obstacle.js?v=0d692876ff80';
+import {Fusion} from './fusion_policy.js?v=0d692876ff80';
+import {Recovery} from './recovery_policy.js?v=0d692876ff80';
+import {Summit} from './summit_policy.js?v=0d692876ff80';
+import {Quad} from './quad_policy.js?v=0d692876ff80';
+import {Traction} from './traction_policy.js?v=0d692876ff80';
+import {Relay} from './relay_policy.js?v=0d692876ff80';
+import {Stride} from './stride_policy.js?v=0d692876ff80';
+import {Tempo} from './tempo_policy.js?v=0d692876ff80';
+import {Support} from './support_policy.js?v=0d692876ff80';
+import {Flow} from './flow_policy.js?v=0d692876ff80';
+import {Range} from './range_policy.js?v=0d692876ff80';
+import {Crossing} from './jump_control.js?v=0d692876ff80';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -342,7 +343,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=b561141883f9',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=0d692876ff80',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -423,7 +424,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(stairGrip!=='normal'&&(course!=='stairs_80'||!['slow','slowPrevious','low','slick','previous','classic','smooth',
     'smoothPrevious','patch','patchPrevious'].includes(stairGrip)))
     throw Error('仅四级 8 cm 台阶可切换附着条件');
-  if(!['auto','sense','orbit','arc','sail','reef','tack','pulse'].includes(stairPolicy)&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
+  if(!['auto','sense','orbit','arc','sail','reef','tack','pulse','flux'].includes(stairPolicy)&&(course!=='stairs_80'||!['delta','chain','blend','horizon','conditional','effect','settle','phase','margin','axle','reserve','joint','wide','adaptive','load','online','initial','classic'].includes(stairPolicy)))
     throw Error('无效的台阶策略');
   const trial=Object.hasOwn(stairTrials,stairRamp)?stairTrials[stairRamp]:null;
   if(stairRamp!=='steady'&&(course!=='stairs_80'||typeof stairRamp!=='string'||(!trial&&!Object.hasOwn(stairRamps,stairRamp))))
@@ -438,24 +439,25 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       dynamic?generateMotion(challenge,motionSeed):null;
     const spec={...base,challenge,motionSeed,motion,stairGrip,stairPolicy,stairRamp,movers:movingObjects(motion,0),
       boxes:people?base.boxes.concat(motion.boxes):dynamic||challenge==='off'?base.boxes:base.boxes.concat(variants[challenge])};
-    if(['pulse','tack','reef','sail','arc','orbit'].includes(challenge))Object.assign(spec,{profile:[[-4,0],[30,0]],width:8,boxes:variants[challenge],
+    if(['flux','pulse','tack','reef','sail','arc','orbit'].includes(challenge))Object.assign(spec,{profile:[[-4,0],[30,0]],width:8,boxes:variants[challenge],
       floorTiles:undefined,surfaces:[],pieces:undefined,segments:[],goal:25.3});
     if(challenge==='pulse')Object.assign(spec,params.pulseTerrain);
+    if(challenge==='flux')Object.assign(spec,params.fluxTerrain);
     if(sim)sim.dispose();
     sim=null;
     route=spec;
     // Navigation and the quad policy both use full-width 40 x 120 depth.
-    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion||challenge==='pulse'?34:20,quad||navigation?'quad':course==='slalom'||fusion);
+    sim=new Physics(M,makeXML(robot,spec),course==='flat'||fusion||challenge==='pulse'||challenge==='flux'?34:20,quad||navigation?'quad':course==='slalom'||fusion);
     // Road conditions and the selected gait are independent. A fixed test
     // speed is a UI preset, never an observation used to identify a case.
-    const mode=stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
+    const mode=challenge==='flux'?'flux':stairPolicy!=='auto'?stairPolicy:stairGrip==='classic'?'classic':
       ['previous','smoothPrevious','patchPrevious'].includes(stairGrip)?'initial':
       stairRamp!=='steady'||stairGrip==='slow'?'margin':'online';
     const weights=mode==='delta'?{...params,deltaEnabled:true}:mode==='chain'?{...params,chainEnabled:true}:mode==='blend'?{...params,blendEnabled:true}:mode==='horizon'?{...params,horizonEnabled:true}:mode==='conditional'?{...params,conditionalEnabled:true}:mode==='effect'?params:mode==='settle'?{...params,gripEffect:undefined}:mode==='phase'?{...params,gripSettle:undefined}:mode==='margin'?{...params,gripPhase:undefined}:mode==='axle'?{...params,gripMargin:undefined}:mode==='reserve'?{...params,gripAxle:undefined}:mode==='joint'?{...params,gripReserve:undefined}:mode==='wide'?{...params,gripJoint:undefined}:
       mode==='adaptive'?{...params,gripJoint:undefined,gripWide:undefined}:
       {...params,gripJoint:undefined,gripWide:undefined,gripAdaptive:undefined,
       gripLoad:mode==='load'?params.gripLoad:undefined};
-    actor=new Navigator(['pulse','tack','reef','sail','arc','orbit','sense'].includes(mode)?{...params,tackEnabled:mode==='tack',reefEnabled:mode==='reef',sailEnabled:mode==='sail',arcEnabled:mode==='arc',senseEnabled:true,orbitEnabled:mode==='orbit'}:weights,
+    actor=new Navigator(['flux','pulse','tack','reef','sail','arc','orbit','sense'].includes(mode)?{...params,tackEnabled:mode==='tack',reefEnabled:mode==='reef',sailEnabled:mode==='sail',arcEnabled:mode==='arc',senseEnabled:true,orbitEnabled:mode==='orbit'}:weights,
       navigation?'nav':quad?'flow':fusion?'fusion':course==='flat'?'flat':course==='slalom');
     if(challenge==='pulse')actor.pulse=new Pulse(params.pulse);
     if(mode==='classic')actor.grip=null;
@@ -502,6 +504,15 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
       if(challenge.startsWith('leap'))sim.landing.watchRail(sim,actor.railGeom);
     }
     if(motion)sim.motion=motion;
+    if(challenge==='flux'){
+      sim.motion={rails:spec.rails};
+      actor.flux=new Flux(params.flux);
+      actor.cycles=[];
+      // Resolve real collider indices once. The positions are display-only.
+      spec.railIds=spec.movers.map((_,i)=>sim.geometry.findIndex(g=>g.name==='barrier_cart_'+i));
+      if(sim.barriers.size!==spec.movers.length||spec.railIds.some(i=>!sim.barriers.has(i)))
+        throw Error('未找到移动横障碰撞体');
+    }
     if(navigation){
       actor.captureNavDepth(sim,sim.depth());
       actor.captureRearDepth(sim);
@@ -517,7 +528,7 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     actor.quad?.reset();
   }
   if(![speed,vy,yaw_rate].every(Number.isFinite))throw Error('无效的速度指令');
-  const cap=actor.pulse?params.pulse.goal:vy||yaw_rate ? .8 : course==='flat'?5:fusion?2.2:.8;
+  const cap=actor.flux?params.flux.goal:actor.pulse?params.pulse.goal:vy||yaw_rate ? .8 : course==='flat'?5:fusion?2.2:.8;
   speed=Math.max(-.45,Math.min(cap,speed));
   vy=Math.max(-.25,Math.min(.25,vy));
   yaw_rate=Math.max(-.7,Math.min(.7,yaw_rate));
@@ -525,13 +536,50 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   // Hold the settled initial state until the first input.
   // A link command spans exactly 1–4 simulation ticks, even on a slow
   // display. Manual input and callers without this field retain wall time.
-  carry=paused || !started ? 0 : fixed ? navPeriodMs : Math.min(80,carry+now-lastTime);
+  carry=paused || !started || (actor.flux&&blocked&&!stop) ? 0 : fixed ? navPeriodMs : Math.min(80,carry+now-lastTime);
   lastTime=now;
   while(carry>=20 && !terminal){
     const target=stairRamp==='steady'?scheduledSpeed(course,sim.tick-10,speed,vy,yaw_rate):
       stairCommand(stairRamp,sim.tick-10,speed,trial);
     if(route.road)applyRoad(sim,route.road,trial?.low,trial?.high,trial?.offset);
-    if(actor.pulse){
+    if(actor.flux){
+      const p=actor.flux,d=sim.d;
+      actor.sense.update(readSensors(sim));
+      if(target>0&&!side&&!turn){
+        const expose=p.tick%3===0;
+        const view=expose?pulseVision(sim,true):null;
+        if(expose){
+          actor.railDistance=view?.distance??null;
+          const depth=sim.depth();
+          actor.grid=opticalGrid(depth);
+          actor.captureNavDepth(sim,depth);
+        }
+        const cmd=p.update(view,actor.sense.position[0],sim.speed,sim.rot,d.qvel.slice(3,6),
+          d.qpos.slice(7,23),d.qvel.slice(6,22),actor.sense.position[1],sim.ay);
+        // Monitor all 50 Hz transitions, even between rendered frames.
+        if(p.phase>=0){
+          if(!actor.activeCycle){
+            actor.activeCycle={start:p.tick,stages:[]};
+            actor.cycles.push(actor.activeCycle);
+          }
+          const c=actor.activeCycle;
+          if(c.stages.at(-1)!==p.stage)c.stages.push(p.stage);
+          c.duration=(p.tick-c.start+1)*.02;
+          c.updates=p.updates;
+        }else actor.activeCycle=null;
+        state=sim.step(cmd);
+        actor.front=sim.applied[2]<-.125;
+        actor.rear=sim.applied[10]<-.125;
+        if(p.veto)terminal='veto';
+      }else{
+        state=sim.step();
+        if(p.tick)terminal='veto';
+      }
+      if(state.x>(actor.fluxGate||0)+.055){actor.fluxGate=state.x;actor.fluxLast=p.tick}
+      if(p.tick-(actor.fluxLast||0)>=125)terminal='stall';
+      if(Math.abs(state.y)>2.3)terminal='offset';
+      if(p.tick>=1200*route.rails.length+300&&state.x<route.goal)terminal='timeout';
+    }else if(actor.pulse){
       const p=actor.pulse,d=sim.d;
       actor.sense.update(readSensors(sim));
       // External disturbance is part of the environment, outside policy inputs.
@@ -586,8 +634,9 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
     carry-=20;
     if(sim.obstacleHit)terminal='collision';
     else if(Math.cos(state.roll)*Math.cos(state.pitch)<Math.cos(.9))terminal='fallen';
-    else if(actor.pulse&&state.x>=route.goal)terminal=Math.abs(state.y)<.29?'finish':'offset';
-    else if(['pulse','tack','reef','sail','arc','orbit'].includes(route.challenge)&&state.x>=route.goal)terminal='finish';
+    else if(actor.flux&&terminal){/* Retain a veto on the final step. */}
+    else if((actor.pulse||actor.flux)&&state.x>=route.goal)terminal=Math.abs(state.y)<.29?'finish':'offset';
+    else if(['flux','pulse','tack','reef','sail','arc','orbit'].includes(route.challenge)&&state.x>=route.goal)terminal='finish';
     else if(navigation){
       if(state.x<=route.profile[0][0]||state.x>=route.profile.at(-1)[0]||Math.abs(state.y)>=route.width/2)terminal='collision';
     }
@@ -605,6 +654,15 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
           height:actor.quad.height.slice(),valid:actor.quad.valid.slice()}
   }:{};
   if(actor.orbit?.arc)extra.corrections=actor.orbit.corrections;
+  let displayBoxes=route.boxes||[];
+  if(actor.flux){
+    const p=actor.flux;
+    extra.orbitActions=p.actions.slice();
+    extra.flux={stage:p.stage??'cruise',phase:p.phase??-1,velocity:p.velocity??null,
+      tracked:p.track.length>=3,range:actor.railDistance??null,updates:p.updates,rates:p.rates,com:p.com,
+      cycles:actor.cycles.map(c=>({...c,stages:c.stages.slice()}))};
+    displayBoxes=route.movers.map((b,i)=>({...b,x:sim.d.geom_xpos[3*route.railIds[i]]}));
+  }
   if(actor.pulse){
     const p=actor.pulse;
     extra.orbitActions=p.actions.slice();
@@ -669,13 +727,13 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(navigation)Object.assign(extra,{navDepth:actor.navDepth,navDepthTime:actor.navDepthTime,
                                     navDepthPose:actor.navDepthPose,rearDepth:actor.rearDepth,
                                     rearDepthTime:actor.rearDepthTime,rearDepthPose:actor.rearDepthPose});
-  return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
+  return {...extra,course,x,y,z,bodies,t:(tick-10)*.02,target:actor.flux?(moving&&!terminal?params.flux.goal:0):actor.vx,vy:actor.vy,yaw_rate:actor.yawRate,
     turn,side,stepping:!!actor.vector.level,speed:state.speed,lateral_speed:sim.lateralSpeed,gyro_z:state.gyro[2],
     pitch:pitch*deg,roll:roll*deg,yaw:yaw*deg,
     front:quad?extra.quad.lift.slice(0,2).some(x=>x<-.05):actor.front,
     rear:quad?extra.quad.lift.slice(2).some(x=>x<-.05):actor.rear,
     status:terminal||(paused?'paused':moving?'driving':started?'stopped':'ready'),
-    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:route.boxes||[],surfaces:route.surfaces,
+    detected:actor.detected,avoiding:actor.avoiding,stage:actor.stage,boxes:displayBoxes,surfaces:route.surfaces,
     goal:route.goal??null,segments:route.segments||[],
     grid:actor.grid,profile:route.profile,width:route.width,dx:.025,dy:.05};
 }
