@@ -1,6 +1,6 @@
 // The speed command, optical detections, IMU and encoder estimates are the
 // only inputs to the deployed controller. Match keel_policy.py at 50 Hz.
-import {Axis} from './axis_policy.js?v=a390e954f038';
+import {Axis} from './axis_policy.js?v=2d776c9391ad';
 
 const clip=(x,b=1)=>Math.max(-b,Math.min(b,x));
 function median(x){
@@ -91,7 +91,7 @@ export class Keel extends Axis {
     }
     if(active||this.seen.length<5||this.reason)return;
     const {motor:w,flow:g,goal}=this.net;
-    const horizon=.57+.045*w[0]+.05*w[1]*(v-2.1)+.018*w[2]*this.relief;
+    const horizon=.57+.045*w[0]+.05*w[1]*(v-2.1)+.018*w[2]*this.relief+(this.horizonAdjust?.(pos,v)??0);
     const trigger=Math.max(1.08,v*horizon+.008*g[2]),dx=this.motion(0)-pos;
     if(dx<=trigger||this.motion(.02)-pos-.02*v<trigger-.045){
       if(!this.verified)this.reason='unverified';
@@ -114,3 +114,5 @@ export class Keel extends Axis {
     return super.advancePhase(...args);
   }
 }
+
+export {fit};

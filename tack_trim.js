@@ -1,5 +1,5 @@
 // Conditional feedback at the turn entrance, only deployed on development gain.
-import {infer} from './arc_policy.js?v=a390e954f038';
+import {infer} from './arc_policy.js?v=2d776c9391ad';
 
 export function selectTrim(net,z,plan,pos,vy,speed,yaw){
   const sign=1-2*plan.side,x=plan.gate,dx=z[1]-x,dy=Math.abs(pos)-z[2];

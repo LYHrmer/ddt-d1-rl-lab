@@ -1,6 +1,6 @@
 // Estimated longitudinal slip from loaded wheel odometry and inertial velocity.
 // No simulator state, course parameters or friction data enter the controller.
-import {Grip} from './grip_policy.js?v=a390e954f038';
+import {Grip} from './grip_policy.js?v=2d776c9391ad';
 
 const clip=x=>Math.min(1,Math.max(0,x));
 export class Online extends Grip {
