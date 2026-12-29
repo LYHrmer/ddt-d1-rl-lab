@@ -1,0 +1,291 @@
+{
+  "scope": "Local Chrome with verified OEM responses and the file:// offline archive. Browser displays 2 s snapshots. Node WASM also scored another 4 s of continuously monitored hold.",
+  "actor_sha256": "c3cb10a138ad1e15bd4c48ac978379cb6f2fcb57b38687149dd306c3790fcf85",
+  "controller_sha256": "09d96ea91e2bee91496735569122f9270f8a20d1802533a11777713a7ab4acf7",
+  "offline_sha256": "3d565f2ecd60799ff7962431fca118cd7a67a8186f1a4cabe595a17e9cec0d0f",
+  "oem_mounts": 22,
+  "oem_assets": 12,
+  "verified_range_requests": 91,
+  "corrupt_range_retried": 1,
+  "common_render_times": 364,
+  "equal_common_times": 364,
+  "tested_widths": [
+    390,
+    980,
+    1440
+  ],
+  "readouts": "Independent Node process. Read-only deployment modules, policy parameters without training history, 38-channel packets, depth rows, encoder-only PD feedback and stop commands. No plant, route, labels or expected outputs were passed to the controller.",
+  "counts": {
+    "steps": 1379,
+    "samples": 14190,
+    "scans": 358,
+    "torques": 7095
+  },
+  "decisions": 28,
+  "matched_prefix": {
+    "prefixCommands": 84,
+    "prefixTorques": 470,
+    "firstChange": "depth"
+  },
+  "lanes": [
+    {
+      "mode": "moving",
+      "status": "finish",
+      "t": 8,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 118,
+      "rolls": 95,
+      "gap": null,
+      "steps": 400,
+      "crossings": [
+        {
+          "gap": 0.0646968435269954,
+          "air": 156,
+          "streak": 0,
+          "speed": 2.4361022618804036,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.08454689191379687,
+          "air": 163,
+          "streak": 0,
+          "speed": 2.4379116221117454,
+          "over": true,
+          "airAtCentre": true
+        },
+        {
+          "gap": 0.059624655505937776,
+          "air": 156,
+          "streak": 0,
+          "speed": 2.4418368880408448,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "scans": 207,
+      "samples": 4100,
+      "torques": 2050,
+      "plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ],
+        [
+          169,
+          "approach",
+          1
+        ],
+        [
+          178,
+          "approach",
+          1
+        ],
+        [
+          187,
+          "approach",
+          1
+        ],
+        [
+          218,
+          "air",
+          3
+        ],
+        [
+          232,
+          "land",
+          5
+        ],
+        [
+          259,
+          "approach",
+          1
+        ],
+        [
+          268,
+          "approach",
+          1
+        ],
+        [
+          277,
+          "approach",
+          3
+        ],
+        [
+          286,
+          "approach",
+          3
+        ],
+        [
+          321,
+          "air",
+          3
+        ],
+        [
+          335,
+          "land",
+          5
+        ]
+      ],
+      "rest": 0,
+      "reason": null
+    },
+    {
+      "mode": "manual",
+      "status": "veto",
+      "t": 2.9,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 16,
+      "rolls": 52,
+      "gap": 2.028416159984188,
+      "steps": 145,
+      "crossings": [],
+      "scans": 23,
+      "samples": 1550,
+      "torques": 775,
+      "plans": [],
+      "rest": 1.1440000000000001,
+      "reason": "manual"
+    },
+    {
+      "mode": "blocked",
+      "status": "veto",
+      "t": 7.08,
+      "bound": 0,
+      "closing": 0,
+      "fixes": 19,
+      "rolls": 249,
+      "gap": 1.4345661269833287,
+      "steps": 354,
+      "crossings": [],
+      "hold": {
+        "rest2": 1.094,
+        "gap2": 1.4347221068124083,
+        "extraTravel": -0.00019403395384642863
+      },
+      "scans": 26,
+      "samples": 3640,
+      "torques": 1820,
+      "plans": [
+        [
+          55,
+          "approach",
+          6
+        ]
+      ],
+      "rest": 5.094,
+      "reason": "forecast"
+    },
+    {
+      "mode": "pair",
+      "status": "veto",
+      "t": 9.6,
+      "bound": 2.131534117031743,
+      "closing": 0.056879012070970944,
+      "fixes": 55,
+      "rolls": 269,
+      "gap": 0.5730141034764962,
+      "steps": 480,
+      "crossings": [
+        {
+          "gap": 0.0646968435269954,
+          "air": 156,
+          "streak": 0,
+          "speed": 2.4361022618804036,
+          "over": true,
+          "airAtCentre": true
+        }
+      ],
+      "hold": {
+        "rest2": 1.1340000000000001,
+        "gap2": 0.573322872745157,
+        "extraTravel": -1.9653584129031287e-05
+      },
+      "scans": 102,
+      "samples": 4900,
+      "torques": 2450,
+      "plans": [
+        [
+          49,
+          "approach",
+          5
+        ],
+        [
+          58,
+          "approach",
+          5
+        ],
+        [
+          67,
+          "approach",
+          5
+        ],
+        [
+          76,
+          "approach",
+          5
+        ],
+        [
+          118,
+          "air",
+          3
+        ],
+        [
+          132,
+          "land",
+          5
+        ],
+        [
+          160,
+          "approach",
+          1
+        ],
+        [
+          169,
+          "approach",
+          1
+        ],
+        [
+          178,
+          "approach",
+          1
+        ]
+      ],
+      "rest": 5.134,
+      "reason": "envelope"
+    }
+  ]
+}
