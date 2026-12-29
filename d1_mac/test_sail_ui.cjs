@@ -2,8 +2,8 @@
 // Supply the pinned local vendor files through Playwright, never through Pages.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
-const policy=process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
+const [site,out,offline]=process.argv.slice(2).filter(x=>x!=='--flux'&&x!=='--pulse'&&x!=='--reef'&&x!=='--tack');
+const policy=process.argv.includes('--flux')?'flux':process.argv.includes('--pulse')?'pulse':process.argv.includes('--tack')?'tack':process.argv.includes('--reef')?'reef':'sail';
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--enable-unsafe-swiftshader','--disable-background-networking']});
@@ -58,8 +58,32 @@ const policy=process.argv.includes('--pulse')?'pulse':process.argv.includes('--t
     }
     await p.click('#side');
     await p.screenshot({path:path.join(out,offline?'offline.png':'cold.png')});
+    if(policy==='flux'){
+      await p.evaluate(()=>{
+        window.trajectory=[];
+        const sample=()=>{
+          const r=typeof packet==='undefined'?null:packet;
+          if(r?.flux&&(!trajectory.length||r.t>trajectory.at(-1).t)){
+            trajectory.push({t:r.t,rail:r.boxes.map(b=>b.x),n:r.orbitActions.length,stage:r.flux.stage,
+              updates:r.flux.updates,velocity:r.flux.velocity,range:r.flux.range});
+          }
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+    }
     await p.click('#runLocal');
     await p.waitForFunction(()=>packet?.orbitActions?.length>=1);
+    if(policy==='flux'){
+      await p.waitForFunction(()=>packet?.flux?.stage==='tuck'&&packet.flux.phase>=24&&packet.flux.updates>0&&
+        document.querySelector('#pilotV').textContent==='2.10'&&
+        document.querySelector('#senseMode').textContent.includes('收腿')&&
+        document.querySelector('#fluxSpeed').textContent.includes('m/s'));
+      const a=await p.evaluate(()=>packet.flux);
+      assert.ok(a.rates.every(Number.isFinite)&&a.com.every(Number.isFinite)&&a.tracked);
+      console.log('Flux',a);
+      await p.screenshot({path:path.join(out,offline?'offline-action.png':'cold-action.png')});
+    }
     if(policy==='pulse'){
       const data=await p.evaluate(()=>[packet.pulse,packet.speed,packet.t]);
       console.log('Pulse',data);
@@ -77,13 +101,36 @@ const policy=process.argv.includes('--pulse')?'pulse':process.argv.includes('--t
       await p.screenshot({path:path.join(out,offline?'offline-action.png':'cold-action.png')});
     }
     console.log('first action',await p.evaluate(()=>packet.orbitActions));
-    await p.waitForFunction(()=>['finish','collision','fallen','veto','offset','stall'].includes(packet?.status)||packet?.t>83,null,{timeout:340000});
+    await p.waitForFunction(()=>['finish','collision','fallen','veto','offset','stall','timeout'].includes(packet?.status)||packet?.t>83,null,{timeout:340000});
     const r=await p.evaluate(()=>[packet.status,packet.t,packet.orbitActions,packet.y]);
     console.log(r);
     assert.equal(r[0],'finish');
-    assert.equal(r[2].length,4);
+    assert.equal(r[2].length,policy==='flux'?3:4);
+    if(policy==='flux'){
+      const data=await p.evaluate(()=>window.trajectory);
+      const {rails}=JSON.parse(fs.readFileSync(path.join(site,'controller.json'),'utf8')).fluxTerrain;
+      assert.equal(rails.length,3);
+      assert.ok(data.length>50);
+      for(const sample of data){
+        assert.equal(sample.rail.length,3);
+        for(const [i,[x,a,w,b]] of rails.entries())
+          assert.ok(Math.abs(sample.rail[i]-(x+a*Math.sin(w*sample.t+b)))<1e-9);
+      }
+      const cycles=await p.evaluate(()=>packet.flux.cycles);
+      assert.equal(cycles.length,3);
+      for(const [i,cycle] of cycles.entries()){
+        console.log('jump',i+1,cycle);
+        assert.deepEqual(cycle.stages,['load','push','tuck','extend','recover']);
+        assert.ok(cycle.updates>0&&cycle.duration>0);
+        assert.ok(data.some(a=>a.n===i+1&&a.updates>0&&Math.abs(a.velocity)>.01));
+        assert.ok(data.some(a=>a.n===i+1&&a.range>0&&a.range<1.6));
+      }
+      assert.ok(await p.evaluate(()=>packet.x>=packet.goal&&Math.abs(packet.y)<.29&&packet.flux.stage==='cruise'));
+      fs.writeFileSync(path.join(out,offline?'offline-trajectory.json':'web-trajectory.json'),JSON.stringify(data));
+    }
     await p.click('#reset');await ready();
     assert.deepEqual(await p.evaluate(()=>packet.orbitActions),[]);
+    if(policy==='flux')assert.deepEqual(await p.evaluate(()=>packet.flux.cycles),[]);
     assert.deepEqual(errors,[]);
     console.log('reset OK');
   }finally{await browser.close()}

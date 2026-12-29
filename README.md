@@ -1,5 +1,7 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Flux · 原厂模型移动横障三连跳](https://lyhrmer.github.io/ddt-d1-rl-lab/flux-start.html?route=nav_hub&challenge=flux&stairPolicy=flux&build=08f11c6)**　点「试跑」。带记忆的轮腿反馈在预压后复测，动作持续 0.86–1.38 秒。独立测试 84/96，原 Pulse 64/96，强制固定时长 72/96。加压移动三连障仍仅 2/8。仿真专用。[报告与复现](d1_mac/FLUX.md) · [权重](d1_mac/results/flux/actor.json) · [失败案例](d1_mac/results/flux/failures.json) · [交接](d1_mac/FLUX_NEXT.md)
+
 > **[D1 Pulse · 原厂模型高速四连跳](https://lyhrmer.github.io/ddt-d1-rl-lab/pulse-start.html?route=nav_hub&challenge=pulse&stairPolicy=pulse&build=8dcb3fa)**　点「试跑」。50 Hz 策略调整轮速、轮腿支撑和姿态。常规高速 59/60，加压 20/30，另测移动横障 15/18。加压四连障仅 2/10，去掉显式重心特征总通过数持平。保留 Tack Trim 通用驾驶。仅供仿真实验。[报告](d1_mac/PULSE.md) · [权重](d1_mac/results/pulse/actor.json) · [失败复核](d1_mac/results/pulse/audit.json) · [下一轮](d1_mac/PULSE_NEXT.md)
 
 > **[D1 Tack Trim · 原厂模型中途复测与制动](https://lyhrmer.github.io/ddt-d1-rl-lab/tack-start.html?route=nav_hub&challenge=tack&stairPolicy=tack&build=97de91a)**　点「试跑」。历史 72/72，旧双墙 292/296，新独立集 182/192。调优规则 175，首次观测锁定动作 185。仍有 7 次 D435 碰墙，未证明稳定超过规则或整体节能。[实验与消融](d1_mac/TACK.md) · [失败明细](d1_mac/results/tack_trim/failures.json) · [交接](d1_mac/TACK_NEXT.md)

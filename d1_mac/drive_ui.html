@@ -250,6 +250,14 @@ body.nav #navPanel{gap:9px}
 #navPanel #compare{padding:4px 12px}
 #surfaceBadge{position:absolute;left:15px;bottom:14px;background:#43341bee;color:#ffd48f;pointer-events:none}
 #plannerNote{font-size:12px;color:#bcd4df}
+#navPanel.flux .preset,#navPanel.flux .plannerRow:not(#pilotChoice),#navPanel.flux .legend{display:none}
+#fluxHUD{display:none}
+#navPanel.flux #fluxHUD{display:grid;gap:10px;padding:10px 0;border-block:1px solid var(--line)}
+#fluxPhases{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#fluxPhases span{font-size:13px;text-align:center;color:#9db5c8;border-top:3px solid #345168;padding-top:5px}
+#fluxPhases span.active{color:var(--cyan);border-color:currentColor;font-weight:700}
+#fluxHUD output{font-variant-numeric:tabular-nums;font-size:16px}
+#navPanel.flux #pilotChoice{border:0;padding-top:0}
 #planDialog{width:min(1240px,96vw);max-width:none;max-height:95svh;padding:20px;background:#0f202e;color:var(--ink);border:1px solid #436076;border-radius:20px;box-shadow:0 20px 100px #020c16ba;overflow:auto;scroll-padding-bottom:56px}
 #planDialog::backdrop{background:#020c16bb;backdrop-filter:blur(5px)}
 #planDialog h2{font-size:19px}
@@ -469,7 +477,7 @@ body.nav #densityHUD:not([hidden]){
 </div>
 <div class="info">
 <div id="pilotHUD">
- <div><div class="rangeLine"><span>D435 · 前方</span><span id="nearRange">—</span></div>
+ <div><div class="rangeLine"><span id="rangeLabel">D435 · 前方</span><span id="nearRange">—</span></div>
  <div id="ppoScan" role="img" aria-label="相机左至右 13 个深度扇区，柱越高越近"></div></div>
  <div id="pilotForward"><small>前进指令 m/s</small><output id="pilotV">0.00</output></div>
  <div><small>横移指令 m/s</small><output id="pilotY">0.00</output></div>
@@ -519,6 +527,7 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="flux">Flux · 移动横障三连跳</option>
    <option value="pulse">Pulse · 高速轮腿实验</option>
    <option value="tack">Tack Trim · 中途重观测</option>
    <option value="reef">Reef · 双侧联合绕行</option>
@@ -571,6 +580,14 @@ body.nav #densityHUD:not([hidden]){
  <button id="shuffleMotion" title="更换随机种子并复位">换一组</button>
 </div>
 <div class="row" id="pilotRow"><span id="pilotState">等待深度帧</span><small id="pilotExtra">橙点前视 · 紫点后视</small></div>
+<div id="fluxHUD">
+ <div id="fluxPhases" aria-label="当前运动阶段"><span>巡航</span><span>预压</span><span>蹬伸</span><span>收腿</span><span>伸展</span><span>恢复</span></div>
+ <div class="navValues">
+  <div><small id="fluxSpeedLabel">横障估速</small><output id="fluxSpeed">—</output></div>
+  <div><small>预压后复测</small><output id="fluxUpdates">—</output></div>
+  <div><small id="fluxPeriod">动作时长</small><output id="fluxTime">—</output></div>
+ </div>
+</div>
 <div id="linkEnergy" hidden>
  <output aria-label="仿真累计量"><span id="electricEstimate"></span><span id="slipDistance" title="四轮平均累计滑移距离"></span><span id="slipWork"></span></output>
  <small>电池与电机均为仿真估计，未用实车标定。峰值按 100 ms 滑动平均。</small>
@@ -612,6 +629,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="flux">Flux · 连续移动横障</option>
  <option value="pulse">Pulse · 高速连续跳越</option>
  <option value="tack">Tack Trim · 反馈制动与回切</option>
  <option value="reef">Reef · 幅度与回切速度</option>
@@ -717,9 +735,9 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail','reef','tack','pulse'].includes($('stairPolicy').value);
-const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail','reef','tack','pulse'].includes($('challenge').value);
-const optionTitle=()=>$('stairPolicy').value==='pulse'?'Pulse':$('stairPolicy').value==='tack'?'Tack Trim':$('stairPolicy').value==='reef'?'Reef':$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
+const senseMode=()=>meta.wasm&&['sense','orbit','arc','sail','reef','tack','pulse','flux'].includes($('stairPolicy').value);
+const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&['orbit','arc','sail','reef','tack','pulse','flux'].includes($('challenge').value);
+const optionTitle=()=>$('stairPolicy').value==='flux'?'Flux':$('stairPolicy').value==='pulse'?'Pulse':$('stairPolicy').value==='tack'?'Tack Trim':$('stairPolicy').value==='reef'?'Reef':$('stairPolicy').value==='sail'?'Sail':$('stairPolicy').value==='arc'?'Arc':'Orbit';
 let orbitDrive=false;
 const speedText=v=>v.toFixed(stairMode()?3:fineSpeed()?4:2);
 const scheduled=()=>Object.hasOwn(alternate,course)&&Number($('speed').value)===recommended[course];
@@ -753,7 +771,7 @@ const fastCourse=()=>course==='flat'||mixed(course);
 const stages={cruise:'高速巡航',avoid:'相机避障',align:'回正中',terrain:'地形跟随'};
 const directions={KeyQ:'q',KeyE:'e',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d'};
 const views=[...$('views').children];
-const names={veto:'保护中止',offset:'横向越界',stall:'卡停',ready:'就绪',driving:'行驶中',stopped:'已制动',fallen:'失稳',finish:'到达边界',collision:'碰撞',paused:'已暂停'};
+const names={timeout:'超时',veto:'保护中止',offset:'横向越界',stall:'卡停',ready:'就绪',driving:'行驶中',stopped:'已制动',fallen:'失稳',finish:'到达边界',collision:'碰撞',paused:'已暂停'};
 function signal(label,css=''){
  $('link').className='pill '+css;$('linkText').textContent=label;
 }
@@ -770,7 +788,7 @@ const navLabels={idle:'等待选点',moving:'沿路线行驶',turning:'调整朝
  manual:'手动接管',cancelled:'导航已取消'};
 const isNav=id=>id==='nav'||id==='nav_hub';
 const destinations=()=>isLink()?linkDestinations:course==='nav_hub'?hubDestinations:navDestinations;
-const ended=r=>['veto','offset','stall','finish','fallen','collision'].includes(r?.status);
+const ended=r=>['timeout','veto','offset','stall','finish','fallen','collision'].includes(r?.status);
 const oneDecimal=n=>(Math.abs(n)<.05?0:n).toFixed(1);
 const meter=p=>'('+oneDecimal(p.x)+', '+oneDecimal(p.y)+') m';
 const timing=t=>t<.1?'<0.1':t.toFixed(1);
@@ -792,7 +810,7 @@ function showMap(){
  if(!nav||!isNav(packet?.course))return;
  const {path,trace,goal,invalid,planner,trip}=nav;
  const other=trip?.selected&&(trip.selected.edges.length?trip.ground:trip.alternative);
- drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
+ drawNavMap(navCanvas,{course,bounds:floorBounds(packet),boxes:packet.flux?packet.boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
    alternatives:other?[{path:other.path,color:'#d3b8ff'}]:[],linkEdges:trip?.selected?.edges,
    goal,path,trace,invalid,radius:planner.radius,stops:destinations()});
 }
@@ -890,6 +908,10 @@ function pilotGuide(){
    document.querySelector('footer span').textContent='封闭仿真 · 已知固定横条 · 跳越助跑 1.20 m/s · 其他路线绕行';
    return;
  }
+ if(course==='nav_hub'&&$('challenge').value==='flux'){
+   document.querySelector('footer span').textContent='Flux · 目标 2.10 m/s · 50 Hz 轮腿控制 · 空格制动';
+   return;
+ }
  if(course==='nav_hub'&&$('challenge').value==='pulse'){
    document.querySelector('footer span').textContent='Pulse 高速试验 · 目标 2.10 m/s · 50 Hz 轮腿控制 · 空格制动';
    return;
@@ -901,6 +923,7 @@ function pilotGuide(){
 function showMotion(){
  const linked=isLink();
  $('navPanel').classList.toggle('linked',linked);
+ $('navPanel').classList.toggle('flux',orbitCourse()&&$('challenge').value==='flux');
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
@@ -1069,7 +1092,8 @@ function pilotReadout(r){
    bar.style.background=z<1.2?'#ff895c':z<4?'#ffc170':'#49667c';
  }
  const near=scan?Math.min(...scan):null;
- $('nearRange').textContent=near===null?'无帧':near>=4?'≥4 m':near.toFixed(2)+' m';
+ $('rangeLabel').textContent=r.flux?'D435 · 横障':'D435 · 前方';
+ $('nearRange').textContent=r.flux?(r.flux.range==null?'未检出':r.flux.range.toFixed(2)+' m'):near===null?'无帧':near>=4?'≥4 m':near.toFixed(2)+' m';
  $('pilotV').textContent=r.pulse?pulseTarget(r):r.target.toFixed(2);
  $('pilotY').textContent=r.vy.toFixed(2);
  $('pilotW').textContent=r.yaw_rate.toFixed(2);
@@ -1155,6 +1179,7 @@ function navReadout(r){
    if(isLink())mapControl.frame(23,7.75,-6.1);
    else if($('challenge').value==='transfer')mapControl.frame(22,-1,5.5);
    else if(hasTraffic())mapControl.frame(10.2,2.4,0);
+   else if(r.flux)mapControl.frame(19.5,7.8,0);
    else if(orbitCourse())mapControl.frame(30,12.5,0);
    else if(r.challenge==='pair')mapControl.frame(17,-1.1,4);
    else if(r.challenge&&r.challenge!=='off')mapControl.frame(9.5,2.4,0);
@@ -1209,7 +1234,7 @@ function navReadout(r){
    b.disabled=paused||ended(r)||linkBusy()||orbitCourse();
    b.setAttribute('aria-pressed',String(!!target&&!!goal&&navDistance(goal,target)<.05));
  }
- $('mapTitle').textContent=orbitCourse()?'四段越障试验道':course==='nav_hub'?'换乘枢纽':'站厅地图';
+ $('mapTitle').textContent=r.flux?'移动横障三连跳':orbitCourse()?'四段越障试验道':course==='nav_hub'?'换乘枢纽':'站厅地图';
  if(orbitCourse()){
    const finished=r.status==='finish',seq=r.orbitActions||[];
    $('navState').textContent=finished?'完成全程':names[r.status];
@@ -1222,6 +1247,24 @@ function navReadout(r){
    $('algorithm').disabled=$('compare').disabled=true;
    const jp=r.reefPlan;
    $('plannerNote').textContent=jp?.cap?'回切修正　制动至 '+jp.cap.toFixed(3)+' m/s　横移后恢复 '+jp.v.toFixed(3)+' m/s':jp?.brake!=null?'二次观测　外移 '+(100*jp.a).toFixed(1)+' cm　制动至 '+jp.brake.toFixed(3)+' m/s　回切 +'+jp.gate.toFixed(2)+' m　回程 '+jp.v.toFixed(3)+' m/s':jp?'联合决策　横障外移 '+(jp.a*100).toFixed(1)+' cm　回切点 +'+jp.gate.toFixed(2)+' m　回程纵速 '+jp.v.toFixed(3)+' m/s':'深度相机、IMU、估计轮载与速度输入　·　不指定越障动作';
+   if(r.flux){
+     pilotGuide();
+     const f=r.flux,active=f.phase>=0;
+     const phase=Object.keys(fluxStages).indexOf(f.stage);
+     Array.from($('fluxPhases').children).forEach((el,i)=>el.classList.toggle('active',i===phase&&!ended(r)));
+     $('pilotState').textContent='Flux · '+(finished?'完成全程':ended(r)?names[r.status]:fluxStages[f.stage]);
+     $('pilotExtra').textContent='已起跳 '+seq.length+' / 3';
+     $('fluxSpeedLabel').textContent=active&&f.phase>=15?'最后估速':'横障估速';
+     $('fluxSpeed').textContent=f.tracked?(f.velocity>0?'+':'')+f.velocity.toFixed(2)+' m/s':'—';
+     $('fluxUpdates').textContent=seq.length?f.updates+' 次':'—';
+     const duration=f.cycles.at(-1)?.duration;
+     $('fluxPeriod').textContent=active?'动作已用时':'上次动作时长';
+     $('fluxTime').textContent=duration==null?'—':duration.toFixed(2)+' s';
+     $('plannerNote').textContent='前后轮目标 '+f.rates[0].toFixed(1)+' / '+f.rates[1].toFixed(1)+' rad/s　估计重心偏移 '+(100*f.com[0]).toFixed(1)+' cm';
+     $('navHelp').textContent=finished?'三次动作时长　'+f.cycles.map(c=>c.duration.toFixed(2)).join(' / ')+' s':
+       ended(r)?'本次试跑结束，点「重新试跑」复位。':orbitDrive?
+       '估速为正表示横障向前移动。空格制动。':'点「试跑」观察 D435 测速与轮腿调整。';
+   }
    if(r.pulse){
      pilotGuide();
      const p=r.pulse,active=p.phase>=0;
@@ -1604,6 +1647,7 @@ function legReadout(q){
    joints[i].style.setProperty('--bend',100*clamp(-q.lift[i]/.40,0,1)+'%');
  }
 }
+const fluxStages={cruise:'巡航',load:'预压',push:'蹬伸',tuck:'收腿',extend:'伸展',recover:'恢复'};
 function pulseTarget(r){
  return r.status==='driving'?'2.10':'0.00';
 }
@@ -1611,10 +1655,10 @@ function readout(r){
  const button=$('senseMode');
  button.hidden=!meta.wasm;
  button.setAttribute('aria-pressed',String(!!r.estimatedLoads));
- const action=r.pulse?(r.status!=='driving'?(names[r.status]||'待命'):r.pulse.phase>=0?'跳越':'接近'):({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
+ const action=r.flux?(r.status==='driving'?fluxStages[r.flux.stage]:names[r.status]):r.pulse?(r.status!=='driving'?(names[r.status]||'待命'):r.pulse.phase>=0?'跳越':'接近'):({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
  button.firstElementChild.textContent=r.estimatedLoads?(r.orbitActions?optionTitle()+' · ':'Sense · ')+action:'启用 Sense';
  button.disabled=!!orbitCourse();
- button.title=r.pulse?'深度相机、惯导和编码器控制轮腿，估计轮载仅用于显示':orbitCourse()?optionTitle()+' 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
+ button.title=r.pulse||r.flux?'深度相机、惯导和编码器控制轮腿，估计轮载仅用于显示':orbitCourse()?optionTitle()+' 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
  button.lastElementChild.textContent=r.estimatedLoads?'估计轮载 N　'+r.estimatedLoads.map(Math.round).join(' / '):'';
  legReadout(r.quad);
  const recovery=$('recoveryControl'),gait=r.recoveryControl;
@@ -1722,7 +1766,7 @@ function readout(r){
  $('status').textContent=paused?'已暂停':r.status==='driving'?moving:names[r.status]||'仿真中';
  if(ended(r)){
    const done=(r.goal>0||r.course==='slalom')&&r.status==='finish'&&r.x>=(r.goal??6.2)&&Math.abs(r.y)<r.width/2-.32;
-   const outcome=['veto','offset','stall'].includes(r.status)?names[r.status]:r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(orbitCourse()?'已通过四段越障':r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
+   const outcome=['timeout','veto','offset','stall'].includes(r.status)?names[r.status]:r.status==='fallen'?'姿态失稳':r.status==='collision'?'碰到障碍':done?(r.flux?'已通过三道移动横障':orbitCourse()?'已通过四段越障':r.course==='flat'?'已通过直道':r.quad?'已通过越野路段':fusion?'已通过混合地形':'已通过绕桩'):'已到场地边界';
    $('status').textContent=outcome;
    release();message(outcome+' · 按 R 或重开复位',r.status!=='finish');
  }else if(paused)message('已暂停 · 按 P 或继续驾驶');
@@ -1765,7 +1809,7 @@ async function send(){
  if(senseMode())command.stairPolicy=$('stairPolicy').value;
  if(orbitCourse()){
    command.stairPolicy=$('challenge').value;
-   if(orbitDrive)command.speed=command.challenge==='pulse'?2.1:.6;
+   if(orbitDrive)command.speed=['pulse','flux'].includes(command.challenge)?2.1:.6;
  }
  if(stairMode()){
    command.stairGrip=$('stairGrip').value;
@@ -1813,7 +1857,7 @@ async function send(){
    prev=packet&&r.t>=packet.t?packet:null;packet=r;lastPacket=now;
    signal(meta.wasm?'浏览器仿真':'仿真已连接','ok');
    $('latency').textContent=(meta.wasm?'计算 ':'往返 ')+Math.round(now-start)+' ms';
-   if(orbitDrive&&['finish','fallen','collision'].includes(r.status))orbitDrive=false;
+   if(orbitDrive&&ended(r))orbitDrive=false;
    readout(r);dirty=true;
    if(trialGoal&&nav&&course==='nav_hub'&&r.status==='ready'){
      const goal=trialGoal;
@@ -1931,7 +1975,7 @@ async function run(){
  };
  // All world pieces follow their actual box dimensions. Keep the rock
  // pose separate from the static mesh cache so physics can displace it.
- const stones=[];
+ const stones=[],rails=[];
  function addPiece(g){
    const [lx,ly,lz]=g.size.map(s=>2*s);
    const shape=new T.BoxGeometry(lx,ly,lz);
@@ -1981,11 +2025,11 @@ async function run(){
  let seen='';
  function build(r){
    const profile=r.profile;
-   const fingerprint=r.pieces?.length?r.course:JSON.stringify([profile,r.width,r.boxes,r.goal]);
+   const fingerprint=r.flux?'flux':r.pieces?.length?r.course:JSON.stringify([profile,r.width,r.boxes,r.goal]);
    if(seen===fingerprint)return;
    seen=fingerprint;
    for(const o of road.children){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}
-   road.clear();stones.length=0;
+   road.clear();stones.length=rails.length=0;
    const width=r.width||3.3;
    const bottom=Math.min(...profile.map(q=>q[1]))-.6;
    const mat=c=>new T.MeshLambertMaterial({color:c,side:T.DoubleSide});
@@ -2012,7 +2056,8 @@ async function run(){
    if(isNav(r.course)){
      const stops=presets.filter(b=>!b.hidden&&b.dataset.waypoint!=='home')
        .map(b=>({...destinations()[b.dataset.waypoint],label:b.textContent}));
-     station.furniture(road,r.boxes,r.surfaces,stops);
+     station.furniture(road,r.boxes,r.surfaces,stops,r.flux?rails:null);
+     if(r.flux&&rails.length!==r.boxes.length)throw Error('横障数量与物理场景不一致');
    }
    else for(const {x,y,z,hx,hy,hz} of r.boxes||[]){
      const box=part(road,new T.BoxGeometry(2*hx,2*hy,2*hz),mat(0xee6b2f),x,y,z);
@@ -2045,6 +2090,10 @@ async function run(){
    const a=prev||r,u=prev?clamp((now-lastPacket)/clamp((r.t-a.t)*1000,16,80),0,1):1;
    if(!dirty&&u===1)return;
    dirty=u<1;build(r);
+   for(const [i,bar] of rails.entries()){
+     const end=r.boxes[i].x,start=a.flux?a.boxes[i].x:end;
+     bar.position.x=start+u*(end-start);
+   }
    for(const [i,mesh] of stones.entries()){
      const end=r.rocks[i],start=a.rocks?.[i]||end;
      const [aw,ax,ay,az]=start.quat,[bw,bx,by,bz]=end.quat;
@@ -2240,7 +2289,7 @@ async function run(){
  const legacy=saved[query.get('stairGrip')];
  if(Array.isArray(legacy))$('stairGrip').value=legacy[0];
  const policy=query.get('stairPolicy');
- if(!meta.wasm)for(const k of ['orbit','arc','sail','reef','tack','pulse'])$('challenge').querySelector('[value='+k+']').disabled=true;
+ if(!meta.wasm)for(const k of ['orbit','arc','sail','reef','tack','pulse','flux'])$('challenge').querySelector('[value='+k+']').disabled=true;
  $('stairPolicy').value=[...$('stairPolicy').options].some(o=>o.value===policy)?policy:
    Array.isArray(legacy)?legacy[1]:stairDefault();
  const seedParam=query.get('motionSeed');

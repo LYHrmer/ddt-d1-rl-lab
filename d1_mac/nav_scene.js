@@ -312,7 +312,7 @@ export function stationView(T,scene,part,paint){
     trim(w,d,h*.055,h*.9475,coal).castShadow=true;
     trim(w-.044,d-.044,h*.025,h*.9875,0xff8426);
   }
-  function furniture(road,boxes,surfaces=[],stops=[]){
+  function furniture(road,boxes,surfaces=[],stops=[],rails=null){
     obstacles.length=badges.length=0;
     marks.position.z=surfaces.length?.025:0;
     // The same coordinates and captions drive the map buttons and floor signs.
@@ -392,6 +392,7 @@ export function stationView(T,scene,part,paint){
           const y=position.getY(i),x=position.getX(i),z=position.getZ(i);
           if(Math.abs(normal.getY(i))<.5)uv.setXY(i,y/.18,(normal.getZ(i)*x-normal.getX(i)*z)/.18);
         }
+        rails?.push(bar);
         bar.material.map=map;
         bar.castShadow=true;
         continue;
