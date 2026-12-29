@@ -1,6 +1,6 @@
 // Same discrete action values as reef_policy.py. No world or obstacle handles.
-import {infer} from './arc_policy.js?v=577902dcb979';
-import {Sail,sweep} from './sail_policy.js?v=577902dcb979';
+import {infer} from './arc_policy.js?v=a3a00367c864';
+import {Sail,sweep} from './sail_policy.js?v=a3a00367c864';
 
 export function walls(points,view){
   const out=[2.71,2.55,2.71,2.55];

@@ -1,5 +1,5 @@
 // Keel IMU, calibrated Z16 and wheel-constraint estimator. No physics handle.
-import {AxisEstimator} from './axis_sensor.js?v=577902dcb979';
+import {AxisEstimator} from './axis_sensor.js?v=a3a00367c864';
 
 const dt=.002;
 const rays=[];
