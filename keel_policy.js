@@ -1,6 +1,6 @@
 // The speed command, optical detections, IMU and encoder estimates are the
 // only inputs to the deployed controller. Match keel_policy.py at 50 Hz.
-import {Axis} from './axis_policy.js?v=a3a00367c864';
+import {Axis} from './axis_policy.js?v=e4db45e6615e';
 
 const clip=(x,b=1)=>Math.max(-b,Math.min(b,x));
 function median(x){

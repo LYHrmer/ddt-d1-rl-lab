@@ -1,6 +1,6 @@
 // Sensor-only residual action head. Match vault_policy.Vault in deployment.
-import {Keel,fit} from './keel_policy.js?v=a3a00367c864';
-import {features,predict} from './vault_gap.js?v=a3a00367c864';
+import {Keel,fit} from './keel_policy.js?v=e4db45e6615e';
+import {features,predict} from './vault_gap.js?v=e4db45e6615e';
 
 const clip=x=>Math.min(1,Math.max(-1,x));
 
