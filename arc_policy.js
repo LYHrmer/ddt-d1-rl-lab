@@ -1,5 +1,5 @@
-import {Orbit} from './orbit_policy.js?v=2d776c9391ad';
-import {lateralSpace} from './jump_vision.js?v=2d776c9391ad';
+import {Orbit} from './orbit_policy.js?v=577902dcb979';
+import {lateralSpace} from './jump_vision.js?v=577902dcb979';
 
 export function infer(layers,x){
   for(const [w,b] of layers){
