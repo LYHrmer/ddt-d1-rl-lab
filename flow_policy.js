@@ -1,6 +1,6 @@
-import {Range} from './range_policy.js?v=0d692876ff80';
-import {initApproach,approach} from './flow_approach.js?v=0d692876ff80';
-import {clip} from './quad_policy.js?v=0d692876ff80';
+import {Range} from './range_policy.js?v=03e9e76626d2';
+import {initApproach,approach} from './flow_approach.js?v=03e9e76626d2';
+import {clip} from './quad_policy.js?v=03e9e76626d2';
 const unit=x=>Math.max(0,Math.min(1,x));
 export class Flow extends Range {
   constructor(base,traction,relay,stride,tempo,support,range,flow,feedback=true){

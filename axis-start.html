@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末科技 D1 · Axis 驾驶</title>
+<style>
+body{background:#08141e;color:#edf7ff;font:16px/1.65 system-ui;margin:0;min-height:94vh;display:grid;place-items:center}
+main{width:min(90%,590px);margin:auto}small{color:#59dece;letter-spacing:.1em}h1{font-size:32px;margin:14px 0}
+p{color:#b2c7d6;font-size:15px}progress{display:block;height:14px;width:100%;accent-color:#59dece;margin:16px 0}
+button,label{cursor:pointer;display:inline-block;background:#234052;padding:9px 16px;border:0;border-radius:9px;font:inherit;color:inherit}
+button{background:#63dfcf;color:#102131;margin-right:12px}button:disabled{opacity:.6}input{width:100%;display:block}
+details{margin-top:24px;color:#b2c7d6}summary{cursor:pointer}
+</style>
+<main><small>本末科技　/　D1　　AXIS</small>
+<h1>前后轮腿独立控制</h1>
+<p>在三道移动横障前，D1 根据模拟 IMU、关节编码器和 D435 深度数据估计运动，控制前后轮腿。网页仅运行本地仿真。</p>
+<progress value="0" max="100"></progress><div id="status" role="status"></div>
+<p id="info">已校验的分块将保存在浏览器中。连接中断后可继续加载。</p>
+<button id="retry" disabled>继续加载</button>
+<details><summary>原厂模型下载慢？从本机补齐</summary>
+<p>选择本轮 D1-Axis-Drive.html 离线文件。仅提取并核验 XML 和 11 个网格，文件留在浏览器中。也可直接双击离线文件驾驶。</p>
+<input type="file" accept=".html" id="local"><output id="result"></output></details>
+</main>
+<script>
+(async()=>{
+const {parts,assets}={"parts": ["3715061f5ba03b00020db9958a2d6d26b719c7b18fad8bb1fecbaf0ab8e3ffcc", "72dd1cf19514d388c0bbf1cdeedf3b0c07cf4ad17c231f0060087057cc169165", "021b59f975990d4619bbc33bb0c144e252fe6400be2e3a53df518f862e01cbac", "6eeab073bd4f44aabeafe0e7a6e2500baa24fdd47378bb07c40264143f09621a", "f2b77e7059a0e47f1b2a557c9071d497f38761bbcf2c60dad1fa6f254bfc4156", "1cc71becd1d663ed11eb4c1a44939a55054d72066ace1f82bb47dc1bc6797b1b", "fe30671f4da532e668c91cc45f6b53916ec16810c4408c9f6199d9b5d452d28d", "ddd5de324b9bc83a447066266efe715d331009c64df3dee4afeec0018926aa88", "809b8d9a5ee632fb88e75acf832fbeea2f43cbc434532fa6b2d7f472db82b099", "6fc64b411ec16e4e96eaa0047f228051f966a5043060bb02af7d7090257daa38", "969976a1d5e5249ee7b03cd4f45c1dca0b5c4c8013220dfcd64d1940eaf385e1", "555fb6bd3765dca475c8ddcba82e7a1035753a9b8cf739a9c55d27ad2e89e7fd", "f44e42767912452b3da7a633b2975bd66d42dfd1c090b732ac5615b7b3f22a6a", "13589937d4c8bf07f747310b6cffea1bfc00f8e48dbb90ebc02bc9d57f1a21e4", "8cc67d4847c0a2001660bdc2f8cf4bf460950f9b4dcae5eaa23c426c7faaa83b", "4e303fa3f931d94a44842ad37849d452ba2abb5e30fcdbc157661afc35da5b4f", "b9f4139b2c648cafdb92f921172f606d471c9ed1c299f1f839e25c5566d1d3cd", "d32843a7839fccc48d71dfb2cff6afcfb819a6061d127fece94804422e220057", "5259dd6f36c376bdad2248f2f36a581f4a62e1fe921fe7b976d27dd151d5af0c", "384251a3c16e71b91641979252aef756d9c3447c5b100421f941c2b1dd5475f5", "cb423b0dba38f1efe2fc07521ff84c3b2ffcd3956f91274aa5b05ae36e4ba640", "41fa7292076eef18228a966c20424988728c47d351e5d9c1d3cd4a8a261fc6ee", "317f3a7403faa9136851c54aa8f5ba725b60da5137305163b7ea0f5ccaeaef58", "49b381ad21ffc7a9b0dcda48d0af05a0cdad22e3ac07ded4dba3b44f1377cebb", "a2490d03e985f413413d91c827c2a208abde2b15fe052fe19a95b5a698763e4c", "273def73421d9ed238e0e9ff094e2ca98e31d8956c6217ba2e3db789af90d0a3", "796a5ffcf2e069883060ffac86bb69b8066e500c3c72d4906bee2a38bd717351", "b034149f783c11f9583b730546467f16a0d14305e80cb988689e43b770500692", "cb59ee2c407238b12c8675ee4a7940c39d79fa2f4038fc161988e53b563553ec", "bc38da10f633d4280a3652b5d5344318ba4596c32e0dd6ba6046ce990bc41fb0", "3f2da87fbca353dd861450a700ce8625bbb70bd12a2f2f8cdad1e66e42590c0f", "f5326560cc6206a56b2698ec8772d475150419c4219f5db87e23e2c02c553ab7", "6dbb3de21b9ff6f3767d043a7f06ccaad148972c8c55ffffbcb3001f81e7c4fb"], "assets": {"L_calf.STL": "e3389a611c0869b002c9ad6c92e5967367e585f31ce67887b47d95f85210599b", "L_foot.STL": "afc74ac83c9286f9d201d43dfc682195895a678464e5f8564763b071368d9eeb", "L_hip.STL": "6bd4d237b585fce86dc97d0d6f52b10811588f9b9fe2b2de8a74763c33f41d90", "L_thigh.STL": "c804473b99df48fe293a7d37e89096313c5421ffbeb1b0141130bfb0ceb4b2ee", "R_calf.STL": "71c9d33c49b3fcf0ce6aecee4f8407dc9872a1d6f8340705ac43df7154f7966b", "R_foot.STL": "11f49126b3fec371ce1277556828a1517309347d777907b57567a50e807dba1f", "R_hip.STL": "91751fa14272761ce4176cfb50cefde6397e43cd639ed5a5dc94d64d3b6f69d1", "R_thigh.STL": "8d5e6772757f64cb691e8f595f914c5b3acf36295d59e3c1c72543f86302ce4b", "base_link.STL": "d13fd7d3a7924e988b957008617744c44de73fbb39b43f3483fbcda989efd92a", "docking_Link.STL": "afe9cfe3f8896ff3d53c8bb3b61e12727973705b21751b94c2e5148743072f2c", "funtion_Link.STL": "ff81ab5dda97f86c083e0410b0a836cfe438df045d25177cc7ac0215fe76fc9b", "robot.xml": "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757"}};
+const el=k=>document.getElementById(k),bar=document.querySelector('progress');
+const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+ b=>b.toString(16).padStart(2,'0')).join('');
+let cache;
+try{cache=await caches.open('ddt-d1-verified-v1')}catch{el('info').textContent='当前浏览器未开启持久缓存，重试可复用本页已下载的分块。'}
+const valid=async(data,sha)=>{
+ if(await hex(data)!==sha)throw Error('文件校验失败');
+ return data;
+};
+const key=sha=>new URL('./verified-d1/'+sha,location.href).href;
+const remember=async(data,sha)=>{
+ await valid(data,sha);
+ if(cache)try{await cache.put(key(sha),new Response(data))}catch{}
+ return data;
+};
+el('local').onchange=async e=>{
+ try{
+   const file=e.target.files[0];
+   if(!file||file.size>32000000)throw Error('文件大小不符');
+   const match=(await file.text()).match(/const archive=(\{[^\n]+\});\s*window\.fetch=/);
+   if(!match||!cache)throw Error('请直接打开离线版');
+   const archive=JSON.parse(match[1]);
+   for(const [name,sha] of Object.entries(assets)){
+     const body=Uint8Array.from(atob(archive[name]),v=>v.charCodeAt(0));
+     const bytes=await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+     await remember(bytes,sha);
+   }
+   el('result').textContent='12 个原厂文件已校验。';
+ }catch(error){el('result').textContent='未能导入整套模型。'+error.message}
+};
+const blocks=Array(parts.length).fill(null);
+async function get(sha){
+ if(cache)try{
+   const r=await cache.match(key(sha));
+   if(r)return await valid(await r.arrayBuffer(),sha);
+ }catch{}
+ for(let i=0;i<3;i++)try{
+   const root=i===1?'https://raw.githubusercontent.com/LYHrmer/ddt-d1-rl-lab/gh-pages/':'./';
+   const r=await fetch(root+'sail-parts/'+sha+'.bin',{signal:AbortSignal.timeout(30000+i*20000),cache:i?'reload':'default'});
+   if(r.ok)return await remember(await r.arrayBuffer(),sha);
+ }catch{}
+ throw Error('下载中断，请继续加载');
+}
+async function boot(){
+ el('retry').disabled=true;
+ let next=0;
+ function update(){
+   const ready=blocks.filter(Boolean).length;
+   bar.value=100*ready/parts.length;
+   el('status').textContent='物理引擎和控制器　'+ready+' / '+parts.length;
+ }
+ update();
+ async function worker(){
+   while(next<parts.length){
+     const i=next++;
+     if(!blocks[i]){blocks[i]=await get(parts[i]);update()}
+   }
+ }
+ try{
+   const tasks=await Promise.allSettled(Array.from({length:5},worker));
+   if(blocks.includes(null))throw tasks.find(t=>t.status==='rejected').reason;
+   const html=await new Response(new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+   document.open();document.write(html);document.close();
+ }catch(e){
+   el('info').textContent=e.message;
+   el('retry').disabled=false;
+ }
+}
+el('retry').onclick=boot;
+await boot();
+})();
+</script></html>

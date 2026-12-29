@@ -1,36 +1,38 @@
-import {Flux} from './flux_policy.js?v=0d692876ff80';
-import {Pulse} from './pulse_policy.js?v=0d692876ff80';
-import {jumpVision as pulseVision} from './jump_vision.js?v=0d692876ff80';
-import {Tack} from './tack_policy.js?v=0d692876ff80';
-import {Reef} from './reef_policy.js?v=0d692876ff80';
-import {Sail} from './sail_policy.js?v=0d692876ff80';
-import {flankCloud} from './jump_vision.js?v=0d692876ff80';
+import {AxisSession} from './axis_driver.js?v=03e9e76626d2';
+let axisSession;
+import {Flux} from './flux_policy.js?v=03e9e76626d2';
+import {Pulse} from './pulse_policy.js?v=03e9e76626d2';
+import {jumpVision as pulseVision} from './jump_vision.js?v=03e9e76626d2';
+import {Tack} from './tack_policy.js?v=03e9e76626d2';
+import {Reef} from './reef_policy.js?v=03e9e76626d2';
+import {Sail} from './sail_policy.js?v=03e9e76626d2';
+import {flankCloud} from './jump_vision.js?v=03e9e76626d2';
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=0d692876ff80';
-import {balanceAction} from './jump_balance.js?v=0d692876ff80';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=0d692876ff80';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=0d692876ff80';
-import {Pilot} from './drive_policy.js?v=0d692876ff80';
-import {Grip} from './grip_policy.js?v=0d692876ff80';
-import {Sense,readSensors} from './grip_sense.js?v=0d692876ff80';
-import {Arc} from './arc_policy.js?v=0d692876ff80';
-import {Orbit} from './orbit_policy.js?v=0d692876ff80';
-import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=0d692876ff80';
-import {stairObserver} from './stair_observer.js?v=0d692876ff80';
-import {VectorPolicy} from './vector_policy.js?v=0d692876ff80';
-import {Obstacle} from './vector_obstacle.js?v=0d692876ff80';
-import {Fusion} from './fusion_policy.js?v=0d692876ff80';
-import {Recovery} from './recovery_policy.js?v=0d692876ff80';
-import {Summit} from './summit_policy.js?v=0d692876ff80';
-import {Quad} from './quad_policy.js?v=0d692876ff80';
-import {Traction} from './traction_policy.js?v=0d692876ff80';
-import {Relay} from './relay_policy.js?v=0d692876ff80';
-import {Stride} from './stride_policy.js?v=0d692876ff80';
-import {Tempo} from './tempo_policy.js?v=0d692876ff80';
-import {Support} from './support_policy.js?v=0d692876ff80';
-import {Flow} from './flow_policy.js?v=0d692876ff80';
-import {Range} from './range_policy.js?v=0d692876ff80';
-import {Crossing} from './jump_control.js?v=0d692876ff80';
+import {generatePeople,peopleModes} from './nav_people.js?v=03e9e76626d2';
+import {balanceAction} from './jump_balance.js?v=03e9e76626d2';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=03e9e76626d2';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=03e9e76626d2';
+import {Pilot} from './drive_policy.js?v=03e9e76626d2';
+import {Grip} from './grip_policy.js?v=03e9e76626d2';
+import {Sense,readSensors} from './grip_sense.js?v=03e9e76626d2';
+import {Arc} from './arc_policy.js?v=03e9e76626d2';
+import {Orbit} from './orbit_policy.js?v=03e9e76626d2';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=03e9e76626d2';
+import {stairObserver} from './stair_observer.js?v=03e9e76626d2';
+import {VectorPolicy} from './vector_policy.js?v=03e9e76626d2';
+import {Obstacle} from './vector_obstacle.js?v=03e9e76626d2';
+import {Fusion} from './fusion_policy.js?v=03e9e76626d2';
+import {Recovery} from './recovery_policy.js?v=03e9e76626d2';
+import {Summit} from './summit_policy.js?v=03e9e76626d2';
+import {Quad} from './quad_policy.js?v=03e9e76626d2';
+import {Traction} from './traction_policy.js?v=03e9e76626d2';
+import {Relay} from './relay_policy.js?v=03e9e76626d2';
+import {Stride} from './stride_policy.js?v=03e9e76626d2';
+import {Tempo} from './tempo_policy.js?v=03e9e76626d2';
+import {Support} from './support_policy.js?v=03e9e76626d2';
+import {Flow} from './flow_policy.js?v=03e9e76626d2';
+import {Range} from './range_policy.js?v=03e9e76626d2';
+import {Crossing} from './jump_control.js?v=03e9e76626d2';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -343,7 +345,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=0d692876ff80',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=03e9e76626d2',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -412,6 +414,17 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,{stairTrials={},...params}]=assets;
   const now=performance.now();
+  if(course==='nav_hub'&&challenge==='axis'){
+    if(!axisSession||reset){
+      if(sim){sim.dispose();sim=null}
+      axisSession?.dispose();
+      axisSession=new AxisSession(M,robot,params.axisTerrain,params.axis,now);
+    }
+    return axisSession.drive(now,{speed,side,turn,stop,paused},opticalGrid,navigationRanges);
+  }
+  if(axisSession){axisSession.dispose();axisSession=null}
+  if(stairPolicy==='axis')throw Error('Axis 仅支持连续移动横障试验道');
+
   const fusion=course.startsWith('fusion'),quad=course.startsWith('quad_');
   const navigation=course==='nav'||course==='nav_hub';
   const variants=params.navChallenges?.[course];
