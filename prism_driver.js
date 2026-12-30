@@ -1,7 +1,7 @@
 // Reuse Keel's physics, readouts and independent post-stop scoring.
-import {KeelSession} from './keel_driver.js?v=6c6263857a98';
-import {PrismController} from './prism_io.js?v=6c6263857a98';
-import {options} from './prism_policy.js?v=6c6263857a98';
+import {KeelSession} from './keel_driver.js?v=ff81ad46d6cf';
+import {PrismController} from './prism_io.js?v=ff81ad46d6cf';
+import {options} from './prism_policy.js?v=ff81ad46d6cf';
 
 export class PrismSession extends KeelSession {
   constructor(M,robot,terrain,weights,now){

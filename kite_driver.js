@@ -1,7 +1,7 @@
 // The pose tape and clipped joint targets below are display-only.
-import {KeelSession} from './keel_driver.js?v=6c6263857a98';
-import {KiteController} from './kite_io.js?v=6c6263857a98';
-import {targets} from './axis_io.js?v=6c6263857a98';
+import {KeelSession} from './keel_driver.js?v=ff81ad46d6cf';
+import {KiteController} from './kite_io.js?v=ff81ad46d6cf';
+import {targets} from './axis_io.js?v=ff81ad46d6cf';
 class Meter extends KiteController {
   constructor(weights){super(weights);this.rows=[]}
   command(...args){

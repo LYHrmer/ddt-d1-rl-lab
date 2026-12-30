@@ -1,9 +1,9 @@
 // Display-only meter. It uses the same encoders as Axis, including the one
 // command delay and all five 250 Hz pulses. Neither branch runs a second
 // plant. A torque difference is relative to the reference on this packet.
-import {KeelSession} from './keel_driver.js?v=6c6263857a98';
-import {CedarController} from './cedar_io.js?v=6c6263857a98';
-import {servo} from './axis_io.js?v=6c6263857a98';
+import {KeelSession} from './keel_driver.js?v=ff81ad46d6cf';
+import {CedarController} from './cedar_io.js?v=ff81ad46d6cf';
+import {servo} from './axis_io.js?v=ff81ad46d6cf';
 
 class MeteredController extends CedarController {
   constructor(weights){

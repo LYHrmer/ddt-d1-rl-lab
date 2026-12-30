@@ -1,58 +1,60 @@
-import {ApexSession} from './apex_driver.js?v=6c6263857a98';
+import {NovaSession} from './nova_driver.js?v=ff81ad46d6cf';
+let novaSession;
+import {ApexSession} from './apex_driver.js?v=ff81ad46d6cf';
 let apexSession;
-import {KiteSession} from './kite_driver.js?v=6c6263857a98';
+import {KiteSession} from './kite_driver.js?v=ff81ad46d6cf';
 let kiteSession;
-import {VistaSession} from './vista_driver.js?v=6c6263857a98';
+import {VistaSession} from './vista_driver.js?v=ff81ad46d6cf';
 let vistaSession;
-import {CedarSession} from './cedar_driver.js?v=6c6263857a98';
+import {CedarSession} from './cedar_driver.js?v=ff81ad46d6cf';
 let cedarSession;
-import {PivotSession} from './pivot_driver.js?v=6c6263857a98';
+import {PivotSession} from './pivot_driver.js?v=ff81ad46d6cf';
 let pivotSession;
-import {LeverSession} from './lever_driver.js?v=6c6263857a98';
+import {LeverSession} from './lever_driver.js?v=ff81ad46d6cf';
 let leverSession;
-import {SpanSession} from './span_driver.js?v=6c6263857a98';
+import {SpanSession} from './span_driver.js?v=ff81ad46d6cf';
 let spanSession;
-import {PrismSession} from './prism_driver.js?v=6c6263857a98';
+import {PrismSession} from './prism_driver.js?v=ff81ad46d6cf';
 let prismSession;
-import {VaultSession} from './vault_driver.js?v=6c6263857a98';
+import {VaultSession} from './vault_driver.js?v=ff81ad46d6cf';
 let vaultSession;
-import {KeelSession} from './keel_driver.js?v=6c6263857a98';
+import {KeelSession} from './keel_driver.js?v=ff81ad46d6cf';
 let keelSession;
-import {AxisSession} from './axis_driver.js?v=6c6263857a98';
+import {AxisSession} from './axis_driver.js?v=ff81ad46d6cf';
 let axisSession;
-import {Flux} from './flux_policy.js?v=6c6263857a98';
-import {Pulse} from './pulse_policy.js?v=6c6263857a98';
-import {jumpVision as pulseVision} from './jump_vision.js?v=6c6263857a98';
-import {Tack} from './tack_policy.js?v=6c6263857a98';
-import {Reef} from './reef_policy.js?v=6c6263857a98';
-import {Sail} from './sail_policy.js?v=6c6263857a98';
-import {flankCloud} from './jump_vision.js?v=6c6263857a98';
+import {Flux} from './flux_policy.js?v=ff81ad46d6cf';
+import {Pulse} from './pulse_policy.js?v=ff81ad46d6cf';
+import {jumpVision as pulseVision} from './jump_vision.js?v=ff81ad46d6cf';
+import {Tack} from './tack_policy.js?v=ff81ad46d6cf';
+import {Reef} from './reef_policy.js?v=ff81ad46d6cf';
+import {Sail} from './sail_policy.js?v=ff81ad46d6cf';
+import {flankCloud} from './jump_vision.js?v=ff81ad46d6cf';
 // Browser-local simulation: the driver gets only proprioception and sparse optical returns.
-import {generatePeople,peopleModes} from './nav_people.js?v=6c6263857a98';
-import {balanceAction} from './jump_balance.js?v=6c6263857a98';
-import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=6c6263857a98';
-import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=6c6263857a98';
-import {Pilot} from './drive_policy.js?v=6c6263857a98';
-import {Grip} from './grip_policy.js?v=6c6263857a98';
-import {Sense,readSensors} from './grip_sense.js?v=6c6263857a98';
-import {Arc} from './arc_policy.js?v=6c6263857a98';
-import {Orbit} from './orbit_policy.js?v=6c6263857a98';
-import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=6c6263857a98';
-import {stairObserver} from './stair_observer.js?v=6c6263857a98';
-import {VectorPolicy} from './vector_policy.js?v=6c6263857a98';
-import {Obstacle} from './vector_obstacle.js?v=6c6263857a98';
-import {Fusion} from './fusion_policy.js?v=6c6263857a98';
-import {Recovery} from './recovery_policy.js?v=6c6263857a98';
-import {Summit} from './summit_policy.js?v=6c6263857a98';
-import {Quad} from './quad_policy.js?v=6c6263857a98';
-import {Traction} from './traction_policy.js?v=6c6263857a98';
-import {Relay} from './relay_policy.js?v=6c6263857a98';
-import {Stride} from './stride_policy.js?v=6c6263857a98';
-import {Tempo} from './tempo_policy.js?v=6c6263857a98';
-import {Support} from './support_policy.js?v=6c6263857a98';
-import {Flow} from './flow_policy.js?v=6c6263857a98';
-import {Range} from './range_policy.js?v=6c6263857a98';
-import {Crossing} from './jump_control.js?v=6c6263857a98';
+import {generatePeople,peopleModes} from './nav_people.js?v=ff81ad46d6cf';
+import {balanceAction} from './jump_balance.js?v=ff81ad46d6cf';
+import {generateMotion,movingModes,moversAt} from './nav_carts.js?v=ff81ad46d6cf';
+import {loadMuJoCo,loadRobot,makeXML,Physics,LandingStats,EnergyMeter} from './drive_wasm.js?v=ff81ad46d6cf';
+import {Pilot} from './drive_policy.js?v=ff81ad46d6cf';
+import {Grip} from './grip_policy.js?v=ff81ad46d6cf';
+import {Sense,readSensors} from './grip_sense.js?v=ff81ad46d6cf';
+import {Arc} from './arc_policy.js?v=ff81ad46d6cf';
+import {Orbit} from './orbit_policy.js?v=ff81ad46d6cf';
+import {Delta,Chain,Blend,Horizon,Conditional,Effect,Settle,Phase,Margin,Axle,Reserve,Joint,Wide,Adaptive,Load,Online,applyRoad} from './grip_online.js?v=ff81ad46d6cf';
+import {stairObserver} from './stair_observer.js?v=ff81ad46d6cf';
+import {VectorPolicy} from './vector_policy.js?v=ff81ad46d6cf';
+import {Obstacle} from './vector_obstacle.js?v=ff81ad46d6cf';
+import {Fusion} from './fusion_policy.js?v=ff81ad46d6cf';
+import {Recovery} from './recovery_policy.js?v=ff81ad46d6cf';
+import {Summit} from './summit_policy.js?v=ff81ad46d6cf';
+import {Quad} from './quad_policy.js?v=ff81ad46d6cf';
+import {Traction} from './traction_policy.js?v=ff81ad46d6cf';
+import {Relay} from './relay_policy.js?v=ff81ad46d6cf';
+import {Stride} from './stride_policy.js?v=ff81ad46d6cf';
+import {Tempo} from './tempo_policy.js?v=ff81ad46d6cf';
+import {Support} from './support_policy.js?v=ff81ad46d6cf';
+import {Flow} from './flow_policy.js?v=ff81ad46d6cf';
+import {Range} from './range_policy.js?v=ff81ad46d6cf';
+import {Crossing} from './jump_control.js?v=ff81ad46d6cf';
 
 let assets, sim, actor, state, route, lastTime, peakPitch, carry=0, terminal='', started=false;
 const deg=180/Math.PI;
@@ -365,7 +367,7 @@ async function loadController(){
   for(let attempt=0;attempt<2;attempt++){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
     try{
-      const r=await fetch('./controller.json?v=6c6263857a98',{signal:ctrl.signal,cache:attempt?'reload':'default'});
+      const r=await fetch('./controller.json?v=ff81ad46d6cf',{signal:ctrl.signal,cache:attempt?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
       return await r.json();
     }catch(err){
@@ -434,6 +436,30 @@ export async function drive({course,speed=0,turn=0,side=0,vy=.18*side,yaw_rate=.
   if(typeof jump!=='boolean')throw Error('无效的跳跃请求');
   const [M,robot,{stairTrials={},...params}]=assets;
   const now=performance.now();
+  if(course==='nav_hub'&&['nova','nova_stop','nova_pair_stop'].includes(challenge)){
+    if(!novaSession||reset||novaSession.spec.challenge!==challenge){
+      if(sim){sim.dispose();sim=null}
+      if(axisSession){axisSession.dispose();axisSession=null}
+      if(keelSession){keelSession.dispose();keelSession=null}
+      if(vaultSession){vaultSession.dispose();vaultSession=null}
+      if(prismSession){prismSession.dispose();prismSession=null}
+      if(spanSession){spanSession.dispose();spanSession=null}
+      if(leverSession){leverSession.dispose();leverSession=null}
+      if(pivotSession){pivotSession.dispose();pivotSession=null}
+      if(cedarSession){cedarSession.dispose();cedarSession=null}
+      if(vistaSession){vistaSession.dispose();vistaSession=null}
+      if(kiteSession){kiteSession.dispose();kiteSession=null}
+      if(apexSession){apexSession.dispose();apexSession=null}
+      novaSession?.dispose();
+      const terrain=challenge==='nova'?params.novaTerrain:
+        challenge==='nova_stop'?params.novaStopTerrain:params.novaPairStopTerrain;
+      novaSession=new NovaSession(M,robot,terrain,params.nova,now);
+    }
+    return novaSession.drive(now,{speed,side,turn,stop,paused},opticalGrid,navigationRanges);
+  }
+  if(novaSession){novaSession.dispose();novaSession=null}
+  if(stairPolicy==='nova')throw Error('Nova 仅支持移动横障和主动制动试验道');
+
   if(course==='nav_hub'&&['apex','apex_stop','apex_pair_stop'].includes(challenge)){
     if(!apexSession||reset||apexSession.spec.challenge!==challenge){
       if(sim){sim.dispose();sim=null}
