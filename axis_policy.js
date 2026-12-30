@@ -1,5 +1,5 @@
 // Axis sensor controller. Same FIFO and encoder servo in axis_io.js.
-import {Flux} from './flux_policy.js?v=0e17ab2a2d74';
+import {Flux} from './flux_policy.js?v=6c6263857a98';
 
 const clip=(x,b=1)=>Math.max(-b,Math.min(b,x));
 

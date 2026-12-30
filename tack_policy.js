@@ -1,6 +1,6 @@
-import {selectTrim} from './tack_trim.js?v=0e17ab2a2d74';
+import {selectTrim} from './tack_trim.js?v=6c6263857a98';
 // Browser twin of tack_policy.py. Inputs are camera rays and on-board state.
-import {Sail} from './sail_policy.js?v=0e17ab2a2d74';
+import {Sail} from './sail_policy.js?v=6c6263857a98';
 
 export function perceive(points,dx,dy){
   const m=[1.26,2.72,2.54,2.72,2.54];
