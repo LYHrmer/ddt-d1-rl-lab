@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Nova · 跨障记忆与轮腿控制](https://lyhrmer.github.io/ddt-d1-rl-lab/nova-start.html?route=nav_hub&challenge=nova&stairPolicy=nova&build=018280b)** · [完整实验](d1_mac/NOVA.md) · [廖佬与相关论文](d1_mac/NOVA_NOTES.md) · [本机复现](d1_mac/NOVA_NEXT.md)
+>
+> 原厂 D1 仿真，取消 Apex 七个预设干预点，50 Hz 连续控制。新独立集 170/224，调优规则 169、Apex 164、直接预测 180。高速未触发碰撞从 Apex 的 14 次降至 6 次，低速后足仍为 16 次。清空跨障记忆通过 171 条，尚未证明长程收益。保留为可选试验车道，默认稳定版不变。首次联网加载原厂网格较慢。
+
 > **[D1 Apex · 起跳时机与后足净空](https://lyhrmer.github.io/ddt-d1-rl-lab/apex-start.html?route=nav_hub&challenge=apex&stairPolicy=apex&build=13801a6)** · [完整实验](d1_mac/APEX.md) · [模型控制权审计](d1_mac/APEX_AUDIT.md) · [复现](d1_mac/APEX_NEXT.md)
 >
 > 独立低速组从 Kite 的 20/64 到 31/64，共同越过首障的 44 对后足最小净空平均增加 21.1 mm。全程 163/224，速度分档替身 161，直接预测 172。新增网络每跳只选择一次干预，尚未学会自主决定何时发起越障。高速漏跳与耗电退化保留。研究车道可选，默认稳定版不变。
