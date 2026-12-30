@@ -1,6 +1,6 @@
 // Span predicts from depth, inertial and encoder history before each command.
-import {Prism} from './prism_policy.js?v=acec2f4ad3a3';
-import {evaluate,validate} from './span_value.js?v=acec2f4ad3a3';
+import {Prism} from './prism_policy.js?v=0e17ab2a2d74';
+import {evaluate,validate} from './span_value.js?v=0e17ab2a2d74';
 
 const clip=(x,b=1)=>Math.max(-b,Math.min(b,x));
 // Filled with the Python action table during the build.

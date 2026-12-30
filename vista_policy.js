@@ -1,7 +1,7 @@
 // The controller receives the very same depth/IMU/encoder packet on every lane.
-import {Cedar} from './cedar_policy.js?v=acec2f4ad3a3';
-import {Span} from './span_policy.js?v=acec2f4ad3a3';
-import {step} from './cedar_value.js?v=acec2f4ad3a3';
+import {Cedar} from './cedar_policy.js?v=0e17ab2a2d74';
+import {Span} from './span_policy.js?v=0e17ab2a2d74';
+import {step} from './cedar_value.js?v=0e17ab2a2d74';
 const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
 const clip=(v,b)=>Math.max(-b,Math.min(b,v));
 function predict([scale,mean,w,b,out,c],x){

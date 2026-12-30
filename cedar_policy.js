@@ -1,9 +1,9 @@
 // 50 Hz control from depth, inertial and encoder history only. The recurrence
 // spans takeoffs, recovery and cruise. No Span option or Pivot gate is latched.
-import {Span} from './span_policy.js?v=acec2f4ad3a3';
-import {Prism} from './prism_policy.js?v=acec2f4ad3a3';
-import {Pivot} from './pivot_policy.js?v=acec2f4ad3a3';
-import {NH,RANGE,AMPLITUDE,weights,step,estimate,project,targets} from './cedar_value.js?v=acec2f4ad3a3';
+import {Span} from './span_policy.js?v=0e17ab2a2d74';
+import {Prism} from './prism_policy.js?v=0e17ab2a2d74';
+import {Pivot} from './pivot_policy.js?v=0e17ab2a2d74';
+import {NH,RANGE,AMPLITUDE,weights,step,estimate,project,targets} from './cedar_value.js?v=0e17ab2a2d74';
 
 const clip=(v,b=1)=>Math.max(-b,Math.min(b,v));
 const zeros=n=>Array(n).fill(0);
