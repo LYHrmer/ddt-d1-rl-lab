@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Echo · 双障联动实验](https://lyhrmer.github.io/ddt-d1-rl-lab/echo-start.html?route=nav_hub&challenge=echo&stairPolicy=echo&build=6f924ac)** · [报告与风险转移](d1_mac/ECHO.md) · [SuperMimic 到 D1](d1_mac/ECHO_NOTES.md) · [本机复现](d1_mac/ECHO_NEXT.md)
+>
+> 在原厂 D1 仿真中训练短程可微动力学和跨障 GRU。第二障结果能改变第一跳实际力矩，但独立通过率没有提升。Echo 163/224，规则 160，Nova 165，直接预测 175，清空跨障记忆 162。相对 Nova 共同成功路线平均节约 2.81 J，仍有 6 次高速漏跳。默认稳定车道保留。首次联网加载较慢，页面会校验下载内容并补齐缺块。
+
 > **[D1 Nova · 跨障记忆与轮腿控制](https://lyhrmer.github.io/ddt-d1-rl-lab/nova-start.html?route=nav_hub&challenge=nova&stairPolicy=nova&build=018280b)** · [完整实验](d1_mac/NOVA.md) · [廖佬与相关论文](d1_mac/NOVA_NOTES.md) · [本机复现](d1_mac/NOVA_NEXT.md)
 >
 > 原厂 D1 仿真，取消 Apex 七个预设干预点，50 Hz 连续控制。新独立集 170/224，调优规则 169、Apex 164、直接预测 180。高速未触发碰撞从 Apex 的 14 次降至 6 次，低速后足仍为 16 次。清空跨障记忆通过 171 条，尚未证明长程收益。保留为可选试验车道，默认稳定版不变。首次联网加载原厂网格较慢。
