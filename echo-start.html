@@ -53,21 +53,49 @@ el('local').onchange=async e=>{
  }catch(error){el('result').textContent='未能导入整套模型。'+error.message}
 };
 const blocks=Array(parts.length).fill(null);
-async function get(sha){
+async function chunk(url,attempt){
+ // Reset the deadline on progress. A slow active stream is still useful.
+ const controller=new AbortController();
+ let timer;
+ const activity=()=>{
+   clearTimeout(timer);
+   timer=setTimeout(()=>controller.abort(),40000+attempt*15000);
+ };
+ activity();
+ try{
+   const r=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const reader=r.body.getReader(),bytes=new Uint8Array(192*1024);
+   let size=0;
+   for(;;){
+     const {value,done}=await reader.read();
+     if(done)break;
+     if(!value.length)continue;
+     if(size+value.length>bytes.length)throw Error('分块长度异常');
+     bytes.set(value,size);size+=value.length;
+     activity();
+   }
+   return bytes.buffer.slice(0,size);
+ }finally{clearTimeout(timer);controller.abort()}
+}
+async function get(sha,pass){
  if(cache)try{
    const r=await cache.match(key(sha));
    if(r)return await valid(await r.arrayBuffer(),sha);
  }catch{}
+ const roots=['./','https://raw.githubusercontent.com/LYHrmer/ddt-d1-rl-lab/gh-pages/'];
  for(let i=0;i<3;i++)try{
-   const root=i===1?'https://raw.githubusercontent.com/LYHrmer/ddt-d1-rl-lab/gh-pages/':'./';
-   const r=await fetch(root+'sail-parts/'+sha+'.bin',{signal:AbortSignal.timeout(30000+i*20000),cache:i?'reload':'default'});
-   if(r.ok)return await remember(await r.arrayBuffer(),sha);
+   const bytes=await chunk(roots[i%roots.length]+'sail-parts/'+sha+'.bin',i+pass);
+   return await remember(bytes,sha);
  }catch{}
- throw Error('下载中断，请继续加载');
+ return null;
 }
+let active=false;
 async function boot(){
+ if(active)return;
+ active=true;
  el('retry').disabled=true;
- let next=0;
+ let next=0,round=0;
  function update(){
    const ready=blocks.filter(Boolean).length;
    bar.value=100*ready/parts.length;
@@ -77,16 +105,25 @@ async function boot(){
  async function worker(){
    while(next<parts.length){
      const i=next++;
-     if(!blocks[i]){blocks[i]=await get(parts[i]);update()}
+     if(!blocks[i]){blocks[i]=await get(parts[i],round);update()}
    }
  }
  try{
-   const tasks=await Promise.allSettled(Array.from({length:5},worker));
-   if(blocks.includes(null))throw tasks.find(t=>t.status==='rejected').reason;
+   for(;round<4&&blocks.includes(null);round++){
+     next=0;
+     if(round){
+       el('info').textContent='网络中断，正在自动重试剩余 '+blocks.filter(v=>!v).length+' 块。已校验内容保留。';
+       await new Promise(done=>setTimeout(done,1500*2**(round-1)));
+     }
+     // A failed block must not retire a worker or strand later requests.
+     await Promise.allSettled(Array.from({length:round?2:5},worker));
+   }
+   if(blocks.includes(null))throw Error('连接仍不稳定，点击继续加载以补齐缺块。');
    const html=await new Response(new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))).text();
    document.open();document.write(html);document.close();
  }catch(e){
    el('info').textContent=e.message;
+   active=false;
    el('retry').disabled=false;
  }
 }
