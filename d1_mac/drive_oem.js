@@ -15,6 +15,27 @@ globalThis.d1Verified=async function(urls,digest,size,transport){
     const hit=await cache.match(key);
     if(hit)return await validate(await hit.arrayBuffer());
   }catch{}
+  // A mirror may ignore Range and already be sending the whole STL.
+  // Keep that connection, enforce the exact length and verify the digest.
+  const whole=async (r,active)=>{
+    active(45000);
+    let bytes;
+    if(size&&r.body){
+      const reader=r.body.getReader(),out=new Uint8Array(size);
+      let offset=0;
+      for(;;){
+        const {value,done}=await reader.read();
+        if(done)break;
+        if(!value.length)continue;
+        if(offset+value.length>size)throw Error('D1 文件过长');
+        out.set(value,offset);offset+=value.length;
+        active(45000);
+      }
+      if(offset!==size)throw Error('D1 文件不完整');
+      bytes=await validate(out.buffer);
+    }else bytes=await validate(await r.arrayBuffer());
+    return bytes;
+  };
   // Use bounded ranges on the public site. Only verified bytes may persist.
   // A server ignoring Range falls through to the streaming whole-file path.
   const ids=transport?.parts?.[digest];
@@ -34,11 +55,14 @@ globalThis.d1Verified=async function(urls,digest,size,transport){
         }
       }catch{}
       for(let j=0;j<3;j++){
-        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),35000+j*15000);
+        const ctrl=new AbortController();
+        let timer;
+        const active=ms=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),ms)};
+        active(35000+j*15000);
         try{
           const r=await fetch(urls[j%urls.length],{signal:ctrl.signal,cache:'no-store',
             headers:{Range:'bytes='+start+'-'+(end-1)}});
-          if(r.status===200)break;
+          if(r.status===200)return await whole(r,active);
           if(r.status!==206)continue;
           const b=await r.arrayBuffer();
           if(!await matches(b,sha,n))continue;
@@ -50,8 +74,9 @@ globalThis.d1Verified=async function(urls,digest,size,transport){
       throw Error('D1 分块失败');
     };
     try{
-      for(let i=0;i<ids.length;i++)await piece(i);
-      const complete=await validate(out.buffer);
+      let complete;
+      for(let i=0;i<ids.length&&!complete;i++)complete=await piece(i);
+      if(!complete)complete=await validate(out.buffer);
       if(cache)try{await cache.put(key,new Response(complete))}catch{}
       return complete;
     }catch{}
@@ -70,22 +95,7 @@ globalThis.d1Verified=async function(urls,digest,size,transport){
       const url=urls[attempt%urls.length];
       const r=await fetch(url,{signal:ctrl.signal,cache:attempt>=urls.length?'reload':'default'});
       if(!r.ok)throw Error('HTTP '+r.status);
-      active(45000);
-      let bytes;
-      if(size&&r.body){
-        const reader=r.body.getReader(),out=new Uint8Array(size);
-        let offset=0;
-        for(;;){
-          const {value,done}=await reader.read();
-          if(done)break;
-          if(!value.length)continue;
-          if(offset+value.length>size)throw Error('D1 文件过长');
-          out.set(value,offset);offset+=value.length;
-          active(45000);
-        }
-        if(offset!==size)throw Error('D1 文件不完整');
-        bytes=await validate(out.buffer);
-      }else bytes=await validate(await r.arrayBuffer());
+      const bytes=await whole(r,active);
       if(cache)try{await cache.put(key,new Response(bytes))}catch{}
       return bytes;
     }catch{}finally{clearTimeout(timer);ctrl.abort()}

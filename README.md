@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Apex · 起跳时机与后足净空](https://lyhrmer.github.io/ddt-d1-rl-lab/apex-start.html?route=nav_hub&challenge=apex&stairPolicy=apex&build=13801a6)** · [完整实验](d1_mac/APEX.md) · [模型控制权审计](d1_mac/APEX_AUDIT.md) · [复现](d1_mac/APEX_NEXT.md)
+>
+> 独立低速组从 Kite 的 20/64 到 31/64，共同越过首障的 44 对后足最小净空平均增加 21.1 mm。全程 163/224，速度分档替身 161，直接预测 172。新增网络每跳只选择一次干预，尚未学会自主决定何时发起越障。高速漏跳与耗电退化保留。研究车道可选，默认稳定版不变。
+
 > **[D1 Kite · 连续轮腿与均值替换实验](https://lyhrmer.github.io/ddt-d1-rl-lab/kite-start.html?route=nav_hub&challenge=kite&stairPolicy=kite&build=80863b9)** · [报告](d1_mac/KITE.md) · [协议](d1_mac/KITE_PROTOCOL.md) · [交接](d1_mac/KITE_NEXT.md)
 >
 > 原厂 D1 仿真，每 20 ms 直接生成前后轴目标。独立越障 160/224，隐状态分组均值 133、调优固定规则 161、Vista 166、直接预测 176。保留为可选研究车道，稳定版不变。首次载入原厂模型可能较慢。
