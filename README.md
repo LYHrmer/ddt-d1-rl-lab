@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Kite · 连续轮腿与均值替换实验](https://lyhrmer.github.io/ddt-d1-rl-lab/kite-start.html?route=nav_hub&challenge=kite&stairPolicy=kite&build=80863b9)** · [报告](d1_mac/KITE.md) · [协议](d1_mac/KITE_PROTOCOL.md) · [交接](d1_mac/KITE_NEXT.md)
+>
+> 原厂 D1 仿真，每 20 ms 直接生成前后轴目标。独立越障 160/224，隐状态分组均值 133、调优固定规则 161、Vista 166、直接预测 176。保留为可选研究车道，稳定版不变。首次载入原厂模型可能较慢。
+
 > **[D1 Vista · 连续轮腿控制实验](https://lyhrmer.github.io/ddt-d1-rl-lab/vista-start.html?route=nav_hub&challenge=vista&stairPolicy=vista&build=9b24fb1)** · [实验报告](d1_mac/VISTA.md) · [复现与交接](d1_mac/VISTA_NEXT.md)
 >
 > 原厂 D1 模型。新独立集 162/224，固定规则与 Pivot 各 168，直接预测 174。模型能改变实际离地与轮腿动作，但未超过基线。保留为可选实验，默认稳定技能不变。

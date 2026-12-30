@@ -275,6 +275,8 @@ body.nav #navPanel{gap:9px}
  #spanLegends{gap:6px}
 }
 #spanHUD{display:none}
+#spanHUD[data-mode="kite"] #spanTable{display:none}
+#spanHUD[data-mode="kite"] #spanPath{cursor:crosshair;touch-action:pan-y}
 #navPanel.span #pilotRow{gap:4px;flex-wrap:wrap}
 #navPanel.span #fluxHUD{gap:6px;padding:6px 0}
 #navPanel.span #spanHUD{display:grid;gap:5px;min-width:0}
@@ -579,10 +581,13 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="kite">Kite · 连续轮腿控制</option>
    <option value="vista">Vista · 横向感知与起跳</option>
    <option value="cedar">Cedar · 逐拍轮腿控制</option>
+   <option value="kite_stop">Kite · 首障主动制动</option>
    <option value="vista_stop">Vista · 首障主动制动</option>
    <option value="cedar_stop">Cedar · 首障主动制动</option>
+   <option value="kite_pair_stop">Kite · 越障后制动</option>
    <option value="vista_pair_stop">Vista · 越障后制动</option>
    <option value="cedar_pair_stop">Cedar · 越障后制动</option>
    <option value="pivot">Pivot · 保持与干预</option>
@@ -735,6 +740,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="kite" hidden>Kite · 连续轮腿控制</option>
  <option value="vista" hidden>Vista · 横向感知与起跳</option>
  <option value="cedar" hidden>Cedar · 逐拍轮腿控制</option>
  <option value="pivot" hidden>Pivot · 保持与干预</option>
@@ -850,8 +856,8 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar','vista'];
-const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop','vista_pair_stop'];
+const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar','vista','kite'];
+const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop','vista_pair_stop','kite_pair_stop'];
 const lanePolicy=id=>id.replace(/(?:_pair)?_stop$/,'');
 const dualLanes=[...dualPolicies,...stopLanes];
 const estimatedPolicies=['axis',...dualPolicies];
@@ -860,7 +866,7 @@ const orbitLanes=['orbit','arc','sail','reef','tack','pulse',...phaseLanes];
 const sensePolicies=['sense',...orbitLanes.filter(id=>!stopLanes.includes(id))];
 const senseMode=()=>meta.wasm&&sensePolicies.includes($('stairPolicy').value);
 const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&orbitLanes.includes($('challenge').value);
-const policyTitles={vista:'Vista',cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
+const policyTitles={kite:'Kite',vista:'Vista',cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
                     tack:'Tack Trim',reef:'Reef',sail:'Sail',arc:'Arc'};
 const optionTitle=()=>policyTitles[$('stairPolicy').value]||'Orbit';
 let orbitDrive=false;
@@ -937,7 +943,7 @@ function showMap(){
  const other=trip?.selected&&(trip.selected.edges.length?trip.ground:trip.alternative);
  // The Prism HUD shows a 20 m by 8 m crop at equal scale on both axes.
  const bounds=floorBounds(packet);
- if(packet.prism||packet.span||packet.cedar)Object.assign(bounds,{xmin:-2,xmax:18});
+ if(packet.prism||packet.span||packet.cedar||packet.kite)Object.assign(bounds,{xmin:-2,xmax:18});
  drawNavMap(navCanvas,{course,bounds,boxes:packet.flux?packet.boxes:nav.staticBoxes,surfaces:packet.surfaces,robot:navSensors(packet),returns:nav.local?.memory,rear:nav.local?.rear?.points,
    alternatives:other?[{path:other.path,color:'#d3b8ff'}]:[],linkEdges:trip?.selected?.edges,
    goal,path,trace,invalid,radius:planner.radius,stops:destinations()});
@@ -1061,8 +1067,8 @@ function showMotion(){
  $('navPanel').classList.toggle('linked',linked);
  $('navPanel').classList.toggle('flux',orbitCourse()&&phaseLanes.includes($('challenge').value));
  $('navPanel').classList.toggle('prism',orbitCourse()&&$('challenge').value==='prism');
- $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar','vista'].includes(lanePolicy($('challenge').value)));
- $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar','vista'].includes($('stairPolicy').value));
+ $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar','vista','kite'].includes(lanePolicy($('challenge').value)));
+ $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar','vista','kite'].includes($('stairPolicy').value));
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
@@ -1122,7 +1128,7 @@ $('costMode').onchange=()=>{
  restart();
  trialGoal=goal;
 };
-const waitingForD1=()=>orbitCourse()&&['pivot','cedar','vista'].includes(lanePolicy($('challenge').value))&&
+const waitingForD1=()=>orbitCourse()&&['pivot','cedar','vista','kite'].includes(lanePolicy($('challenge').value))&&
  !['oem','proxy'].includes($('modelDetail').dataset.model);
 $('runLocal').onclick=()=>{
  if(waitingForD1()){
@@ -1930,6 +1936,56 @@ function cedarReadout(r){
    metric.value==='legs'?'角度为相对参考动作的目标增量，膝差用于侧倾修正。':
    '请求和目标均为增量。受限为通道数，提前为建议值。目标延迟一拍下发。';
 }
+function kiteReadout(r){
+ const hud=$('spanHUD'),menu=$('spanEpoch'),signal=$('spanSignal'),rows=r.kite;
+ if(hud.dataset.mode!=='kite'){
+   hud.dataset.mode='kite';
+   signal.replaceChildren(...['摆腿目标','膝关节目标','轮速目标'].map((v,i)=>new Option(v,String(i))));
+   signal.value='1';
+   signal.disabled=false;
+   menu.replaceChildren(new Option('实时 · 50 Hz',''));
+   delete menu.dataset.key;
+   for(const id of ['spanA','spanB','spanUnit'])$(id).hidden=true;
+ }
+ const done=!!r.cedarPoses;
+ if(!done&&menu.options.length>1)menu.replaceChildren(new Option('实时 · 50 Hz',''));
+ menu.disabled=!done;
+ if(done&&menu.options.length!==rows.length+1){
+   const items=rows.map((a,i)=>new Option((i*.02).toFixed(2)+' s · '+(a.stage==='gru'?'连续控制':a.stage==='brake'?'制动':'巡航'),'c'+i));
+   menu.replaceChildren(new Option('结束状态',''),...items);
+ }
+ const i=menu.value.startsWith('c')?Number(menu.value.slice(1)):rows.length-1;
+ const row=rows[i],k=Number(signal.value),unit=k===2?'rad/s':'rad';
+ $('spanLabel').textContent=row?'前轴 '+row.motor[k].toFixed(2)+'　后轴 '+row.motor[k+3].toFixed(2)+' '+unit:'原厂 D1 · 等待指令';
+ $('plannerNote').textContent='蓝色为前轴，橙色为后轴。曲线显示限幅后的左右平均目标。';
+ if(done)$('navHelp').textContent='选择时刻或点击曲线回看三维动作。地图和计分保留最终状态。';
+ const c=$('spanPath'),ctx=c.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
+ const width=Math.max(1,c.clientWidth),height=81;
+ if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){
+   c.width=Math.round(width*dpr);c.height=Math.round(height*dpr);
+ }
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const at=j=>2+(width-4)*j/Math.max(1,rows.length-1);
+ ctx.strokeStyle='#a7b5bc';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(2,40);ctx.lineTo(width-2,40);ctx.stroke();
+ for(const axle of [0,1]){
+   ctx.strokeStyle=axle?'#ffad66':'#71c7ff';ctx.lineWidth=1.8;
+   ctx.beginPath();
+   rows.forEach((a,j)=>ctx.lineTo(at(j),40-36*a.motor[k+3*axle]/[.25,.4,34][k]));
+   ctx.stroke();
+ }
+ if(i>=0){
+   ctx.strokeStyle='#bbd3e7';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(at(i),0);ctx.lineTo(at(i),height);ctx.stroke();
+ }
+ if(done&&menu.value)$('mapTitle').textContent='试跑结束时的地图';
+}
+$('spanPath').addEventListener('click',event=>{
+ if(!packet?.kite||!packet.cedarPoses)return;
+ const bounds=$('spanPath').getBoundingClientRect(),v=(event.clientX-bounds.left)/bounds.width;
+ $('spanEpoch').value='c'+Math.round(clamp(v,0,1)*(packet.kite.length-1));
+ $('spanEpoch').onchange();
+});
 function spanReadout(r){
  const pair=r.challenge.endsWith('_pair_stop');
  const panel=$('navPanel');
@@ -1939,6 +1995,7 @@ function spanReadout(r){
  $('navHere').textContent='估计位置 '+meter({x,y});
  $('distName').textContent='估计余程';
  $('navDist').textContent=Math.max(0,r.goal-x).toFixed(1)+' m';
+ if(r.kite)return kiteReadout(r);
  if(r.cedar){
    if(r.cedarPoses&&$('spanEpoch').value.startsWith('c'))$('mapTitle').textContent='试跑结束时的地图';
    return cedarReadout(r);
@@ -2000,9 +2057,9 @@ $('reviewPrev').onclick=()=>reviewStep(-1);
 $('reviewNext').onclick=()=>reviewStep(1);
 $('reviewExit').onclick=()=>reviewStep(0);
 for(const id of ['spanEpoch','spanSignal','spanOther','spanMetric'])$(id).onchange=()=>{
- if(packet?.cedar)dirty=true;
+ if(packet?.cedar||packet?.kite)dirty=true;
  $(id).blur();
- if(packet?.span||packet?.cedar)spanReadout(packet);
+ if(packet?.span||packet?.cedar||packet?.kite)spanReadout(packet);
 };
 function prismReadout(r){
  const panel=$('navPanel'),active=r.challenge==='prism'&&!r.axis.braking;
@@ -2150,18 +2207,18 @@ function navReadout(r){
      pilotGuide();
      const f=r.flux,active=f.phase>=0;
      const stopping=brakeLane(r);
-     const phases=stopping?['进近','测距','估速','制动','静止','复核']:Object.values(fluxStages);
-     const phase=stopping?(r.axis.braking?(r.axis.rest>=.4?5:r.axis.rest>0?4:3):r.keel.bound>0?2:f.range?1:0):
+     const phases=r.kite&&!stopping?['巡航','感知','核验','轮腿','制动','结束']:stopping?['进近','测距','估速','制动','静止','复核']:Object.values(fluxStages);
+     const phase=r.kite&&!stopping?(ended(r)?5:r.axis.braking?4:active?3:f.tracked?2:f.range?1:0):stopping?(r.axis.braking?(r.axis.rest>=.4?5:r.axis.rest>0?4:3):r.keel.bound>0?2:f.range?1:0):
        Object.keys(fluxStages).indexOf(f.stage);
      Array.from($('fluxPhases').children).forEach((el,i)=>{
        if(el.textContent!==phases[i])el.textContent=phases[i];
        el.classList.toggle('active',i===phase&&!ended(r));
      });
-     $('pilotState').textContent=optionTitle()+' · '+(finished?'完成全程':ended(r)?names[r.status]:fluxStages[f.stage]);
+     $('pilotState').textContent=optionTitle()+' · '+(finished?'完成全程':ended(r)?names[r.status]:f.stage==='gru'?'连续控制':fluxStages[f.stage]);
      $('pilotExtra').textContent='已起跳 '+seq.length+' / 3';
      $('fluxSpeedLabel').textContent=active&&f.phase>=15?'最后估速':'横障估速';
      $('fluxSpeed').textContent=f.tracked?(f.velocity>0?'+':'')+f.velocity.toFixed(2)+' m/s':'—';
-     $('fluxUpdates').previousElementSibling.textContent='预压后复测';
+     $('fluxUpdates').previousElementSibling.textContent=r.kite?'动作中复测':'预压后复测';
      $('fluxUpdates').textContent=seq.length?f.updates+' 次':'—';
      const duration=f.cycles.at(-1)?.duration;
      $('fluxPeriod').textContent=active?'动作已用时':'上次动作时长';
@@ -2229,7 +2286,7 @@ function navReadout(r){
        '预测基于已见深度与机身反馈，实际净空随动作调整。':'点「试跑」观察足端净空预测，或在上方切换制动试验。';
    }
    if(r.prism)prismReadout(r);
-   if(r.span||r.cedar)spanReadout(r);
+   if(r.span||r.cedar||r.kite)spanReadout(r);
    if(r.pulse){
      pilotGuide();
      const p=r.pulse,active=p.phase>=0;
@@ -2621,7 +2678,7 @@ function readout(r){
  const button=$('senseMode');
  button.hidden=!meta.wasm;
  button.setAttribute('aria-pressed',String(!!r.axis||!!r.estimatedLoads));
- const action=r.flux?(r.status==='driving'?fluxStages[r.flux.stage]:names[r.status]):r.pulse?(r.status!=='driving'?(names[r.status]||'待命'):r.pulse.phase>=0?'跳越':'接近'):({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
+ const action=r.flux?(r.status==='driving'?(r.flux.stage==='gru'?'连续控制':fluxStages[r.flux.stage]):names[r.status]):r.pulse?(r.status!=='driving'?(names[r.status]||'待命'):r.pulse.phase>=0?'跳越':'接近'):({roll:'行驶',stairs:'抬腿',jump:'跳越',avoid:'避让',stop:'停车'})[r.senseAction];
  button.firstElementChild.textContent=r.axis||r.estimatedLoads?(r.orbitActions?optionTitle()+' · ':'Sense · ')+action:'启用 Sense';
  button.disabled=!!orbitCourse();
  button.title=r.axis?optionTitle()+' 使用模拟 D435 深度、IMU 和编码器控制轮腿，地形与真值位置仅用于显示和计分':r.pulse||r.flux?'深度相机、惯导和编码器控制轮腿，估计轮载仅用于显示':orbitCourse()?optionTitle()+' 根据相机、IMU 与估计轮载连续选择动作':'切换传感器估力策略并复位';
@@ -3066,7 +3123,7 @@ async function run(){
    let r=packet;
    if(sample){
      r={...packet,...sample,boxes:packet.boxes.map((b,i)=>({...b,x:sample.railX[i]}))};
-     $('reviewTime').textContent='3D 回看 · '+cedarLabel(packet.cedar.effects[j]);
+     $('reviewTime').textContent='3D 回看 · '+(packet.kite?(j*.02).toFixed(2)+' s':cedarLabel(packet.cedar.effects[j]));
      $('reviewPrev').disabled=j===0;
      $('reviewNext').disabled=j+1===packet.cedarPoses.length;
    }
