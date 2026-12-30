@@ -1,6 +1,6 @@
 // Predict support loss on a changing approach. No global position or course ID.
-import {Support} from './support_policy.js?v=ff81ad46d6cf';
-import {clip} from './quad_policy.js?v=ff81ad46d6cf';
+import {Support} from './support_policy.js?v=9de1faf8e293';
+import {clip} from './quad_policy.js?v=9de1faf8e293';
 const unit=x=>Math.min(1,Math.max(0,x));
 export class Range extends Support {
   constructor(base,traction,relay,stride,tempo,support,range,feedback=true){

@@ -1,7 +1,7 @@
 // The same packet and depth interface serves all three demonstration lanes.
 // Keep training losses, sample counts and ablation tables outside control.
-import {KeelController} from './keel_io.js?v=ff81ad46d6cf';
-import {Lever} from './lever_policy.js?v=ff81ad46d6cf';
+import {KeelController} from './keel_io.js?v=9de1faf8e293';
+import {Lever} from './lever_policy.js?v=9de1faf8e293';
 
 const heads=models=>models.map(({mu,std,layers})=>({mu,std,layers}));
 

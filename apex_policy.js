@@ -1,5 +1,5 @@
 // Deployment mirror. Includes no physics bindings or environment description.
-import {Kite} from './kite_policy.js?v=ff81ad46d6cf';
+import {Kite} from './kite_policy.js?v=9de1faf8e293';
 const clip=(x,b=1)=>Math.min(b,Math.max(-b,x));
 const dense=(m,b,x)=>m.map((w,i)=>w.reduce((s,v,j)=>s+v*x[j],0)+b[i]);
 const median=values=>{

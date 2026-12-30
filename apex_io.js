@@ -1,6 +1,6 @@
-import {KeelController} from './keel_io.js?v=ff81ad46d6cf';
-import {parameters} from './kite_io.js?v=ff81ad46d6cf';
-import {Apex} from './apex_policy.js?v=ff81ad46d6cf';
+import {KeelController} from './keel_io.js?v=9de1faf8e293';
+import {parameters} from './kite_io.js?v=9de1faf8e293';
+import {Apex} from './apex_policy.js?v=9de1faf8e293';
 
 function weights(net){
   const {center,scale,actions,heads,blend,smooth}=net.apex;

@@ -1,7 +1,7 @@
 // No terrain, mesh IDs, body transforms, simulator handles or scoring events.
-import {Keel} from './keel_policy.js?v=ff81ad46d6cf';
-import {KeelEstimator} from './keel_sensor.js?v=ff81ad46d6cf';
-import {detect,roi} from './axis_vision.js?v=ff81ad46d6cf';
+import {Keel} from './keel_policy.js?v=9de1faf8e293';
+import {KeelEstimator} from './keel_sensor.js?v=9de1faf8e293';
+import {detect,roi} from './axis_vision.js?v=9de1faf8e293';
 
 export class KeelController {
   constructor(weights,Policy=Keel){
