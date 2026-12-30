@@ -1,7 +1,7 @@
 // Re-evaluate the same measured prefix before the push. The unmodified
 // Span proposals are retained for comparison and cannot latch a stop here.
-import {Span} from './span_policy.js?v=824bb051ab4b';
-import {evaluate,validate} from './lever_value.js?v=824bb051ab4b';
+import {Span} from './span_policy.js?v=acec2f4ad3a3';
+import {evaluate,validate} from './lever_value.js?v=acec2f4ad3a3';
 
 export const options=[[0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,-10.0,34.0],[0.88,0.006,-0.045,-0.012,-0.015,-8.0,36.0],[1.72,0.018,-0.12,-0.012,-0.016,-8.0,37.0],[-0.74,0.008,-0.04,0.0,-0.018,-8.0,36.0],[0.05,0.035,-0.245,-0.01,-0.03,-7.0,38.0],[0.3,-0.057,-0.185,0.012,-0.018,-8.0,36.0]];
 

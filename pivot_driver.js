@@ -1,7 +1,7 @@
 // The display receives copies. HUD selections cannot affect control.
-import {KeelSession} from './keel_driver.js?v=824bb051ab4b';
-import {PivotController} from './pivot_io.js?v=824bb051ab4b';
-import {options} from './span_policy.js?v=824bb051ab4b';
+import {KeelSession} from './keel_driver.js?v=acec2f4ad3a3';
+import {PivotController} from './pivot_io.js?v=acec2f4ad3a3';
+import {options} from './span_policy.js?v=acec2f4ad3a3';
 
 export class PivotSession extends KeelSession {
   constructor(M,robot,terrain,weights,now){

@@ -1,7 +1,7 @@
 // Pivot sees the same sensor packets, optical tracks and past decisions as
 // pivot_policy.py. No terrain or rollout labels enter either policy head.
-import {Span} from './span_policy.js?v=824bb051ab4b';
-import {unpack,step,approach,critic,NH} from './pivot_value.js?v=824bb051ab4b';
+import {Span} from './span_policy.js?v=acec2f4ad3a3';
+import {unpack,step,approach,critic,NH} from './pivot_value.js?v=acec2f4ad3a3';
 
 const clip=(v,b=1)=>Math.max(-b,Math.min(b,v));
 const zeros=()=>Array(8).fill(0);
