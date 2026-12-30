@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Vista · 连续轮腿控制实验](https://lyhrmer.github.io/ddt-d1-rl-lab/vista-start.html?route=nav_hub&challenge=vista&stairPolicy=vista&build=9b24fb1)** · [实验报告](d1_mac/VISTA.md) · [复现与交接](d1_mac/VISTA_NEXT.md)
+>
+> 原厂 D1 模型。新独立集 162/224，固定规则与 Pivot 各 168，直接预测 174。模型能改变实际离地与轮腿动作，但未超过基线。保留为可选实验，默认稳定技能不变。
+
 > **[D1 Cedar · 原厂模型逐拍轮腿控制](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar&stairPolicy=cedar&build=e7d0c75)** · [单障制动](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar_stop&stairPolicy=cedar&build=e7d0c75) · [越一停二](https://lyhrmer.github.io/ddt-d1-rl-lab/cedar-start.html?route=nav_hub&challenge=cedar_pair_stop&stairPolicy=cedar&build=e7d0c75) · [报告](d1_mac/CEDAR.md) · [数据](d1_mac/results/cedar/README.md) · [交接](d1_mac/CEDAR_NEXT.md)
 >
 > 研究版本，保留原稳定技能。循环 PPO 每 20 ms 重算前后轮腿修正，按指令延迟后的预计力矩余量分配动作。新独立路线 164/224，固定反馈 167、Pivot 174、直接预测 180。相对 Pivot 的净损失集中于起伏四连障，13 次预测停车将窄侧坡当成障碍，另有 16 次漏跳前足碰撞。共同完成路线比 Pivot 多耗 0.91%。原 18 cm 场景停稳，但相机覆盖检查未通过。

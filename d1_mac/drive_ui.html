@@ -579,8 +579,11 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="vista">Vista · 横向感知与起跳</option>
    <option value="cedar">Cedar · 逐拍轮腿控制</option>
+   <option value="vista_stop">Vista · 首障主动制动</option>
    <option value="cedar_stop">Cedar · 首障主动制动</option>
+   <option value="vista_pair_stop">Vista · 越障后制动</option>
    <option value="cedar_pair_stop">Cedar · 越障后制动</option>
    <option value="pivot">Pivot · 保持与干预</option>
    <option value="pivot_stop">Pivot · 首障主动制动</option>
@@ -732,6 +735,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="vista" hidden>Vista · 横向感知与起跳</option>
  <option value="cedar" hidden>Cedar · 逐拍轮腿控制</option>
  <option value="pivot" hidden>Pivot · 保持与干预</option>
  <option value="lever" hidden>Lever · 轮腿动作对比</option>
@@ -846,8 +850,8 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar'];
-const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop'];
+const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar','vista'];
+const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop','vista_pair_stop'];
 const lanePolicy=id=>id.replace(/(?:_pair)?_stop$/,'');
 const dualLanes=[...dualPolicies,...stopLanes];
 const estimatedPolicies=['axis',...dualPolicies];
@@ -856,7 +860,7 @@ const orbitLanes=['orbit','arc','sail','reef','tack','pulse',...phaseLanes];
 const sensePolicies=['sense',...orbitLanes.filter(id=>!stopLanes.includes(id))];
 const senseMode=()=>meta.wasm&&sensePolicies.includes($('stairPolicy').value);
 const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&orbitLanes.includes($('challenge').value);
-const policyTitles={cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
+const policyTitles={vista:'Vista',cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
                     tack:'Tack Trim',reef:'Reef',sail:'Sail',arc:'Arc'};
 const optionTitle=()=>policyTitles[$('stairPolicy').value]||'Orbit';
 let orbitDrive=false;
@@ -1057,8 +1061,8 @@ function showMotion(){
  $('navPanel').classList.toggle('linked',linked);
  $('navPanel').classList.toggle('flux',orbitCourse()&&phaseLanes.includes($('challenge').value));
  $('navPanel').classList.toggle('prism',orbitCourse()&&$('challenge').value==='prism');
- $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar'].includes(lanePolicy($('challenge').value)));
- $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar'].includes($('stairPolicy').value));
+ $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar','vista'].includes(lanePolicy($('challenge').value)));
+ $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar','vista'].includes($('stairPolicy').value));
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
@@ -1118,7 +1122,7 @@ $('costMode').onchange=()=>{
  restart();
  trialGoal=goal;
 };
-const waitingForD1=()=>orbitCourse()&&['pivot','cedar'].includes(lanePolicy($('challenge').value))&&
+const waitingForD1=()=>orbitCourse()&&['pivot','cedar','vista'].includes(lanePolicy($('challenge').value))&&
  !['oem','proxy'].includes($('modelDetail').dataset.model);
 $('runLocal').onclick=()=>{
  if(waitingForD1()){
@@ -1580,7 +1584,8 @@ function pivotMenu(r,menu){
  menu.disabled=!plans.length&&!effects.length;
 }
 function motionTrace(r,index){
- const {effects,stopTrace}=r.cedar??r.pivot,e=effects[index],id=$('spanSignal').value;
+ const {effects,stopTrace}=r.cedar??r.pivot,id=$('spanSignal').value;
+ let e=effects[index];
  const label=r.cedar?cedarLabel:pivotName,action=r.cedar?cedarAction:pivotChoice;
  const canvas=$('spanPath'),w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(devicePixelRatio||1,3);
  const key=[r.cedar?'cedar':'pivot',r.challenge,effects.length,id,index,w,h,scale,id==='stopping'?stopTrace.length:0].join('|');
@@ -1638,6 +1643,11 @@ function motionTrace(r,index){
  }
  const [name,a,b,unit,signal]=(r.cedar?cedarSignals:pivotSignals)[id];
  const data=effects.map((a,i)=>!r.cedar&&a.stage==='brake'?null:signal(a,r.cedar?.feedback[i]));
+ const historyOnly=r.challenge?.startsWith('vista')&&['reach','coverage','cadence'].includes(id);
+ if(historyOnly&&!data[index]){
+   const last=data.findLastIndex((v,i)=>i<=index&&v);
+   if(last>=0){index=last;e=effects[index]}
+ }
  const flat=data.filter(Boolean).flat();
  const hi=Math.max(...flat,0),lo=Math.min(...flat,0);
  const top=id==='gate'?100:hi===lo?1:hi;
@@ -1651,7 +1661,7 @@ function motionTrace(r,index){
  $('spanB').textContent=b;
  $('spanUnit').textContent=unit;
  if(!data[index]){
-   const wait='下一拍取得执行反馈';
+   const wait=historyOnly?(id==='cadence'?'等待进入收腿阶段':'等待深度观测'):'下一拍取得执行反馈';
    canvas.setAttribute('aria-label',label(e)+'，'+name+'，'+wait);
    c.textAlign='center';
    c.fillText(wait,w/2,h/2+3);
@@ -1695,7 +1705,7 @@ const pivotPlot=$('spanPath');
 function pivotSeek(ev){
  const effects=(packet?.cedar??packet?.pivot)?.effects;
  const selectable=e=>packet.cedar||e.stage!=='brake';
- if(!['pivot','cedar'].includes($('spanHUD').dataset.mode)||$('spanSignal').disabled||!effects?.length)return;
+ if(!['pivot','cedar','vista'].includes($('spanHUD').dataset.mode)||$('spanSignal').disabled||!effects?.length)return;
  const rect=pivotPlot.getBoundingClientRect();
  const start=effects.find(selectable)?.tick,end=packet.cedar&&$('spanSignal').value.endsWith('Torque')?
    packet.cedar.feedback.at(-1)?.tick:effects.findLast(selectable)?.tick;
@@ -1708,7 +1718,7 @@ function pivotSeek(ev){
  spanReadout(packet);
 }
 pivotPlot.onpointerdown=event=>{
- if(!['pivot','cedar'].includes($('spanHUD').dataset.mode))return;
+ if(!['pivot','cedar','vista'].includes($('spanHUD').dataset.mode))return;
  pivotPlot.setPointerCapture(event.pointerId);
  pivotSeek(event);
 };
@@ -1796,13 +1806,16 @@ function showStopTrace(r,index,offset){
 // bounded target on the same tick, not setpoint versus observed joint angle.
 const cedarStages={cruise:'巡航',load:'预压',push:'蹬伸',tuck:'收腿',extend:'伸展',recover:'恢复',brake:'制动'};
 const cedarLabel=e=>cedarStages[e.stage]+' · '+pivotTime(e)+' s';
-const cedarAction=e=>e.stage==='brake'?'制动':e.index>0?brakeActions[e.index]:!e.gate?'保持':e.u.some(Boolean)?'修正':'零修正';
+const cedarAction=e=>e.jumpQ!=null?(e.jumpQ>0?'提前起跳':'继续观察'):e.stage==='brake'?'制动':e.index>0?brakeActions[e.index]:!e.gate?'保持':e.u.some(Boolean)?'修正':'零修正';
 const cedarDegrees=x=>x*180/Math.PI;
 const cedarCompare=(label,j,angular=true)=>[label+' · 请求与目标','请求','限幅后',angular?'°':'rad/s',
   e=>[e.raw[j],e.u[j]].map(x=>angular?cedarDegrees(x):x)];
 const torqueSignal=(label,j)=>[label+' · 力矩修正峰值','前轴','后轴','N·m',(_,r)=>
   r?[0,8].map(i=>Math.max(r.peak[i+j],r.peak[i+j+4])):null];
 const cedarSignals={
+ cadence:['收放节奏 · 原速为 100','进度倍率','参考','%',e=>e.cadence!=null?[100*e.cadence,100]:null],
+ coverage:['空间感知 · 轮迹覆盖','左侧','右侧','%',e=>e.spatial?e.spatial.slice(5).map(x=>x*100):null],
+ reach:['制动可达性','预计余量','制动行程','m',e=>e.spatial?e.spatial.slice(3,5):null],
  rearKnee:cedarCompare('后膝',3),
  kneeTorque:torqueSignal('膝关节',2),
  thighTorque:torqueSignal('大腿',1),
@@ -1820,6 +1833,9 @@ const cedarSignals={
  brake:['减速与停车评分','减速','停车','',e=>e.q]
 };
 const cedarGroups={
+ spatial:['空间感知',['宽 m','横移 m','余量 m','刹停分','起跳差 m'],e=>e.spatial?
+    [(e.spatial[2]?'≥':'')+e.spatial[0].toFixed(2),e.spatial[1].toFixed(2),e.spatial[3].toFixed(2),
+     e.stopQ?.toFixed(2)??'—',e.jumpQ?.toFixed(2)??'—']:[]],
  actuator:['后膝',['门控','请求°','目标°','受限','提前 ms'],e=>[pivotPercent(e),
    cedarDegrees(e.raw[3]).toFixed(2),cedarDegrees(e.u[3]).toFixed(2),String(e.limited),(1000*e.lead).toFixed(1)]],
  torque:['力矩',['改目标','首脉冲','有变化','≥ 1%','≥ 5%'],(e,r)=>{
@@ -1853,6 +1869,16 @@ function cedarReadout(r){
    menu.disabled=!effects.length;
  }
  effectMode('cedar');
+ const vista=r.challenge?.startsWith('vista');
+ if(signal.dataset.vista!==String(vista)){
+   signal.dataset.vista=String(vista);
+   for(const [sel,id] of [[signal,'coverage'],[signal,'reach'],[signal,'cadence'],[metric,'spatial']]){
+     const item=sel.querySelector('option[value="'+id+'"]');
+     if(item)item.disabled=item.hidden=!vista;
+   }
+   signal.value=vista?'coverage':'rearKnee';
+   metric.value=vista?'spatial':'actuator';
+ }
  const feedback=r.cedar.feedback;
  const metered=signal.value.endsWith('Torque')||metric.value==='torque';
  const index=menu.value?Number(menu.value.slice(1)):
@@ -1889,13 +1915,16 @@ function cedarReadout(r){
  if(r.axis.braking)return;
  const switches=effects.reduce((n,v,i)=>n+Number(i>0&&!!v.gate!==!!effects[i-1].gate),0);
  const limits=effects.filter(v=>v.limited>0).length;
- $('pilotExtra').textContent='起跳 '+r.orbitActions.length+' 次 · 切换 '+switches+' 次 · 限幅 '+limits+' 拍';
+ $('pilotExtra').textContent='起跳 '+r.orbitActions.length+' 次 · '+
+   (vista?'变速 '+effects.filter(v=>v.cadence!=null).length+' 拍':'切换 '+switches+' 次')+' · 限幅 '+limits+' 拍';
  $('navHelp').textContent=!e?'点击「试跑」。结束后拖动曲线，按 20 ms 回看姿态和动作。':
    ended(r)&&!menu.value?'拖动曲线回看 3D 姿态及动作，地图和仪表保留结束状态。':
    metered&&!feedback[index]?'最后一拍仍在指令队列中，暂无力矩反馈。':
    metric.value==='torque'?'用编码器重算 5 次力矩指令，统计发生变化的电机数。百分比以力矩上限为准。':
    signal.value.endsWith('Torque')?'曲线为 5 次力矩指令相对参考的最大绝对变化，每轴取左右较大值。':
    signal.value==='timing'?'曲线为起跳提前和预压调整请求，实际时序仍受视觉复核与保护限制。':
+   vista&&signal.value==='cadence'?'100% 为参考节奏。曲线显示网络控制的收腿、伸展和恢复速度。':
+   vista&&metric.value==='spatial'?'≥ 表示视野截断。正分请求刹停，起跳差为正请求提前起跳。曲线标明最近观测时刻。':
    metric.value==='drive'?'轮速增量单位 rad/s。按轮速上限与预测力矩余量限幅。':
    metric.value==='approach'?'进近时可继续、减速或制动。提前量为起跳请求，单位 ms。':
    metric.value==='legs'?'角度为相对参考动作的目标增量，膝差用于侧倾修正。':

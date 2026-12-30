@@ -1,5 +1,9 @@
 # D1 在 Apple 芯片 Mac 上的轻量 PPO 训练
 
+> **[D1 Vista · 连续轮腿控制实验](https://lyhrmer.github.io/ddt-d1-rl-lab/vista-start.html?route=nav_hub&challenge=vista&stairPolicy=vista&build=9b24fb1)** · [实验报告](VISTA.md) · [复现与交接](VISTA_NEXT.md)
+>
+> 原厂 D1 模型。新独立集 162/224，固定规则与 Pivot 各 168，直接预测 174。模型能改变实际离地与轮腿动作，但未超过基线。保留为可选实验，默认稳定技能不变。
+
 > **[Orbit · 四动作离线强化学习与陌生地形消融](ORBIT.md)**　[在线试跑](https://lyhrmer.github.io/ddt-d1-rl-lab/?route=nav_hub&challenge=orbit&stairPolicy=orbit&v=e2e69bc36381&build=51716707)。原生用 `--stair-policy orbit`，上轮对照用 `--stair-policy sense`。新策略在随机三段组合中提高了相对上轮的完成率，和调参规则共同完成 68/72 条。
 
 > **[Sense · 模拟电流、编码器和 IMU 估计轮载](STAIR_SENSE.md)**　用 `--stair-policy sense` 启用分层运控，`--stair-policy delta` 对照上轮。新连续赛道全程只给速度，完成 46/48 趟。原生 5 m/s 巡航、183 次跳跃、100 次人流导航通过，固定地形 39/40。详见[交叉验收](SENSE_REGRESSION.md)和[网页试驾](GRIP_SENSE_WEB.md)。
