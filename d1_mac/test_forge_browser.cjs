@@ -24,6 +24,7 @@ const [site,out,mode,rev]=process.argv.slice(2);
   const url=mode&&!online?pathToFileURL(mode).href:
     base+entry+'?route=nav_hub&challenge=forge&stairPolicy=forge&build='+(rev||'local');
   const config={channel:'chrome',headless:true,args:['--disable-background-networking','--disable-quic','--enable-unsafe-swiftshader']};
+  if(process.env.D1_FORGE_HTTP1)config.args.push('--disable-http2');
   const viewport={width:1440,height:1040};
   const persistent=online&&process.env.D1_FORGE_PROFILE;
   // Optional dedicated test profile retains only the browser's own HTTP
@@ -42,9 +43,9 @@ const [site,out,mode,rev]=process.argv.slice(2);
   try{
     if(online){
       let ok=false;
-      for(let i=0;i<20&&!ok;i++){
+      for(let i=0;i<(mode==='bundle'?3:20)&&!ok;i++){
         try{
-          const r=await p.goto(url+'&attempt='+i,{timeout:mode==='bundle'?360000:55000,waitUntil:'domcontentloaded'});
+          const r=await p.goto(url+'&attempt='+i,{timeout:mode==='bundle'?1200000:55000,waitUntil:'domcontentloaded'});
           ok=r.ok()&&fs.readFileSync(path.join(site,entry)).equals(await r.body());
         }catch(e){console.log(e.message.slice(0,120))}
         if(!ok)await p.waitForTimeout(15000);

@@ -43,3 +43,12 @@ node d1_mac/test_forge_browser.cjs "$SITE" "$OUT/screens" "$OUT/D1-Forge-Drive.h
 node d1_mac/forge_frames.cjs "$OUT/D1-Forge.html" "$OUT/frames"
 swift d1_mac/span_encode.swift "$OUT/frames" "$OUT/D1-Forge" 20
 ```
+
+公网复测使用独立测试目录，设置 D1_FORGE_PROFILE 指向全新浏览器配置，D1_FORGE_HTTP1=1 时关闭 HTTP/2。先在空缓存下运行，再去掉协议限制保留浏览器自身校验过的缓存复测。两次均加载 22 个原厂挂载点，完成三障、手动制动和两条主动制动断言。首次默认协议冷启动曾遭遇系统网络挂起及超时，整包入口另有超时和中断。详见 [浏览器记录](results/forge/browser.json)。
+
+```sh
+mkdir -p "$OUT/public" "$OUT/warm"
+export D1_FORGE_PROFILE="$OUT/chrome-forge-check"
+D1_FORGE_HTTP1=1 node d1_mac/test_forge_browser.cjs "$SITE" "$OUT/public" public a0800b0
+node d1_mac/test_forge_browser.cjs "$SITE" "$OUT/warm" public a0800b0
+```
