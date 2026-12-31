@@ -1,8 +1,8 @@
 // The display receives copies. HUD selections cannot affect control.
-import {KeelSession} from './keel_driver.js?v=9de1faf8e293';
-import {LeverController} from './lever_io.js?v=9de1faf8e293';
-import {options} from './span_policy.js?v=9de1faf8e293';
-import {options as corrections} from './lever_policy.js?v=9de1faf8e293';
+import {KeelSession} from './keel_driver.js?v=03d0d88caf6f';
+import {LeverController} from './lever_io.js?v=03d0d88caf6f';
+import {options} from './span_policy.js?v=03d0d88caf6f';
+import {options as corrections} from './lever_policy.js?v=03d0d88caf6f';
 
 export class LeverSession extends KeelSession {
   constructor(M,robot,terrain,weights,now){

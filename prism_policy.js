@@ -1,8 +1,8 @@
 // Evaluate the same candidate set at loading and after eight sensor ticks.
 // The second decision commits. Axle control continues to run at 50 Hz.
-import {Vault} from './vault_policy.js?v=9de1faf8e293';
-import {features} from './vault_gap.js?v=9de1faf8e293';
-import {evaluate,validate} from './prism_value.js?v=9de1faf8e293';
+import {Vault} from './vault_policy.js?v=03d0d88caf6f';
+import {features} from './vault_gap.js?v=03d0d88caf6f';
+import {evaluate,validate} from './prism_value.js?v=03d0d88caf6f';
 
 // The builder inserts the exact Python action table before bundling.
 export const options=[[0,0,0,0,0,0,0,0,0,0,0],[-2,0,0,0,0,0,0,0,0,0,-8],[-1,1,1,0,0,0,-0.4,0,0.3,0.3,-8],[-1,-1,1,0,0,-0.2,0,-0.4,0.3,0.3,-8],[0,0,0,0,0,0,0,0,0,0,-10],[0,0,0,0,0,-0.3,0,-0.4,0.7,0.6,-8],[1,0,0,1,0,-0.25,0,-0.7,0.4,0.3,-8],[2,0,0,0,0,0,0,0,0,0,-8],[2,1,1,1,0,0.12,-0.3,0,0.3,0.3,-6],[3,-1,1,1,0,0.2,0,-0.5,0.4,0.3,-8]];

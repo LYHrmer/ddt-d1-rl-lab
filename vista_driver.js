@@ -1,9 +1,9 @@
 // Display-only meter. It uses the same encoders as Axis, including the one
 // command delay and all five 250 Hz pulses. Neither branch runs a second
 // plant. A torque difference is relative to the reference on this packet.
-import {KeelSession} from './keel_driver.js?v=9de1faf8e293';
-import {VistaController} from './vista_io.js?v=9de1faf8e293';
-import {servo} from './axis_io.js?v=9de1faf8e293';
+import {KeelSession} from './keel_driver.js?v=03d0d88caf6f';
+import {VistaController} from './vista_io.js?v=03d0d88caf6f';
+import {servo} from './axis_io.js?v=03d0d88caf6f';
 
 class MeteredController extends VistaController {
   constructor(weights){

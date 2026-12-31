@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本末科技 D1 · Forge 驾驶</title>
+<style>
+body{background:#08141e;color:#edf7ff;font:16px/1.65 system-ui;margin:0;min-height:94vh;display:grid;place-items:center}
+main{width:min(90%,590px);margin:auto}small{color:#59dece;letter-spacing:.1em}h1{font-size:32px;margin:14px 0}
+p{color:#b2c7d6;font-size:15px}progress{display:block;height:14px;width:100%;accent-color:#59dece;margin:16px 0}
+button,label{cursor:pointer;display:inline-block;background:#234052;padding:9px 16px;border:0;border-radius:9px;font:inherit;color:inherit}
+button{background:#63dfcf;color:#102131;margin-right:12px}button:disabled{opacity:.6}input{width:100%;display:block}
+details{margin-top:24px;color:#b2c7d6}summary{cursor:pointer}
+</style>
+<main><small>本末科技　/　D1　　FORGE</small>
+<h1>落地与连续越障</h1>
+<p>原厂 D1 · 每 20 毫秒更新一次控制。回看起跳距离修正、前后轮腿指令与主动制动。网页仅运行本地仿真。</p>
+<progress value="0" max="100"></progress><div id="status" role="status"></div>
+<p id="info">已校验的分块将保存在浏览器中。连接中断后可继续加载。</p>
+<button id="retry" disabled>继续加载</button>
+<details><summary>原厂模型下载慢？从本机补齐</summary>
+<p>选择本轮 D1-Forge-Drive.html 离线文件。仅提取并核验 XML 和 11 个网格，文件留在浏览器中。也可直接双击离线文件驾驶。</p>
+<input type="file" accept=".html" id="local"><output id="result"></output></details>
+</main>
+<script>
+(async()=>{
+const {parts,assets}={"parts": ["3715061f5ba03b00020db9958a2d6d26b719c7b18fad8bb1fecbaf0ab8e3ffcc", "72dd1cf19514d388c0bbf1cdeedf3b0c07cf4ad17c231f0060087057cc169165", "021b59f975990d4619bbc33bb0c144e252fe6400be2e3a53df518f862e01cbac", "6eeab073bd4f44aabeafe0e7a6e2500baa24fdd47378bb07c40264143f09621a", "f2b77e7059a0e47f1b2a557c9071d497f38761bbcf2c60dad1fa6f254bfc4156", "a702d61b6f35509723e085757d936de49faa0c1bef85396984493c4586dc9c47", "d02fca212b23768fa05a473f2b8b585acb2bdbd0ed055f20cbe51a596c611254", "f388a916d8a2e458a8378fdf6f3de4bdc4cbc3ce943fa9d2aae82e20a3ef684a", "3c827946c4fd5763498750d3681c1a27013fce3fb62ba3a7e34912ce749e5a2b", "56dc9e5b67579aed9cda3b62581653e18dba1af99314790e1719d5385f62ddbc", "85372d2e4f903a0f95d9aa3eb909ac3290a3ace229f70bcece959c222be9e90a", "2e1ceb6437c075b43ad82d19c308b31df3d0f4b2601edb1d2be967b9b9a805c2", "e743320ed75f2682974fc1eeeeeb1579fb41cb3e3b25ec23d8d7b1896e3afcf4", "6108672c811d3e892f43a65f4d954ca861742f67f3f69d1808934b4da740e493", "1f500284ed81e5ab9126047afa41b1d8ac750ad3f0825cbdc5c7b4d1f443f27c", "0f9b3cc30dc1fe6de29566b6bebad9742303b8def647c449954a882ce8ac2f7e", "cd12428d61c7bd48e5d5880c6d68dd352f3ae5eded613d25864e448a2dda2695", "a6351f9908b4b36bf812fbd08058759f2acc8b96fe1e01e97ae162cddc81ffe5", "e31e025d4e6c2c35df831c08c005dc7eb9b938c22d118bb2bc441252494b4496", "7e57432a96c6d4a0a422c89323dd0efdc498c68ae04a9a72daa92da334c3fdd7", "68c1f9d8a13a75ad5400f74f055757663eca7fc3a40b34e5566dc367a5ab8915", "2e8e71da98605232a547c92053582406b71bb0d6606d750debeadbcdd2ade77b", "f118329698848649245b1161e246f6198658d01be79ab3720f47b4e39c1126ce", "ef4e2c22439e9f1ea84d53c10722c2a3624e619f5407ccded49859d265ecc853", "31d93ab4adfb28b591f23459c02ae0990646d8a06d7b6cd4561bb8e42016be01", "3d5b8e3946fd4cd67564d714db9f84026b13dab8ee84add4abc441279c7bd2f1", "a1a5eebecc245621ec8ba4744a9814473176ede1c2b3c7f9648a774c1b010801", "79ee94b2b4ccfd11a687b16097bbdf608d2ed8255424df91cbd2f8bb58101f46", "f6ac4df017538c5da1d24e7f27fe87aa88cc163043f88d8d8d7a38cadf231121", "2680517f9cb4a8f388df2fd9214abcc9332642917d963e8dc0ab5aaddb9239fc", "4ad8f56eb72d25869e27cbc88dff61bdc1a3841195da612768680ea89a30875b", "a05205acf0efd515830b5628f7360238cfad05c6dd50925c4712f8e339eeb5a4", "b83468dd849e356db6605257e16d438510950c1bf27c3bc8e4eedcf846b77a5e", "b48966f82fe6e0c6003b10e169da5a263ba4bd997994371b41474c2d59a89a18", "f589e3bdd4e573acc01365e5e4f219c2c89d5a25a4450fa105282a123444552b", "50be31168d823803b7e3d84b1a014cb83cd52479d8f113997d1afac5ff6c281e", "f2af8f90ca7e2177c82dc3b80e067f2845edbb89081202ae421341d792eb2059", "683a0cabc2501b4859da937b87da1d73ed0dd54a199dc6112cde7529a38d2d19", "eb59c5fa36bf315a6d67077df8fd83a408d50c58340146d11991c2c6c3c3e7ac", "1ebbea6249e81a961283fffe68a2f45204e4bcceb5f47fe2b43cadb72d68246a", "4548979de55ad307355aabcde5cd02e1f480f15892d14d05f17cc2175e092fb4", "c9175681b40586b44bd584ee6b2494383e13e6620f6307aae7ba7f5da76e74d2", "82efc1273a1dab8d82bd0f15bf2d55ea2eabcde2b47a440f43a14c246f320eee", "3b219cdfe2abb0a5ddd2b081d9757c47084b9b8e42cd33c45bdea14f3cb4307c", "e585726448614da51655ba302b2b408cec01025b59d1ec16797eb304c563e7c2", "221daf704e28b64564e039dbb910271051ce1e3100f85fcfdfacdc1307ba010d", "996992c1795bb9e9cd787c62a24bc9862210146f9687ba3992d1f49b9df72a53", "ddcb50104f139b39dff20f506cc673b5ede96bef62fe0e1e1a7b95b6376c8da2", "9a90e0945c17408b9e5c96c6003bbd5f6672951b87745088547a08943065b654", "8586a95dfab3c702805ff3455a01ee9bb0ac04f7e7a0ff21a3cf60583686e1a6", "277e1cc17117d1f761c94989b7c6d111ebbe737e1b465e0e5a59bf12591130fa", "41bd1ba3e35f4155712566771c4fcab415bdd733a3d84c23d541da8ceeb81d9c", "ed949fc827a8d8ee0a3222583c9b0217606f19378500ccb4d7b3a2dc29eb571c", "621f637ef44b70a6fb52a31be8dfb96d0edfaba02a51cc6d78740345ae31bbd3", "05a5ad78171963efac28554ef127de244699f43d13333458d2faece972ea30e7", "7bf929aff64a6888cc3a0069f78888af047aeb032519a478440783b492601702", "d0b06864f50b6e399c376fc7d3ae6049ac2a1857f679d789e1b7c266db8e40d3", "b852017f374f94fef6720b7d2fdd7e3352ee9d80edc4655beba8f3ec85a9e125", "29096056ccee4270acc31aeb1ddaafd36fe1bcc93f89d023402ca0c6127dc256", "8a86979cc88367b43b75e1aba94345b28cd8b425485595392ee9245eaef9dd25", "2d7093effe9d37800f6d8226c940a5a39b9e576896d88fd924651ea583b87dfe", "be394fe5dd8f7eecacd63543b115a7c16510b51e2926e7493e38d43dff24e545", "a844761627ab4ccc3ea31dbca77ea6138a3f05bdfd16e95f3185c5a4891f67c7", "fda97db4b82ae10295ca3c1080cba4f760421fae581225f5f8750b0e823fe435", "9f33982a5f163f1fd1f3e9effa6191f52924ea298595430d01d9eeb595c0b655", "8732edac5ee9de17f758290817ca5faa0365f3137404a627327158c658167463", "be41884a088aeb3b5913a3b07275b5c2183cc90ac488b1820ea06caaebb94f06", "15d3ba8d035cfdb938ae9794b1d4ec42d546ef1d75f6e9c0b31d21e93803756e", "fc9ba6fa79f27ba13bec7fdaf2d3284af16618a6f8733c582a7bd6a07cb6164b", "2030cb7485726e96f1959daeeb2d833718c5fb3c17b9f8f0fec58caa6cf2aec6", "3d90f0706b8b00b8ebdd8278bd591db0c59c909f31749c486f35d0475a0e8219", "bc8af46ab155e0fb310b9ad8efbd11cbd64fec8c42c944ae4f38d831e5fe5bc8", "c2c6002b60c507a082dfc618371bfd99493740028d048589d1e018023e7a56ad", "9881c9340bd93c711efb1b0716575ae4a4e1ab334ceaea0fa61c145e98975182"], "assets": {"L_calf.STL": "e3389a611c0869b002c9ad6c92e5967367e585f31ce67887b47d95f85210599b", "L_foot.STL": "afc74ac83c9286f9d201d43dfc682195895a678464e5f8564763b071368d9eeb", "L_hip.STL": "6bd4d237b585fce86dc97d0d6f52b10811588f9b9fe2b2de8a74763c33f41d90", "L_thigh.STL": "c804473b99df48fe293a7d37e89096313c5421ffbeb1b0141130bfb0ceb4b2ee", "R_calf.STL": "71c9d33c49b3fcf0ce6aecee4f8407dc9872a1d6f8340705ac43df7154f7966b", "R_foot.STL": "11f49126b3fec371ce1277556828a1517309347d777907b57567a50e807dba1f", "R_hip.STL": "91751fa14272761ce4176cfb50cefde6397e43cd639ed5a5dc94d64d3b6f69d1", "R_thigh.STL": "8d5e6772757f64cb691e8f595f914c5b3acf36295d59e3c1c72543f86302ce4b", "base_link.STL": "d13fd7d3a7924e988b957008617744c44de73fbb39b43f3483fbcda989efd92a", "docking_Link.STL": "afe9cfe3f8896ff3d53c8bb3b61e12727973705b21751b94c2e5148743072f2c", "funtion_Link.STL": "ff81ab5dda97f86c083e0410b0a836cfe438df045d25177cc7ac0215fe76fc9b", "robot.xml": "64b7ba2887d011cfaefe22fe589c71596c0fa2ba0c0d64c5533c26fbe7e64757"}};
+const el=k=>document.getElementById(k),bar=document.querySelector('progress');
+const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+ b=>b.toString(16).padStart(2,'0')).join('');
+let cache;
+try{cache=await caches.open('ddt-d1-verified-v1')}catch{el('info').textContent='当前浏览器未开启持久缓存，重试可复用本页已下载的分块。'}
+const valid=async(data,sha)=>{
+ if(await hex(data)!==sha)throw Error('文件校验失败');
+ return data;
+};
+const key=sha=>new URL('./verified-d1/'+sha,location.href).href;
+const remember=async(data,sha)=>{
+ await valid(data,sha);
+ if(cache)try{await cache.put(key(sha),new Response(data))}catch{}
+ return data;
+};
+el('local').onchange=async e=>{
+ try{
+   const file=e.target.files[0];
+   if(!file||file.size>32000000)throw Error('文件大小不符');
+   const match=(await file.text()).match(/const archive=(\{[^\n]+\});\s*window\.fetch=/);
+   if(!match||!cache)throw Error('请直接打开离线版');
+   const archive=JSON.parse(match[1]);
+   for(const [name,sha] of Object.entries(assets)){
+     const body=Uint8Array.from(atob(archive[name]),v=>v.charCodeAt(0));
+     const bytes=await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+     await remember(bytes,sha);
+   }
+   el('result').textContent='12 个原厂文件已校验。';
+ }catch(error){el('result').textContent='未能导入整套模型。'+error.message}
+};
+const blocks=Array(parts.length).fill(null);
+async function chunk(url,attempt){
+ // Reset the deadline on progress. A slow active stream is still useful.
+ const controller=new AbortController();
+ let timer;
+ const activity=()=>{
+   clearTimeout(timer);
+   timer=setTimeout(()=>controller.abort(),40000+attempt*15000);
+ };
+ activity();
+ try{
+   const r=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const reader=r.body.getReader(),bytes=new Uint8Array(192*1024);
+   let size=0;
+   for(;;){
+     const {value,done}=await reader.read();
+     if(done)break;
+     if(!value.length)continue;
+     if(size+value.length>bytes.length)throw Error('分块长度异常');
+     bytes.set(value,size);size+=value.length;
+     activity();
+   }
+   return bytes.buffer.slice(0,size);
+ }finally{clearTimeout(timer);controller.abort()}
+}
+async function get(sha,pass){
+ if(cache)try{
+   const r=await cache.match(key(sha));
+   if(r)return await valid(await r.arrayBuffer(),sha);
+ }catch{}
+ const roots=['./','https://raw.githubusercontent.com/LYHrmer/ddt-d1-rl-lab/gh-pages/'];
+ for(let i=0;i<3;i++)try{
+   const bytes=await chunk(roots[i%roots.length]+'sail-parts/'+sha+'.bin',i+pass);
+   return await remember(bytes,sha);
+ }catch{}
+ return null;
+}
+let active=false;
+async function boot(){
+ if(active)return;
+ active=true;
+ el('retry').disabled=true;
+ let next=0,round=0;
+ function update(){
+   const ready=blocks.filter(Boolean).length;
+   bar.value=100*ready/parts.length;
+   el('status').textContent='物理引擎和控制器　'+ready+' / '+parts.length;
+ }
+ update();
+ async function worker(){
+   while(next<parts.length){
+     const i=next++;
+     if(!blocks[i]){blocks[i]=await get(parts[i],round);update()}
+   }
+ }
+ try{
+   for(;round<4&&blocks.includes(null);round++){
+     next=0;
+     if(round){
+       el('info').textContent='网络中断，正在自动重试剩余 '+blocks.filter(v=>!v).length+' 块。已校验内容保留。';
+       await new Promise(done=>setTimeout(done,1500*2**(round-1)));
+     }
+     // A failed block must not retire a worker or strand later requests.
+     await Promise.allSettled(Array.from({length:round?2:5},worker));
+   }
+   if(blocks.includes(null))throw Error('连接仍不稳定，点击继续加载以补齐缺块。');
+   const html=await new Response(new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+   document.open();document.write(html);document.close();
+ }catch(e){
+   el('info').textContent=e.message;
+   active=false;
+   el('retry').disabled=false;
+ }
+}
+el('retry').onclick=boot;
+await boot();
+})();
+</script></html>

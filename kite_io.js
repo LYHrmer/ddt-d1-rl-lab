@@ -1,5 +1,5 @@
-import {KeelController} from './keel_io.js?v=9de1faf8e293';
-import {Kite} from './kite_policy.js?v=9de1faf8e293';
+import {KeelController} from './keel_io.js?v=03d0d88caf6f';
+import {Kite} from './kite_policy.js?v=03d0d88caf6f';
 
 export function parameters({motor,balance,fk,goal,flow,keel,vault,gap,kite}){
   const vec=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(Number.isFinite);

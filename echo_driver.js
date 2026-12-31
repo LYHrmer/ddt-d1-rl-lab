@@ -1,7 +1,7 @@
 // The pose tape and clipped joint targets below are display-only.
-import {KeelSession} from './keel_driver.js?v=9de1faf8e293';
-import {EchoController} from './echo_io.js?v=9de1faf8e293';
-import {targets} from './axis_io.js?v=9de1faf8e293';
+import {KeelSession} from './keel_driver.js?v=03d0d88caf6f';
+import {EchoController} from './echo_io.js?v=03d0d88caf6f';
+import {targets} from './axis_io.js?v=03d0d88caf6f';
 class Meter extends EchoController {
   constructor(weights){super(weights);this.rows=[]}
   command(...args){

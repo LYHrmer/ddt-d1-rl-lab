@@ -1,5 +1,5 @@
 // Same 44 fields and one 16-dimensional GRU as the detached Python actor.
-import {Nova} from './nova_policy.js?v=9de1faf8e293';
+import {Nova} from './nova_policy.js?v=03d0d88caf6f';
 const mul=(m,x,b)=>m.map((r,i)=>r.reduce((s,v,j)=>s+v*x[j],0)+b[i]);
 const sigmoid=x=>1/(1+Math.exp(-Math.max(-60,Math.min(60,x))));
 export class Echo extends Nova {

@@ -1,6 +1,6 @@
-import {KeelController} from './keel_io.js?v=9de1faf8e293';
-import {parameters} from './kite_io.js?v=9de1faf8e293';
-import {Echo} from './echo_policy.js?v=9de1faf8e293';
+import {KeelController} from './keel_io.js?v=03d0d88caf6f';
+import {parameters} from './kite_io.js?v=03d0d88caf6f';
+import {Echo} from './echo_policy.js?v=03d0d88caf6f';
 
 function weights(net){
   const {boundary,encoder,terminal,theta }=net.nova;

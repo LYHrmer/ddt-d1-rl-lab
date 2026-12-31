@@ -1,7 +1,7 @@
 // Standalone Axis runtime for the moving-rail course. No legacy Navigator,
 // Sense, Physics.estimate, observe, true-state PD, or legacy warm-start policy.
-import {Physics,makeXML} from './drive_wasm.js?v=9de1faf8e293';
-import {AxisController,servo,targets} from './axis_io.js?v=9de1faf8e293';
+import {Physics,makeXML} from './drive_wasm.js?v=03d0d88caf6f';
+import {AxisController,servo,targets} from './axis_io.js?v=03d0d88caf6f';
 
 const deg=180/Math.PI;
 const zeros=new Float64Array(16);

@@ -1,7 +1,7 @@
 // The pose tape and clipped joint targets below are display-only.
-import {KeelSession} from './keel_driver.js?v=9de1faf8e293';
-import {NovaController} from './nova_io.js?v=9de1faf8e293';
-import {targets} from './axis_io.js?v=9de1faf8e293';
+import {KeelSession} from './keel_driver.js?v=03d0d88caf6f';
+import {NovaController} from './nova_io.js?v=03d0d88caf6f';
+import {targets} from './axis_io.js?v=03d0d88caf6f';
 class Meter extends NovaController {
   constructor(weights){super(weights);this.rows=[]}
   command(...args){
