@@ -1,5 +1,9 @@
 # DDT D1 · 感知轮足运控与 C++ 实时部署
 
+> **[D1 Forge · 最后一次核心攻关](d1_mac/FORGE.md)** · [验收协议](d1_mac/FORGE_PROTOCOL.md) · [复现与交接](d1_mac/FORGE_NEXT.md) · [原厂模型实验车道](https://lyhrmer.github.io/ddt-d1-rl-lab/forge-start.html?route=nav_hub&challenge=forge&stairPolicy=forge&build=a0800b0)
+>
+> 新的连续轮腿解码器在 224 条独立路线通过 168 条。规则 167、Echo 165、直接预测 176。与规则共同成功时节能 2.02%，高速漏跳由 6 降到 3，低速后足首撞由 20 降到 14。全组翻倒由 2 增至 9，未达到升级条件。保留稳定默认车道。公网加载依赖原厂上游，网络中断后可继续获取缺块，详细测试见报告。
+
 > **[D1 Echo · 双障联动实验](https://lyhrmer.github.io/ddt-d1-rl-lab/echo-start.html?route=nav_hub&challenge=echo&stairPolicy=echo&build=6f924ac)** · [报告与风险转移](d1_mac/ECHO.md) · [SuperMimic 到 D1](d1_mac/ECHO_NOTES.md) · [本机复现](d1_mac/ECHO_NEXT.md)
 >
 > 在原厂 D1 仿真中训练短程可微动力学和跨障 GRU。第二障结果能改变第一跳实际力矩，但独立通过率没有提升。Echo 163/224，规则 160，Nova 165，直接预测 175，清空跨障记忆 162。相对 Nova 共同成功路线平均节约 2.81 J，仍有 6 次高速漏跳。默认稳定车道保留。首次联网加载较慢，页面会校验下载内容并补齐缺块。

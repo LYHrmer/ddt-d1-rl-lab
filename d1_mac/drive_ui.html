@@ -581,18 +581,21 @@ body.nav #densityHUD:not([hidden]){
    <option value="linkBlock">越障路网 · 临时阻挡</option>
   </optgroup>
   <optgroup label="相机自主越障">
+   <option value="forge">Forge · 落地与连续越障</option>
    <option value="echo">Echo · 双障联动实验</option>
    <option value="nova">Nova · 跨障记忆与轮腿控制</option>
    <option value="apex">Apex · 起跳与后足净空</option>
    <option value="kite">Kite · 连续轮腿控制</option>
    <option value="vista">Vista · 横向感知与起跳</option>
    <option value="cedar">Cedar · 逐拍轮腿控制</option>
+   <option value="forge_stop">Forge · 首障主动制动</option>
    <option value="echo_stop">Echo · 首障主动制动</option>
    <option value="nova_stop">Nova · 首障主动制动</option>
    <option value="apex_stop">Apex · 首障主动制动</option>
    <option value="kite_stop">Kite · 首障主动制动</option>
    <option value="vista_stop">Vista · 首障主动制动</option>
    <option value="cedar_stop">Cedar · 首障主动制动</option>
+   <option value="forge_pair_stop">Forge · 越障后制动</option>
    <option value="echo_pair_stop">Echo · 越障后制动</option>
    <option value="nova_pair_stop">Nova · 越障后制动</option>
    <option value="apex_pair_stop">Apex · 越障后制动</option>
@@ -749,6 +752,7 @@ body.nav #densityHUD:not([hidden]){
  <option value="steady">恒速 · 使用路面预设或滑块</option>
 </select>
 <select id="stairPolicy" hidden aria-label="台阶控制策略，切换后在相同速度复位">
+ <option value="forge" hidden>Forge · 落地与连续越障</option>
  <option value="echo" hidden>Echo · 双障联动实验</option>
  <option value="nova" hidden>Nova · 跨障记忆与轮腿控制</option>
  <option value="apex" hidden>Apex · 起跳与后足净空</option>
@@ -868,8 +872,8 @@ const alternate={quad_48131:.52,quad_48131_slow:.68,quad_50123:.54,quad_52124:.5
                  quad_54122_split:.54,quad_54123_split:.54,quad_54123_cross:.65,quad_56123_split:.55};
 const fineSpeed=()=>Number.isFinite(recommended[course])&&Number(recommended[course].toFixed(2))!==recommended[course];
 const stairMode=()=>meta.wasm&&course==='stairs_80';
-const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar','vista','kite','apex','nova','echo'];
-const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop','vista_pair_stop','kite_pair_stop','apex_pair_stop','nova_pair_stop','echo_pair_stop'];
+const dualPolicies=['keel','vault','prism','span','lever','pivot','cedar','vista','kite','apex','nova','echo','forge'];
+const stopLanes=[...dualPolicies.map(id=>id+'_stop'),'span_pair_stop','lever_pair_stop','pivot_pair_stop','cedar_pair_stop','vista_pair_stop','kite_pair_stop','apex_pair_stop','nova_pair_stop','echo_pair_stop','forge_pair_stop'];
 const lanePolicy=id=>id.replace(/(?:_pair)?_stop$/,'');
 const dualLanes=[...dualPolicies,...stopLanes];
 const estimatedPolicies=['axis',...dualPolicies];
@@ -878,7 +882,7 @@ const orbitLanes=['orbit','arc','sail','reef','tack','pulse',...phaseLanes];
 const sensePolicies=['sense',...orbitLanes.filter(id=>!stopLanes.includes(id))];
 const senseMode=()=>meta.wasm&&sensePolicies.includes($('stairPolicy').value);
 const orbitCourse=()=>meta.wasm&&course==='nav_hub'&&orbitLanes.includes($('challenge').value);
-const policyTitles={echo:'Echo',nova:'Nova',apex:'Apex',kite:'Kite',vista:'Vista',cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
+const policyTitles={forge:'Forge',echo:'Echo',nova:'Nova',apex:'Apex',kite:'Kite',vista:'Vista',cedar:'Cedar',pivot:'Pivot',lever:'Lever',span:'Span',prism:'Prism',vault:'Vault',keel:'Keel',axis:'Axis',flux:'Flux',pulse:'Pulse',
                     tack:'Tack Trim',reef:'Reef',sail:'Sail',arc:'Arc'};
 const optionTitle=()=>policyTitles[$('stairPolicy').value]||'Orbit';
 let orbitDrive=false;
@@ -1079,8 +1083,8 @@ function showMotion(){
  $('navPanel').classList.toggle('linked',linked);
  $('navPanel').classList.toggle('flux',orbitCourse()&&phaseLanes.includes($('challenge').value));
  $('navPanel').classList.toggle('prism',orbitCourse()&&$('challenge').value==='prism');
- $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar','vista','kite','apex','nova','echo'].includes(lanePolicy($('challenge').value)));
- $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar','vista','kite','apex','nova','echo'].includes($('stairPolicy').value));
+ $('navPanel').classList.toggle('span',orbitCourse()&&['span','lever','pivot','cedar','vista','kite','apex','nova','echo','forge'].includes(lanePolicy($('challenge').value)));
+ $('navPanel').classList.toggle('prismMap',orbitCourse()&&['prism','span','lever','pivot','cedar','vista','kite','apex','nova','echo','forge'].includes($('stairPolicy').value));
  $('methodLabel').textContent=linked?'地面规划':'路径规划';
  $('pilotLabel').htmlFor=linked?'challenge':'localMode';
  $('pilotLabel').textContent=orbitCourse()?'自主决策':linked?'全局选路':'局部导航';
@@ -1140,7 +1144,7 @@ $('costMode').onchange=()=>{
  restart();
  trialGoal=goal;
 };
-const waitingForD1=()=>orbitCourse()&&['pivot','cedar','vista','kite','apex','nova','echo'].includes(lanePolicy($('challenge').value))&&
+const waitingForD1=()=>orbitCourse()&&['pivot','cedar','vista','kite','apex','nova','echo','forge'].includes(lanePolicy($('challenge').value))&&
  !['oem','proxy'].includes($('modelDetail').dataset.model);
 $('runLocal').onclick=()=>{
  if(waitingForD1()){
@@ -1974,7 +1978,7 @@ function kiteReadout(r){
    const tag={observe:'继续观察',brake:'制动',motor:'轮腿控制',launch:'请求起跳',release:'结束恢复'}[row.intent];
    const extra=row.margin!=null?' · 距起跳请求 '+(row.margin*1000).toFixed(0)+' mm':
      row.stage==='gru'?' · 释放分数 '+row.release.toFixed(2):'';
-   $('plannerNote').textContent=tag+extra+(Number.isFinite(row.echoLead)?' · 起跳修正 '+(row.echoLead*1000).toFixed(1)+' mm':'')+'　蓝色为前轴，橙色为后轴。';
+   $('plannerNote').textContent=tag+extra+(Number.isFinite((row.forgeLead??row.echoLead))?' · 起跳修正 '+((row.forgeLead??row.echoLead)*1000).toFixed(1)+' mm':'')+'　蓝色为前轴，橙色为后轴。';
  }
  if(done)$('navHelp').textContent='选择时刻或点击曲线回看三维动作。地图和计分保留最终状态。';
  const c=$('spanPath'),ctx=c.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);

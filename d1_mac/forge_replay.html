@@ -1,0 +1,124 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本末 D1 · Forge 同步对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131e;color:#eaf3fe;font:14px system-ui}main{max-width:1440px;margin:auto}
+nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px}button,select{border:1px solid #304b61;border-radius:7px;background:#182c3c;color:inherit;font:inherit;padding:8px 11px;max-width:100%}button{cursor:pointer}button:hover{color:#55e9cd}input{flex:1;accent-color:#52eacb;min-width:100px}canvas{display:block;width:100%}output{font-variant-numeric:tabular-nums}
+</style>
+<main><nav><select id="subset" aria-label="筛选结果"></select><select id="cases" aria-label="选择场景"></select><select id="view" aria-label="选择视角"><option value="side">侧视</option><option value="rear">斜后方</option><option value="follow">跟随</option><option value="top">俯视</option></select><select id="pair" aria-label="动作曲线"><option value="axle">前后足净空</option><option value="clearance">足与小腿净空</option><option value="energy">累计电耗</option><option value="effect">前后膝目标</option></select>
+<button id="contact">定位碰撞</button><button id="launch">下一次离地</button></nav>
+<canvas id="screen" width="1440" height="864"></canvas>
+<footer><button id="play">播放</button><button id="back">−20 ms</button><button id="next">+20 ms</button>
+<input type="range" min="0" step=".002" id="seek" value="0" aria-label="回放时间"><output id="time"></output><select id="rate" aria-label="速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="2">2 ×</option></select></footer></main>
+__OEM__
+const index=__INDEX__,blobs=__ROWS__;
+const names={forge:'Forge',echo:'Echo',nova:'Nova',rule:'调优固定规则',direct:'直接预测',apex:'Apex',timeout_exit:'固定时限',no_carry:'清空跨障记忆',no_memory:'清空响应记忆',no_drive:'移除牵引控制',no_forecast:'移除预测',flat_speed:'移除显式速度调制',old_readout:'旧解码头',no_motor:'关闭新轮腿输出',no_power:'移除轮速分配',wheel0:'轮速训练一',wheel1:'轮速训练二',wheel2:'轮速训练三',no_timing:'关闭新时机输出',fixed_lead:'起跳修正均值',matched:'隐状态分组均值',mean:'全局动作均值',late_motor:'首跳换回 Nova 轮腿',first_stage:'初训',decoder:'仅蒸馏',seed0:'复训种子一',seed1:'复训种子二',seed2:'复训种子三'};
+const screen=$('screen'),c=screen.getContext('2d'),mint='#61ead0',ice='#eff7ff',slate='#a3bfd5',orange='#ffb86c',rose='#ff9298',blue='#8ec6ff';
+let row,which=-1,total=0,clock=0,playing=false,renderers,token=0;
+function text(x,y,s,size=22,color=ice,weight=500,anchor='left'){
+ c.fillStyle=color;c.font=weight+' '+size+'px system-ui';c.textAlign=anchor;c.fillText(s,x,y);
+}
+const t0=r=>r.audit.wheels.firstContact?.step*.002;
+const endLabel=r=>r.ok?(row.split==='pair_stop'?'严格停稳':'高速通过'):({collision:'碰撞',fallen:'翻倒',finish:'未满足高速条件',veto:'停车未通过',unstopped:'未停稳',lateral:'偏离',offset:'终点偏移',stall:'停滞'}[r.state]||'未通过');
+function side(r,k,t){
+ const x=24+k*708,tick=Math.min(Math.floor(t*50+1e-7),r.frames.length-1),f=r.frames[tick],done=t>=r.end.t-1e-7;
+ const color=k?mint:blue,metric=$('pair').value;
+ c.fillStyle='#132639';c.beginPath();c.roundRect(x,100,684,686,14);c.fill();
+ text(x+19,143,(k?'B    ':'A    ')+names[r.policy],28,color,700);
+ const mode={cruise:'巡航',brake:'制动',gru:'连续控制',load:'预压',tuck:'收腿',recover:'恢复',push:'蹬伸',extend:'伸展'};
+ text(x+664,143,done?endLabel(r):(mode[f.mode]||f.mode),23,done?(r.ok?mint:rose):ice,600,'right');
+ c.drawImage(renderers[k](row,r,tick,t,$('view').value),x,164);
+ const hit=r.audit.wheels.firstContact;
+ if(hit&&t>=hit.step*.002-1e-8){
+   c.fillStyle='#51202adf';c.fillRect(x,507,684,51);
+   text(x+18,540,'第 '+(hit.index+1)+' 障  ·  '+hit.body+'  ·  首次接触 '+(hit.step*.002).toFixed(3)+' s',22,ice,650);
+ }
+ text(x+18,595,'速度  '+f.speed.toFixed(2)+' m/s',21);
+ text(x+250,595,'俯仰  '+f.pitch.toFixed(1)+'°',21);
+ text(x+662,595,'累计  '+f.energy.toFixed(1)+' J',21,ice,500,'right');
+ const axle=metric==='axle',d=axle||metric==='clearance',e=metric==='energy',ax=x+19,w=646;
+ const samples=d?r.dist:r.frames,hz=d?500:50;
+ const values=(s,i)=>d?Math.min(...s.slice(axle?2*i:i*4,axle?2*i+2:i*4+4))/10:e?s.energy:s.targets[i];
+ const extent=d?[-5,150]:e?[0,Math.max(...row.tracks.map(t=>t.end.joules))]:[-1.94,-1.06];
+ const current=samples[Math.min(Math.round(t*hz),samples.length-1)];
+ const fixed=v=>d&&v>150?'>150':v.toFixed(d||e?1:2);
+ text(ax,636,d?(axle?'前足 ':'足部 ')+fixed(values(current,0))+' mm':e?'累计电耗 · J':'前膝 '+fixed(values(current,0))+' rad',19,mint,600);
+ if(!e)text(ax+212,636,(d?(axle?'后足 ':'小腿 '):'后膝 ')+fixed(values(current,1))+(d?' mm':' rad'),19,orange,600);
+ text(ax+w,636,(done?'终止帧  ':'')+f.t.toFixed(2)+' s',18,slate,500,'right');
+ c.fillStyle='#0a1a29';c.fillRect(ax,652,w,96);
+ for(let i=0;i<(e?1:2);i++){
+   c.strokeStyle=i?orange:mint;c.lineWidth=2.25;c.beginPath();
+   samples.forEach((s,j)=>{
+     const xx=ax+j*w/hz/total,v=clamp((values(s,i)-extent[0])/(extent[1]-extent[0]),0,1);
+     c.lineTo(xx,742-84*v);
+   });c.stroke();
+ }
+ for(const evt of r.actions){
+   if(evt.lift==null)continue;
+   const mark=ax+evt.lift/total*w;
+   c.fillStyle='#c7aaff';c.fillRect(mark-1,650,2,100);
+   text(mark,675,evt.lift.toFixed(3)+' s',15,ice,600,'center');
+ }
+ const cursor=ax+t/total*w;c.fillStyle=ice;c.fillRect(cursor-1,647,2,106);
+ text(ax,774,'0 s',16,slate);text(ax+w,774,total.toFixed(2)+' s',16,slate,500,'right');
+}
+function seek(t){
+ if(!row)return;
+ clock=clamp(t,0,total);$('seek').value=clock;$('time').value=clock.toFixed(3)+' / '+total.toFixed(2)+' s';
+ c.fillStyle='#091522';c.fillRect(0,0,1440,864);
+ text(26,50,'D1    /    跨障记忆与轮腿控制',34,ice,750);
+ text(28,82,'本末科技原厂模型    ·    同步物理时间    ·    '+row.name,19,slate);
+ text(1416,45,clock.toFixed(3)+' s',31,mint,700,'right');
+ text(1416,79,'MuJoCo    /    '+Number($('rate').value)+' ×',19,slate,500,'right');
+ row.tracks.forEach((r,k)=>side(r,k,clock));
+ text(26,827,row.split==='pair_stop'?'画面截至制动 2 秒，严格停稳还需通过后续 4 秒保持检查。':'紫线标记实际离地。较早结束的一侧停留在终止帧。',20,slate);
+ text(1416,827,'姿态 50 Hz    ·    接触检测 500 Hz',20,slate,500,'right');
+}
+function pause(){playing=false;$('play').textContent='播放'}
+async function pick(i){
+ pause();const id=++token;
+ const packed=Uint8Array.from(atob(blobs[i]),ch=>ch.charCodeAt(0));
+ const next=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ if(id!==token)return;
+ row=next;which=i;$('cases').value=String(i);
+ total=Math.max(...row.tracks.map(r=>r.end.t));$('seek').max=total;
+ $('contact').disabled=!row.tracks.some(r=>r.audit.wheels.firstContact);
+ seek(0);
+}
+$('play').onclick=()=>{
+ if(playing)return pause();
+ if(clock>=total)seek(0);playing=true;$('play').textContent='暂停';
+ let last=performance.now();
+ function next(t){if(!playing)return;seek(clock+(t-last)*.001*Number($('rate').value));last=t;if(clock>=total)pause();else requestAnimationFrame(next)}
+ requestAnimationFrame(next);
+};
+$('back').onclick=()=>{pause();seek(clock-.02)};$('next').onclick=()=>{pause();seek(clock+.02)};
+$('contact').onclick=()=>{pause();seek(Math.min(...row.tracks.map(t0).filter(Number.isFinite)))};
+$('launch').onclick=()=>{pause();const times=row.tracks[1].actions.map(a=>a.lift).filter(v=>v!=null);seek(times.find(t=>t>clock+.01)||times[0]||0)};
+$('seek').oninput=()=>{pause();seek(Number($('seek').value))};
+for(const id of ['view','rate','pair'])$(id).onchange=()=>seek(clock);
+function filterCases(switchScene){
+ const q=$('subset').value;
+ const list=$('cases');
+ list.replaceChildren();
+ index.forEach((r,i)=>{
+   if(q==='全部'||q==='全部失败'&&!r.tracks[1].ok||q===r.label){
+     const name=r.name.replace('forge_','');
+     list.add(new Option(name+' · '+r.label+' · '+r.goal.toFixed(2)+' m/s · '+names[r.ref]+' / Forge  '+r.tracks.map(t=>t.ok?'✓':'×').join(' '),String(i)));
+   }
+ });
+ if(switchScene&&list.options.length)pick(Number(list.value));
+}
+for(const name of ['全部','全部失败',...new Set(index.map(r=>r.label))]){
+ const n=index.filter(r=>name==='全部'||name==='全部失败'&&!r.tracks[1].ok||r.label===name).length;
+ $('subset').add(new Option(name+' · '+n,name));
+}
+filterCases(false);
+$('subset').onchange=()=>filterCases(true);
+$('cases').onchange=()=>pick(Number($('cases').value));
+(async()=>{
+ renderers=await Promise.all([0,1].map(()=>run(document.createElement('canvas'))));
+ await pick(Math.max(0,index.findIndex(v=>v.name===location.hash.slice(1))));seek(row.tracks[1].actions[0]?.t+.52||0);
+ window.replay={pick,seek,get row(){return row},get total(){return total},get index(){return which},count:index.length};
+})().catch(e=>{document.body.append(e.message);throw e});
+</script></html>
